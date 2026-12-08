@@ -724,7 +724,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const madeBy = (list) => list.reduce((s, m) => s + (m.attacks || []).length, 0);
     const toCome = (list) => list.reduce((s, x) => s + x.remaining * x.usage, 0);
     return {
-        pWin, pDraw, pLoss, outcome, decided,
+        pWin, pDraw, pLoss, outcome, decided, simulations:sims,
         us: { ...stat(usStars), dest: usDest / sims },
         them: { ...stat(themStars), dest: themDest / sims },
         maxStars: war.teamSize * 3,
