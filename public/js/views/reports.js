@@ -365,7 +365,7 @@ const REPORTS = [
             body.innerHTML = `<div class="controls">${select('season', tr("Season"), store.cwl.map(x => ({ value: x.season, label: fmtSeason(x.season) })), season.season)}</div>
                 <section class="card"><div class="stack">${scorecardHtml()}</div></section>`;
             bindSelect(body, 'season', v => { s.season = v; s.rerender(); });
-            return mountScorecard(body, season);
+            return mountScorecard(body, season, { summaryFirst: true });
         }
     },
     {

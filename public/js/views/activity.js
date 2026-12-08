@@ -1,10 +1,10 @@
 import { t as tr } from '../i18n.js';
-import { store, members } from '../store.js';
+import { store } from '../store.js';
 import { esc, num, fmtDate, thImg, roleNames } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { RULE_SPECS, PERIODS, validateRules } from '../activity-rules.js';
-import { activityRows } from '../activity-model.js';
+import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
@@ -12,14 +12,6 @@ const labels = {
     cw: () => tr("CW appearances per 30 days"),
     missed: () => tr("Maximum missed attacks in period"),
     stars: () => tr("Minimum average stars per attack")
-};
-const statuses = {
-    active: ['win', "Active"],
-    review: ['warn', "Needs review"],
-    violation: ['loss', "Rule violations"],
-    unknown: ['draw', "Insufficient data"],
-    grace: ['prep', "Grace period"],
-    unrated: ['draw', "Rules not enabled"]
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
 const reason = ({rule,status,value,limit}) => status === 'fail'
@@ -41,14 +33,6 @@ let selectedTab = 'overview';
 let filter = 'all';
 let query = '';
 
-async function readRules() {
-    const res = await fetch('api/clan-rules',{cache:'no-store',credentials:'same-origin'});
-    if (!res.ok) throw new Error('Could not load clan rules');
-    const data = await res.json();
-    if (!validateRules(data.settings) || !Number.isSafeInteger(data.revision)) throw new Error('Invalid rules response');
-    return data;
-}
-
 export function render(root) {
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Clan management")}</h1>${noDataMessage()}`; return; }
     root.innerHTML = `<div class="page-head">
@@ -67,10 +51,7 @@ export function render(root) {
     let loading = false;
     let saving = false;
     const enabled = () => Object.values(documentData?.settings?.rules || {}).filter(r=>r.enabled).length;
-    const buildRows = () => activityRows({
-        members:members(), wars:store.wars, raids:store.raids, games:store.games,
-        history:store.history, memberDates:store.memberDates, available:store.dataAvailability
-    },documentData.settings);
+    const buildRows = () => currentActivityRows(documentData.settings);
     const latestSeason = () => store.dataAvailability.games !== false ? store.games?.seasons?.[0] : null;
     const show = () => {
         if (!alive || !documentData) return;
