@@ -13,6 +13,8 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS member_daily ( date TEXT NOT NULL, tag TEXT NOT NULL, name TEXT, role TEXT, town_hall INTEGER, exp_level INTEGER, trophies INTEGER, donations INTEGER, donations_received INTEGER, data TEXT NOT NULL, PRIMARY KEY (date, tag) )`,
     `CREATE INDEX IF NOT EXISTS member_daily_tag ON member_daily (tag, date)`,
     `CREATE TABLE IF NOT EXISTS meta ( key TEXT PRIMARY KEY, value TEXT )`,
+    `CREATE TABLE IF NOT EXISTS offense_profiles (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS scouting_clans (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS clan_rules (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     // War plans, keyed by war id (data: { strategy, optedOut, assignments, rules, updatedAt }).
     // Clan Games (worker/games.js): each member's Games Champion achievement per season (YYYY-MM, the month it

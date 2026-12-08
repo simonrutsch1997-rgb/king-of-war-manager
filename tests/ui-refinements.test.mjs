@@ -31,6 +31,11 @@ test('roster card border classes match current management evaluations and disapp
     assert.doesNotMatch(grid.innerHTML,/activity-status-/);
     await handlers['[data-select="date"]']({target:{value:store.memberDates[0]}});
     assert.match(grid.innerHTML,/activity-status-active/);
+    assert.doesNotMatch(grid.innerHTML,/member-stats|Gespendet|Erhalten/);
+    assert.doesNotMatch(root.innerHTML,/value="(?:donations|received)"/);
+    const player=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
+    assert.match(player,/current\?\.donations/);
+    assert.match(player,/current\?\.donationsReceived/);
     cleanup();
 });
 

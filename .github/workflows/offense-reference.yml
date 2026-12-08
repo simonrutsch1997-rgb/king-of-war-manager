@@ -1,0 +1,47 @@
+name: Update offense level reference
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: offense-reference-update
+  cancel-in-progress: false
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/update-offense-reference.mjs
+      - run: node --test tests/*.test.mjs
+      - name: Propose verified reference update (never deploy directly)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if git diff --quiet -- worker/offense-reference.json; then
+            echo "Reference already current."
+            exit 0
+          fi
+          branch="automation/offense-reference-$(git hash-object worker/offense-reference.json | cut -c1-12)"
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            echo "An update branch already exists: $branch"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -b "$branch"
+            git add worker/offense-reference.json
+            git commit -m "Update Town Hall offense level reference"
+            git push origin "$branch"
+          fi
+          if [ -z "$(gh pr list --head "$branch" --base "$BASE_BRANCH" --state open --json number --jq '.[0].number // empty')" ]; then
+            gh pr create --head "$branch" --base "$BASE_BRANCH" --title "Update offense level reference" --body "Automatically generated from the public Goblins Farm level data; all local tests passed. Review and merge to update the production reference."
+          fi

@@ -8,6 +8,8 @@ import { kpi, noDataMessage } from '../ui.js';
 import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js';
+import { mountTownHallSummary } from './townHallSummary.js';
+import { clanHref } from '../scouting.js';
 
 export function render(root) {
     const c = store.clan;
@@ -34,7 +36,8 @@ export function render(root) {
                 ${kpi(tr("Capital gold"), raid ? num(raid.capitalTotalLoot) : '—', raid ? raid.state === 'ongoing' ? tr("this raid weekend") : tr("last raid weekend") : '')}
             </div>
 
-            ${active.map(w => warHero(w, { title: tr("Current war") })).join('')}
+            <div id="overviewOwnTH"></div>
+            ${active.map((w,i) => `<div class="stack">${warHero(w, { title: tr("Current war") })}<div id="overviewEnemyTH${i}"></div></div>`).join('')}
 
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="recent-h">
@@ -83,6 +86,23 @@ export function render(root) {
         root.querySelector('#ovMembers').parentElement.innerHTML = ("<p class=\"empty\">" + tr("The chart fills in as daily snapshots are collected.") + "</p>");
     }
 
+    const warOption = (w, side, i, multiple=false) => ({
+        value:'war'+i,
+        label:multiple && w.kind==='cwl' ? tr('CW lineup R{0}',w.round) : tr('War lineup'),
+        roster:Array.isArray(w[side]?.members)?w[side].members:[]
+    });
+    const cleanups = [mountTownHallSummary(root.querySelector('#overviewOwnTH'),{
+        clan:c,roster:members(),href:clanHref(c.tag,'overview'),
+        warOptions:active.filter(w=>w.clan?.members?.length).map((w,i)=>warOption(w,'clan',i,active.length>1))
+    })];
+    active.forEach((w,i)=>{
+        if(!w.opponent?.tag)return;
+        cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{
+            clan:w.opponent,roster:[],href:clanHref(w.opponent.tag,w.id),remote:true,
+            warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]
+        }));
+    });
     fillPredictions(root);
-    return startCountdowns(root);
+    cleanups.push(startCountdowns(root));
+    return ()=>cleanups.forEach(fn=>fn());
 }

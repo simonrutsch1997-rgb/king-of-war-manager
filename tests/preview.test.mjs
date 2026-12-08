@@ -35,7 +35,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     await ensurePreviewDemo(production);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM clan_daily').get().n, 0);
     const ctx = { waitUntil() { throw new Error('No background collection expected in preview'); } };
-    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','war-plans','blacklist','clan-badge','players/%23AAAA']){
+    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL']){
         const forbidden=await worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:'__Host-session=legacy'}}),preview,ctx);
         assert.equal(forbidden.status,401,path);
         assert.match(forbidden.headers.get('Cache-Control'),/no-store/);
@@ -72,6 +72,18 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const wars=await (await request('wars')).json();
     const war=wars.find(w=>w.kind==='regular'&&w.state==='warEnded');
     assert.ok(war);
+    const profileRes=await request('scouting/clans/'+encodeURIComponent(war.opponent.tag));
+    assert.equal(profileRes.status,200);
+    const profile=await profileRes.json();
+    assert.equal(profile.tag,war.opponent.tag);
+    assert.ok(profile.memberList.length>0);
+    const m=clan.memberList[0];
+    const offenseRes=await request('scouting/players?tags='+encodeURIComponent(m.tag)+'&ths='+m.townHallLevel);
+    assert.equal(offenseRes.status,200);
+    const offense=(await offenseRes.json())[m.tag];
+    assert.equal(offense.demo,true);
+    assert.equal(offense.th,m.townHallLevel);
+    assert.ok(Number.isFinite(offense.score));
     const {plan}=await (await request('war-plans/'+war.id)).json();
     assert.equal((await request('war-plans/'+war.id,'PUT',{strategy:'mirror',expectedUpdatedAt:plan?.updatedAt??null})).status,200);
     await worker.scheduled({ scheduledTime: Date.now() }, preview, ctx);
