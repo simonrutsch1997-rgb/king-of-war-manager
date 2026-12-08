@@ -1,0 +1,199 @@
+/** A CWL lineup plans opportunities, not performed attacks. All fixed rounds
+ * are immutable; the optimizer minimizes quota deficits before point value. */
+import { completedAttackHistory, matchupEvidence, learnedDistribution, learnedUsage } from './matchup-history.js';
+import { matchupSkill, starDist } from './predict.js';
+
+export const ROUND_COUNT=7;
+export const nextSeason=(now=new Date())=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString().slice(0,7);
+export const memberTh=m=>m?.townHallLevel??m?.townhallLevel;
+const tags=a=>[...new Set(a)];
+const sum=a=>a.reduce((s,v)=>s+v,0);
+const validTh=n=>Number.isInteger(n)&&n>=1&&n<=100;
+export function seasonRoster(clan,season){
+    const registered=season?.group?.clans?.find(c=>c.tag===clan?.tag)?.members;
+    return (registered?.length?registered:clan?.memberList||[]).map(m=>({tag:m.tag,name:m.name||m.tag,th:memberTh(m),role:m.role})).filter(m=>m.tag&&validTh(m.th));
+}
+export const REWARD_STARS=8;
+export function seasonProgress(season,clanTag){
+    const progress={};
+    for(const w of season?.wars||[]){
+        if(!w.ours||w.clan?.tag!==clanTag)continue;
+        for(const m of w.clan.members||[]){
+            const p=progress[m.tag]??={stars:0,attacks:0,pending:0,appearances:0};
+            p.appearances++;
+            for(const a of m.attacks||[]){p.stars+=Number(a.stars)||0;p.attacks++;}
+            if((w.state==='preparation'||w.state==='inWar')&&!m.attacks?.length)p.pending++;
+        }
+    }
+    return progress;
+}
+/** Forecast each opponent separately: recent selection frequency, observed
+ * stars and TH strength, using the registered roster. No invented player tags. */
+export function forecastOpponent(clan,wars,size,beforeRound=8){
+    const samples=wars.filter(w=>w.round<beforeRound).map(w=>[w,w.clan?.tag===clan.tag?w.clan:w.opponent?.tag===clan.tag?w.opponent:null]).filter(([,side])=>side?.members?.length);
+    return (clan.members||[]).filter(m=>validTh(memberTh(m))).map(m=>{
+        let appearances=0,weight=0,stars=0,attacks=0;
+        for(const [w,side] of samples){
+            const recency=0.8**Math.max(0,beforeRound-w.round-1),p=side.members.find(x=>x.tag===m.tag);
+            weight+=recency;
+            if(p){appearances+=recency;for(const a of p.attacks||[]){stars+=recency*a.stars;attacks+=recency;}}
+        }
+        const th=memberTh(m),frequency=(appearances+1)/(weight+2),performance=(stars+4*2.2)/(attacks+4);
+        return {tag:m.tag,name:m.name||m.tag,th,frequency,score:th*.75+frequency*4+performance*.5};
+    }).sort((a,b)=>b.score-a.score||b.th-a.th||a.tag.localeCompare(b.tag)).slice(0,size);
+}
+export function seasonRounds(season,clanTag,teamSize,roster){
+    const group=season?.group?.clans||[],knownWars=season?.wars||[],other=group.filter(c=>c.tag!==clanTag);
+    const faced=new Set(knownWars.filter(w=>w.ours&&w.opponent?.tag).map(w=>w.opponent.tag));
+    const ownTH=roster.map(m=>m.th).filter(validTh).sort((a,b)=>b-a);
+    const fallback=Array.from({length:teamSize},(_,i)=>ownTH[i]??ownTH.at(-1)??null);
+    return Array.from({length:ROUND_COUNT},(_,i)=>{
+        const round=i+1,w=knownWars.find(w=>w.ours&&w.round===round&&w.clan?.tag===clanTag);
+        const fixed=season?.state==='ended'||!!(w&&w.state&&w.state!=='notInWar');
+        const own=w?.clan?.members||[],enemy=w?.opponent?.members||[];
+        // Exclude opponents already assigned elsewhere in the same round and
+        // those we have faced (or already have a confirmed matchup against).
+        const elsewhere=new Set(knownWars.filter(x=>!x.ours&&x.round===round).flatMap(x=>[x.clan?.tag,x.opponent?.tag]));
+        const candidates=w?.opponent?.tag?other.filter(c=>c.tag===w.opponent.tag):other.filter(c=>!faced.has(c.tag)&&!elsewhere.has(c.tag));
+        const pool=candidates.length?candidates:other.filter(c=>!faced.has(c.tag));
+        const scenarios=pool.map(c=>({tag:c.tag,name:c.name,players:forecastOpponent(c,knownWars,teamSize,round).sort((a,b)=>b.th-a.th)})).filter(c=>c.players.length===teamSize);
+        const actualTargets=enemy.length===teamSize?enemy.slice().sort((a,b)=>(a.mapPosition??999)-(b.mapPosition??999)).map(m=>({th:memberTh(m),tag:m.tag,name:m.name,position:m.mapPosition})):null;
+        const targets=actualTargets|| (scenarios.length?Array.from({length:teamSize},(_,j)=>{
+            const levels=scenarios.map(c=>c.players[j].th);
+            return {th:Math.round(sum(levels)/levels.length),levels};
+        }):fallback);
+        return {round,fixed,war:w||null,actual:own.map(m=>m.tag),played:own.filter(m=>m.attacks?.length).map(m=>m.tag),
+            targets,estimated:!actualTargets,source:scenarios.length?'group':'own',opponent:w?.opponent?.name||(scenarios.length===1?scenarios[0].name:null),scenarios};
+    });
+}
+const targetTh=t=>typeof t==='number'?t:t?.th;
+const targetScore=(rating,m,t)=>{
+    const levels=t?.levels||[targetTh(t)];
+    return sum(levels.map(th=>validTh(th)?rating(m.tag,m.th,th).stars:0))/Math.max(1,levels.length);
+};
+/** Identical historical TH-gap evidence and decay to the existing predictor;
+ * usage is learned for each player, and shrunk toward the clan's observed rate. */
+export function makeCwlRating(wars,clanTag,cutoff,roster){
+    const context={kind:'cwl',startTime:cutoff};
+    const history=completedAttackHistory(wars,cutoff);
+    const own=history.appearances.filter(a=>a.clan===clanTag);
+    const usage=(sum(own.map(a=>a.used))+8*.9)/(sum(own.map(a=>a.available))+8);
+    const memo=new Map(), profile=new Map();
+    for(const m of roster){
+        const appearances=history.appearances.filter(a=>a.tag===m.tag);
+        profile.set(m.tag,{attacks:history.attacks.filter(a=>a.tag===m.tag).length,usage:learnedUsage(history,context,m.tag,usage)});
+    }
+    const rating=(tag,th,target)=>{
+        const key=[tag,th,target].join('|');
+        if(!memo.has(key)){
+            const evidence=matchupEvidence(history,context,clanTag,tag,th,target);
+            const p=learnedDistribution(starDist(matchupSkill(2.2,th-target)),evidence);
+            const u=profile.get(tag)?.usage??usage;
+            memo.set(key,{stars:sum(p.map((x,i)=>x*i))*u,p3:p[3]*u,n:evidence.personal.n,usage:u});
+        }
+        return memo.get(key);
+    };
+    return {rating,profile};
+}
+
+function addEdge(graph,a,b,cap,cost){
+    const edge={to:b,rev:graph[b].length,cap,cost};
+    graph[a].push(edge);graph[b].push({to:a,rev:graph[a].length-1,cap:0,cost:-cost});
+    return edge;
+}
+/** Successive shortest augmenting paths. Negative quota costs are intentional.
+ * Network is small (at most 50 players / 7 rounds); deterministic tie ordering. */
+function flow(graph,start,end){
+    let sent=0;
+    for(;;){
+        const d=Array(graph.length).fill(Infinity),prev=Array(graph.length).fill(null),queued=new Set([start]),q=[start];d[start]=0;
+        for(let i=0;i<q.length;i++){
+            const a=q[i];queued.delete(a);
+            for(let j=0;j<graph[a].length;j++){
+                const e=graph[a][j];
+                if(e.cap&&d[a]+e.cost<d[e.to]-1e-8){
+                    d[e.to]=d[a]+e.cost;prev[e.to]=[a,j];
+                    if(!queued.has(e.to)){q.push(e.to);queued.add(e.to);}
+                }
+            }
+        }
+        if(!prev[end])break;
+        for(let b=end;b!==start;){const [a,j]=prev[b],e=graph[a][j];e.cap--;graph[b][e.rev].cap++;b=a;}
+        sent++;
+    }
+    return sent;
+}
+/** Maximum-weight one-to-one assignment via Hungarian algorithm (rectangular
+ * matrix padded to square). This prevents planning several players on the same base. */
+export function bestTargets(players,targets,rating){
+    const n=Math.max(players.length,targets.length);
+    if(!n)return {stars:0,assignments:[]};
+    const cost=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>players[i]&&validTh(targetTh(targets[j]))?-targetScore(rating,players[i],targets[j]):0));
+    const u=Array(n+1).fill(0),v=Array(n+1).fill(0),p=Array(n+1).fill(0),way=Array(n+1).fill(0);
+    for(let i=1;i<=n;i++){
+        p[0]=i;let j0=0;const min=Array(n+1).fill(Infinity),used=Array(n+1).fill(false);
+        do{
+            used[j0]=true;const i0=p[j0];let delta=Infinity,j1=0;
+            for(let j=1;j<=n;j++)if(!used[j]){
+                const cur=cost[i0-1][j-1]-u[i0]-v[j];
+                if(cur<min[j]){min[j]=cur;way[j]=j0;}
+                if(min[j]<delta){delta=min[j];j1=j;}
+            }
+            for(let j=0;j<=n;j++)if(used[j]){u[p[j]]+=delta;v[j]-=delta;}else min[j]-=delta;
+            j0=j1;
+        }while(p[j0]!==0);
+        do{const j1=way[j0];p[j0]=p[j1];j0=j1;}while(j0);
+    }
+    const assignments=[];
+    for(let j=1;j<=n;j++)if(players[p[j]-1]&&validTh(targetTh(targets[j-1]))){
+        const m=players[p[j]-1];assignments.push({tag:m.tag,target:targetTh(targets[j-1]),targetName:targets[j-1]?.name,targetPosition:targets[j-1]?.position,stars:targetScore(rating,m,targets[j-1])});
+    }
+    return {stars:sum(assignments.map(a=>a.stars)),assignments};
+}
+
+export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={}}){
+    const players=roster.filter(m=>selected.includes(m.tag)).sort((a,b)=>a.tag.localeCompare(b.tag));
+    const byTag=new Map(roster.map(m=>[m.tag,m]));
+    const count=new Map(players.map(m=>[m.tag,rounds.filter(r=>r.fixed&&r.actual.includes(m.tag)).length]));
+    const open=rounds.filter(r=>!r.fixed);
+    // Actual earned stars, never projected stars, remove the priority. Until
+    // then plan roughly enough opportunities to bridge the gap (including
+    // extra attacks after a disappointing first three). Pending attacks help
+    // the forecast but are not credited to the player's actual total.
+    const goals=new Map(players.map(m=>{
+        const p=progress[m.tag]||{stars:0,attacks:0,pending:0};
+        const actual=count.get(m.tag)||0;
+        if((p.stars||0)>=REWARD_STARS)return [m.tag,actual];
+        const allowed=open.filter(r=>!(unavailable[m.tag]||[]).includes(r.round));
+        const scores=allowed.flatMap(r=>{const nearest=r.targets.slice().sort((a,b)=>Math.abs(targetTh(a)-m.th)-Math.abs(targetTh(b)-m.th));return nearest.slice(0,Math.max(1,Math.ceil(nearest.length/3))).map(t=>targetScore(rating,m,t));});
+        const avg=scores.length?sum(scores)/scores.length:rating(m.tag,m.th,m.th).stars;
+        const expected=Math.max(.5,Math.min(3,avg));
+        const need=Math.max(0,minRounds-actual,Math.ceil(Math.max(0,REWARD_STARS-(p.stars||0)-expected*(p.pending||0))/expected));
+        return [m.tag,actual+Math.min(ROUND_COUNT-actual,need)];
+    }));
+    // Exact min-cost flow across all future rounds: each player can occupy
+    // at most one unique target per round. Quotas (estimated reward chances)
+    // come first, then expected stars on the actual predicted matchups.
+    const start=0,g=[[]],node=()=>{g.push([]);return g.length-1;};
+    const sink=node(),plNodes=players.map(()=>node());
+    const slots=open.map(r=>Array.from({length:teamSize},(_,j)=>({node:node(),target:r.targets[j]})));
+    const links=[],quota=10000000;
+    for(const slot of slots.flat())addEdge(g,slot.node,sink,1,0);
+    players.forEach((m,i)=>{
+        const pl=plNodes[i],need=Math.max(0,goals.get(m.tag)-count.get(m.tag));
+        for(let ix=0;ix<Math.min(need,open.length);ix++)addEdge(g,start,pl,1,-quota-(need-ix)*1000);
+        addEdge(g,start,pl,Math.max(0,open.length-need),0);
+        open.forEach((r,j)=>{
+            if((unavailable[m.tag]||[]).includes(r.round))return;
+            const pr=node(),edge=addEdge(g,pl,pr,1,0);
+            links.push({tag:m.tag,round:r.round,edge});
+            for(const slot of slots[j])addEdge(g,pr,slot.node,1,-targetScore(rating,m,slot.target)-.0001*m.th);
+        });
+    });
+    flow(g,start,sink);
+    const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?tags(r.actual):links.filter(x=>x.round===r.round&&!x.edge.cap).map(x=>x.tag)]));
+    for(const r of open)for(const t of lineups[r.round])count.set(t,count.get(t)+1);
+    const evaluate=r=>bestTargets(lineups[r.round].map(t=>byTag.get(t)).filter(Boolean),r.targets,rating);
+    const deficits=players.filter(m=>count.get(m.tag)<goals.get(m.tag)).map(m=>({tag:m.tag,missing:goals.get(m.tag)-count.get(m.tag)}));
+    return {lineups,deficits,goals:Object.fromEntries(goals),unfilled:open.reduce((n,r)=>n+Math.max(0,teamSize-lineups[r.round].length),0),counts:Object.fromEntries(count),rounds:open.map(r=>({round:r.round,...evaluate(r)}))};
+}

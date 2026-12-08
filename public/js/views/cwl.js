@@ -10,6 +10,7 @@ import { seg, bindToggle, select, bindSelect, exportButtons, noDataMessage, moun
 import { cwlStandings, warHistory } from '../stats.js';
 import { bindExports, exportExcel, exportPdf } from '../export.js';
 import { warHero, phaseBadge, resultBadge, fillPredictions, startCountdowns } from './warParts.js';
+import {renderPlanner} from './cwlPlanner.js';
 import { scorecardHtml, mountScorecard } from './cwlScorecard.js';
 
 function ordinal(n) {
@@ -19,11 +20,13 @@ function ordinal(n) {
 }
 
 export function render(root, { season: seasonParam, tab = 'standings' }) {
+    if(seasonParam==='planner')return renderPlanner(root,tab==='standings'?undefined:tab);
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("CWL")}</h1>${noDataMessage()}`; return; }
     const seasons = store.cwl;
     if (!seasons.length) {
         const logged = warHistory().filter(e => e.kind === 'cwl').length;
         root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("Clan War League")}</h1></div></div>
+            <p><a class="btn btn-primary" href="#/cwl/planner">${tr("CWL lineup planner")}</a></p>
             <div class="card empty"><strong>${tr("No CWL season recorded yet")}</strong>
             ${tr("The Clash API only shows the current league group, so CWL is captured every hour during league week. Standings, rounds and the member scorecard appear here from the next CWL onward.")}${logged ? tr(" ({0} past CWL wars appear in the war log on the Wars page.)", logged) : ''}</div>`;
         return;
@@ -47,12 +50,12 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
             </div>
         </div>
         <div class="stack">
-            ${seg('tab', tr("CWL view"), [{ value: 'standings', label: tr("Standings & rounds") }, { value: 'scorecard', label: tr("Member scorecard") }], tab, { submenu: true })}
+            ${seg('tab', tr("CWL view"), [{ value: 'standings', label: tr("Standings & rounds") }, { value: 'scorecard', label: tr("Member scorecard") }, {value:'planner',label:tr('CWL lineup planner')}], tab, { submenu: true })}
             <div id="cwlBody"></div>
         </div>`;
 
     bindSelect(root, 'season', v => go(v, tab));
-    bindToggle(root, 'tab', v => go(season.season, v));
+    bindToggle(root, 'tab', v => v==='planner'?(location.hash='#/cwl/planner/'+(season.state==='ended'?'':season.season)):go(season.season,v));
     const body = root.querySelector('#cwlBody');
     let exporters;
 

@@ -26,6 +26,7 @@ export const STATEMENTS = [
     // Seasons detected from rising achievement values: started_at = first rise seen; ended_at set after 36 h without a change.
     `CREATE TABLE IF NOT EXISTS clan_games_seasons ( season TEXT PRIMARY KEY, started_at TEXT NOT NULL, last_change_at TEXT NOT NULL, ended_at TEXT )`,
     `CREATE TABLE IF NOT EXISTS clan_games ( season TEXT NOT NULL, tag TEXT NOT NULL, name TEXT, town_hall INTEGER, start_value INTEGER NOT NULL, start_at TEXT NOT NULL, value INTEGER NOT NULL, value_at TEXT NOT NULL, PRIMARY KEY (season, tag) )`,
+    `CREATE TABLE IF NOT EXISTS cwl_plans (season TEXT PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS war_plans ( war_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL )`,
     // Retired blacklist tables in existing databases are deliberately not dropped.
     // Shared administrator sessions; legacy tables are deliberately left untouched.

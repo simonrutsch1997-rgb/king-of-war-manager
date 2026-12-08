@@ -7,6 +7,7 @@
 import { collect, warDeadlineSoon } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo } from './preview.js';
+import { handleCwlPlan } from './cwl-plans.js';
 import { handleActivityRules } from './activity.js';
 import { setMeta, tryLease } from './store.js';
 import * as api from './api.js';
@@ -242,6 +243,7 @@ export default {
                 if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);
                 if (!isDemoPreview(env)) await bootstrap(env, ctx, meta);
@@ -265,8 +267,10 @@ export default {
             const at = new Date(event.scheduledTime);
             const onTheHour = at.getUTCMinutes() < 5;
             if (onTheHour) await cleanupAuth(env.DB).catch(e => console.error('auth cleanup', e?.message));
+            const recentCwl= !onTheHour && at.getUTCMinutes()%15===0 &&
+                await env.DB.prepare("SELECT 1 FROM cwl_groups WHERE state IN ('preparation','inWar') AND updated_at > ? LIMIT 1").bind(new Date(at.getTime()-48*3600000).toISOString()).first();
             const r = onTheHour ? await collect(env)
-                : await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
+                : recentCwl || await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
             if (r) console.log('collect', r.skipped || JSON.stringify(r.steps));
             if (!onTheHour) {
                 const g = await refreshGames(env, at).catch(e => `error: ${e?.message}`);
