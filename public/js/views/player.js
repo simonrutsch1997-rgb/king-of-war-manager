@@ -7,6 +7,7 @@ import { loadOffense, offenseDetails } from '../scouting.js';
 import { esc, num, pct, thImg, roleNames, fmtDate, fmtDay, parseCoc, starsHtml, icons } from '../util.js';
 import { kpi, mountTable, exportButtons, tableData } from '../ui.js';
 import { memberWarStats } from '../stats.js';
+import { completedAttackHistory, matchupRows } from '../matchup-history.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
@@ -37,6 +38,8 @@ export function render(root, { tag }) {
         }
         attacks.sort((a, b) => b.date - a.date || b.order - a.order);
 
+        const historical=completedAttackHistory([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],new Date().toISOString().replace(/[-:]/g,''));
+        const matchup=matchupRows(historical,tag);
         const raids = store.raids.map(r => ({ raid: r, m: (r.members || []).find(x => x.tag === tag) })).filter(x => x.m);
         const raidGold = raids.reduce((s, x) => s + (x.m.capitalResourcesLooted || 0), 0);
 
@@ -65,6 +68,7 @@ export function render(root, { tag }) {
                 ${current ? `<section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>` : ''}
                 ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
+                <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("Completed attacks only, separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
             </div>`;
@@ -78,6 +82,16 @@ export function render(root, { tag }) {
             { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars, render: r => starsHtml(r.stars) },
             { key: 'dest', label: tr("Destruction"), num: true, value: r => r.dest, render: r => `${r.dest}%` }
         ];
+        const matchCols=[
+            {key:'kind',label:tr('Wars'),value:r=>r.kind==='cwl'?'CWL':'CW'},
+            {key:'th',label:tr('Attacker TH'),num:true,value:r=>r.th,render:r=>'TH'+r.th},
+            {key:'target',label:tr('Target'),num:true,value:r=>r.targetTh,render:r=>'TH'+r.targetTh+' ('+(r.targetTh===r.th?'±0':r.targetTh-r.th>0?'+'+(r.targetTh-r.th):r.targetTh-r.th)+')'},
+            {key:'n',label:tr('Attacks'),num:true,value:r=>r.n},
+            {key:'avg',label:tr('Avg stars'),num:true,value:r=>r.stars/r.n,render:r=>num(r.stars/r.n,2)},
+            {key:'dest',label:tr('Avg destruction'),num:true,value:r=>r.dest/r.n,render:r=>num(r.dest/r.n,1)+'%'},
+            {key:'triple',label:tr('Three-star rate'),num:true,value:r=>r.triples/r.n,render:r=>pct(r.triples,r.n,1)}
+        ];
+        mountTable(root.querySelector('#plMatchups'),{columns:matchCols,rows:matchup,caption:tr('Historical TH matchups'),noun:'attacks'});
         mountTable(root.querySelector('#plAttacks'), { columns: atkCols, rows: attacks, caption: tr("War attacks"), noun: 'attacks' });
 
         const raidCols = [
@@ -95,6 +109,7 @@ export function render(root, { tag }) {
         bindExports(root, {
             xlsx: () => exportExcel(title, [
                 { name: tr("Attacks"), ...tableData(atkCols, attacks) },
+                { name: tr('Historical TH matchups'), ...tableData(matchCols,matchup) },
                 { name: tr("Raids"), ...tableData(raidCols, raids) },
                 { name: tr("Donations by day"), header: [tr("Date"), tr("Donated"), tr("Received"), tr("Trophies")], body: daily.map(d => [d.date, d.donations, d.donations_received, d.trophies]) }
             ]),

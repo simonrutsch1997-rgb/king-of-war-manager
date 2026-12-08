@@ -1,5 +1,21 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Personal matchup attacks: {0}": "Eigene Angriffe bei diesem TH-Abstand: {0}",
+    "Players with personal matchup data": "Spieler mit eigenen Matchup-Daten",
+    "Matchup model explanation": "Historische Sterne und Zerstörung werden pro Spieler und TH-Abstand ausgewertet. Aktuelle Angriffe, passende TH-Stufen und dasselbe Kriegsformat zählen stärker. Wenige Daten werden mit Clanwerten und der bisherigen Schätzung kombiniert.",
+    "Historical TH matchups": "TH-Matchups",
+    "Completed attacks only, separate historical TH and CW/CWL.": "Nur vollständig erfasste, abgeschlossene Kriege · getrennt nach damaligen TH-Stufen und CW/CWL.",
+    "Attacker TH": "Eigenes TH",
+    "Model comparison": "Prognosemodelle im Vergleich",
+    "Model comparison explanation": "Beide Modelle werden mit den vor dem jeweiligen Krieg verfügbaren historischen Angriffen neu berechnet. Beim Brier-Score und Sternfehler sind niedrigere Werte besser.",
+    "Previous model: win": "Alt: Sieg",
+    "Previous model": "Bisheriges Modell",
+    "New model": "Neues Modell",
+    "Mean absolute star error": "Ø absoluter Sternfehler",
+    "Retrospective comparison, not saved historical forecasts": "Rückrechnung, keine gespeicherten damaligen Prognosen",
+    "Small comparison sample": "Noch wenige Kriege: daraus lässt sich keine zuverlässige Überlegenheit eines Modells ableiten.",
+    "Retrospective predictions for tracked CW and CWL, compared with actual results.": "Rückgerechnete Prognosen erfasster CW und CWL im Vergleich zum tatsächlichen Ergebnis.",
+
     "Town Hall unknown for {0} members": "Rathauslevel bei {0} Mitgliedern unbekannt",
     "CW lineup R{0}": "CW-Aufstellung R{0}",
     "Open clan profile": "Clanprofil öffnen",

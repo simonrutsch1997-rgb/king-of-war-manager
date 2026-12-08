@@ -4,6 +4,7 @@ import { t as tr } from "../i18n.js";
  */
 import { esc, assetUrl, parseCoc, warPhase, countdown, fmtDate, num, resultLabel, scoreResult, warResult, chance } from '../util.js';
 import { predictWar, prewarPrediction, predictionTimeline, yieldToPage } from '../predict.js';
+import { completeWar } from '../matchup-history.js';
 import { chart, cssVar } from '../charts.js';
 import { store } from '../store.js';
 import { clanHref } from '../scouting.js';
@@ -165,12 +166,14 @@ function explainHtml(p, war) {
             <summary>${tr("How this is calculated")}</summary>
             <div class="stack" style="gap:10px">
                 <p class="note">Every remaining attack is simulated ${war.teamSize > 30 ? '1,200' : '2,000'} times. Each attack's stars depend on the attacker's skill, the Town Hall gap to the target and how often that side uses its attacks. Every run also draws each clan's form from its recent wars, so good and bad days (and perfect clears that end in draws) show up as often as they really happen. Stars already on the board are kept${phase === 'preparation' ? ' (none yet: it’s preparation day)' : ''}.</p>
+                <p class="note">${tr("Matchup model explanation")}</p>
                 <p class="note"><b>As the war goes on</b> the prediction updates from the attacks made so far: each clan's form is re-weighted by how well it explains them, each attacker's skill moves toward how they're doing, and attacks not made yet count for less as battle day runs out, unless the clan may be saving them for a late push (both are weighed by how well they fit the pace so far, and each simulation picks one, so a comeback by a clan that attacks at the last minute stays possible)${i.attackCurveWars ? ` (the pace comes from ${i.attackCurveWars} earlier war${i.attackCurveWars === 1 ? '' : 's'} recorded hour by hour)` : ''}.</p>
                 <div class="table-wrap"><table class="table">
                     <thead><tr><th scope="col"></th><th scope="col" class="num">${tr("Us")}</th><th scope="col" class="num">${tr("Opponent")}</th></tr></thead>
                     <tbody>
                         <tr><td>${tr("Skill (expected stars vs. equal TH)")}</td><td class="num">${i.ourSkill.toFixed(2)}</td><td class="num">${i.theirSkill.toFixed(2)}</td></tr>
                         ${i.ourForm.attacks || i.theirForm.attacks ? `<tr><td>${tr("Form from attacks in this war")}</td><td class="num">${skillChange(i.ourForm)}</td><td class="num">${skillChange(i.theirForm)}</td></tr>` : ''}
+                        <tr><td>${tr("Players with personal matchup data")}</td><td class="num">${i.ourMatchupPlayers}/${war.teamSize}</td><td class="num">${i.theirMatchupPlayers}/${war.teamSize}</td></tr>
                         <tr><td>${tr("Attack usage")}</td><td class="num">${pc(i.ourUsage)}</td><td class="num">${pc(i.theirUsage)}</td></tr>
                         <tr><td>${tr("Average Town Hall")}</td><td class="num">${i.ourAvgTh.toFixed(1)}</td><td class="num">${i.theirAvgTh.toFixed(1)}</td></tr>
                         <tr><td>${tr("Projected stars (80% range)")}</td><td class="num">${Math.round(p.us.mean)} (${p.us.lo}–${p.us.hi})</td><td class="num">${Math.round(p.them.mean)} (${p.them.lo}–${p.them.hi})</td></tr>
@@ -243,14 +246,17 @@ function drawTimeline(slot, war) {
 }
 
 /** Pre-war predictions for ended tracked wars, newest first: [{ war, pre, result }] (computed in the background). */
-export async function predictionRecord(wars, { limit = 10, cancelled = () => false } = {}) {
-    const list = wars.filter(w => warPhase(w) === 'ended').sort((a, b) => b.startTime.localeCompare(a.startTime)).slice(0, limit);
+export async function predictionRecord(wars, { limit = 10, cancelled = () => false, compare = false } = {}) {
+    const list = wars.filter(w => warPhase(w) === 'ended' && completeWar(w)).sort((a, b) => b.startTime.localeCompare(a.startTime)).slice(0, limit);
     const out = [];
     for (const war of list) {
         await yieldToPage();
         if (cancelled()) return null;
         const pre = prewarPrediction(war, store.wars);
-        if (pre) out.push({ war, pre, result: warResult(war) });
+        if (pre) {
+            const legacy=compare?prewarPrediction(war,store.wars,{model:'legacy'}):null;
+            out.push({ war, pre, legacy, result: warResult(war) });
+        }
     }
     return out;
 }
