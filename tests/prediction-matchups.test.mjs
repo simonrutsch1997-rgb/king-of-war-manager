@@ -66,3 +66,25 @@ test('known attacker on opponent side is used; future data cannot affect a retro
     const withLateProfile=prewarPrediction({...w,opponentProfile:{fetchedAt:'2026-12-08T12:00:00Z',recent:{wars:30,starRates:Array(30).fill(1),starRate:1,attackUsage:1}}},[],{sims:100,warlog:[],foreignWars:[]});
     assert.deepEqual(clean,withLateProfile);
 });
+
+test('forecast explanation translates all dynamic paragraphs, calibration cases and decimal formats',async()=>{
+    const {explainHtml}=await import('../public/js/views/warParts.js');
+    const w=current();
+    const p=predictWar(w,[],{sims:100,now:Date.UTC(2026,11,7),warlog:[],calibrate:false,foreignWars:[]});
+    p.inputs.ourAttacksTracked=87;
+    p.inputs.ourSkill=2.8;
+    p.inputs.attackCurveWars=1;
+    p.calibration={wars:6,us:0.42,themWars:0,them:0};
+    const html=explainHtml(p,w);
+    assert.match(html,/2\.000-mal simuliert/);
+    assert.match(html,/2,80/);
+    assert.match(html,/Im Verlauf des Kampftags/);
+    assert.match(html,/Datengrundlage: 1 Krieg/);
+    assert.match(html,/87 erfasste Angriffe/);
+    assert.match(html,/\+0,42/);
+    assert.match(html,/noch keine vergleichbaren CW/);
+    assert.doesNotMatch(html,/Every remaining|As the war goes on|checked against|league-average estimate|Matchup model explanation/);
+    const other=explainHtml({...p,calibration:{wars:6,us:0.42,themWars:2,them:-0.23}},w);
+    assert.match(other,/−0,23/);
+    assert.match(other,/2 Kriege mit derselben Datenquelle/);
+});
