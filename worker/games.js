@@ -123,7 +123,11 @@ const SEASONS_SHOWN = 12;
 export async function getClanGames(db, now = new Date()) {
     const seasons = (await db.prepare('SELECT season, started_at, last_change_at, ended_at FROM clan_games_seasons ORDER BY season DESC LIMIT ?')
         .bind(SEASONS_SHOWN).all()).results;
-    if (!seasons.length) return { seasons: [] };
+    // Lifetime Games Champion counters are available even between seasons.
+    const readings = (await db.prepare(`SELECT g.tag,g.value,g.value_at FROM games_players g
+        INNER JOIN member_daily m ON m.tag=g.tag AND m.date=(SELECT MAX(date) FROM member_daily)`).all()).results;
+    const lifetime = Object.fromEntries(readings.map(r => [r.tag,{value:r.value,valueAt:r.value_at}]));
+    if (!seasons.length) return { seasons: [], lifetime };
     const { results } = await db.prepare(`SELECT season, tag, name, town_hall, start_value, start_at, value, value_at
         FROM clan_games WHERE season >= ?`).bind(seasons[seasons.length - 1].season).all();
     const inClan = new Set((await db.prepare('SELECT tag FROM member_daily WHERE date = (SELECT MAX(date) FROM member_daily)').all())
@@ -137,5 +141,5 @@ export async function getClanGames(db, now = new Date()) {
             value: r.value, valueAt: r.value_at, inClan: inClan.has(r.tag)
         });
     }
-    return { seasons: [...bySeason.values()] };
+    return { seasons: [...bySeason.values()], lifetime };
 }
