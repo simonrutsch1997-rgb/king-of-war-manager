@@ -6,6 +6,7 @@
  */
 import { collect, warDeadlineSoon } from './collect.js';
 import { ensureSchema } from './schema.js';
+import { isDemoPreview, ensurePreviewDemo } from './preview.js';
 import { setMeta, tryLease } from './store.js';
 import * as api from './api.js';
 import * as plans from './plans.js';
@@ -245,8 +246,9 @@ export default {
         if (url.pathname.startsWith('/api/')) {
             try {
                 await ensureSchema(env.DB);
+                if (isDemoPreview(env)) await ensurePreviewDemo(env);
                 const meta = await readMeta(env.DB);
-                await bootstrap(env, ctx, meta);
+                if (!isDemoPreview(env)) await bootstrap(env, ctx, meta);
                 return withSecurityHeaders(await handleApi(req, env, url, ctx, meta));
             } catch (e) {
                 if (isClientError(e)) return withSecurityHeaders(json({ error: e.message }, e.status));
@@ -262,6 +264,7 @@ export default {
     // otherwise a war-only refresh when a war is near a deadline, plus a batch
     // of members' Clan Games achievement readings when any are due (games.js).
     async scheduled(event, env, ctx) {
+        if (isDemoPreview(env)) return;
         ctx.waitUntil(ensureSchema(env.DB).then(async () => {
             const at = new Date(event.scheduledTime);
             const onTheHour = at.getUTCMinutes() < 5;

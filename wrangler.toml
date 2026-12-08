@@ -41,3 +41,13 @@ COC_API_BASE = "https://cocproxy.royaleapi.dev/v1"
 [observability.logs]
 enabled = false
 invocation_logs = true
+
+# Isolated previews. No production API credentials or data are required.
+[previews.vars]
+CLAN_TAG = "#2PYQ8LUV0"
+PREVIEW_DEMO = "1"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "coc-stats-preview"
+database_id = "2209e545-ad2a-4390-aadb-5791016e4151"
