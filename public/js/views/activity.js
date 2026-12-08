@@ -27,6 +27,14 @@ const statusCell = r => {
 const numberCell = (value, digits=0) => value == null ? '—' : num(value,digits);
 const pointsCell = r => r.currentPoints == null ? '—'
     : `${r.gamesPartial ? '≥' : ''}${num(r.currentPoints)}${r.gamesPartial ? ` <span class="badge warn" title="${esc(tr("Incomplete Clan Games baseline"))}">~</span>` : ''}`;
+const assessedCell = (r, rule, value, digits=0) => {
+    const assessment = r.assessments.find(a => a.rule === rule);
+    const displayed = numberCell(value,digits);
+    if (!assessment || value == null || assessment.value === value) return displayed;
+    const hint = assessment.value == null ? tr("No eligible data for this rule")
+        : tr("Value used for rule evaluation: {0}",num(assessment.value,digits));
+    return `<span title="${esc(hint)}">${displayed}</span>`;
+};
 const raidCell = r => r.raidCount == null ? '—' : r.raidEligible > 0
     ? `${r.raided}/${r.raidEligible}` : r.raidCount ? `${r.raidCount}/—` : '—';
 
@@ -70,8 +78,8 @@ export function render(root, { tab = 'activity' } = {}) {
             <div class="kpis five">
                 ${kpi(tr("Members"),num(rows.length),tr("Current members"))}
                 ${kpi(tr("Active"),num(count('active')),tr("All enabled rules met"),'up')}
-                ${kpi(tr("Needs review"),num(count('review')),tr("One confirmed rule breach"))}
-                ${kpi(tr("Rule violations"),num(count('violation')),tr("Two or more confirmed rule breaches"),'down')}
+                ${kpi(tr("Needs review"),num(count('review')),tr("One breach with multiple enabled rules"))}
+                ${kpi(tr("Rule violations"),num(count('violation')),tr("Two breaches or the only enabled rule breached"),'down')}
                 ${kpi(tr("Not yet rated"),num(count('unknown')+count('grace')+count('unrated')),tr("Missing data, grace period or rules disabled"))}
             </div>
             <section class="card">
@@ -86,7 +94,9 @@ export function render(root, { tab = 'activity' } = {}) {
                 <div id="activityTable"></div>
             </section>
             <section class="card"><h2 class="card-title">${tr("How activity is evaluated")}</h2>
-                <p class="note">${tr("One confirmed breach is marked for review; two or more are marked as rule violations. Missing data, ongoing events and newly joined members are not violations.")}</p>
+                <p class="note">${tr("With several enabled rules, one confirmed breach is marked for review and two or more are rule violations. If only one rule is enabled, breaching it is a rule violation. Missing data, ongoing events and grace periods are not violations.")}</p>
+                <p class="note">${tr("With no grace period, confirmed missed attacks in ended wars count even before roster tracking began, unless the war predates a known current membership.")}</p>
+                <p class="note">${tr("Each enabled rule is evaluated independently. Recorded eligible raid weekends and at least three eligible attacks are sufficient for their respective rules. A confirmed breach takes priority over missing data for other rules.")}</p>
                 <p class="note">${tr("Participation is evaluated only for weekends and wars after the member's grace period. The CW requirement is scaled to eligible days and capped at the number of wars actually recorded. The displayed CW and CWL counts include all completed tracked wars in the period.")}</p>
             </section>`;
         columns = [
@@ -99,8 +109,8 @@ export function render(root, { tab = 'activity' } = {}) {
             {key:'raids',label:tr("Raid weekends"),num:true,value:r=>r.raidRate,render:raidCell,exportValue:raidCell},
             {key:'cw',label:'CW',num:true,value:r=>r.cw,render:r=>numberCell(r.cw)},
             {key:'cwl',label:'CWL',num:true,value:r=>r.cwl,render:r=>numberCell(r.cwl)},
-            {key:'missed',label:tr("Missed"),num:true,value:r=>r.missed,render:r=>numberCell(r.missed)},
-            {key:'stars',label:tr("Avg stars"),num:true,value:r=>r.avgStars,render:r=>numberCell(r.avgStars,2),title:tr("Average of attacks actually made in completed CW and CWL wars.")},
+            {key:'missed',label:tr("Missed"),num:true,value:r=>r.missed,render:r=>assessedCell(r,'missed',r.missed)},
+            {key:'stars',label:tr("Avg stars"),num:true,value:r=>r.avgStars,render:r=>assessedCell(r,'stars',r.avgStars,2),title:tr("Average of attacks actually made in completed CW and CWL wars.")},
             {key:'reasons',label:tr("Rule details"),value:r=>r.assessments.map(reason).filter(Boolean).join('; '),className:'wrap',render:r=>`<div class="activity-reasons">${r.assessments.map(reason).filter(Boolean).map(esc).join('<br>')}</div>`,sortable:false}
         ];
         const table=mountTable(content.querySelector('#activityTable'),{columns,rows:filtered(),rowClass:r=>`activity-status-${r.status}`,sort:{key:'status',dir:'desc'},caption:tr("Member activity"),noun:'members'});
