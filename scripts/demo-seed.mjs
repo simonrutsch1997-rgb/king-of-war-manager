@@ -10,7 +10,7 @@
  *
  * Optional: DEMO_SESSION=<token> (43 characters of base64url) also signs in a demo
  * Leader for browsers that send the cookie `__Host-session=<token>`. Only used for
- * screenshots of the war plan and blacklist; it needs Discord sign-in configured in
+ * screenshots of the war plan; it needs Discord sign-in configured in
  * `wrangler dev` (any snowflake-like ID and secret), and roles are cached for 5
  * minutes, so re-run it shortly before taking them.
  */
@@ -428,20 +428,6 @@ for (const w of warlog) {
     for (const p of players.filter(x => x.today)) {
         insert('games_players', { tag: p.tag, name: p.name, town_hall: p.th, value: p.games ?? 50_000, value_at: iso(NOW - int(1, 5) * HOUR) });
     }
-}
-
-/* ---------- blacklist (Leaders and Co-Leaders only) ---------- */
-{
-    const by = JSON.stringify({ tag: players[0].tag, name: players[0].name });
-    const reasons = ['Skipped both war attacks three wars in a row.', 'Hit other members\' bases during war (ignored the war plan twice).', 'Rude in clan chat after a warning.'];
-    const former = players.filter(p => p.leave != null).slice(0, 3);
-    sql.push('DELETE FROM blacklist; DELETE FROM blacklist_alerts;');
-    former.forEach((p, i) => {
-        const at = TODAY0 - (DAYS - p.leave) * DAY + 2 * HOUR;
-        insert('blacklist', { tag: p.tag, name: p.name, reason: reasons[i], added_by: by, added_at: at, updated_by: by, updated_at: at });
-    });
-    // One of them rejoined for a few hours yesterday: the alert waits on the bell until someone marks it handled.
-    insert('blacklist_alerts', { tag: former[0].tag, name: former[0].name, seen_at: NOW - 30 * HOUR, left_at: NOW - 27 * HOUR, handled_by: null, handled_at: null });
 }
 
 /* ---------- collection status ---------- */

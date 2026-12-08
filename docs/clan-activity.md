@@ -9,6 +9,6 @@ This page combines tracked current roster, finished CW/CWL, raid weekends and Cl
 
 ## Shared administrator permission
 
-All authenticated users can edit clan rules, war plans and the blacklist. Set the Worker runtime Secret `SITE_PASSWORD` (see README). No individual identity-provider or editor-email configuration is needed.
+All authenticated users can edit clan rules and war plans. Set the Worker runtime Secret `SITE_PASSWORD` (see README). No individual identity-provider or editor-email configuration is needed.
 
 The D1 schema adds a single `clan_rules` table automatically; no manual migration or historical data overwriting is required.

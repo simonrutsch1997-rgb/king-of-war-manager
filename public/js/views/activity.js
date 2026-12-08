@@ -1,10 +1,11 @@
 import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
 import { esc, num, fmtDate, thImg, roleNames } from '../util.js';
-import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
+import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { RULE_SPECS, PERIODS, validateRules } from '../activity-rules.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
+import { memberNav } from './member-nav.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
@@ -29,18 +30,18 @@ const pointsCell = r => r.currentPoints == null ? '—'
 const raidCell = r => r.raidCount == null ? '—' : r.raidEligible > 0
     ? `${r.raided}/${r.raidEligible}` : r.raidCount ? `${r.raidCount}/—` : '—';
 
-let selectedTab = 'overview';
 let filter = 'all';
 let query = '';
 
-export function render(root) {
-    if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Clan management")}</h1>${noDataMessage()}`; return; }
+export function render(root, { tab = 'activity' } = {}) {
+    const selectedTab = tab === 'rules' ? 'rules' : 'activity';
+    if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">
-        <div><h1 class="page-title">${tr("Clan management")}</h1><p class="page-sub">${tr("Member activity and shared clan rules")}</p></div>
-        ${exportButtons()}
+        <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub">${tr("Member activity and shared clan rules")}</p></div>
+        ${selectedTab === 'activity' ? exportButtons() : ''}
     </div>
     <div class="stack">
-        ${seg('activityTab',tr("View"),[{value:'overview',label:tr("Activity")},{value:'rules',label:tr("Clan rules")}],selectedTab,{submenu:true})}
+        ${memberNav(selectedTab)}
         <div id="activityContent" class="stack"><p class="note">${tr("Loading clan rules…")}</p></div>
     </div>`;
     let alive = true;
@@ -56,7 +57,6 @@ export function render(root) {
     const show = () => {
         if (!alive || !documentData) return;
         rows = buildRows();
-        root.querySelectorAll('[data-export]').forEach(btn=>{btn.hidden=selectedTab==='rules';});
         if (selectedTab === 'rules') showRules();
         else showOverview();
     };
@@ -175,7 +175,6 @@ export function render(root) {
         catch {if(alive){content.innerHTML=`<section class="card"><p class="note">${tr("Could not load clan rules.")}</p><button class="btn" id="activityRetry">${tr("Retry")}</button></section>`;content.querySelector('#activityRetry').addEventListener('click',load);}}
         finally {loading=false;}
     }
-    bindToggle(root,'activityTab',v=>{if(saving){root.querySelectorAll('[data-seg=activityTab] button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===selectedTab)));return;}selectedTab=v;show();});
     bindExports(root,{
         xlsx:()=>documentData&&columns.length&&exportExcel(tr("Member activity"),[{name:tr("Activity"),...tableData(columns,filtered())}]),
         pdf:()=>documentData&&columns.length&&exportPdf(tr("Member activity"),tr("Evaluation period: last {0} days",documentData.settings.periodDays),[{title:tr("Activity"),...tableData(columns,filtered())}])

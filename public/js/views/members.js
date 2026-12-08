@@ -2,10 +2,11 @@ import { t as tr } from "../i18n.js";
 /**
  * Members: searchable, filterable roster for any snapshot date.
  */
-import { store, members, fetchMembersOn, canManageBlacklist } from '../store.js';
+import { store, members, fetchMembersOn } from '../store.js';
 import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, debounce, icons, leagueName } from '../util.js';
 import { seg, bindToggle, select, bindSelect, noDataMessage } from '../ui.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
+import { memberNav } from './member-nav.js';
 
 const state = { role: 'all', sort: 'league', q: '', date: null, list: null };
 
@@ -47,7 +48,7 @@ function card(m, status) {
 }
 
 export function render(root) {
-    if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Members")}</h1>${noDataMessage()}`; return; }
+    if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav('roster')}${noDataMessage()}</div>`; return; }
     const latest = store.memberDates[0];
     if (!state.date || !store.memberDates.includes(state.date)) { state.date = latest; state.list = null; }
     const roster = () => state.list || members();
@@ -55,9 +56,9 @@ export function render(root) {
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub" id="memberCount"></p></div>
-            ${canManageBlacklist() ? `<a class="btn" href="#/blacklist">${icons.ban}Blacklist</a>` : ''}
         </div>
         <div class="stack">
+            ${memberNav('roster')}
             <div class="controls">
                 <label class="field" style="flex:1;min-width:200px"><span>${tr("Search")}</span>
                     <input class="input" type="search" id="memberSearch" placeholder="${tr("Player name or tag")}" value="${esc(state.q)}" autocomplete="off"></label>

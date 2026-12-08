@@ -41,11 +41,10 @@ A free, self-hosted dashboard for your Clash of Clans clan: wars with live win/d
 | <img src="demo-images/icons/members.svg" width="20" height="20" alt=""> | **Clan Games** | Every member's points, reward tiers, bonus earned and maxed, past games (worked out from achievements, since the API has no Clan Games endpoint) | Who actually helped reach the top tier |
 | <img src="demo-images/icons/members.svg" width="20" height="20" alt=""> | **Members & player profiles** | Search and sort, the roster on any past date, tenure, donations over time, every war attack | Promotions and kicks backed by history |
 | <img src="demo-images/icons/reports.svg" width="20" height="20" alt=""> | **11 reports, Excel & PDF** | Member war performance, war stats, prediction track record, war-plan violations, CWL scorecard, membership, donations, inactive members, raids, Clan Games, roster composition | Share results in Discord or a spreadsheet in one click |
-| <img src="demo-images/icons/account.svg" width="20" height="20" alt=""> | **Blacklist & alerts** | Leaders keep a list of removed players with a reason; if one joins again, an alert appears on the bell within 5 minutes | Rule-breakers don't slip back in unnoticed |
 | <img src="demo-images/icons/account.svg" width="20" height="20" alt=""> | **Shared password** | One password for the entire dashboard and all administrator tools | Private clan management without individual accounts |
 | <img src="demo-images/icons/mobile.svg" width="20" height="20" alt=""> | **Mobile, light/dark, accessible** | Bottom tab bar on phones, theme toggle, keyboard and screen-reader support (WCAG 2.1 AA) | Works for everyone in the clan, on any device |
 | ☁️ | **Free, zero-maintenance hosting** | One Cloudflare Worker + a D1 database, both on the free plan; data collected hourly (every 5 minutes near a war's end) | Nothing to run or pay for; history builds up on its own |
-| 🔒 | **Private by design** | Secrets only in Cloudflare, war plans and blacklist visible only to signed-in members, hardened headers and rate limits | Safe to share the link with your clan |
+| 🔒 | **Private by design** | Secrets only in Cloudflare, all statistics and management tools visible only to signed-in administrators, hardened headers and rate limits | Safe to share the link with your clan |
 
 ## Screenshots
 
@@ -60,8 +59,8 @@ A free, self-hosted dashboard for your Clash of Clans clan: wars with live win/d
 | ![Clan Games](demo-images/games.png) | ![Members](demo-images/members.png) |
 | **Player profile** | **Reports** |
 | ![Player](demo-images/player.png) | ![Reports](demo-images/reports.png) |
-| **Clan war statistics report** | **Blacklist & alerts** |
-| ![War statistics](demo-images/report-war-stats.png) | ![Blacklist](demo-images/blacklist.png) |
+| **Clan war statistics report** | |
+| ![War statistics](demo-images/report-war-stats.png) | |
 
 <p>
 <img src="demo-images/mobile.png" alt="Mobile, dark" width="280">
@@ -146,7 +145,7 @@ Set `SITE_PASSWORD` as a Worker runtime Secret (not a build variable). Every hol
 Do not remove existing Cloudflare Access protection until the production password login is deployed and verified. Access can remain as an independent additional barrier, or be removed once the new login works.
 
 ### Optional: Cloudflare Access for extra protection
-Not required. The dashboard is public by default, like a clan page on a stats site: it shows the clan's game data, while war plans and the blacklist already need a signed-in clan member. If you'd rather only your clan can open the site at all, put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) in front of it. It's part of Cloudflare Zero Trust, free for up to 50 users.
+Not required. The dashboard is protected by the shared site password. For an additional access barrier, put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) in front of it. It's part of Cloudflare Zero Trust, free for up to 50 users.
 
 - **On the `workers.dev` address:** Worker > **Settings > Domains & Routes** > `workers.dev` > **Enable Cloudflare Access**, then **Manage Cloudflare Access** to choose who may in (e.g. a list of emails, or a login method like a one-time PIN by email, GitHub or Google).
 - **On a custom domain:** [Zero Trust dashboard](https://one.dash.cloudflare.com) > **Access** > **Applications** > **Add an application** > **Self-hosted**, with your domain (e.g. `clash.example.com`) and an **Allow** policy for the people you want.
@@ -188,7 +187,7 @@ See the whole dashboard on your own computer without an API key, using the made-
 npm install
 npm run demo        # fills a local database with demo data and starts http://localhost:8787
 ```
-The demo data lives only in Wrangler's local database (`.wrangler/`); it never touches a deployed site. It covers about five months of roster history, 30-odd tracked wars plus a war in progress, a finished CWL week, ten raid weekends, three Clan Games and a few blacklist entries. The generator is [`scripts/demo-seed.mjs`](scripts/demo-seed.mjs).
+The demo data lives only in Wrangler's local database (`.wrangler/`); it never touches a deployed site. It covers about five months of roster history, 30-odd tracked wars plus a war in progress, a finished CWL week, ten raid weekends and three Clan Games. The generator is [`scripts/demo-seed.mjs`](scripts/demo-seed.mjs).
 
 To work against your real clan instead:
 ```bash
@@ -297,10 +296,8 @@ The Clash of Clans API has no Clan Games endpoint (and no schedule), so points c
 
 ![Clan Games](demo-images/games.png)
 
-### Blacklist & alerts
-Leaders and Co-Leaders (signed in) keep a **blacklist** of players removed for breaking clan rules: search a tag (or paste the game's share link), check it's the right player, and add a reason. Whenever a blacklisted player is in the clan again (checked every 5 minutes while the list has entries, and at every hourly sync), an **alert** appears on the bell in the header for every Leader and Co-Leader, and stays until someone marks it handled, even if the player has left again. The list and its alerts are visible only to Leaders and Co-Leaders, and new accounts wait an hour before they can change it, like war plans.
-
-![Blacklist](demo-images/blacklist.png)
+### Member management
+The Members section has three views: roster, activity evaluation and editable clan rules. Current member cards use the same status colours as the activity table.
 
 ### <img src="demo-images/icons/mobile.svg" width="20" height="20" alt=""> Mobile, light/dark and accessibility
 - Bottom tab bar on phones; on desktop a rail of square icon buttons down the left. Pages with several views (CWL, Raids, a war's line-up) switch between them with a sub-menu centred above the view
@@ -340,7 +337,7 @@ Each hourly run stores:
 
 The API gives each attack an order but no time, so the hourly runs during battle day also record how many attacks had been made by then. The violations report uses this to tell whether an attack came before or after a base opened to anyone; when the hour can't settle it (or a war was tracked before this was recorded) the attack shows as **can't tell** rather than a guess.
 
-The dashboard's data comes only from the scheduled job; the reload buttons just re-read the latest collected data. Additional calls to the Clash of Clans API are made for uncached, rate-limited blacklist player lookups.
+The dashboard's data comes only from the scheduled job; the reload buttons just re-read the latest collected data.
 
 Setup is zero-config on the database side: `wrangler deploy` creates the D1 database, and the Worker creates its tables on first use. On a brand-new deployment the Worker also runs a first collection as soon as the site is opened, retrying every 5 minutes until it succeeds, so you don't have to wait for the top of the hour. Collections never overlap: each run takes a lease in the database first (a run that dies frees it after 10 minutes).
 
@@ -374,11 +371,6 @@ All administrators have identical permissions. There is no individual attributio
 | `GET /api/war-plans/:id` | One war's plan (`null` if none is saved) and the default rules. Signed-in administrators only |
 | `PUT /api/war-plans/:id` | Save a regular war's plan: `{ strategy: "mirror" \| "custom", optedOut: [tag], assignments: { memberTag: [enemyTag] }, rules: { openHoursLeft, cleanupSecondAttackOnly }, expectedUpdatedAt }`. Signed-in administrators only; every tag must be in that war, each enemy base can be assigned once. `expectedUpdatedAt` is the `updatedAt` of the plan you loaded (`null` if there was none); if someone saved since, the answer is `409`. Returns the plan with `updatedAt` and `updatedBy: { tag, name }` |
 | `PUT /api/war-plans/defaults` | Save the default rules: `{ rules: { ... } }`. Administrators only. Wars that have already ended keep the rules they had |
-| `GET /api/blacklist` | Blacklist entries and alerts. Signed-in administrators only |
-| `GET /api/blacklist/lookup/:tag` | Who a tag is (name, Town Hall, clan), from the Clash of Clans API, cached and rate-limited. Administrators only |
-| `PUT /api/blacklist/:tag` | Add or edit an entry with its reason. Administrators only |
-| `DELETE /api/blacklist/:tag` | Remove an entry. Administrators only |
-| `POST /api/blacklist/alerts/:id/handled` | Mark an alert handled (clears it for everyone). Administrators only |
 | `GET /api/auth/me` | Current shared administrator or null; sign-in configuration status |
 | `POST /api/auth/login` | JSON password; creates an administrator session |
 | `POST /api/auth/logout` | Revokes this session |

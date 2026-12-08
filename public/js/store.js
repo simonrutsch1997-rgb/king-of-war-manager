@@ -106,7 +106,7 @@ export async function loadAll() {
     store.session = await loadSession();
     if (!store.session) {
         for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
-        resetWarPlans('signedOut'); store.blacklist=null; store.loaded=true; return store;
+        resetWarPlans('signedOut'); store.loaded=true; return store;
     }
     const results = await Promise.allSettled(paths.map(getJSON));
     await loadWarPlans();
@@ -184,47 +184,6 @@ export async function saveWarPlan(id, body) {
     else store.warPlans.plans[id] = data;
     return data;
 }
-
-/* ---------------- Blacklist (Leaders and Co-Leaders only) ---------------- */
-
-/** Roles that see and edit the blacklist (the Worker checks this too). */
-export const canManageBlacklist = () => ['leader', 'coLeader'].includes(store.session?.role);
-
-/** { entries, alerts } once loaded; null until then or when the user can't see it. */
-store.blacklist = null;
-
-async function blacklistRequest(method, path = '', body) {
-    const res = await fetch(`api/blacklist${path}`, {
-        method, credentials: 'same-origin', cache: 'no-store',
-        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' ? { 'X-Requested-With': 'fetch' } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {})
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.error || `Something went wrong (${res.status}).`), { status: res.status });
-    store.blacklist = data;
-    window.dispatchEvent(new CustomEvent('blacklist-change'));
-    return data;
-}
-
-/** Loads the blacklist and alerts (no-op for users who can't see it). */
-export async function loadBlacklist() {
-    if (!canManageBlacklist()) { store.blacklist = null; return null; }
-    try { return await blacklistRequest('GET'); }
-    catch (e) { console.error('Could not load the blacklist', e); return null; }
-}
-/** mode 'add' (a looked-up, found player not on the list yet) or 'edit' (the reason of an existing entry). */
-export const saveBlacklistEntry = (tag, reason, mode = 'add') => blacklistRequest('PUT', `/${encodeURIComponent(tag)}`, { reason, mode });
-export const removeBlacklistEntry = (tag) => blacklistRequest('DELETE', `/${encodeURIComponent(tag)}`);
-export const markAlertHandled = (id) => blacklistRequest('POST', `/alerts/${encodeURIComponent(id)}/handled`);
-/** Who a tag belongs to, from the Clash API: { tag, name, townHall, clan }. Throws with .status (404: no such player). */
-export async function lookupPlayer(tag) {
-    const res = await fetch(`api/blacklist/lookup/${encodeURIComponent(tag)}`, { credentials: 'same-origin', cache: 'no-store' });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.error || `Lookup failed (${res.status}).`), { status: res.status });
-    return data;
-}
-/** Alerts nobody has marked handled yet (what the bell counts). */
-export const openAlerts = () => (store.blacklist?.alerts || []).filter(a => !a.handledAt);
 
 /** First error of the last collection run when it failed to fetch the clan. */
 export function collectError() {
