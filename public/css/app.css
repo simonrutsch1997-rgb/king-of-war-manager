@@ -216,7 +216,7 @@ table { border-collapse: collapse; }
 
 .bottomnav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-    display: grid; grid-template-columns: repeat(7, 1fr);
+    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--line);
@@ -888,3 +888,24 @@ details.disclosure > div { padding-bottom: 14px; }
 .language-btn { font-size: 11px; font-weight: 700; flex: none; }
 html[lang="de"] .bottomnav a span { font-size: 9px; text-align: center; overflow-wrap: anywhere; }
 html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-wrap: anywhere; }
+
+/* Clan management uses the existing card, table and form design tokens. */
+.activity-fieldset { display: grid; gap: 18px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.activity-rule-list { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.activity-rule-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 13px 0; }
+.activity-rule-toggle { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-2); font-size: 14px; }
+.activity-rule-row .input-num { width: 105px; flex: none; }
+.activity-rule-actions { flex-wrap: wrap; }
+.activity-hint { margin: 12px 0; }
+.activity-reasons { font-size: 12px; white-space: normal; max-width: 220px; margin-top: 4px; color: var(--muted); line-height: 1.4; }
+@media (max-width: 440px) { .bottomnav a svg { width: 19px; height: 19px; } .bottomnav a span { font-size: 9px; text-align:center; overflow-wrap:anywhere; } html[lang="de"] .bottomnav a span { font-size: 8px; } }
+
+/* Activity status colours follow the whole row, including the sticky player link. */
+#activityTable .activity-status-active { --activity-row-color: var(--good); }
+#activityTable .activity-status-review { --activity-row-color: var(--warn); }
+#activityTable .activity-status-violation { --activity-row-color: var(--bad); }
+#activityTable .activity-status-grace { --activity-row-color: var(--info); }
+#activityTable .activity-status-unknown, #activityTable .activity-status-unrated { --activity-row-color: var(--muted); }
+#activityTable tbody tr td,
+#activityTable tbody tr td .player-link,
+#activityTable tbody tr td .activity-reasons { color: var(--activity-row-color, var(--text)); }

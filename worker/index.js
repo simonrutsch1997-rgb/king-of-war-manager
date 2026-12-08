@@ -7,6 +7,7 @@
 import { collect, warDeadlineSoon } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo } from './preview.js';
+import { handleActivityRules } from './activity.js';
 import { setMeta, tryLease } from './store.js';
 import * as api from './api.js';
 import * as plans from './plans.js';
@@ -247,6 +248,7 @@ export default {
             try {
                 await ensureSchema(env.DB);
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);
                 if (!isDemoPreview(env)) await bootstrap(env, ctx, meta);
                 return withSecurityHeaders(await handleApi(req, env, url, ctx, meta));

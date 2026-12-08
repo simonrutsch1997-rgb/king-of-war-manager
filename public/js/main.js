@@ -17,6 +17,7 @@ import * as games from './views/games.js';
 import * as reports from './views/reports.js';
 import * as account from './views/account.js';
 import * as blacklist from './views/blacklist.js';
+import * as activity from './views/activity.js';
 
 const NAV = [
     { path: '', label: tr("Overview"), icon: icons.overview },
@@ -25,7 +26,8 @@ const NAV = [
     { path: 'cwl', label: tr("CWL"), icon: icons.cwl },
     { path: 'raids', label: tr("Raids"), icon: icons.raids },
     { path: 'games', label: tr("Games"), icon: icons.games },
-    { path: 'reports', label: tr("Reports"), icon: icons.reports }
+    { path: 'reports', label: tr("Reports"), icon: icons.reports },
+    { path: 'activity', label: tr("Management"), icon: icons.activity }
 ];
 
 function route() {
@@ -38,6 +40,7 @@ function route() {
         case 'cwl': return { view: cwl, section, params: { season: a, tab: b } };
         case 'raids': return { view: raids, section, params: { start: a } };
         case 'games': return { view: games, section, params: { season: a } };
+        case 'activity': return { view: activity, section };
         case 'reports': return { view: reports, section, params: { id: a, arg: b } };
         case 'account': return { view: account, section, params: { mode: a, arg: b } };
         // Leaders' tool, filed under Members in the navigation.

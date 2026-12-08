@@ -27,6 +27,7 @@ export const store = {
     // username, and a pending link (signed in with Discord, player not linked yet): { discordUsername, expiresIn }.
     auth: { signIn: true, discordUsername: null, link: null },
     returnTo: null,    // the page to come back to after signing in (a "#/..." route)
+    dataAvailability: {},
     loaded: false
 };
 
@@ -112,6 +113,7 @@ export async function loadAll() {
     });
     const results = await Promise.allSettled(paths.map(getJSON));
     results.forEach((r, i) => {
+        store.dataAvailability[keys[i]] = r.status === 'fulfilled';
         if (r.status === 'fulfilled') store[keys[i]] = r.value;
         else console.error(`Could not load ${paths[i]}`, r.reason);
     });
