@@ -125,7 +125,7 @@ async function busyWhile(btn, fn) {
 
 // ---------- Signed out: Sign in with Discord ----------
 
-const CONSENT = ("<p class=\"note auth-consent\">By signing in you agree to the <a href=\"/terms\">" + tr("Terms of Service") + "</a> and <a href=\"/privacy\">" + tr("Privacy Policy") + "</a>.</p>");
+const CONSENT = `<p class="note auth-consent">${tr("By signing in you agree to the {0} and {1}.", `<a href="/terms">${tr("Terms of Service")}</a>`, `<a href="/privacy">${tr("Privacy Policy")}</a>`)}</p>`;
 
 
 function signInButton() {
@@ -142,9 +142,9 @@ function renderSignIn(root) {
         ${messages()}
         <section class="card auth-card" aria-labelledby="signin-h">
             <h2 class="card-title" id="signin-h">${tr("Sign in with your Discord account")}</h2>
-            <p class="note">Signing in lets clan members see war plans, and Leaders and Co-Leaders edit them. You'll go to Discord to approve, and come back here. We only ask Discord for your user name and id, nothing else.</p>
+            <p class="note">${tr("Signing in lets clan members see war plans, and Leaders and Co-Leaders edit them. You'll go to Discord to approve, and come back here. We only ask Discord for your user name and id, nothing else.")}</p>
             <div class="auth-actions">${signInButton()}</div>
-            <p class="note">First time? After Discord, you link your player once with the API token from the game. No password needed.</p>
+            <p class="note">${tr("First time? After Discord, you link your player once with the API token from the game. No password needed.")}</p>
             ${CONSENT}
         </section>`);
 }
@@ -155,25 +155,25 @@ const HOWTO = `
     <details class="howto" open>
         <summary>${tr("Where do I find my API token?")}</summary>
         <ol>
-            <li>In Clash of Clans, open <b>${tr("Settings")}</b> (the gear).</li>
-            <li>Tap <b>${tr("More Settings")}</b> and scroll down to <b>${tr("API Token")}</b>.</li>
-            <li>Tap <b>${tr("Show")}</b>, then <b>${tr("Copy")}</b>, and paste it here.</li>
+            <li>${tr("In Clash of Clans, open {0} (the gear).", `<b>${tr("Settings")}</b>`)}</li>
+            <li>${tr("Tap {0} and scroll down to {1}.", `<b>${tr("More Settings")}</b>`, `<b>${tr("API Token")}</b>`)}</li>
+            <li>${tr("Tap {0}, then {1}, and paste it here.", `<b>${tr("Show")}</b>`, `<b>${tr("Copy")}</b>`)}</li>
         </ol>
-        <p class="note">The token changes every time it's used, so copy a fresh one if it doesn't work. It can't be used to log in to your game account. We only send it to Clash of Clans (through the RoyaleAPI proxy this site uses for all game data) to check that the player is yours, and never store it.</p>
-        <p class="note"><b>${tr("Only paste your token into a site run by Leaders you trust.")}</b> This site's code is open source, so anyone can run a copy of it, and a changed copy could keep tokens instead of discarding them. A token can't log in to your game, but whoever has a fresh one could use it to claim your player on another site.</p>
+        <p class="note">${tr("The token changes every time it's used, so copy a fresh one if it doesn't work. It can't be used to log in to your game account. We only send it to Clash of Clans (through the RoyaleAPI proxy this site uses for all game data) to check that the player is yours, and never store it.")}</p>
+        <p class="note"><b>${tr("Only paste your token into a site run by Leaders you trust.")}</b> ${tr("This site's code is open source, so anyone can run a copy of it, and a changed copy could keep tokens instead of discarding them. A token can't log in to your game, but whoever has a fresh one could use it to claim your player on another site.")}</p>
     </details>`;
 
 function renderLink(root) {
     const who = store.auth.link.discordUsername;
     root.innerHTML = page(tr("Link your player"), tr("One last step: show that the player is yours. You only do this once."), `
         ${messages()}
-        <p class="form-ok" role="status">${icons.shield}<span>Signed in with Discord${who ? ` as <b>${esc(who)}</b>` : ''}.</span></p>
+        <p class="form-ok" role="status">${icons.shield}<span>${who ? tr("Signed in with Discord as {0}.", `<b>${esc(who)}</b>`) : tr("Signed in with Discord") + "."}</span></p>
         <form class="card auth-card" novalidate>
             ${errorBox}
             ${HOWTO}
             ${field({ name: 'tag', label: tr("Player tag"), autocomplete: 'off', hint: tr("Shown under your name on your profile, e.g. #2PQ8VLR0."), attrs: 'maxlength="16" autocapitalize="characters" spellcheck="false"' })}
             ${field({ name: 'token', label: tr("API token"), autocomplete: 'off', attrs: 'maxlength="64" autocapitalize="off" spellcheck="false"' })}
-            <p class="note">Any member of the clan can link their player. If the player is already linked to another Discord account, linking it here moves it, and that account is signed out.</p>
+            <p class="note">${tr("Any member of the clan can link their player. If the player is already linked to another Discord account, linking it here moves it, and that account is signed out.")}</p>
             <div class="auth-actions">
                 <button type="submit" class="btn btn-primary">${tr("Link player")}</button>
                 <button type="button" class="btn" id="cancelLink">${tr("Cancel")}</button>
@@ -237,7 +237,7 @@ function renderProfile(root) {
         </section>
         <section class="card auth-card" aria-labelledby="unlink-h">
             <h2 class="card-title" id="unlink-h">${tr("Unlink Discord")}</h2>
-            <p class="note">Removes the link between this Discord account and ${esc(s.name)}, and signs you out on every device. To use the site again you sign in with Discord and link a player with a fresh API token.</p>
+            <p class="note">${tr("Removes the link between this Discord account and {0}, and signs you out on every device. To use the site again you sign in with Discord and link a player with a fresh API token.", esc(s.name))}</p>
             <div class="auth-actions" id="unlinkActions">
                 ${confirmUnlink
                     ? `<button type="button" class="btn btn-danger" id="unlinkYes">${tr("Yes, unlink")}</button><button type="button" class="btn" id="unlinkNo">${tr("Keep it")}</button>`

@@ -21,7 +21,7 @@ import * as blacklist from './views/blacklist.js';
 const NAV = [
     { path: '', label: tr("Overview"), icon: icons.overview },
     { path: 'members', label: tr("Members"), icon: icons.members },
-    { path: 'wars', label: tr("Wars"), icon: icons.wars },
+    { path: 'wars', label: 'CW', icon: icons.wars },
     { path: 'cwl', label: tr("CWL"), icon: icons.cwl },
     { path: 'raids', label: tr("Raids"), icon: icons.raids },
     { path: 'games', label: tr("Games"), icon: icons.games },

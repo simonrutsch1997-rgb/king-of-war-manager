@@ -97,7 +97,7 @@ export function mountPlanCard(root, war) {
         if (!stored) return ("<p class=\"note\">" + tr("No plan saved for this war yet: everyone attacks their mirror base and nobody is opted out.") + "</p>");
         if (stored.frozen) return ("<p class=\"note\">" + tr("No plan was saved for this war: everyone attacked their mirror base and nobody was opted out.") + "</p>");
         const when = stored.updatedAt ? `<span title="${esc(fmtDate(new Date(stored.updatedAt)))}">${esc(timeAgo(stored.updatedAt))}</span>` : '';
-        return `<p class="note" data-plan-saved>Saved${stored.updatedBy?.name ? ` by <b>${esc(stored.updatedBy.name)}</b>` : ''}${when ? `, ${when}` : ''}.</p>`;
+        return `<p class="note" data-plan-saved>${stored.updatedBy?.name ? tr("Saved by {0}", `<b>${esc(stored.updatedBy.name)}</b>`) : tr("Saved")}${when ? `, ${when}` : ''}.</p>`;
     };
 
     let draft = effectivePlan(store.warPlans.plans[war.id], store.warPlans.defaults);
@@ -202,14 +202,14 @@ export function mountPlanCard(root, war) {
                 <thead><tr>${editing ? (() => {
                     const n = active().filter(m => selected.has(m.tag)).length, all = active().length;
                     return `<th scope="col" class="center"><input type="checkbox" class="check-input" data-sel-all ${n && n === all ? 'checked' : ''} ${n && n < all ? 'data-mixed' : ''} aria-label="${tr("Select everyone who isn't opted out")}"></th>`;
-                })() : ''}<th scope="col" class="num plan-pos">${tr("Pos")}</th><th scope="col" class="sticky-col">Name</th><th scope="col" class="num plan-th">TH</th><th scope="col" class="center">Out</th><th scope="col">${tr("Targets")}</th><th scope="col" class="plan-c-th">${tr("Their TH")}</th><th scope="col" class="plan-c-shift">${tr("From mirror")}</th><th scope="col" class="num plan-c-p3" title="${tr("Chance of three stars")}">3★</th><th scope="col" class="num plan-c-avg" title="${tr("Average stars expected for this member on this base")}">${tr("Avg ★")}</th><th scope="col" class="plan-c-rate">${tr("Rating")}</th></tr></thead>
+                })() : ''}<th scope="col" class="num plan-pos">${tr("Pos")}</th><th scope="col" class="sticky-col">${tr("Name")}</th><th scope="col" class="num plan-th">TH</th><th scope="col" class="center">${tr("Out")}</th><th scope="col">${tr("Targets")}</th><th scope="col" class="plan-c-th">${tr("Their TH")}</th><th scope="col" class="plan-c-shift">${tr("From mirror")}</th><th scope="col" class="num plan-c-p3" title="${tr("Chance of three stars")}">3★</th><th scope="col" class="num plan-c-avg" title="${tr("Average stars expected for this member on this base")}">${tr("Avg ★")}</th><th scope="col" class="plan-c-rate">${tr("Rating")}</th></tr></thead>
                 <tbody>${rows}</tbody>
             </table></div>
             ${free.length ? `<div class="plan-free">
                 <p class="plan-free-title"><span class="badge warn">${free.length}</span> ${tr("Enemy bases without an attacker")}</p>
                 <div class="table-wrap"><table class="table">
                     <caption class="sr-only">${tr("Enemy bases without an attacker")}</caption>
-                    <thead><tr><th scope="col" class="num">${tr("Pos")}</th><th scope="col">Name</th><th scope="col" class="num">TH</th></tr></thead>
+                    <thead><tr><th scope="col" class="num">${tr("Pos")}</th><th scope="col">${tr("Name")}</th><th scope="col" class="num">TH</th></tr></thead>
                     <tbody>${free.map(e => `<tr><td class="num">${e.mapPosition}</td><td class="name">${esc(e.name)}</td><td class="num">${e.townhallLevel}</td></tr>`).join('')}</tbody>
                 </table></div>
             </div>` : ''}`;

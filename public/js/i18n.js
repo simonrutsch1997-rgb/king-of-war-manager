@@ -10,9 +10,31 @@ function readLanguage() {
 export const language = readLanguage();
 export const locale = language === 'de' ? 'de-DE' : 'en-GB';
 
+// The source app uses plural labels even for single counts. German needs
+// explicit singular forms, especially for inflected units and relative dates.
+const singularDe = {
+    "{0} attacks": "{0} Angriff",
+    "{0} attacks in tracked wars": "{0} Angriff in erfassten Kriegen",
+    "{0} members": "{0} Mitglied",
+    "{0} raid weekends": "{0} Überfallwochenende",
+    "{0} raiders": "{0} Überfallteilnehmer",
+    "{0} raids completed": "{0} Überfall abgeschlossen",
+    "{0} wars": "{0} Krieg",
+    "{0} wars (W–L–D)": "{0} Krieg (S–N–U)",
+    "{0} wars · {1} missed": "{0} Krieg · {1} verpasste Angriffe",
+    "{0} weekends": "{0} Wochenende",
+    "{0} days ago": "Vor {0} Tag",
+    "{0} three-stars": "{0} Dreisterneangriff",
+    "{0} triples": "{0} Dreisterneangriff",
+    "{0} trophies": "{0} Trophäe",
+    "{0} Clan Games, {1} – {2} · {3}": "{0} Clanspielrunde, {1} – {2} · {3}"
+};
+
 /** English source message with indexed placeholders; unknown messages fall back to English. */
 export function t(message, ...args) {
-    const translated = language === 'de' && Object.hasOwn(de, message) ? de[message] : message;
+    const translated = language === 'de' && Object.hasOwn(de, message)
+        ? (Number(args[0]) === 1 && Object.hasOwn(singularDe, message) ? singularDe[message] : de[message])
+        : message;
     return translated.replace(/\{(\d+)\}/g, (match, pos) => pos < args.length ? String(args[pos]) : match);
 }
 

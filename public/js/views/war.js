@@ -1,4 +1,4 @@
-import { t as tr } from "../i18n.js";
+import { t as tr, locale } from "../i18n.js";
 /**
  * War detail: scoreboard, prediction, both sides' attacks and the base-by-base matchup.
  */
@@ -11,7 +11,7 @@ import { planApplies } from '../warPlan.js';
 import { planCardHtml, mountPlanCard } from './warPlanCard.js';
 
 /** "Nov 11, 7:00 PM" in the viewer's time zone. */
-const fmtWhen = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtWhen = (d) => d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const state = { side: 'us', filter: 'all', sort: 'pos', q: '' };
 
@@ -35,19 +35,19 @@ function rosterRow(m, targets, apm) {
         <div class="row min-w-0"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
             <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel}${m.bestOpponentAttack ? tr(" · conceded {0} star{1}", m.bestOpponentAttack.stars, m.bestOpponentAttack.stars === 1 ? '' : 's') : ''}</p></div></div>
         <div class="attacks" style="--apm:${apm}">${cells}</div>
-        <div class="roster-total"><b>${total}</b><p class="li-sub">stars</p></div>
+        <div class="roster-total"><b>${total}</b><p class="li-sub">${tr("Stars")}</p></div>
     </div>`;
 }
 
 function matchupRow(ours, theirs) {
     const cell = (m, side) => m ? `<div class="row min-w-0" style="${side === 'r' ? 'flex-direction:row-reverse;text-align:right' : ''}">
         <img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-        <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : 'not attacked'}</p></div></div>` : '<div></div>';
+        <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : tr("not attacked")}</p></div></div>` : '<div></div>';
     return `<div class="roster-row" style="grid-template-columns:34px minmax(0,1fr) auto auto minmax(0,1fr)">
         <span class="pos">#${(ours || theirs).mapPosition}</span>
         ${cell(ours, 'l')}
-        <span title="Stars the opponent took on our base">${starsHtml(ours?.bestOpponentAttack?.stars ?? 0)}</span>
-        <span title="Stars we took on their base">${starsHtml(theirs?.bestOpponentAttack?.stars ?? 0)}</span>
+        <span title="${tr("Stars the opponent took on our base")}">${starsHtml(ours?.bestOpponentAttack?.stars ?? 0)}</span>
+        <span title="${tr("Stars we took on their base")}">${starsHtml(theirs?.bestOpponentAttack?.stars ?? 0)}</span>
         ${cell(theirs, 'r')}
     </div>`;
 }
@@ -55,7 +55,7 @@ function matchupRow(ours, theirs) {
 export function render(root, { id }) {
     const war = store.wars.find(w => w.id === id);
     if (!war) {
-        root.innerHTML = `<a class="back-link" href="#/wars">${icons.back}Wars</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
+        root.innerHTML = `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
         return;
     }
     const phase = warPhase(war);
@@ -77,11 +77,11 @@ export function render(root, { id }) {
 
     root.innerHTML = `
         ${war.kind === 'cwl'
-            ? `<a class="back-link" href="#/cwl/${encodeURIComponent(war.season)}">${icons.back}CWL</a>`
-            : `<a class="back-link" href="#/wars">${icons.back}Wars</a>`}
+            ? `<a class="back-link" href="#/cwl/${encodeURIComponent(war.season)}">${icons.back}${tr("CWL")}</a>`
+            : `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a>`}
         <div class="page-head">
-            <div><h1 class="page-title">vs ${esc(war.opponent.name)}</h1>
-            <p class="page-sub">Battle day ${fmtWhen(parseCoc(war.startTime))} – ${fmtWhen(parseCoc(war.endTime))} · ${war.kind === 'cwl' ? tr("CWL round {0}", war.round) : tr("Regular war")} · ${war.teamSize} v ${war.teamSize}</p></div>
+            <div><h1 class="page-title">${tr("vs {0}", esc(war.opponent.name))}</h1>
+            <p class="page-sub">${tr("Battle day {0} – {1}", fmtWhen(parseCoc(war.startTime)), fmtWhen(parseCoc(war.endTime)))} · ${war.kind === 'cwl' ? tr("CWL round {0}", war.round) : tr("Regular war")} · ${war.teamSize} v ${war.teamSize}</p></div>
             ${exportButtons()}
         </div>
         <div class="stack">

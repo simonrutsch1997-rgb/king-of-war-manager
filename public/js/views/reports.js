@@ -633,7 +633,7 @@ const REPORTS = [
             body.innerHTML = `<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Capital gold per weekend")}</h2></div></div>
                     <div class="chart-box sm"><canvas id="rdChart" aria-label="${tr("Capital gold per weekend")}"></canvas></div></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Weekends")}</h2></div></div><div id="rdTable"></div></section>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Gold by player")}</h2><p class="card-sub">Last ${recent.length} weekends</p></div></div><div id="rdMatrix"></div></section>`;
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Gold by player")}</h2><p class="card-sub">${tr("last {0} weekends", recent.length)}</p></div></div><div id="rdMatrix"></div></section>`;
             chart(body.querySelector('#rdChart'), {
                 type: 'bar',
                 data: { labels: raids.map(r => fmtDay(parseCoc(r.startTime))), datasets: [{ label: tr("Capital gold"), data: raids.map(r => r.capitalTotalLoot), backgroundColor: cssVar('--series-1'), borderRadius: 4, maxBarThickness: 36 }] },
@@ -701,10 +701,10 @@ const REPORTS = [
                     ${kpi(tr("Avg participants"), num(summary.reduce((a, x) => a + x.participants, 0) / summary.length), tr("over {0} Clan Games", summary.length))}
                     ${kpi(tr("Bonus earned"), num(summary.reduce((a, x) => a + x.bonus, 0)), `times players reached ${num(BONUS_POINTS)}`)}
                 </div>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Clan points per Clan Games")}</h2><p class="card-sub">Gold line: top reward tier (${num(GAMES_TIERS.at(-1))})</p></div></div>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Clan points per Clan Games")}</h2><p class="card-sub">${tr("Gold line: top reward tier ({0})", num(GAMES_TIERS.at(-1)))}</p></div></div>
                     <div class="chart-box sm"><canvas id="cgChart" aria-label="${tr("Clan points per Clan Games")}"></canvas></div></section>
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan Games")}</h2></div><div id="cgSeasons"></div></section>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Points by player")}</h2><p class="card-sub">${num(BONUS_POINTS)}+ points earn the bonus reward (bold); — means not in the clan for those games</p></div></div><div id="cgMatrix"></div></section>`;
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Points by player")}</h2><p class="card-sub">${tr("{0}+ points earn the bonus reward (bold); — means not in the clan for those games", num(BONUS_POINTS))}</p></div></div><div id="cgMatrix"></div></section>`;
 
             chart(body.querySelector('#cgChart'), {
                 type: 'bar',
@@ -730,7 +730,7 @@ const REPORTS = [
                     render: p => p.points[i] == null ? '<span class="muted">—</span>' : p.points[i] >= BONUS_POINTS ? `<b>${num(p.points[i])}</b>` : num(p.points[i]), exportValue: p => pts(p.points[i]) })),
                 { key: 'played', label: tr("Took part"), num: true, title: tr("Clan Games with points"), value: r => r.played },
                 { key: 'bonus', label: 'Bonus', num: true, title: tr("Clan Games with {0}+ points", num(BONUS_POINTS)), value: r => r.bonus },
-                { key: 'avg', label: tr("Average"), num: true, title: 'Per Clan Games taken part in', value: r => r.avg, render: r => r.avg == null ? '—' : num(r.avg), exportValue: r => r.avg == null ? '' : Math.round(r.avg) },
+                { key: 'avg', label: tr("Average"), num: true, title: tr("Per Clan Games taken part in"), value: r => r.avg, render: r => r.avg == null ? '—' : num(r.avg), exportValue: r => r.avg == null ? '' : Math.round(r.avg) },
                 { key: 'total', label: tr("Total"), num: true, value: r => r.total, render: r => `<b>${num(r.total)}</b>` }
             ];
             const ssVisible = ssCols.filter(c => !c.hidden);

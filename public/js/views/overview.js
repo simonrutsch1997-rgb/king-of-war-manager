@@ -24,7 +24,7 @@ export function render(root) {
 
     root.innerHTML = `
         <div class="page-head">
-            <div><h1 class="page-title">${tr("Overview")}</h1><p class="page-sub">${esc(c.name)} · ${esc(c.warLeague?.name || tr("Unranked"))}</p></div>
+            <div><h1 class="page-title">${tr("Overview")}</h1><p class="page-sub">${esc(c.name)} · ${esc(c.warLeague ? leagueName(c.warLeague.name) : tr("Unranked"))}</p></div>
         </div>
         <div class="stack">
             <div class="kpis">

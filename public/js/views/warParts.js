@@ -8,7 +8,7 @@ import { chart, cssVar } from '../charts.js';
 import { store } from '../store.js';
 
 export function phaseBadge(phase, kind, round) {
-    const cwl = kind === 'cwl' ? `<span class="badge gold">CWL${round ? tr(" · Round {0}", round) : ''}</span>` : '';
+    const cwl = kind === 'cwl' ? `<span class="badge gold">${tr("CWL")}${round ? tr(" · Round {0}", round) : ''}</span>` : '';
     const map = {
         preparation: ("<span class=\"badge prep\">" + tr("Preparation day") + "</span>"),
         inWar: ("<span class=\"badge live\"><span class=\"dot live\" aria-hidden=\"true\"></span>" + tr("Battle day") + "</span>"),
@@ -46,7 +46,7 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
                 <div class="min-w-0"><p class="team-name">${esc(war.clan.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.clan.attacks || 0, total)}</p></div>
             </div>
             <div class="score">
-                <p class="score-num ${scoreClass}" aria-label="Score ${war.clan.stars} to ${war.opponent.stars}">${war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${war.opponent.stars}</p>
+                <p class="score-num ${scoreClass}" aria-label="${tr("Score {0} to {1}", war.clan.stars, war.opponent.stars)}">${war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${war.opponent.stars}</p>
                 <p class="score-sub">${num(war.clan.destructionPercentage, 1)}% · ${num(war.opponent.destructionPercentage, 1)}%</p>
                 <p class="score-sub">${war.teamSize} v ${war.teamSize}</p>
             </div>
@@ -133,7 +133,7 @@ export function predictionHtml(p, war, detailed, pre = null) {
     return `${probHead(p)}
         ${probBar(p)}
         ${probLegend(p)}
-        <p class="prob-stats">Projected ${stars(Math.round(p.us.mean), Math.round(p.them.mean))} stars</p>
+        <p class="prob-stats">${tr("Projected {0} stars", stars(Math.round(p.us.mean), Math.round(p.them.mean)))}</p>
         ${pre && phase === 'inWar' ? prewarLine(pre) : ''}
         ${detailed ? `<div data-timeline></div>${explainHtml(p, war)}` : ''}`;
 }
@@ -143,13 +143,13 @@ function reviewHtml(pre, war, detailed) {
     const result = warResult(war);
     const called = pre.outcome === result;
     const badge = called
-        ? `<span class="badge win" title="${tr("The result was the most likely one before battle")}">${CHECK}Called it</span>`
+        ? `<span class="badge win" title="${tr("The result was the most likely one before battle")}">${CHECK}${tr("Called it")}</span>`
         : ("<span class=\"badge warn\" title=\"" + tr("The result was not the most likely one before battle") + "\">" + tr("Upset") + "</span>");
     return `<p class="prob-label">${tr("Before battle")}</p>
         ${probHead(pre, badge)}
         ${probBar(pre, { result })}
         ${probLegend(pre, result)}
-        <p class="prob-stats">Projected ${stars(Math.round(pre.us.mean), Math.round(pre.them.mean))} · Final ${stars(war.clan.stars, war.opponent.stars)}</p>
+        <p class="prob-stats">${tr("Projected {0} · Final {1}", stars(Math.round(pre.us.mean), Math.round(pre.them.mean)), stars(war.clan.stars, war.opponent.stars))}</p>
         ${detailed ? `<div data-timeline></div>${explainHtml(pre, war)}` : ''}`;
 }
 
