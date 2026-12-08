@@ -38,7 +38,7 @@ function route() {
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };
         // CWL war pages belong to the CWL tab in the navigation.
         case 'wars': return a ? { view: war, section: a.startsWith('cwl_') ? 'cwl' : section, params: { id: a } } : { view: wars, section };
-        case 'clans': return { view: clan, section: b?.startsWith('cwl_') || /^\d{4}-\d{2}$/.test(b||'') ? 'cwl' : 'wars', params: { tag: '#'+a, context:b } };
+        case 'clans': return { view: clan, section: b === 'overview' ? '' : (b?.startsWith('cwl_') || /^\d{4}-\d{2}$/.test(b||'') ? 'cwl' : 'wars'), params: { tag: '#'+a, context:b } };
         case 'cwl': return { view: cwl, section, params: { season: a, tab: b } };
         case 'raids': return { view: raids, section, params: { start: a } };
         case 'games': return { view: games, section, params: { season: a } };

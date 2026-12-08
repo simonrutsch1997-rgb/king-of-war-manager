@@ -1,5 +1,7 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Town Hall unknown for {0} members": "Rathauslevel bei {0} Mitgliedern unbekannt",
+    "CW lineup R{0}": "CW-Aufstellung R{0}",
     "Open clan profile": "Clanprofil öffnen",
     "TH-appropriate": "RH-gerecht",
     "Slightly rushed": "Leichter Rush-Verdacht",

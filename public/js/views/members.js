@@ -14,8 +14,6 @@ const state = { role: 'all', sort: 'league', q: '', date: null, list: null };
 const SORTS = [
     { value: 'league', label: tr("League & trophies") },
     { value: 'th', label: tr("Town Hall") },
-    { value: 'donations', label: tr("Donated") },
-    { value: 'received', label: tr("Received") },
     { value: 'role', label: tr("Role") },
     { value: 'name', label: 'Name' }
 ];
@@ -23,8 +21,6 @@ const SORTS = [
 const sorters = {
     league: (a, b) => ((b.leagueTier?.id || b.league?.id || 0) - (a.leagueTier?.id || a.league?.id || 0)) || (b.trophies - a.trophies),
     th: (a, b) => b.townHallLevel - a.townHallLevel || b.expLevel - a.expLevel,
-    donations: (a, b) => b.donations - a.donations,
-    received: (a, b) => b.donationsReceived - a.donationsReceived,
     role: (a, b) => (roleWeight[b.role] || 0) - (roleWeight[a.role] || 0) || a.name.localeCompare(b.name),
     name: (a, b) => a.name.localeCompare(b.name)
 };
@@ -38,7 +34,6 @@ function card(m, status, profile, showOffense) {
             <p class="li-title">${esc(m.name)}</p>
             ${statusLabel ? `<span class="sr-only">${esc(tr("Status"))}: ${esc(statusLabel)}</span>` : ''}
             <p class="li-sub">${roleNames[m.role] || ''} · TH${m.townHallLevel} · XP ${m.expLevel}</p>
-            <p class="member-stats"><span>${tr("Donated")} <b>${num(m.donations)}</b></span><span>${tr("Received")} <b>${num(m.donationsReceived)}</b></span></p>
             ${showOffense ? `<div class="member-offense">${rushBadge(profile,m.townHallLevel)}</div>${profile?.categories && profile.th===m.townHallLevel ? `<div class="member-offense-mini">${['heroes','troops','spells','pets'].map(k=>'<span>'+tr({heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets'}[k])+' '+scoreText(profile.categories[k]?.score)+'</span>').join('')}</div>` : ''}` : ''}
         </div>
         <div class="league">

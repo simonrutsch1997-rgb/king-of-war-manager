@@ -32,8 +32,8 @@ export function render(root,{tag,context}){
     const perf=trackedPerformance(allWars,tag,season?.season||null);
     if(warRoster.length) scope='war'; else if(cwlRoster.length)scope='cwl';
     const rowsNow=()=>scope==='war'?warRoster:scope==='cwl'?cwlRoster:liveRoster;
-    const back=war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
-    root.innerHTML=`<a class="back-link" href="${back}">${icons.back}${war?tr('War details'):season?'CWL':'CW'}</a>
+    const back=context==='overview'?'#/':war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
+    root.innerHTML=`<a class="back-link" href="${back}">${icons.back}${context==='overview'?tr('Overview'):war?tr('War details'):season?'CWL':'CW'}</a>
         <div class="page-head"><div class="row"><img id="scoutBadge" class="th-img" alt=""><div><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
         <div class="stack">
             <div id="scoutKpis" class="kpis"></div>

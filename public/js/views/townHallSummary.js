@@ -1,0 +1,76 @@
+import { t as tr } from '../i18n.js';
+import { esc, assetUrl, thImg, num } from '../util.js';
+import { fetchClanProfile } from '../scouting.js';
+
+// Clan API: townHallLevel; war API: townhallLevel. Don't turn missing levels into TH1.
+export function townHallStats(roster = []) {
+    const counts = new Map();
+    let sum = 0, known = 0;
+    for (const m of roster) {
+        const th = m.townHallLevel ?? m.townhallLevel;
+        if (!Number.isInteger(th) || th < 1) continue;
+        counts.set(th,(counts.get(th)||0)+1);
+        sum += th;
+        known++;
+    }
+    return {
+        total:roster.length, known, unknown:roster.length-known,
+        average:known?sum/known:null,
+        levels:[...counts].sort((a,b)=>b[0]-a[0]).map(([th,count])=>({th,count}))
+    };
+}
+
+/** Shared compact card. No dropdown; select the whole clan or an actual CW lineup. */
+export function townHallSummaryHtml({clan, href, options, selected, status='', roster=[], sample=false}) {
+    const stats=townHallStats(roster);
+    return `<section class="card overview-th-summary">
+        <div class="th-summary-head">
+            <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr('Open clan profile'))}">
+                <img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt="">
+                <div class="min-w-0"><h2 class="card-title">${esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?tr('{0} members',stats.total):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
+            </a>
+            <div class="th-summary-avg"><span class="card-sub">${tr('Avg Town Hall')}</span><strong>${stats.average==null?'—':num(stats.average,1)}</strong></div>
+        </div>
+        ${options.length>1?`<div class="th-summary-options" role="group" aria-label="${tr('Roster')}">${options.map(o=>`<button class="chip" type="button" data-th-scope="${esc(o.value)}" aria-pressed="${selected===o.value}">${esc(o.label)}</button>`).join('')}</div>`:''}
+        ${stats.levels.length?`<div class="th-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong></div>`).join('')}</div>`:'<p class="note">'+tr(status==='loading'?'Loading…':'No roster available.')+'</p>'}
+        ${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}
+        ${status==='error'?'<p class="note">'+tr('Live clan profile unavailable. Recorded lineups are still available.')+'</p>':''}
+        ${status==='stale'?'<p class="note">'+tr('Outdated')+'</p>':''}
+    </section>`;
+}
+
+export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,remote=false},request=fetchClanProfile){
+    if(!container)return ()=>{};
+    const options=[{value:'clan',label:tr('Clan members'),roster},...warOptions];
+    let alive=true, selected='clan', status=remote?'loading':'', sample=false;
+    const draw=()=>{
+        if(!alive)return;
+        const option=options.find(o=>o.value===selected)||options[0];
+        container.innerHTML=townHallSummaryHtml({clan,href,options,selected,status:selected==='clan'?status:status==='error'?'error':'',roster:option.roster||[],sample:selected==='clan'&&sample});
+    };
+    const onClick=e=>{
+        const button=e.target.closest('button[data-th-scope]');
+        if(!button||!options.some(o=>o.value===button.dataset.thScope))return;
+        selected=button.dataset.thScope;
+        draw();
+        // Keep keyboard focus after replacing the card.
+        container.querySelector(`[data-th-scope="${selected}"]`)?.focus({preventScroll:true});
+    };
+    container.addEventListener('click',onClick);
+    draw();
+    if(remote)Promise.resolve().then(()=>request(clan.tag)).then(profile=>{
+        if(!alive)return;
+        clan={...clan,...profile};
+        options[0].roster=Array.isArray(profile.memberList)?profile.memberList:[];
+        sample=!!profile.rosterIsSample;
+        status=profile.stale?'stale':'';
+        if(!options[0].roster.length){status='error';if(selected==='clan'&&warOptions.length)selected=warOptions[0].value;}
+        draw();
+    }).catch(()=>{
+        if(!alive)return;
+        status='error';
+        if(selected==='clan'&&warOptions.length)selected=warOptions[0].value;
+        draw();
+    });
+    return ()=>{alive=false;container.removeEventListener('click',onClick);};
+}
