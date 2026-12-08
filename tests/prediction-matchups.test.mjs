@@ -76,7 +76,13 @@ test('forecast explanation translates all dynamic paragraphs, calibration cases 
     p.inputs.attackCurveWars=1;
     p.calibration={wars:6,us:0.42,themWars:0,them:0};
     const html=explainHtml(p,w);
-    assert.match(html,/2\.000-mal simuliert/);
+    assert.match(html,/100-mal simuliert/);
+    assert.match(html,/halbiert sich alle 90 Tage/);
+    assert.match(html,/35 %/);
+    assert.match(html,/0, 1, 2 und 3 Sterne/);
+    assert.match(html,/erfasste CWL-Begegnungen anderer Clans/);
+    assert.match(html,/bis zu 20 frühere vollständig erfasste Kriege/);
+    assert.match(html,/Rush-Werte, Verteidigungslevel/);
     assert.match(html,/2,80/);
     assert.match(html,/Im Verlauf des Kampftags/);
     assert.match(html,/Datengrundlage: 1 Krieg/);
