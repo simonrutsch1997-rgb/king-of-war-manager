@@ -899,3 +899,13 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .activity-hint { margin: 12px 0; }
 .activity-reasons { font-size: 12px; white-space: normal; max-width: 220px; margin-top: 4px; color: var(--muted); line-height: 1.4; }
 @media (max-width: 440px) { .bottomnav a svg { width: 19px; height: 19px; } .bottomnav a span { font-size: 9px; text-align:center; overflow-wrap:anywhere; } html[lang="de"] .bottomnav a span { font-size: 8px; } }
+
+/* Activity status colours follow the whole row, including the sticky player link. */
+#activityTable .activity-status-active { --activity-row-color: var(--good); }
+#activityTable .activity-status-review { --activity-row-color: var(--warn); }
+#activityTable .activity-status-violation { --activity-row-color: var(--bad); }
+#activityTable .activity-status-grace { --activity-row-color: var(--info); }
+#activityTable .activity-status-unknown, #activityTable .activity-status-unrated { --activity-row-color: var(--muted); }
+#activityTable tbody tr td,
+#activityTable tbody tr td .player-link,
+#activityTable tbody tr td .activity-reasons { color: var(--activity-row-color, var(--text)); }

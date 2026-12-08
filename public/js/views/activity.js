@@ -29,7 +29,7 @@ const statusText = r => tr(statuses[r.status][1]);
 const statusCell = r => {
     const [tone] = statuses[r.status];
     const details = r.assessments.map(reason).filter(Boolean);
-    return `<span class="badge ${tone}" title="${esc(details.join('\n'))}">${esc(statusText(r))}</span>${r.failures ? `<div class="activity-reasons">${r.assessments.filter(a=>a.status==='fail').map(a=>esc(reason(a))).join('<br>')}</div>` : ''}`;
+    return `<span class="badge ${tone}" title="${esc(details.join('\n'))}">${esc(statusText(r))}</span>`;
 };
 const numberCell = (value, digits=0) => value == null ? '—' : num(value,digits);
 const pointsCell = r => r.currentPoints == null ? '—'
@@ -109,6 +109,7 @@ export function render(root) {
                 <p class="note">${tr("Participation is evaluated only for weekends and wars after the member's grace period. The CW requirement is scaled to eligible days and capped at the number of wars actually recorded. The displayed CW and CWL counts include all completed tracked wars in the period.")}</p>
             </section>`;
         columns = [
+            {key:'status',label:tr("Status"),value:r=>rank[r.status],render:statusCell,exportValue:statusText},
             {key:'name',label:tr("Player"),sticky:true,value:r=>r.name,render:r=>`<div class="cell-player"><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a></div>`},
             {key:'role',label:tr("Role"),value:r=>roleNames[r.role]||''},
             {key:'joined',label:tr("Member since"),value:r=>r.joined,render:r=>r.joined ? esc(r.beforeTracking?tr("Before {0}",fmtDate(r.joined)):fmtDate(r.joined)):'—',exportValue:r=>r.joined?(r.beforeTracking?tr("Before {0}",r.joined):r.joined):''},
@@ -119,10 +120,9 @@ export function render(root) {
             {key:'cwl',label:'CWL',num:true,value:r=>r.cwl,render:r=>numberCell(r.cwl)},
             {key:'missed',label:tr("Missed"),num:true,value:r=>r.missed,render:r=>numberCell(r.missed)},
             {key:'stars',label:tr("Avg stars"),num:true,value:r=>r.avgStars,render:r=>numberCell(r.avgStars,2),title:tr("Average of attacks actually made in completed CW and CWL wars.")},
-            {key:'status',label:tr("Status"),value:r=>rank[r.status],render:statusCell,exportValue:statusText},
-            {key:'reasons',label:tr("Rule details"),value:r=>r.assessments.map(reason).filter(Boolean).join('; '),className:'wrap',render:r=>`<span class="activity-reasons">${esc(r.assessments.filter(a=>a.status==='unknown').map(reason).join('; '))}</span>`,sortable:false}
+            {key:'reasons',label:tr("Rule details"),value:r=>r.assessments.map(reason).filter(Boolean).join('; '),className:'wrap',render:r=>`<div class="activity-reasons">${r.assessments.map(reason).filter(Boolean).map(esc).join('<br>')}</div>`,sortable:false}
         ];
-        const table=mountTable(content.querySelector('#activityTable'),{columns,rows:filtered(),sort:{key:'status',dir:'desc'},caption:tr("Member activity"),noun:'members'});
+        const table=mountTable(content.querySelector('#activityTable'),{columns,rows:filtered(),rowClass:r=>`activity-status-${r.status}`,sort:{key:'status',dir:'desc'},caption:tr("Member activity"),noun:'members'});
         content.querySelector('#activitySearch').addEventListener('input',e=>{query=e.target.value.trim();table.setRows(filtered());});
         bindSelect(content,'activityStatus',v=>{filter=v;table.setRows(filtered());});
     }
