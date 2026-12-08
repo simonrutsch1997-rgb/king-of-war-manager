@@ -11,7 +11,6 @@
 import { CocApi, encodeTag, parseCocDate, isoDay } from './coc.js';
 import { storeClan, storeWar, storeRaid, setMeta, getMeta, tryLease, trimCwlWar, trimCwlGroup } from './store.js';
 import { clanWarProfile } from './opponent.js';
-import { invalidateRoleCache } from './auth.js';
 import { rebuildHistory, publicReason } from './api.js';
 import { freezeEndedWars } from './plans.js';
 import { checkBlacklist } from './blacklist.js';
@@ -61,8 +60,6 @@ async function run(env, { warOnly, bootstrap }) {
         if (!clan) throw new Error('clan not found');
         const day = isoDay();
         await storeClan(db, clan, day);
-        // A demotion or departure seen here applies to signed-in users at once.
-        await invalidateRoleCache(db, day);
         // Blacklisted players back in the clan open an alert on the leaders' bell.
         const opened = await checkBlacklist(db, clan.memberList || []).catch(e => { console.error('blacklist', e?.message); return 0; });
         if (opened) console.log('blacklist alerts', opened);

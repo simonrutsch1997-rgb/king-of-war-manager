@@ -22,10 +22,8 @@ export const store = {
     warPlans: { defaults: null, plans: {} },
     // 'unloaded' | 'loading' | 'ok' | 'signedOut' | 'forbidden' (signed in, not a clan member) | 'error'
     warPlansState: 'unloaded',
-    session: null,     // { tag, name, role } when signed in (role: current clan role, null if not in the clan)
-    // Sign-in state from /api/auth/me: whether Discord sign-in is set up, the signed-in user's Discord
-    // username, and a pending link (signed in with Discord, player not linked yet): { discordUsername, expiresIn }.
-    auth: { signIn: true, discordUsername: null, link: null },
+    session: null,     // shared administrator, or null
+    auth: { signIn: true },
     returnTo: null,    // the page to come back to after signing in (a "#/..." route)
     dataAvailability: {},
     loaded: false
@@ -105,19 +103,18 @@ function joinCwl() {
 export async function loadAll() {
     const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games'];
     const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games'];
-    // War plans need the session, so they load once it is known (in parallel with the rest).
-    const sessionReq = loadSession().then(async (user) => {
-        store.session = user;
-        await loadWarPlans();
-        return user;
-    });
+    store.session = await loadSession();
+    if (!store.session) {
+        for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
+        resetWarPlans('signedOut'); store.blacklist=null; store.loaded=true; return store;
+    }
     const results = await Promise.allSettled(paths.map(getJSON));
+    await loadWarPlans();
     results.forEach((r, i) => {
         store.dataAvailability[keys[i]] = r.status === 'fulfilled';
         if (r.status === 'fulfilled') store[keys[i]] = r.value;
         else console.error(`Could not load ${paths[i]}`, r.reason);
     });
-    store.session = await sessionReq;
     store.wars = [...(store.wars || [])].reverse();
     store.raids = store.raids || [];
     store.cwl = store.cwl || [];
@@ -132,11 +129,7 @@ export async function loadSession() {
         const res = await fetch('api/auth/me', { cache: 'no-store', credentials: 'same-origin' });
         if (!res.ok) return null;
         const data = await res.json();
-        store.auth = {
-            signIn: data.signIn !== false,
-            discordUsername: data.discordUsername || null,
-            link: data.link && !data.user ? { ...data.link, expiresAt: Date.now() + (data.link.expiresIn || 0) * 1000 } : null
-        };
+        store.auth = {signIn:data.signIn !== false};
         return data.user || null;
     } catch (e) {
         console.error('Could not load the session', e);

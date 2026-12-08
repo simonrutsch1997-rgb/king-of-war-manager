@@ -1,7 +1,6 @@
 /**
  * Blacklist: player tags the clan's leadership has removed for breaking clan
- * rules. Private to Leaders and Co-Leaders (checked in index.js): only they can
- * read it, add or edit entries, remove them, or mark alerts handled.
+ * rules. Shared administrators may read, add, edit and remove entries or mark alerts handled.
  *
  * Alerts: whenever a blacklisted player is in the clan's member list (seen by the
  * hourly collection, and every 5 minutes by watchBlacklist while the list has
@@ -10,10 +9,8 @@
  * leaves the alert on the bell until it's handled, so a quick rejoin-and-leave
  * isn't missed. Adding a tag that's in the clan right now opens an alert at once.
  *
- * Writes use the same protection as war plans: accounts linked less than an hour
- * ago, or before the last sync, can't change anything yet (assertSettled).
  */
-import { HttpError, readJson, assertSettled } from './plans.js';
+import { HttpError, readJson } from './plans.js';
 import { CocApi, encodeTag } from './coc.js';
 import { reserveApiCall } from './auth.js';
 
@@ -165,7 +162,6 @@ export async function putEntry(env, rawTag, req, user, now = Date.now()) {
     const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
     if (!reason) throw bad('Give a reason, so other leaders know why they were removed.');
     if (reason.length > MAX_REASON) throw bad(`Keep the reason under ${MAX_REASON} characters.`);
-    await assertSettled(db, user, new Date(now));
 
     const existing = await db.prepare('SELECT * FROM blacklist WHERE tag = ?').bind(tag).first();
     if (mode === 'edit') {
@@ -193,7 +189,6 @@ export async function putEntry(env, rawTag, req, user, now = Date.now()) {
 export async function deleteEntry(db, rawTag, user, now = Date.now()) {
     const tag = normalizeTag(rawTag);
     if (!tag) throw bad('That isn\'t a valid player tag.');
-    await assertSettled(db, user, new Date(now));
     const r = await db.prepare('DELETE FROM blacklist WHERE tag = ?').bind(tag).run();
     if (!(r?.meta?.changes > 0)) throw new HttpError(404, 'That player isn\'t on the blacklist.');
     await db.prepare('UPDATE blacklist_alerts SET handled_by = ?, handled_at = ? WHERE tag = ? AND handled_at IS NULL').bind(by(user), now, tag).run();
@@ -203,7 +198,6 @@ export async function deleteEntry(db, rawTag, user, now = Date.now()) {
 /** POST /api/blacklist/alerts/:id/handled: clears an alert from everyone's bell. */
 export async function handleAlert(db, id, user, now = Date.now()) {
     if (!/^\d{1,12}$/.test(id)) throw bad('Unknown alert.');
-    await assertSettled(db, user, new Date(now));
     const r = await db.prepare('UPDATE blacklist_alerts SET handled_by = ?, handled_at = ? WHERE id = ? AND handled_at IS NULL').bind(by(user), now, Number(id)).run();
     if (!(r?.meta?.changes > 0)) {
         const exists = await db.prepare('SELECT 1 FROM blacklist_alerts WHERE id = ?').bind(Number(id)).first();

@@ -3,8 +3,8 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
  * App shell: navigation, routing, theme and data freshness.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
-import { store, loadAll, collectError, canManageBlacklist, loadBlacklist, openAlerts, markAlertHandled } from './store.js';
-import { icons, timeAgo, prefs, esc, roleNames, assetUrl, safeDecode } from './util.js';
+import { store, loadAll, loadSession, collectError, canManageBlacklist, loadBlacklist, openAlerts, markAlertHandled } from './store.js';
+import { icons, timeAgo, prefs, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import * as overview from './views/overview.js';
 import * as members from './views/members.js';
@@ -50,6 +50,7 @@ function route() {
 }
 
 function renderNav(section) {
+    if (!store.session) { document.querySelector('.siderail').innerHTML=''; document.querySelector('.bottomnav').innerHTML=''; return; }
     // Desktop: the side rail; phones: the bottom bar. Same links, icon over label.
     const links = NAV.map(n => `<a href="#/${n.path}" ${n.path === section ? 'aria-current="page"' : ''}>${n.icon}<span>${n.label}</span></a>`).join('');
     document.querySelector('.siderail').innerHTML = links;
@@ -67,7 +68,9 @@ function render({ keepScroll = false } = {}) {
     cleanup?.();
     cleanup = null;
     destroyCharts();
+    document.documentElement.classList.toggle('shared-signed-out', !store.session);
     renderNav(section);
+    if (!store.session) { cleanup=account.render(main)||null; return; }
     cleanup = view.render(main, params || {}) || null;
     if (!keepScroll) window.scrollTo(0, 0);
     // Move focus to the new page heading only on real navigation, not first load.
@@ -85,6 +88,7 @@ function renderHeader() {
         badge.src = assetUrl(c.badgeUrls?.small);
         badge.alt = '';
     }
+    else { document.getElementById('clanName').textContent=tr("King of War Manager"); document.getElementById('clanSub').textContent=''; document.getElementById('clanBadge').removeAttribute('src'); }
     updateFreshness();
 }
 
@@ -117,7 +121,8 @@ async function reload() {
     const btn = document.getElementById('reloadBtn');
     btn.disabled = true;
     try {
-        await Promise.all([loadAll(), loadBlacklist()]);
+        await loadAll();
+        await loadBlacklist();
         renderHeader();
         render({ keepScroll: true });
     } finally {
@@ -134,11 +139,8 @@ function currentTheme() {
 function renderAccount() {
     const el = document.getElementById('account');
     const s = store.session;
-    if (!s) {
-        el.innerHTML = `<a class="btn account-btn" href="#/account">${icons.user}<span class="account-label">${tr("Sign in")}</span></a>`;
-        return;
-    }
-    const role = s.role ? roleNames[s.role] || s.role : tr("Not in the clan");
+    if (!s) { el.innerHTML=''; return; }
+    const role = tr("Administrator");
     // A fresh wrapper per render, so listeners never pile up on #account.
     el.innerHTML = `<div class="account-wrap">
         <button type="button" class="btn account-btn" id="accountBtn" aria-expanded="false" aria-controls="accountMenu"
@@ -146,7 +148,7 @@ function renderAccount() {
             ${icons.user}<span class="account-label"><span class="account-name">${esc(s.name)}</span><span class="account-role">${esc(role)}</span></span>
         </button>
         <div class="account-menu" id="accountMenu" hidden>
-            <p class="account-who"><b>${esc(s.name)}</b><span>${esc(s.tag)} · ${esc(role)}</span></p>
+            <p class="account-who"><b>${esc(s.name)}</b><span>${esc(role)}</span></p>
             <a href="#/account" class="account-item">${tr("Your account")}</a>
             <button type="button" class="account-item" id="signOutMenu">${tr("Sign out")}</button>
         </div></div>`;
@@ -237,9 +239,10 @@ async function boot() {
         document.documentElement.dataset.theme = next;
         prefs.set('theme', next);
         renderThemeButton();
-        render({ keepScroll: true });
+        if(store.loaded)render({ keepScroll: true });
     });
     renderThemeButton();
+    document.documentElement.classList.add('shared-signed-out');
     renderNav(route().section);
     document.addEventListener('click', (e) => {
         const alerts = document.getElementById('alertsMenu');
@@ -266,11 +269,12 @@ async function boot() {
     renderHeader();
     render({ keepScroll: true });
     window.addEventListener('hashchange', () => render());
+    if (!store.session) return;
     setInterval(updateFreshness, 60000);
     // Leaders' alerts: now, every 5 minutes while the tab is open, and when it comes back into view.
     loadBlacklist();
     setInterval(() => { if (!document.hidden) loadBlacklist(); }, 5 * 60_000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadBlacklist(); });
+    document.addEventListener('visibilitychange', async () => { if (!document.hidden) { if (!await loadSession()) location.reload(); else loadBlacklist(); } });
 
     // A brand-new deployment collects its first data in the background; re-check until it lands.
     const poll = async () => {
