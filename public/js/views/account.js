@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.js";
 /**
  * Clan accounts: Sign in with Discord, link your player, your account.
  * Routes: #/account (sign in, the link step, or your account when signed in),
@@ -18,12 +19,12 @@ let confirmUnlink = false;
 
 /** Explanations for the Worker's fixed sign-in outcome codes. */
 const SIGN_IN_ERRORS = {
-    denied: 'Signing in was cancelled at Discord. Nothing was changed.',
-    state: 'That sign-in expired or was already used. Start again with the button below.',
-    discord: 'Couldn\'t finish signing in with Discord. Try again in a minute.',
-    config: 'Sign-in isn\'t set up yet on this site.',
-    busy: 'Too many sign-ins right now. Try again in a few minutes.',
-    failed: 'Signing in didn\'t work. Try again.'
+    denied: tr("Signing in was cancelled at Discord. Nothing was changed."),
+    state: tr("That sign-in expired or was already used. Start again with the button below."),
+    discord: tr("Couldn't finish signing in with Discord. Try again in a minute."),
+    config: tr("Sign-in isn't set up yet on this site."),
+    busy: tr("Too many sign-ins right now. Try again in a few minutes."),
+    failed: tr("Signing in didn't work. Try again.")
 };
 
 /** Same rule as the Worker: only "#/..." routes of this site. */
@@ -48,15 +49,15 @@ function signedOutState() {
 export async function signOut() {
     await apiPost('api/auth/logout');
     signedOutState();
-    sessionChanged(null, location.hash.startsWith('#/account') ? 'You\'re signed out.' : '');
+    sessionChanged(null, location.hash.startsWith('#/account') ? tr("You're signed out.") : '');
 }
 
-const roleLabel = (role) => role ? roleNames[role] || role : 'Not in the clan';
+const roleLabel = (role) => role ? roleNames[role] || role : tr("Not in the clan");
 
 /** Profile badge; `roleUnconfirmed` means Clash of Clans couldn't be reached to check it. */
 function roleBadge(s) {
-    if (s.roleUnconfirmed) return `<span class="badge warn">${s.role ? `${esc(roleLabel(s.role))} (can't confirm right now)` : 'Can\'t check right now'}</span>`;
-    return s.role ? `<span class="badge gold">${esc(roleLabel(s.role))}</span>` : '<span class="badge warn">Not in the clan</span>';
+    if (s.roleUnconfirmed) return `<span class="badge warn">${s.role ? `${esc(roleLabel(s.role))} (can't confirm right now)` : tr("Can't check right now")}</span>`;
+    return s.role ? `<span class="badge gold">${esc(roleLabel(s.role))}</span>` : ("<span class=\"badge warn\">" + tr("Not in the clan") + "</span>");
 }
 
 export function render(root, { mode, arg }) {
@@ -124,23 +125,23 @@ async function busyWhile(btn, fn) {
 
 // ---------- Signed out: Sign in with Discord ----------
 
-const CONSENT = '<p class="note auth-consent">By signing in you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>';
+const CONSENT = ("<p class=\"note auth-consent\">By signing in you agree to the <a href=\"/terms\">" + tr("Terms of Service") + "</a> and <a href=\"/privacy\">" + tr("Privacy Policy") + "</a>.</p>");
 
 
 function signInButton() {
     if (!store.auth.signIn) {
-        return `<button type="button" class="btn btn-discord" disabled aria-describedby="signin-off">${icons.logIn}<span>Sign in with Discord</span></button>
-            <p class="note" id="signin-off"><b>Sign-in isn't set up yet.</b> The site owner still needs to connect a Discord application (see the README).</p>`;
+        return `<button type="button" class="btn btn-discord" disabled aria-describedby="signin-off">${icons.logIn}<span>${tr("Sign in with Discord")}</span></button>
+            <p class="note" id="signin-off"><b>${tr("Sign-in isn't set up yet.")}</b> ${tr("The site owner still needs to connect a Discord application (see the README).")}</p>`;
     }
     const ret = safeReturn(store.returnTo || '#/account');
-    return `<a class="btn btn-discord" href="api/auth/discord/start?return=${encodeURIComponent(ret)}">${icons.logIn}<span>Sign in with Discord</span></a>`;
+    return `<a class="btn btn-discord" href="api/auth/discord/start?return=${encodeURIComponent(ret)}">${icons.logIn}<span>${tr("Sign in with Discord")}</span></a>`;
 }
 
 function renderSignIn(root) {
-    root.innerHTML = page('Sign in', 'Clan accounts are for members of the clan.', `
+    root.innerHTML = page(tr("Sign in"), tr("Clan accounts are for members of the clan."), `
         ${messages()}
         <section class="card auth-card" aria-labelledby="signin-h">
-            <h2 class="card-title" id="signin-h">Sign in with your Discord account</h2>
+            <h2 class="card-title" id="signin-h">${tr("Sign in with your Discord account")}</h2>
             <p class="note">Signing in lets clan members see war plans, and Leaders and Co-Leaders edit them. You'll go to Discord to approve, and come back here. We only ask Discord for your user name and id, nothing else.</p>
             <div class="auth-actions">${signInButton()}</div>
             <p class="note">First time? After Discord, you link your player once with the API token from the game. No password needed.</p>
@@ -152,30 +153,30 @@ function renderSignIn(root) {
 
 const HOWTO = `
     <details class="howto" open>
-        <summary>Where do I find my API token?</summary>
+        <summary>${tr("Where do I find my API token?")}</summary>
         <ol>
-            <li>In Clash of Clans, open <b>Settings</b> (the gear).</li>
-            <li>Tap <b>More Settings</b> and scroll down to <b>API Token</b>.</li>
-            <li>Tap <b>Show</b>, then <b>Copy</b>, and paste it here.</li>
+            <li>In Clash of Clans, open <b>${tr("Settings")}</b> (the gear).</li>
+            <li>Tap <b>${tr("More Settings")}</b> and scroll down to <b>${tr("API Token")}</b>.</li>
+            <li>Tap <b>${tr("Show")}</b>, then <b>${tr("Copy")}</b>, and paste it here.</li>
         </ol>
         <p class="note">The token changes every time it's used, so copy a fresh one if it doesn't work. It can't be used to log in to your game account. We only send it to Clash of Clans (through the RoyaleAPI proxy this site uses for all game data) to check that the player is yours, and never store it.</p>
-        <p class="note"><b>Only paste your token into a site run by Leaders you trust.</b> This site's code is open source, so anyone can run a copy of it, and a changed copy could keep tokens instead of discarding them. A token can't log in to your game, but whoever has a fresh one could use it to claim your player on another site.</p>
+        <p class="note"><b>${tr("Only paste your token into a site run by Leaders you trust.")}</b> This site's code is open source, so anyone can run a copy of it, and a changed copy could keep tokens instead of discarding them. A token can't log in to your game, but whoever has a fresh one could use it to claim your player on another site.</p>
     </details>`;
 
 function renderLink(root) {
     const who = store.auth.link.discordUsername;
-    root.innerHTML = page('Link your player', 'One last step: show that the player is yours. You only do this once.', `
+    root.innerHTML = page(tr("Link your player"), tr("One last step: show that the player is yours. You only do this once."), `
         ${messages()}
         <p class="form-ok" role="status">${icons.shield}<span>Signed in with Discord${who ? ` as <b>${esc(who)}</b>` : ''}.</span></p>
         <form class="card auth-card" novalidate>
             ${errorBox}
             ${HOWTO}
-            ${field({ name: 'tag', label: 'Player tag', autocomplete: 'off', hint: 'Shown under your name on your profile, e.g. #2PQ8VLR0.', attrs: 'maxlength="16" autocapitalize="characters" spellcheck="false"' })}
-            ${field({ name: 'token', label: 'API token', autocomplete: 'off', attrs: 'maxlength="64" autocapitalize="off" spellcheck="false"' })}
+            ${field({ name: 'tag', label: tr("Player tag"), autocomplete: 'off', hint: tr("Shown under your name on your profile, e.g. #2PQ8VLR0."), attrs: 'maxlength="16" autocapitalize="characters" spellcheck="false"' })}
+            ${field({ name: 'token', label: tr("API token"), autocomplete: 'off', attrs: 'maxlength="64" autocapitalize="off" spellcheck="false"' })}
             <p class="note">Any member of the clan can link their player. If the player is already linked to another Discord account, linking it here moves it, and that account is signed out.</p>
             <div class="auth-actions">
-                <button type="submit" class="btn btn-primary">Link player</button>
-                <button type="button" class="btn" id="cancelLink">Cancel</button>
+                <button type="submit" class="btn btn-primary">${tr("Link player")}</button>
+                <button type="button" class="btn" id="cancelLink">${tr("Cancel")}</button>
             </div>
             ${CONSENT}
         </form>`);
@@ -184,8 +185,8 @@ function renderLink(root) {
         e.preventDefault();
         const btn = form.querySelector('button[type="submit"]');
         const { tag, token } = Object.fromEntries(new FormData(form));
-        if (!tag.trim()) return showError(form, 'Enter your player tag.', 'tag');
-        if (!token.trim()) return showError(form, 'Paste your API token from the game.', 'token');
+        if (!tag.trim()) return showError(form, tr("Enter your player tag."), 'tag');
+        if (!token.trim()) return showError(form, tr("Paste your API token from the game."), 'token');
         const r = await busyWhile(btn, () => apiPost('api/auth/link', { tag, token }));
         form.querySelector('[name="token"]').value = '';
         if (!r.ok) {
@@ -199,8 +200,8 @@ function renderLink(root) {
         }
         store.auth = { ...store.auth, link: null, discordUsername: r.data.discordUsername || who };
         const msg = r.data.moved
-            ? 'Your player is linked. It was linked to another Discord account before; that account is signed out now.'
-            : 'Your player is linked. You\'re signed in.';
+            ? tr("Your player is linked. It was linked to another Discord account before; that account is signed out now.")
+            : tr("Your player is linked. You're signed in.");
         const ret = safeReturn(r.data.returnTo);
         const stay = ret === '#/account' || ret === location.hash;
         sessionChanged(r.data.user, msg, stay);
@@ -209,7 +210,7 @@ function renderLink(root) {
     root.querySelector('#cancelLink').addEventListener('click', async (e) => {
         await busyWhile(e.currentTarget, () => apiPost('api/auth/logout'));
         signedOutState();
-        sessionChanged(null, 'Linking cancelled.');
+        sessionChanged(null, tr("Linking cancelled."));
     });
 }
 
@@ -218,29 +219,29 @@ function renderLink(root) {
 function renderProfile(root) {
     const s = store.session;
     const discord = store.auth.discordUsername;
-    root.innerHTML = page('Your account', '', `
+    root.innerHTML = page(tr("Your account"), '', `
         ${messages()}
         <section class="card auth-card" aria-labelledby="acct-h">
             <h2 class="card-title" id="acct-h">${esc(s.name)}</h2>
             <dl class="auth-facts">
-                <div><dt>Player tag</dt><dd>${esc(s.tag)}</dd></div>
-                <div><dt>Clan role</dt><dd>${roleBadge(s)}</dd></div>
-                <div><dt>Discord</dt><dd>${discord ? esc(discord) : 'Linked'}</dd></div>
+                <div><dt>${tr("Player tag")}</dt><dd>${esc(s.tag)}</dd></div>
+                <div><dt>${tr("Clan role")}</dt><dd>${roleBadge(s)}</dd></div>
+                <div><dt>Discord</dt><dd>${discord ? esc(discord) : tr("Linked")}</dd></div>
             </dl>
-            <p class="note">Your role comes from the game. It's checked again whenever you do something that needs it, so a promotion or demotion applies within a few minutes.</p>
+            <p class="note">${tr("Your role comes from the game. It's checked again whenever you do something that needs it, so a promotion or demotion applies within a few minutes.")}</p>
             ${errorBox}
             <div class="auth-actions">
-                <button type="button" class="btn" id="signOutBtn">Sign out</button>
-                <button type="button" class="btn" id="signOutAllBtn">Sign out everywhere</button>
+                <button type="button" class="btn" id="signOutBtn">${tr("Sign out")}</button>
+                <button type="button" class="btn" id="signOutAllBtn">${tr("Sign out everywhere")}</button>
             </div>
         </section>
         <section class="card auth-card" aria-labelledby="unlink-h">
-            <h2 class="card-title" id="unlink-h">Unlink Discord</h2>
+            <h2 class="card-title" id="unlink-h">${tr("Unlink Discord")}</h2>
             <p class="note">Removes the link between this Discord account and ${esc(s.name)}, and signs you out on every device. To use the site again you sign in with Discord and link a player with a fresh API token.</p>
             <div class="auth-actions" id="unlinkActions">
                 ${confirmUnlink
-                    ? `<button type="button" class="btn btn-danger" id="unlinkYes">Yes, unlink</button><button type="button" class="btn" id="unlinkNo">Keep it</button>`
-                    : '<button type="button" class="btn btn-danger" id="unlinkBtn">Unlink Discord…</button>'}
+                    ? `<button type="button" class="btn btn-danger" id="unlinkYes">${tr("Yes, unlink")}</button><button type="button" class="btn" id="unlinkNo">${tr("Keep it")}</button>`
+                    : ("<button type=\"button\" class=\"btn btn-danger\" id=\"unlinkBtn\">" + tr("Unlink Discord…") + "</button>")}
             </div>
         </section>`);
     const box = root.querySelector('#formError');
@@ -250,7 +251,7 @@ function renderProfile(root) {
         const r = await apiPost('api/auth/logout-all');
         if (!r.ok && r.status !== 401) return fail(r);
         signedOutState();
-        sessionChanged(null, 'You\'re signed out on every device.');
+        sessionChanged(null, tr("You're signed out on every device."));
     }));
     const rerender = (focusId) => { renderProfile(root); root.querySelector(focusId)?.focus(); };
     root.querySelector('#unlinkBtn')?.addEventListener('click', () => { confirmUnlink = true; rerender('#unlinkYes'); });
@@ -259,6 +260,6 @@ function renderProfile(root) {
         const r = await apiPost('api/auth/unlink');
         if (!r.ok && r.status !== 401) return fail(r);
         signedOutState();
-        sessionChanged(null, 'Discord is unlinked and you\'re signed out everywhere.');
+        sessionChanged(null, tr("Discord is unlinked and you're signed out everywhere."));
     }));
 }

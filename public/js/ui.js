@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.js";
 /**
  * Reusable UI pieces: segmented controls, chips, sortable tables, KPIs, export buttons.
  * Controls are plain buttons with aria-pressed so they work with keyboard and screen readers.
@@ -50,7 +51,7 @@ let msCount = 0;
  * click to toggle, Backspace removes the last pick, Escape closes.
  * options: [{ value, label, sub? }]; onChange(selectedValues).
  */
-export function mountMultiSelect(container, { label, placeholder = 'Search…', options, selected = [], onChange }) {
+export function mountMultiSelect(container, { label, placeholder = tr("Search…"), options, selected = [], onChange }) {
     const id = `ms${++msCount}`;
     let picked = [...selected], query = '', open = false, active = 0;
     const byValue = new Map(options.map(o => [o.value, o]));
@@ -84,7 +85,7 @@ export function mountMultiSelect(container, { label, placeholder = 'Search…', 
         list.innerHTML = items.length ? items.map((o, i) => `<li id="${id}-opt-${i}" role="option" class="ms-option${i === active ? ' active' : ''}"
             aria-selected="${picked.includes(o.value)}" data-value="${esc(o.value)}">
             <span class="ms-check" aria-hidden="true"></span><span class="ms-label">${esc(o.label)}</span>${o.sub ? `<span class="ms-sub">${esc(o.sub)}</span>` : ''}</li>`).join('')
-            : '<li class="ms-empty" role="presentation">No matches</li>';
+            : ("<li class=\"ms-empty\" role=\"presentation\">" + tr("No matches") + "</li>");
         input.setAttribute('aria-activedescendant', items.length ? `${id}-opt-${active}` : '');
         list.querySelector('.ms-option.active')?.scrollIntoView({ block: 'nearest' });
     };
@@ -184,13 +185,13 @@ function pagerHtml(page, pageSize, total, noun, narrow) {
     const first = (page - 1) * pageSize + 1, last = Math.min(total, page * pageSize);
     const items = pageSlots(page, pages, narrow ? 5 : 7).map(n => n === null
         ? '<span class="pager-gap" aria-hidden="true">…</span>'
-        : `<button type="button" class="pager-num" data-page="${n}" ${n === page ? 'aria-current="page"' : ''} aria-label="Page ${n}">${n}</button>`);
-    return `<nav class="pager no-print ${narrow ? 'narrow' : ''}" aria-label="Pages of ${esc(noun)}">
-        <span class="note" role="status">${first}–${last} of ${total} ${esc(noun)}</span>
+        : `<button type="button" class="pager-num" data-page="${n}" ${n === page ? 'aria-current="page"' : ''} aria-label="${tr("Page {0}", n)}">${n}</button>`);
+    return `<nav class="pager no-print ${narrow ? 'narrow' : ''}" aria-label="${tr("Pages of {0}", esc(tr(noun)))}">
+        <span class="note" role="status">${tr("{0}–{1} of {2} {3}", first, last, total, esc(tr(noun)))}</span>
         <div class="pager-btns">
-            <button type="button" class="pager-num" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
+            <button type="button" class="pager-num" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''} aria-label="${tr("Previous page")}">‹</button>
             ${items.join('')}
-            <button type="button" class="pager-num" data-page="${page + 1}" ${page === pages ? 'disabled' : ''} aria-label="Next page">›</button>
+            <button type="button" class="pager-num" data-page="${page + 1}" ${page === pages ? 'disabled' : ''} aria-label="${tr("Next page")}">›</button>
         </div>
     </nav>`;
 }
@@ -219,7 +220,7 @@ function holdHeight(el, st) {
  * A paged list of pre-rendered items (rows, cards), `pageSize` per page.
  * Returns { setItems(htmlItems) }; filters call setItems, which goes back to page 1.
  */
-export function mountPagedList(container, { className = '', pageSize = 10, noun = 'items', emptyHtml = '<p class="empty">Nothing to show.</p>' } = {}) {
+export function mountPagedList(container, { className = '', pageSize = 10, noun = 'items', emptyHtml = ("<p class=\"empty\">" + tr("Nothing to show.") + "</p>") } = {}) {
     const st = { items: [], page: 1, minHeight: 0 };
     const draw = () => {
         if (!st.items.length) { container.innerHTML = emptyHtml; return; }
@@ -263,7 +264,7 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
                 return `<th scope="col" class="${cls}" aria-sort="${ariaSort}" ${c.title ? `title="${esc(c.title)}"` : ''}>${c.sortable === false ? esc(c.label)
                     : `<button type="button" class="sort-btn" data-sort="${c.key}">${esc(c.label)}${SORT_ICON}</button>`}</th>`;
             }).join('')}</tr></thead>
-            <tbody>${list.length === 0 ? `<tr><td colspan="${columns.length}" class="muted center">No data</td></tr>` : list.map(r =>
+            <tbody>${list.length === 0 ? `<tr><td colspan="${columns.length}" class="muted center">${tr("No data")}</td></tr>` : list.map(r =>
                 `<tr class="${rowClass ? rowClass(r) : ''}">${columns.map(c =>
                     `<td class="${[c.num ? 'num' : '', c.sticky ? 'sticky-col' : '', c.className || ''].join(' ')}">${c.render ? c.render(r) : esc(c.value(r) ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody>
         </table>`;
@@ -333,6 +334,5 @@ export function tableData(columns, rows) {
 export function noDataMessage() {
     const err = collectError();
     const collecting = store.status?.lastCollect && !store.status.lastCollect.finishedAt;
-    return `<div class="card empty"><strong>${err ? 'Data collection is failing' : 'No data collected yet'}</strong>${
-        err ? esc(err) : collecting ? 'Collecting the first data from Clash of Clans…' : 'The first collection runs within the hour.'}</div>`;
+    return `<div class="card empty"><strong>${err ? tr("Data collection is failing") : tr("No data collected yet")}</strong>${err ? esc(err) : collecting ? tr("Collecting the first data from Clash of Clans…") : tr("The first collection runs within the hour.")}</div>`;
 }

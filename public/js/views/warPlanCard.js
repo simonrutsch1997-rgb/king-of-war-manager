@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.js";
 /**
  * War plan card on the war page: who attacks which enemy base, who sat the war
  * out and the rule settings. Plans are private to the clan: signed-in clan
@@ -15,8 +16,8 @@ const NEW_LINK_WAIT = 60 * 60_000;
 export function planCardHtml(war) {
     return `<section class="card" aria-labelledby="plan-h" data-plan-card>
         <div class="card-head">
-            <div><h2 class="card-title" id="plan-h">War plan</h2><p class="card-sub" data-plan-sub></p></div>
-            ${warPhase(war) !== 'preparation' ? `<a class="btn no-print" href="#/reports/war-plan/${encodeURIComponent(war.id)}">Check violations</a>` : ''}
+            <div><h2 class="card-title" id="plan-h">${tr("War plan")}</h2><p class="card-sub" data-plan-sub></p></div>
+            ${warPhase(war) !== 'preparation' ? `<a class="btn no-print" href="#/reports/war-plan/${encodeURIComponent(war.id)}">${tr("Check violations")}</a>` : ''}
         </div>
         <div class="stack" style="gap:12px" data-plan-body></div>
         <p class="note plan-status" role="status" aria-live="polite" data-plan-status></p>
@@ -27,10 +28,10 @@ export function planCardHtml(war) {
 
 /** Shown instead of the plan when it can't be read: signed out, not a clan member, loading or failed. */
 export function plansLockedHtml(state) {
-    if (state === 'loading' || state === 'unloaded') return '<p class="note">Loading war plans…</p>';
-    if (state === 'forbidden') return '<p class="note">War plans are only for current clan members, and your account\'s player isn\'t in the clan right now.</p>';
-    if (state === 'error') return '<p class="note">Couldn\'t load war plans. Use the reload button at the top to try again.</p>';
-    return '<p class="note"><a href="#/account">Sign in as a clan member to see war plans.</a> Who attacks which base is only shared inside the clan.</p>';
+    if (state === 'loading' || state === 'unloaded') return ("<p class=\"note\">" + tr("Loading war plans…") + "</p>");
+    if (state === 'forbidden') return ("<p class=\"note\">" + tr("War plans are only for current clan members, and your account's player isn't in the clan right now.") + "</p>");
+    if (state === 'error') return ("<p class=\"note\">" + tr("Couldn't load war plans. Use the reload button at the top to try again.") + "</p>");
+    return ("<p class=\"note\"><a href=\"#/account\">" + tr("Sign in as a clan member to see war plans.") + "</a> " + tr("Who attacks which base is only shared inside the clan.") + "</p>");
 }
 
 /** store.warPlansState, treating a missing session as signed out. */
@@ -42,7 +43,7 @@ export function mountPlanCard(root, war) {
     const $ = (s) => card.querySelector(s);
     const state = plansState();
     if (state !== 'ok') {
-        $('[data-plan-sub]').textContent = 'Private to clan members';
+        $('[data-plan-sub]').textContent = tr("Private to clan members");
         $('[data-plan-body]').innerHTML = plansLockedHtml(state);
         $('[data-plan-signin]').textContent = '';
         // Signed in but not loaded yet (e.g. just signed in): load, then show the plan.
@@ -56,7 +57,7 @@ export function mountPlanCard(root, war) {
     const member = new Map(ours.map(m => [m.tag, m]));
     // Each member's chances against each enemy base, from the war predictor's member model.
     let odds = null;
-    try { odds = memberOdds(war); } catch (err) { console.warn('War plan odds unavailable', err); }
+    try { odds = memberOdds(war); } catch (err) { console.warn(tr("War plan odds unavailable"), err); }
     /** How hard enemy base `e` is for member `m`: a label, a tone and the numbers behind it. */
     const fit = (m, e) => {
         const shift = e.mapPosition - m.mapPosition;
@@ -67,13 +68,13 @@ export function mountPlanCard(root, war) {
         const taken = best ? (best.stars === 3 ? 'already 3★' : `${best.stars}★ ${best.destructionPercentage}% so far`) : '';
         const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel);
         if (!o) {
-            const [label, tone] = d >= 0 ? ['Fair', 'prep'] : d === -1 ? ['Tough', 'warn'] : ['Too tough', 'loss'];
+            const [label, tone] = d >= 0 ? [tr("Fair"), 'prep'] : d === -1 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
             return { label, tone, where, th, taken, odds: '', pct: null, d };
         }
-        const [label, tone] = o.p3 >= 0.6 ? ['Easy', 'win'] : o.p3 >= 0.3 ? ['Fair', 'prep'] : o.mu >= 1.8 ? ['Tough', 'warn'] : ['Too tough', 'loss'];
+        const [label, tone] = o.p3 >= 0.6 ? [tr("Easy"), 'win'] : o.p3 >= 0.3 ? [tr("Fair"), 'prep'] : o.mu >= 1.8 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
         return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ avg`, attacks: o.attacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
     };
-    const fitTitle = (f) => f.odds ? `Chances from ${f.attacks ? `${f.attacks} tracked attack${f.attacks === 1 ? '' : 's'} by this member` : 'the clan average (no tracked attacks yet)'} and the Town Hall gap.` : 'Based on the Town Hall gap only.';
+    const fitTitle = (f) => f.odds ? `Chances from ${f.attacks ? `${f.attacks} tracked attack${f.attacks === 1 ? '' : 's'} by this member` : 'the clan average (no tracked attacks yet)'} and the Town Hall gap.` : tr("Based on the Town Hall gap only.");
     // Plans of ended wars: only the Leader may change them (the Worker enforces it too).
     const ended = () => ['ended', 'unconfirmed'].includes(warPhase(war));
     const role = () => store.session?.role;
@@ -82,19 +83,19 @@ export function mountPlanCard(root, war) {
     // preparation day started after they signed up (the Worker enforces both).
     const lockReason = () => {
         const linked = store.session?.linkedAt;
-        if (!Number.isFinite(linked)) return 'Sign out and in again to edit war plans.';
+        if (!Number.isFinite(linked)) return tr("Sign out and in again to edit war plans.");
         const start = parseCoc(war.preparationStartTime || war.startTime);
-        if (!(start && linked < start.getTime())) return 'This war started before you signed up, so you can see its plan but not change it. You can plan the next war.';
+        if (!(start && linked < start.getTime())) return tr("This war started before you signed up, so you can see its plan but not change it. You can plan the next war.");
         const from = linked + NEW_LINK_WAIT;
         if (Date.now() < from) return `New sign-ups can edit war plans an hour after signing up, once the clan has synced (from about ${new Date(from).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}). Reload then.`;
-        if (!(Date.parse(store.status?.lastSuccess || '') > linked)) return 'New sign-ups can edit war plans once the clan has synced since they signed up. Reload after the next hourly sync.';
+        if (!(Date.parse(store.status?.lastSuccess || '') > linked)) return tr("New sign-ups can edit war plans once the clan has synced since they signed up. Reload after the next hourly sync.");
         return null;
     };
     const canEdit = () => roleAllows() && !lockReason();
     const savedNote = () => {
         const stored = store.warPlans.plans[war.id];
-        if (!stored) return '<p class="note">No plan saved for this war yet: everyone attacks their mirror base and nobody is opted out.</p>';
-        if (stored.frozen) return '<p class="note">No plan was saved for this war: everyone attacked their mirror base and nobody was opted out.</p>';
+        if (!stored) return ("<p class=\"note\">" + tr("No plan saved for this war yet: everyone attacks their mirror base and nobody is opted out.") + "</p>");
+        if (stored.frozen) return ("<p class=\"note\">" + tr("No plan was saved for this war: everyone attacked their mirror base and nobody was opted out.") + "</p>");
         const when = stored.updatedAt ? `<span title="${esc(fmtDate(new Date(stored.updatedAt)))}">${esc(timeAgo(stored.updatedAt))}</span>` : '';
         return `<p class="note" data-plan-saved>Saved${stored.updatedBy?.name ? ` by <b>${esc(stored.updatedBy.name)}</b>` : ''}${when ? `, ${when}` : ''}.</p>`;
     };
@@ -116,7 +117,7 @@ export function mountPlanCard(root, war) {
     };
     const commit = (focus) => {
         Object.assign(draft, planFromOwners(war, draft.optedOut, owners));
-        if (!dirty) setStatus('Unsaved changes.');
+        if (!dirty) setStatus(tr("Unsaved changes."));
         dirty = true;
         draw(focus);
     };
@@ -139,23 +140,23 @@ export function mountPlanCard(root, war) {
         const n = [...selected].filter(t => !draft.optedOut.includes(t)).length;
         const posOptions = (sel) => ours.map(m => `<option value="${m.mapPosition}" ${m.mapPosition === sel ? 'selected' : ''}>#${m.mapPosition}</option>`).join('');
         const dis = n ? '' : 'disabled';
-        return `<div class="plan-bulk" role="group" aria-label="Change several members at once">
+        return `<div class="plan-bulk" role="group" aria-label="${tr("Change several members at once")}">
             <div class="plan-bulk-row">
-                <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> selected` : 'Tick members to change them together'}</span>
+                <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> selected` : tr("Tick members to change them together")}</span>
                 <span class="plan-bulk-range">
-                    <label><span class="sr-only">Select from position</span><select class="select" data-range="from">${posOptions(ours[0]?.mapPosition)}</select></label>
+                    <label><span class="sr-only">${tr("Select from position")}</span><select class="select" data-range="from">${posOptions(ours[0]?.mapPosition)}</select></label>
                     <span class="muted">to</span>
-                    <label><span class="sr-only">Select to position</span><select class="select" data-range="to">${posOptions(ours.at(-1)?.mapPosition)}</select></label>
-                    <button type="button" class="btn btn-sm" data-plan-act="range" aria-label="Select members in this range">Select</button>
+                    <label><span class="sr-only">${tr("Select to position")}</span><select class="select" data-range="to">${posOptions(ours.at(-1)?.mapPosition)}</select></label>
+                    <button type="button" class="btn btn-sm" data-plan-act="range" aria-label="${tr("Select members in this range")}">${tr("Select")}</button>
                 </span>
             </div>
             <div class="plan-bulk-row">
-                <label><span class="sr-only">Direction</span><select class="select" data-move="dir" ${dis}>
-                    <option value="up" ${moveDir === 'up' ? 'selected' : ''}>Move up</option>
-                    <option value="down" ${moveDir === 'down' ? 'selected' : ''}>Move down</option></select></label>
-                <label class="plan-bulk-by"><span>by</span><input class="input input-num" type="number" min="1" max="${war.teamSize - 1}" step="1" data-move="by" value="${moveBy}" ${dis} aria-label="Number of bases"></label>
-                <button type="button" class="btn btn-sm" data-plan-act="move" ${dis}>Apply</button>
-                <button type="button" class="btn btn-sm" data-plan-act="mirrorSel" ${dis}>Reset to mirror</button>
+                <label><span class="sr-only">${tr("Direction")}</span><select class="select" data-move="dir" ${dis}>
+                    <option value="up" ${moveDir === 'up' ? 'selected' : ''}>${tr("Move up")}</option>
+                    <option value="down" ${moveDir === 'down' ? 'selected' : ''}>${tr("Move down")}</option></select></label>
+                <label class="plan-bulk-by"><span>by</span><input class="input input-num" type="number" min="1" max="${war.teamSize - 1}" step="1" data-move="by" value="${moveBy}" ${dis} aria-label="${tr("Number of bases")}"></label>
+                <button type="button" class="btn btn-sm" data-plan-act="move" ${dis}>${tr("Apply")}</button>
+                <button type="button" class="btn btn-sm" data-plan-act="mirrorSel" ${dis}>${tr("Reset to mirror")}</button>
             </div>
         </div>`;
     };
@@ -169,18 +170,18 @@ export function mountPlanCard(root, war) {
             const isOut = out.has(m.tag);
             const optCell = editing
                 ? `<label class="plan-opt"><input type="checkbox" class="check-input" data-opt="${esc(m.tag)}" ${isOut ? 'checked' : ''} aria-label="${esc(m.name)} opted out"></label>`
-                : isOut ? '<span class="badge warn">Opted out</span>' : '<span class="muted">—</span>';
+                : isOut ? ("<span class=\"badge warn\">" + tr("Opted out") + "</span>") : '<span class="muted">—</span>';
             const canAdd = editing && !isOut && mine.length < MAX_TARGETS && free.length;
-            const field = isOut ? '<span class="muted">Sitting out</span>'
+            const field = isOut ? ("<span class=\"muted\">" + tr("Sitting out") + "</span>")
                 : `<div class="tf${editing ? ' editing' : ''}">
                     ${mine.map(e => targetChip(m, e, editing)).join('')}
-                    ${!mine.length && !canAdd ? '<span class="down">No target</span>' : ''}
-                    ${canAdd ? `<button type="button" class="tf-add" data-tf-open="${esc(m.tag)}" aria-haspopup="listbox" aria-expanded="${menuFor === m.tag}" aria-label="Add a target for #${m.mapPosition} ${esc(m.name)}">+ Add target</button>` : ''}
+                    ${!mine.length && !canAdd ? ("<span class=\"down\">" + tr("No target") + "</span>") : ''}
+                    ${canAdd ? `<button type="button" class="tf-add" data-tf-open="${esc(m.tag)}" aria-haspopup="listbox" aria-expanded="${menuFor === m.tag}" aria-label="Add a target for #${m.mapPosition} ${esc(m.name)}">${tr("+ Add target")}</button>` : ''}
                 </div>`;
             // One line per target in each detail column, level with its chip.
             const lines = (fn) => `<div class="plan-lines">${mine.map(e => `<div class="plan-line">${fn(e, fit(m, e))}</div>`).join('')}</div>`;
             const thLine = (e, f) => `TH${e.townhallLevel}${f.d ? ` <span class="${f.d < 0 ? 'down' : 'muted'}">(${f.d < 0 ? '+' : '−'}${Math.abs(f.d)})</span>` : ''}`;
-            const p3Line = (e, f) => `<span class="plan-p3 ${f.tone}" title="${esc(`${f.label}. ${f.odds || 'No attack history.'}${f.taken ? ` · ${f.taken}` : ''}. ${fitTitle(f)}`)}">${f.pct == null ? '—' : `${f.pct}%`}</span>`;
+            const p3Line = (e, f) => `<span class="plan-p3 ${f.tone}" title="${esc(`${f.label}. ${f.odds || tr("No attack history.")}${f.taken ? ` · ${f.taken}` : ''}. ${fitTitle(f)}`)}">${f.pct == null ? '—' : `${f.pct}%`}</span>`;
             const selCell = editing ? `<td class="center"><input type="checkbox" class="check-input" data-sel="${esc(m.tag)}" ${selected.has(m.tag) && !isOut ? 'checked' : ''} ${isOut ? 'disabled' : ''} aria-label="Select #${m.mapPosition} ${esc(m.name)}"></td>` : '';
             return `<tr class="${isOut ? 'plan-out' : ''}${selected.has(m.tag) && !isOut ? ' plan-sel' : ''}">
                 ${selCell}
@@ -190,25 +191,25 @@ export function mountPlanCard(root, war) {
                 <td class="center plan-optcell">${optCell}</td>
                 <td class="plan-targets">${field}</td>
                 <td class="plan-c plan-c-th">${isOut ? '' : lines(thLine)}</td>
-                <td class="plan-c plan-c-shift">${isOut ? '' : lines((e, f) => f.where === 'mirror' ? 'Mirror' : esc(f.where))}</td>
+                <td class="plan-c plan-c-shift">${isOut ? '' : lines((e, f) => f.where === 'mirror' ? tr("Mirror") : esc(f.where))}</td>
                 <td class="plan-c plan-c-p3 num">${isOut ? '' : lines(p3Line)}</td>
                 <td class="plan-c plan-c-avg num">${isOut ? '' : lines((e, f) => f.mu == null ? '—' : `${f.mu.toFixed(1)}★`)}</td>
                 <td class="plan-c plan-c-rate">${isOut ? '' : lines((e, f) => `<span class="badge ${f.tone}">${f.label}</span>${f.taken ? ` <span class="muted">${esc(f.taken)}</span>` : ''}`)}</td>
             </tr>`;
         }).join('');
         return `<div class="table-wrap" data-plan-scroll><table class="table plan-table${editing ? ' editing' : ''}">
-                <caption class="sr-only">Our line-up and each member's targets</caption>
+                <caption class="sr-only">${tr("Our line-up and each member's targets")}</caption>
                 <thead><tr>${editing ? (() => {
                     const n = active().filter(m => selected.has(m.tag)).length, all = active().length;
-                    return `<th scope="col" class="center"><input type="checkbox" class="check-input" data-sel-all ${n && n === all ? 'checked' : ''} ${n && n < all ? 'data-mixed' : ''} aria-label="Select everyone who isn't opted out"></th>`;
-                })() : ''}<th scope="col" class="num plan-pos">Pos</th><th scope="col" class="sticky-col">Name</th><th scope="col" class="num plan-th">TH</th><th scope="col" class="center">Out</th><th scope="col">Targets</th><th scope="col" class="plan-c-th">Their TH</th><th scope="col" class="plan-c-shift">From mirror</th><th scope="col" class="num plan-c-p3" title="Chance of three stars">3★</th><th scope="col" class="num plan-c-avg" title="Average stars expected for this member on this base">Avg ★</th><th scope="col" class="plan-c-rate">Rating</th></tr></thead>
+                    return `<th scope="col" class="center"><input type="checkbox" class="check-input" data-sel-all ${n && n === all ? 'checked' : ''} ${n && n < all ? 'data-mixed' : ''} aria-label="${tr("Select everyone who isn't opted out")}"></th>`;
+                })() : ''}<th scope="col" class="num plan-pos">${tr("Pos")}</th><th scope="col" class="sticky-col">Name</th><th scope="col" class="num plan-th">TH</th><th scope="col" class="center">Out</th><th scope="col">${tr("Targets")}</th><th scope="col" class="plan-c-th">${tr("Their TH")}</th><th scope="col" class="plan-c-shift">${tr("From mirror")}</th><th scope="col" class="num plan-c-p3" title="${tr("Chance of three stars")}">3★</th><th scope="col" class="num plan-c-avg" title="${tr("Average stars expected for this member on this base")}">${tr("Avg ★")}</th><th scope="col" class="plan-c-rate">${tr("Rating")}</th></tr></thead>
                 <tbody>${rows}</tbody>
             </table></div>
             ${free.length ? `<div class="plan-free">
-                <p class="plan-free-title"><span class="badge warn">${free.length}</span> Enemy bases without an attacker</p>
+                <p class="plan-free-title"><span class="badge warn">${free.length}</span> ${tr("Enemy bases without an attacker")}</p>
                 <div class="table-wrap"><table class="table">
-                    <caption class="sr-only">Enemy bases without an attacker</caption>
-                    <thead><tr><th scope="col" class="num">Pos</th><th scope="col">Name</th><th scope="col" class="num">TH</th></tr></thead>
+                    <caption class="sr-only">${tr("Enemy bases without an attacker")}</caption>
+                    <thead><tr><th scope="col" class="num">${tr("Pos")}</th><th scope="col">Name</th><th scope="col" class="num">TH</th></tr></thead>
                     <tbody>${free.map(e => `<tr><td class="num">${e.mapPosition}</td><td class="name">${esc(e.name)}</td><td class="num">${e.townhallLevel}</td></tr>`).join('')}</tbody>
                 </table></div>
             </div>` : ''}`;
@@ -302,14 +303,14 @@ export function mountPlanCard(root, war) {
     const messageBox = () => {
         const stored = store.warPlans.plans[war.id];
         if (!stored || stored.frozen || ended()) return '';
-        if (dirty) return '<p class="note">Save the plan to get a message for the clan chat.</p>';
+        if (dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
         const text = message ?? planMessage(war, draft);
         return `<div class="plan-msg">
-            <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">Message for the clan chat</label>
+            <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
             <div class="row-wrap">
-                <button type="button" class="btn btn-primary" data-plan-act="copy">Copy message</button>
-                <button type="button" class="btn" data-plan-act="msgReset" ${message == null ? 'hidden' : ''}>Reset text</button>
+                <button type="button" class="btn btn-primary" data-plan-act="copy">${tr("Copy message")}</button>
+                <button type="button" class="btn" data-plan-act="msgReset" ${message == null ? 'hidden' : ''}>${tr("Reset text")}</button>
             </div>
         </div>`;
     };
@@ -332,22 +333,22 @@ export function mountPlanCard(root, war) {
             ${savedNote()}
             ${messageBox()}
             <details class="disclosure" data-plan-details ${open ? 'open' : ''}>
-                <summary>${editing ? 'Edit targets' : 'Targets'}</summary>
+                <summary>${editing ? tr("Edit targets") : tr("Targets")}</summary>
                 <div class="stack" style="gap:12px">
                     ${editing ? `
                         <p class="note">Everyone starts on their mirror base. Ticking “Out” frees that member's base. To move several members at once, tick them (or tick the top box for everyone, Shift-click for a range, or pick a range and press “Select”), then move them up or down by any number, or reset them to their mirror base (tick the top box first to reset everyone). Fine-tune anyone with × and “+ Add target” (up to ${MAX_TARGETS} each). Each target and each choice in “+ Add target” shows that member's chance of three stars and a rating (Easy, Fair, Tough or Too tough), from their past war attacks and the Town Hall gap.</p>
                         ${bulkBar()}` : ''}
                     ${targetsTable(editing)}
                     ${editing ? `<div class="row-wrap">
-                            <button type="button" class="btn btn-primary" data-plan-act="save">Save plan</button>
-                            ${dirty ? '<button type="button" class="btn" data-plan-act="undo">Undo changes</button>' : ''}
+                            <button type="button" class="btn btn-primary" data-plan-act="save">${tr("Save plan")}</button>
+                            ${dirty ? ("<button type=\"button\" class=\"btn\" data-plan-act=\"undo\">" + tr("Undo changes") + "</button>") : ''}
                         </div>` : ''}
                 </div>
             </details>`;
         $('[data-plan-signin]').textContent = editing ? `Editing as ${store.session.name}.`
             : roleAllows() ? lockReason()
-            : role() === 'coLeader' ? 'This war has ended, so only the Leader can change its plan.'
-            : 'Only Leaders and Co-Leaders can edit war plans.';
+            : role() === 'coLeader' ? tr("This war has ended, so only the Leader can change its plan.")
+            : tr("Only Leaders and Co-Leaders can edit war plans.");
         // Some but not all selected: show the top box as partly ticked.
         const all = card.querySelector('[data-sel-all]');
         if (all) all.indeterminate = all.hasAttribute('data-mixed');
@@ -443,7 +444,7 @@ export function mountPlanCard(root, war) {
                 box.select();
                 if (!document.execCommand?.('copy')) { setStatus('Couldn\'t copy automatically. The message is selected: copy it from there.', 'down'); return; }
             }
-            setStatus('Message copied. Paste it into the clan chat.', 'up');
+            setStatus(tr("Message copied. Paste it into the clan chat."), 'up');
             return;
         }
         if (act === 'msgReset') {
@@ -463,21 +464,21 @@ export function mountPlanCard(root, war) {
             bulk(() => moveSelected(war, owners, selected, draft.optedOut, moveDir === 'up' ? by : -by),
                 `Moved ${selected.size} ${selected.size === 1 ? 'member' : 'members'} ${moveDir} ${by}`);
         } else if (act === 'mirrorSel') {
-            bulk(() => mirrorSelected(war, owners, selected, draft.optedOut), 'Selected members are back on their mirror base');
+            bulk(() => mirrorSelected(war, owners, selected, draft.optedOut), tr("Selected members are back on their mirror base"));
         } else if (act === 'undo') {
             reset(effectivePlan(store.warPlans.plans[war.id], store.warPlans.defaults));
             dirty = false;
-            setStatus('Changes undone.');
+            setStatus(tr("Changes undone."));
             draw('[data-plan-act="save"]');
         } else if (act === 'save') {
             btn.disabled = true;
-            setStatus('Saving…');
+            setStatus(tr("Saving…"));
             try {
                 const { strategy, optedOut, assignments } = draft;
                 const saved = await saveWarPlan(war.id, { strategy, optedOut, assignments, rules: draft.rules });
                 reset(effectivePlan(saved, store.warPlans.defaults));
                 dirty = false;
-                setStatus('Plan saved for the whole clan. Copy the message above for the clan chat.', 'up');
+                setStatus(tr("Plan saved for the whole clan. Copy the message above for the clan chat."), 'up');
                 draw(`[data-plan-act="${act}"]`);
                 card.querySelector('.plan-msg')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             } catch (err) {
@@ -489,7 +490,7 @@ export function mountPlanCard(root, war) {
                     reload.type = 'button';
                     reload.className = 'btn';
                     reload.dataset.planAct = 'reload';
-                    reload.textContent = 'Load the latest plan';
+                    reload.textContent = tr("Load the latest plan");
                     $('[data-plan-status]').append(' ', reload);
                 }
                 btn.disabled = false;
@@ -500,7 +501,7 @@ export function mountPlanCard(root, war) {
                 await reloadWarPlan(war.id);
                 reset(effectivePlan(store.warPlans.plans[war.id], store.warPlans.defaults));
                 dirty = false;
-                    setStatus('Loaded the latest plan. Your unsaved changes were discarded.');
+                    setStatus(tr("Loaded the latest plan. Your unsaved changes were discarded."));
                 draw('[data-plan-act="save"]');
             } catch (err) {
                 setStatus(`${err.message}. Use the reload button at the top.`, 'down');

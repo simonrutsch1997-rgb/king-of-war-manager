@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.js";
 /**
  * Blacklist: players removed for breaking clan rules. Leaders and Co-Leaders
  * add a tag with a reason; if that player is ever back in the clan, an alert
@@ -42,20 +43,20 @@ export function alertHtml(a, { compact = false } = {}) {
         <span class="bl-alert-icon" aria-hidden="true">${icons.ban}</span>
         <div class="min-w-0">
             <p class="bl-alert-title"><b>${esc(a.name || a.tag)}</b> <span class="muted">${esc(a.tag)}</span> joined ${when(a.seenAt)} · ${status}</p>
-            ${a.reason ? `<p class="bl-alert-reason">${compact ? '' : 'Blacklisted: '}${esc(a.reason)}</p>` : a.onList ? '' : '<p class="bl-alert-reason muted">No longer on the blacklist.</p>'}
+            ${a.reason ? `<p class="bl-alert-reason">${compact ? '' : 'Blacklisted: '}${esc(a.reason)}</p>` : a.onList ? '' : ("<p class=\"bl-alert-reason muted\">" + tr("No longer on the blacklist.") + "</p>")}
             ${a.handledAt ? `<p class="bl-alert-reason muted">Handled by ${who(a.handledBy)} ${when(a.handledAt)}</p>` : ''}
         </div>
-        ${a.handledAt ? '' : `<button type="button" class="btn btn-sm" data-handle="${a.id}">Mark handled</button>`}
+        ${a.handledAt ? '' : `<button type="button" class="btn btn-sm" data-handle="${a.id}">${tr("Mark handled")}</button>`}
     </div>`;
 }
 
 export function render(root) {
-    root.innerHTML = `<div class="page-head"><div><h1 class="page-title" tabindex="-1">Blacklist</h1>
-        <p class="page-sub">Players removed for breaking clan rules. If one joins again, Leaders and Co-Leaders get an alert on the bell.</p></div></div>
+    root.innerHTML = `<div class="page-head"><div><h1 class="page-title" tabindex="-1">${tr("Blacklist")}</h1>
+        <p class="page-sub">${tr("Players removed for breaking clan rules. If one joins again, Leaders and Co-Leaders get an alert on the bell.")}</p></div></div>
         <div class="stack" id="blBody"></div>`;
     const body = root.querySelector('#blBody');
-    if (!store.session) { body.innerHTML = '<p class="note"><a href="#/account">Sign in</a> as a Leader or Co-Leader to see the blacklist.</p>'; return; }
-    if (!canManageBlacklist()) { body.innerHTML = '<p class="note">Only Leaders and Co-Leaders can see the blacklist.</p>'; return; }
+    if (!store.session) { body.innerHTML = ("<p class=\"note\"><a href=\"#/account\">" + tr("Sign in") + "</a> as a Leader or Co-Leader to see the blacklist.</p>"); return; }
+    if (!canManageBlacklist()) { body.innerHTML = ("<p class=\"note\">" + tr("Only Leaders and Co-Leaders can see the blacklist.") + "</p>"); return; }
 
     let editing = null;     // tag being edited
     let status = { text: '', tone: '' };
@@ -76,7 +77,7 @@ export function render(root) {
     const canAdd = () => !editing && lookup?.state === 'found' && lookup.tag === formTag();
     const lookupHtml = () => {
         if (!lookup) return '';
-        if (lookup.state === 'loading') return 'Looking up the tag…';
+        if (lookup.state === 'loading') return tr("Looking up the tag…");
         if (lookup.state === 'found') {
             const p = lookup.player;
             const where = p.source === 'roster' ? 'in your clan\'s roster' : p.clan ? `in ${esc(p.clan.name)}` : 'not in a clan';
@@ -85,7 +86,7 @@ export function render(root) {
         if (lookup.state === 'listed') {
             const e = lookup.entry;
             return `<span class="down"><b>${esc(e.name || `#${lookup.tag}`)}</b> is already on the blacklist${e.addedBy?.name ? ` (added by ${esc(e.addedBy.name)} ${when(e.addedAt)})` : ''}.</span>
-                <button type="button" class="btn btn-sm" data-edit="#${esc(lookup.tag)}">Edit their entry</button>`;
+                <button type="button" class="btn btn-sm" data-edit="#${esc(lookup.tag)}">${tr("Edit their entry")}</button>`;
         }
         return `<span class="${lookup.state === 'missing' ? 'down' : 'muted'}">${esc(lookup.message)}</span>`;
     };
@@ -132,42 +133,42 @@ export function render(root) {
         const typed = keepForm && form ? { tag: form.tag.value, reason: form.reason.value } : null;
         keepForm = true;
         const bl = store.blacklist;
-        if (!bl) { body.innerHTML = '<p class="note">Loading the blacklist…</p>'; return; }
+        if (!bl) { body.innerHTML = ("<p class=\"note\">" + tr("Loading the blacklist…") + "</p>"); return; }
         const open = bl.alerts.filter(a => !a.handledAt), past = bl.alerts.filter(a => a.handledAt);
         const entry = editing ? bl.entries.find(e => e.tag === editing) : null;
         body.innerHTML = `
             ${open.length ? `<section class="card bl-open" aria-labelledby="bl-alerts-h"><div class="card-head"><div><h2 class="card-title" id="bl-alerts-h">${open.length} open alert${open.length === 1 ? '' : 's'}</h2>
-                <p class="card-sub">Blacklisted players seen in the clan. Mark an alert handled once someone has dealt with it; it clears for everyone.</p></div></div>
+                <p class="card-sub">${tr("Blacklisted players seen in the clan. Mark an alert handled once someone has dealt with it; it clears for everyone.")}</p></div></div>
                 <div class="stack" style="gap:8px">${open.map(a => alertHtml(a)).join('')}</div></section>` : ''}
             <section class="card" aria-labelledby="bl-form-h">
-                <div class="card-head"><div><h2 class="card-title" id="bl-form-h">${entry ? `Edit ${esc(entry.name || entry.tag)}` : 'Add a player'}</h2>
+                <div class="card-head"><div><h2 class="card-title" id="bl-form-h">${entry ? tr("Edit {0}", esc(entry.name || entry.tag)) : tr("Add a player")}</h2>
                 <p class="card-sub">${entry ? `${esc(entry.tag)} · added by ${who(entry.addedBy)} ${when(entry.addedAt)}. You can change the reason.` : 'The tag is on their profile in game. Paste it with or without the #, then search: only a player the search finds can be added.'}</p></div></div>
                 <form class="bl-form" data-bl-form novalidate>
-                    <div class="field"><label for="bl-tag">Player tag</label>
+                    <div class="field"><label for="bl-tag">${tr("Player tag")}</label>
                         <div class="tag-input${entry ? ' readonly' : ''}"><span class="tag-prefix" aria-hidden="true">#</span><input class="input" id="bl-tag" name="tag" required autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="search" maxlength="20" placeholder="28YQ9LPJ" value="${esc(cleanTag(entry?.tag))}" ${entry ? 'readonly' : ''} aria-describedby="bl-lookup">
-                            ${entry ? '' : `${canReadClipboard() ? `<button type="button" class="tag-paste" data-bl-paste aria-label="Paste a tag and look it up" title="Paste a tag and look it up">${icons.paste}<span>Paste</span></button>` : ''}<button type="button" class="tag-search" data-bl-search aria-label="Look up this tag" title="Look up this tag">${icons.search}</button>`}</div>
+                            ${entry ? '' : `${canReadClipboard() ? `<button type="button" class="tag-paste" data-bl-paste aria-label="${tr("Paste a tag and look it up")}" title="${tr("Paste a tag and look it up")}">${icons.paste}<span>${tr("Paste")}</span></button>` : ''}<button type="button" class="tag-search" data-bl-search aria-label="${tr("Look up this tag")}" title="${tr("Look up this tag")}">${icons.search}</button>`}</div>
                         <p class="bl-lookup" id="bl-lookup" data-bl-lookup aria-live="polite" ${lookup ? '' : 'hidden'}>${lookupHtml()}</p></div>
-                    <label class="field bl-reason"><span>Reason</span><textarea class="input" name="reason" required maxlength="500" rows="2" placeholder="e.g. Repeatedly ignored war plan, attacked other members' bases">${esc(entry?.reason || '')}</textarea></label>
-                    <div class="row-wrap"><button type="submit" class="btn btn-primary" ${entry || canAdd() ? '' : 'disabled'}>${entry ? 'Save changes' : 'Add to blacklist'}</button>
-                        ${entry ? '<button type="button" class="btn" data-bl-cancel>Cancel</button>' : `<span class="note" data-bl-add-hint ${canAdd() || lookup?.state === 'listed' ? 'hidden' : ''}>Search the tag first.</span>`}</div>
+                    <label class="field bl-reason"><span>${tr("Reason")}</span><textarea class="input" name="reason" required maxlength="500" rows="2" placeholder="e.g. Repeatedly ignored war plan, attacked other members' bases">${esc(entry?.reason || '')}</textarea></label>
+                    <div class="row-wrap"><button type="submit" class="btn btn-primary" ${entry || canAdd() ? '' : 'disabled'}>${entry ? tr("Save changes") : tr("Add to blacklist")}</button>
+                        ${entry ? ("<button type=\"button\" class=\"btn\" data-bl-cancel>" + tr("Cancel") + "</button>") : `<span class="note" data-bl-add-hint ${canAdd() || lookup?.state === 'listed' ? 'hidden' : ''}>${tr("Search the tag first.")}</span>`}</div>
                 </form>
                 <p class="note plan-status ${status.tone}" role="status" aria-live="polite" data-bl-status>${esc(status.text)}</p>
             </section>
             <section class="card" aria-labelledby="bl-list-h">
-                <div class="card-head"><div><h2 class="card-title" id="bl-list-h">Blacklisted players</h2><p class="card-sub">${bl.entries.length} player${bl.entries.length === 1 ? '' : 's'}</p></div></div>
+                <div class="card-head"><div><h2 class="card-title" id="bl-list-h">${tr("Blacklisted players")}</h2><p class="card-sub">${bl.entries.length} player${bl.entries.length === 1 ? '' : 's'}</p></div></div>
                 ${bl.entries.length ? `<div class="table-wrap"><table class="table">
-                    <caption class="sr-only">Blacklisted players</caption>
-                    <thead><tr><th scope="col" class="sticky-col">Player</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                    <caption class="sr-only">${tr("Blacklisted players")}</caption>
+                    <thead><tr><th scope="col" class="sticky-col">${tr("Player")}</th><th scope="col">${tr("Reason")}</th><th scope="col">${tr("Added")}</th><th scope="col">Status</th><th scope="col"><span class="sr-only">${tr("Actions")}</span></th></tr></thead>
                     <tbody>${bl.entries.map(e => `<tr>
                         <td class="name sticky-col">${esc(e.name || '—')}<div class="muted" style="font-weight:400;font-size:12px">${esc(e.tag)}</div></td>
                         <td class="wrap"><div class="bl-reason-cell">${esc(e.reason)}</div></td>
                         <td>${when(e.addedAt)}<div class="muted" style="font-size:12px">by ${who(e.addedBy)}${e.updatedAt !== e.addedAt ? `, edited by ${who(e.updatedBy)}` : ''}</div></td>
-                        <td>${e.inClan ? '<span class="badge loss">In the clan</span>' : '<span class="muted">Not in the clan</span>'}</td>
-                        <td><div class="row-wrap" style="flex-wrap:nowrap"><button type="button" class="btn btn-sm" data-edit="${esc(e.tag)}">Edit</button>
-                            <button type="button" class="btn btn-sm" data-remove="${esc(e.tag)}" aria-label="Remove ${esc(e.name || e.tag)} from the blacklist">Remove</button></div></td>
-                    </tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nobody is blacklisted.</p>'}
+                        <td>${e.inClan ? ("<span class=\"badge loss\">" + tr("In the clan") + "</span>") : ("<span class=\"muted\">" + tr("Not in the clan") + "</span>")}</td>
+                        <td><div class="row-wrap" style="flex-wrap:nowrap"><button type="button" class="btn btn-sm" data-edit="${esc(e.tag)}">${tr("Edit")}</button>
+                            <button type="button" class="btn btn-sm" data-remove="${esc(e.tag)}" aria-label="Remove ${esc(e.name || e.tag)} from the blacklist">${tr("Remove")}</button></div></td>
+                    </tr>`).join('')}</tbody></table></div>` : ("<p class=\"empty\">" + tr("Nobody is blacklisted.") + "</p>")}
             </section>
-            ${past.length ? `<section class="card" aria-labelledby="bl-past-h"><div class="card-head"><div><h2 class="card-title" id="bl-past-h">Handled alerts</h2><p class="card-sub">The latest ${past.length}</p></div></div>
+            ${past.length ? `<section class="card" aria-labelledby="bl-past-h"><div class="card-head"><div><h2 class="card-title" id="bl-past-h">${tr("Handled alerts")}</h2><p class="card-sub">The latest ${past.length}</p></div></div>
                 <div class="stack" style="gap:8px">${past.map(a => alertHtml(a)).join('')}</div></section>` : ''}`;
         const f = body.querySelector('[data-bl-form]');
         if (typed && f) for (const k of ['tag', 'reason']) if (!(k === 'tag' && editing)) f[k].value = typed[k];
@@ -178,7 +179,7 @@ export function render(root) {
 
     const run = async (fn, done) => {
         try { await fn(); setStatus(done, 'up'); }
-        catch (e) { setStatus(e.status === 401 ? 'You are signed out. Sign in again and retry.' : e.message, 'down'); return false; }
+        catch (e) { setStatus(e.status === 401 ? tr("You are signed out. Sign in again and retry.") : e.message, 'down'); return false; }
         return true;
     };
 
@@ -210,7 +211,7 @@ export function render(root) {
         box.value = tag;
         if (lookup?.tag !== tag) { lookupRun++; lookup = null; showLookup(); }
         if (tag) runLookup(tag);
-        else setStatus('That didn\'t look like a player tag.', 'down');
+        else setStatus(tr("That didn't look like a player tag."), 'down');
     };
     // Pasting into the box: take the tag out of whatever was copied (a share link, a message).
     body.addEventListener('paste', (e) => {
@@ -228,12 +229,12 @@ export function render(root) {
         const f = e.target;
         const tag = cleanTag(f.tag.value), reason = f.reason.value.trim();
         const wasEditing = editing;
-        if (!wasEditing && !canAdd()) { setStatus(lookup?.state === 'listed' ? 'They\'re already on the blacklist: edit their entry instead.' : 'Search the tag first: only a player the search finds can be added.', 'down'); f.tag.focus(); return; }
-        if (!reason) { setStatus('Give a reason, so other leaders know why.', 'down'); f.reason.focus(); return; }
+        if (!wasEditing && !canAdd()) { setStatus(lookup?.state === 'listed' ? tr("They're already on the blacklist: edit their entry instead.") : tr("Search the tag first: only a player the search finds can be added."), 'down'); f.tag.focus(); return; }
+        if (!reason) { setStatus(tr("Give a reason, so other leaders know why."), 'down'); f.reason.focus(); return; }
         f.querySelector('[type=submit]').disabled = true;
         const name = wasEditing ? listedEntry(cleanTag(wasEditing))?.name : lookup.player.name;
         const ok = await run(() => saveBlacklistEntry(wasEditing || `#${tag}`, reason, wasEditing ? 'edit' : 'add'),
-            wasEditing ? 'Saved.' : `Added ${name || `#${tag}`} to the blacklist.`);
+            wasEditing ? tr("Saved.") : tr("Added {0} to the blacklist.", name || `#${tag}`));
         // No focus back on the tag box afterwards (on phones that pops the keyboard up).
         if (ok) { editing = null; lookup = null; fresh(); }
         else { f.querySelector('[type=submit]').disabled = false; if (!wasEditing) { answers.delete(tag); } }
@@ -255,15 +256,15 @@ export function render(root) {
         if (t.matches('[data-bl-cancel]')) { editing = null; lookup = null; fresh(); return; }
         if (t.dataset.remove) {
             const e2 = store.blacklist.entries.find(x => x.tag === t.dataset.remove);
-            if (!confirm(`Remove ${e2?.name || t.dataset.remove} from the blacklist? They won't trigger alerts any more.`)) return;
+            if (!confirm(tr("Remove {0} from the blacklist? They won't trigger alerts any more.", e2?.name || t.dataset.remove))) return;
             t.disabled = true;
-            if (await run(() => removeBlacklistEntry(t.dataset.remove), 'Removed from the blacklist.')) { if (editing === t.dataset.remove) { editing = null; fresh(); } else draw(); }
+            if (await run(() => removeBlacklistEntry(t.dataset.remove), tr("Removed from the blacklist."))) { if (editing === t.dataset.remove) { editing = null; fresh(); } else draw(); }
             else t.disabled = false;
             return;
         }
         if (t.dataset.handle) {
             t.disabled = true;
-            if (await run(() => markAlertHandled(t.dataset.handle), 'Alert marked handled.')) draw();
+            if (await run(() => markAlertHandled(t.dataset.handle), tr("Alert marked handled."))) draw();
             else t.disabled = false;
         }
     });

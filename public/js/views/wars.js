@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.js";
 /**
  * Wars: the current regular war (with prediction) and the regular war history.
  * CWL wars live on the CWL tab only.
@@ -22,7 +23,7 @@ function memberOptions() {
 }
 
 export function render(root) {
-    if (!store.clan) { root.innerHTML = `<h1 class="sr-only">Wars</h1>${noDataMessage()}`; return; }
+    if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Wars")}</h1>${noDataMessage()}`; return; }
     const history = warHistory().filter(e => e.kind !== 'cwl');
     const active = history.filter(e => e.phase === 'preparation' || e.phase === 'inWar');
     const past = history.filter(e => !active.includes(e));
@@ -30,26 +31,26 @@ export function render(root) {
 
     root.innerHTML = `
         <div class="page-head">
-            <div><h1 class="page-title">Wars</h1>
-            <p class="page-sub">${rec.total ? `${rec.win} wins, ${rec.loss} losses, ${rec.draw} draws in ${rec.total} recorded wars` : 'No finished wars yet'}</p></div>
+            <div><h1 class="page-title">${tr("Wars")}</h1>
+            <p class="page-sub">${rec.total ? tr("{0} wins, {1} losses, {2} draws in {3} recorded wars", rec.win, rec.loss, rec.draw, rec.total) : tr("No finished wars yet")}</p></div>
         </div>
         <div class="stack">
-            ${active.map(e => warHero(e.war, { title: 'Current war' })).join('')}
+            ${active.map(e => warHero(e.war, { title: tr("Current war") })).join('')}
             <div class="kpis five-md">
-                ${kpi('Win rate', rec.total ? `${Math.round(rec.winRate * 100)}%` : '—', `${rec.total} wars`)}
-                ${kpi('Wins', rec.win)}
-                ${kpi('Losses', rec.loss)}
-                ${kpi('Draws', rec.draw)}
+                ${kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—', tr("{0} wars", rec.total))}
+                ${kpi(tr("Wins"), rec.win)}
+                ${kpi(tr("Losses"), rec.loss)}
+                ${kpi(tr("Draws"), rec.draw)}
                 ${store.wars.some(w => w.kind !== 'cwl' && w.state === 'warEnded')
-                    ? `<div id="trackRecord" aria-live="polite">${kpi('Predictions', '…', 'Checking past wars…')}</div>` : ''}
+                    ? `<div id="trackRecord" aria-live="polite">${kpi(tr("Predictions"), '…', tr("Checking past wars…"))}</div>` : ''}
             </div>
             <section class="card" aria-labelledby="hist-h">
-                <div class="card-head"><div><h2 class="card-title" id="hist-h">War history</h2>
-                <p class="card-sub">Regular wars. Tracked wars open a full breakdown; older wars come from the war log. CWL is on the <a class="player-link" href="#/cwl">CWL tab</a>.</p></div></div>
+                <div class="card-head"><div><h2 class="card-title" id="hist-h">${tr("War history")}</h2>
+                <p class="card-sub">${tr("Regular wars. Tracked wars open a full breakdown; older wars come from the war log. CWL is on the")} <a class="player-link" href="#/cwl">${tr("CWL tab")}</a>.</p></div></div>
                 <div class="controls" style="margin-bottom:12px">
-                    ${seg('result', 'Filter by result', [{ value: 'all', label: 'All' }, { value: 'win', label: 'Wins' }, { value: 'loss', label: 'Losses' }, { value: 'draw', label: 'Draws' }], state.result)}
-                    <label class="field" style="flex:1;min-width:180px"><span class="sr-only">Search opponent clan</span>
-                        <input class="input" type="search" id="warSearch" placeholder="Search clan name or tag" value="${esc(state.q)}" autocomplete="off"></label>
+                    ${seg('result', tr("Filter by result"), [{ value: 'all', label: tr("All") }, { value: 'win', label: tr("Wins") }, { value: 'loss', label: tr("Losses") }, { value: 'draw', label: tr("Draws") }], state.result)}
+                    <label class="field" style="flex:1;min-width:180px"><span class="sr-only">${tr("Search opponent clan")}</span>
+                        <input class="input" type="search" id="warSearch" placeholder="${tr("Search clan name or tag")}" value="${esc(state.q)}" autocomplete="off"></label>
                 </div>
                 <div class="controls" style="margin-bottom:12px">
                     <div id="memberFilter" style="flex:1;min-width:240px"></div>
@@ -59,7 +60,7 @@ export function render(root) {
             </section>
         </div>`;
 
-    const warList = mountPagedList(root.querySelector('#warList'), { className: 'list', pageSize: 10, noun: 'wars', emptyHtml: '<p class="empty">No wars match these filters.</p>' });
+    const warList = mountPagedList(root.querySelector('#warList'), { className: 'list', pageSize: 10, noun: 'wars', emptyHtml: ("<p class=\"empty\">" + tr("No wars match these filters.") + "</p>") });
     const draw = () => {
         const q = state.q.trim().toLowerCase();
         const list = past
@@ -78,11 +79,11 @@ export function render(root) {
     // "Any of / All of" only matters once two or more members are picked.
     const drawMatch = () => {
         const el = root.querySelector('#matchMode');
-        el.innerHTML = state.members.length > 1 ? seg('match', 'Match wars with', [{ value: 'any', label: 'Any of them' }, { value: 'all', label: 'All of them' }], state.match) : '';
+        el.innerHTML = state.members.length > 1 ? seg('match', tr("Match wars with"), [{ value: 'any', label: tr("Any of them") }, { value: 'all', label: tr("All of them") }], state.match) : '';
         bindToggle(el, 'match', v => { state.match = v; draw(); });
     };
     const picker = mountMultiSelect(root.querySelector('#memberFilter'), {
-        label: 'Filter by members in the war', placeholder: 'Filter by member in war…',
+        label: tr("Filter by members in the war"), placeholder: tr("Filter by member in war…"),
         options: memberOptions(), selected: state.members,
         onChange: (tags) => { state.members = tags; drawMatch(); draw(); }
     });
@@ -102,9 +103,9 @@ function fillTrackRecord(box) {
     predictionRecord(store.wars.filter(w => w.kind !== 'cwl'), { cancelled: () => !box.isConnected }).then(rows => {
         if (!rows || !box.isConnected) return;
         const { n, hits } = recordAccuracy(rows);
-        const link = '<a class="player-link" href="#/reports/predictions">Track record</a>';
+        const link = ("<a class=\"player-link\" href=\"#/reports/predictions\">" + tr("Track record") + "</a>");
         box.innerHTML = n
-            ? kpi('Predictions right', `${hits}/${n}`, `last ${n} war${n === 1 ? '' : 's'} · ${link}`)
-            : kpi('Predictions right', '—', link);
+            ? kpi(tr("Predictions right"), `${hits}/${n}`, `last ${n} war${n === 1 ? '' : 's'} · ${link}`)
+            : kpi(tr("Predictions right"), '—', link);
     });
 }

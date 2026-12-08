@@ -883,3 +883,8 @@ details.disclosure > div { padding-bottom: 14px; }
     .bl-alert { grid-template-columns: 20px minmax(0, 1fr); }
     .bl-alert > .btn { grid-column: 2; justify-self: start; }
 }
+
+/* The language toggle fits alongside the existing compact header controls. */
+.language-btn { font-size: 11px; font-weight: 700; flex: none; }
+html[lang="de"] .bottomnav a span { font-size: 9px; text-align: center; overflow-wrap: anywhere; }
+html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-wrap: anywhere; }

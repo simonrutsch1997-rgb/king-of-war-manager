@@ -1,3 +1,4 @@
+import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.js";
 /**
  * App shell: navigation, routing, theme and data freshness.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
@@ -18,13 +19,13 @@ import * as account from './views/account.js';
 import * as blacklist from './views/blacklist.js';
 
 const NAV = [
-    { path: '', label: 'Overview', icon: icons.overview },
-    { path: 'members', label: 'Members', icon: icons.members },
-    { path: 'wars', label: 'Wars', icon: icons.wars },
-    { path: 'cwl', label: 'CWL', icon: icons.cwl },
-    { path: 'raids', label: 'Raids', icon: icons.raids },
-    { path: 'games', label: 'Games', icon: icons.games },
-    { path: 'reports', label: 'Reports', icon: icons.reports }
+    { path: '', label: tr("Overview"), icon: icons.overview },
+    { path: 'members', label: tr("Members"), icon: icons.members },
+    { path: 'wars', label: tr("Wars"), icon: icons.wars },
+    { path: 'cwl', label: tr("CWL"), icon: icons.cwl },
+    { path: 'raids', label: tr("Raids"), icon: icons.raids },
+    { path: 'games', label: tr("Games"), icon: icons.games },
+    { path: 'reports', label: tr("Reports"), icon: icons.reports }
 ];
 
 function route() {
@@ -76,7 +77,7 @@ function renderHeader() {
     const c = store.clan;
     if (c) {
         document.getElementById('clanName').textContent = c.name;
-        document.getElementById('clanSub').textContent = `${c.tag} · Level ${c.clanLevel} · ${(c.memberList || []).length} members`;
+        document.getElementById('clanSub').textContent = tr("{0} · Level {1} · {2} members", c.tag, c.clanLevel, (c.memberList || []).length);
         const badge = document.getElementById('clanBadge');
         badge.src = assetUrl(c.badgeUrls?.small);
         badge.alt = '';
@@ -93,20 +94,20 @@ function updateFreshness() {
     const collecting = store.status?.lastCollect && !store.status.lastCollect.finishedAt;
     dot.className = 'dot';
     if (collecting && !last) {
-        text.textContent = 'Collecting first data…';
+        text.textContent = tr("Collecting first data…");
         dot.classList.add('stale');
     } else if (err && !last) {
-        text.textContent = 'Update failed';
+        text.textContent = tr("Update failed");
         dot.classList.add('error');
     } else if (!last) {
-        text.textContent = 'Waiting for first update';
+        text.textContent = tr("Waiting for first update");
         dot.classList.add('stale');
     } else {
-        text.textContent = `Updated ${timeAgo(last)}`;
+        text.textContent = tr("Updated {0}", timeAgo(last));
         if (Date.now() - Date.parse(last) > 2 * 3600000) dot.classList.add('stale');
     }
-    btn.title = err ? `Last update failed: ${err}` : 'Reload the latest data (collected hourly)';
-    btn.setAttribute('aria-label', `${text.textContent}. Reload data`);
+    btn.title = err ? tr("Last update failed: {0}", err) : tr("Reload the latest data (collected hourly)");
+    btn.setAttribute('aria-label', tr("{0}. Reload data", text.textContent));
 }
 
 async function reload() {
@@ -131,10 +132,10 @@ function renderAccount() {
     const el = document.getElementById('account');
     const s = store.session;
     if (!s) {
-        el.innerHTML = `<a class="btn account-btn" href="#/account">${icons.user}<span class="account-label">Sign in</span></a>`;
+        el.innerHTML = `<a class="btn account-btn" href="#/account">${icons.user}<span class="account-label">${tr("Sign in")}</span></a>`;
         return;
     }
-    const role = s.role ? roleNames[s.role] || s.role : 'Not in the clan';
+    const role = s.role ? roleNames[s.role] || s.role : tr("Not in the clan");
     // A fresh wrapper per render, so listeners never pile up on #account.
     el.innerHTML = `<div class="account-wrap">
         <button type="button" class="btn account-btn" id="accountBtn" aria-expanded="false" aria-controls="accountMenu"
@@ -143,8 +144,8 @@ function renderAccount() {
         </button>
         <div class="account-menu" id="accountMenu" hidden>
             <p class="account-who"><b>${esc(s.name)}</b><span>${esc(s.tag)} · ${esc(role)}</span></p>
-            <a href="#/account" class="account-item">Your account</a>
-            <button type="button" class="account-item" id="signOutMenu">Sign out</button>
+            <a href="#/account" class="account-item">${tr("Your account")}</a>
+            <button type="button" class="account-item" id="signOutMenu">${tr("Sign out")}</button>
         </div></div>`;
     const wrap = el.firstElementChild;
     const btn = el.querySelector('#accountBtn');
@@ -175,14 +176,14 @@ function renderAlerts() {
     const open = openAlerts();
     const prev = document.getElementById('alertsMenu');
     const wasOpen = !!prev && !prev.hidden;
-    const label = open.length ? `${open.length} alert${open.length === 1 ? '' : 's'}: blacklisted player${open.length === 1 ? '' : 's'} in the clan` : 'No alerts';
+    const label = open.length ? tr("{0} alert{1}: blacklisted player{2} in the clan", open.length, open.length === 1 ? '' : 's', open.length === 1 ? '' : 's') : tr("No alerts");
     el.innerHTML = `<div class="alerts-wrap">
         <button type="button" class="icon-btn alerts-btn${open.length ? ' has-alerts' : ''}" id="alertsBtn" aria-expanded="false" aria-controls="alertsMenu" aria-label="${esc(label)}" title="${esc(label)}">
             ${icons.bell}${open.length ? `<span class="alerts-count" aria-hidden="true">${open.length > 9 ? '9+' : open.length}</span>` : ''}
         </button>
         <div class="account-menu alerts-menu" id="alertsMenu" hidden>
-            <p class="alerts-head"><b>Alerts</b><a href="#/blacklist">Blacklist</a></p>
-            ${open.length ? open.map(a => blacklist.alertHtml(a, { compact: true })).join('') : '<p class="alerts-empty">No blacklisted players have joined.</p>'}
+            <p class="alerts-head"><b>${tr("Alerts")}</b><a href="#/blacklist">${tr("Blacklist")}</a></p>
+            ${open.length ? open.map(a => blacklist.alertHtml(a, { compact: true })).join('') : ("<p class=\"alerts-empty\">" + tr("No blacklisted players have joined.") + "</p>")}
         </div></div>`;
     const wrap = el.firstElementChild, btn = el.querySelector('#alertsBtn'), menu = el.querySelector('#alertsMenu');
     const setOpen = (o, focusBtn = false) => {
@@ -199,7 +200,7 @@ function renderAlerts() {
         if (!h) return;
         h.disabled = true;
         try { await markAlertHandled(h.dataset.handle); }
-        catch (err) { h.disabled = false; h.textContent = 'Retry'; h.title = err.message; }
+        catch (err) { h.disabled = false; h.textContent = tr("Retry"); h.title = err.message; }
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); setOpen(false, true); } });
     wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) setOpen(false); });
@@ -209,12 +210,23 @@ function renderThemeButton() {
     const btn = document.getElementById('themeBtn');
     const dark = currentTheme() === 'dark';
     btn.innerHTML = dark ? icons.sun : icons.moon;
-    btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    btn.setAttribute('aria-label', dark ? tr("Switch to light mode") : tr("Switch to dark mode"));
 }
 
 let bootstrapChecks = 0;
 
 async function boot() {
+    applyStaticTranslations();
+    const langBtn = document.getElementById('languageBtn');
+    langBtn.textContent = language.toUpperCase();
+    const switchLabel = language === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln';
+    langBtn.title = switchLabel;
+    langBtn.setAttribute('aria-label', switchLabel);
+    langBtn.addEventListener('click', () => {
+        if (location.hash.startsWith('#/wars/') && !confirm(tr('Switch language and reload? Unsaved war plan changes will be lost.'))) return;
+        if (setLanguage(language === 'de' ? 'en' : 'de')) location.reload();
+        else alert(tr('Language preference could not be saved.'));
+    });
     document.getElementById('reloadIcon').innerHTML = icons.reload;
     document.getElementById('reloadBtn').addEventListener('click', reload);
     document.getElementById('themeBtn').addEventListener('click', () => {

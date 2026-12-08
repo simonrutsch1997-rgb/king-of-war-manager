@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.js";
 /**
  * Aggregations shared by views and reports.
  */
@@ -30,8 +31,8 @@ export const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n *
 export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
 export const rangeOptions = [
-    { value: '30d', label: '30 days' }, { value: '90d', label: '90 days' },
-    { value: 'month', label: 'This month' }, { value: 'all', label: 'All time' }
+    { value: '30d', label: tr("30 days") }, { value: '90d', label: tr("90 days") },
+    { value: 'month', label: tr("This month") }, { value: 'all', label: tr("All time") }
 ];
 
 /**
@@ -168,8 +169,8 @@ export const defaultWeights = {
     conceded: 0       // per star conceded on own base (use a negative number to penalise)
 };
 export const weightLabels = {
-    star: 'Points per star', destruction: 'Points per % destruction', triple: 'Three-star bonus',
-    thDiff: 'Per TH level attacked up', missed: 'Missed attack', conceded: 'Per star conceded on defense'
+    star: tr("Points per star"), destruction: tr("Points per % destruction"), triple: tr("Three-star bonus"),
+    thDiff: tr("Per TH level attacked up"), missed: tr("Missed attack"), conceded: tr("Per star conceded on defense")
 };
 
 /**

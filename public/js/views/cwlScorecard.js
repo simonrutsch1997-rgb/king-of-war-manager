@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.js";
 /**
  * CWL scorecard: every lineup slot per round, scored with adjustable rules.
  * Used by the CWL tab and the Reports catalog. The Excel export keeps the
@@ -44,13 +45,13 @@ export function scorecardHtml() {
     const w = prefs.get('cwlWeights', defaultWeights);
     return `
         <details class="disclosure no-print">
-            <summary>Scoring rules</summary>
+            <summary>${tr("Scoring rules")}</summary>
             <div class="stack" style="gap:12px">
                 <p class="note">“Vs TH” compares each member's stars with what an average attacker gets in the same Town Hall matchups (a TH15 hitting a TH18 expects about ${round1(expectedStars(3))} stars; an equal Town Hall about ${round1(expectedStars(0))}). Positive means they beat the matchups they were given. It doesn't change the score.</p>
-                <p class="note">Each attack scores: stars × points + destruction × points + three-star bonus + TH levels attacked up × points. A missed attack (war ended, attack unused) adds the missed-attack value. Defense adds points per star conceded on the member's own base. Changes are saved in this browser and carried into the Excel export.</p>
+                <p class="note">${tr("Each attack scores: stars × points + destruction × points + three-star bonus + TH levels attacked up × points. A missed attack (war ended, attack unused) adds the missed-attack value. Defense adds points per star conceded on the member's own base. Changes are saved in this browser and carried into the Excel export.")}</p>
                 <div class="weights">${Object.keys(defaultWeights).map(k => `<label>${esc(weightLabels[k])}
                     <input class="input input-num" type="number" step="0.01" data-weight="${k}" value="${esc(Number(w[k] ?? defaultWeights[k]) || 0)}"></label>`).join('')}</div>
-                <div><button type="button" class="btn" data-reset-weights>Reset to defaults</button></div>
+                <div><button type="button" class="btn" data-reset-weights>${tr("Reset to defaults")}</button></div>
             </div>
         </details>
         <div id="cwlScoreTable"></div>`;
@@ -62,27 +63,27 @@ export function mountScorecard(root, season) {
     const rounds = Math.max(...season.wars.filter(w => w.ours).map(w => w.round), 0);
 
     const columns = () => [
-        { key: 'name', label: 'Player', sticky: true, value: r => r.name, render: r => `<div class="cell-player"><span class="rank" title="Rank by score">${r.rank}</span><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
+        { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player"><span class="rank" title="${tr("Rank by score")}">${r.rank}</span><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
         ...Array.from({ length: rounds }, (_, i) => ({
             key: `r${i + 1}`, label: `R${i + 1}`, value: r => r.rounds[i + 1]?.score ?? null,
             render: r => {
                 const x = r.rounds[i + 1];
                 if (!x) return '<span class="muted">—</span>';
-                if (x.missed) return '<span class="badge loss">Missed</span>';
-                if (x.pending) return '<span class="badge prep">To attack</span>';
+                if (x.missed) return ("<span class=\"badge loss\">" + tr("Missed") + "</span>");
+                if (x.pending) return ("<span class=\"badge prep\">" + tr("To attack") + "</span>");
                 const exp = x.expected == null ? '' : ` title="Expected ${round1(x.expected)} stars in this matchup (${signed1(x.vsExpected)} vs expected)"`;
                 return `<div class="cwl-cell"${exp}>${starsHtml(x.stars)} ${x.destruction}%<div class="meta">#${x.defPos} TH${x.defTh}${x.thDiff ? ` (${x.thDiff > 0 ? '+' : ''}${x.thDiff})` : ''} · ${round2(x.score)} pts${x.vsExpected == null ? '' : ` · ${signed1(x.vsExpected)} vs TH`}</div></div>`;
             }
         })),
-        { key: 'attacks', label: 'Attacks', num: true, value: r => r.attacks, render: r => `${r.attacks}/${r.wars}` },
-        { key: 'stars', label: 'Stars', num: true, value: r => r.stars },
-        { key: 'triples', label: '3-star', num: true, value: r => r.triples },
-        { key: 'vsExpected', label: 'Vs TH', num: true, value: r => r.vsExpected, title: 'Stars above or below what an average attacker gets in the same Town Hall matchups',
+        { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => `${r.attacks}/${r.wars}` },
+        { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
+        { key: 'triples', label: tr("3-star"), num: true, value: r => r.triples },
+        { key: 'vsExpected', label: tr("Vs TH"), num: true, value: r => r.vsExpected, title: tr("Stars above or below what an average attacker gets in the same Town Hall matchups"),
             render: r => vsCell(r.vsExpected, r.vsExpected == null ? '' : `${r.stars} stars where an average attacker expects ${round1(r.expected)} (${signed1(r.vsExpectedAvg)} per attack)`) },
-        { key: 'avg', label: 'Avg %', num: true, value: r => r.avgDestruction, render: r => r.avgDestruction == null ? '—' : `${Math.round(r.avgDestruction)}%` },
-        { key: 'missed', label: 'Missed', num: true, value: r => r.missed, render: r => r.missed ? `<span class="down">${r.missed}</span>` : '0' },
-        { key: 'conceded', label: 'Def stars', num: true, value: r => r.conceded, title: 'Stars conceded on own base' },
-        { key: 'score', label: 'Score', num: true, value: r => r.score, render: r => `<b>${round2(r.score)}</b>` }
+        { key: 'avg', label: tr("Avg %"), num: true, value: r => r.avgDestruction, render: r => r.avgDestruction == null ? '—' : `${Math.round(r.avgDestruction)}%` },
+        { key: 'missed', label: tr("Missed"), num: true, value: r => r.missed, render: r => r.missed ? `<span class="down">${r.missed}</span>` : '0' },
+        { key: 'conceded', label: tr("Def stars"), num: true, value: r => r.conceded, title: tr("Stars conceded on own base") },
+        { key: 'score', label: tr("Score"), num: true, value: r => r.score, render: r => `<b>${round2(r.score)}</b>` }
     ];
 
     const tableEl = root.querySelector('#cwlScoreTable');
@@ -95,8 +96,8 @@ export function mountScorecard(root, season) {
     };
     const draw = () => {
         const { summary } = compute();
-        if (!summary.length) { tableEl.innerHTML = '<p class="empty">No attacks yet this season.</p>'; return; }
-        if (!table) table = mountTable(tableEl, { columns: columns(), rows: summary, sort: { key: 'score', dir: 'desc' }, caption: 'CWL scorecard', limit: 15, noun: 'members' });
+        if (!summary.length) { tableEl.innerHTML = ("<p class=\"empty\">" + tr("No attacks yet this season.") + "</p>"); return; }
+        if (!table) table = mountTable(tableEl, { columns: columns(), rows: summary, sort: { key: 'score', dir: 'desc' }, caption: tr("CWL scorecard"), limit: 15, noun: 'members' });
         else table.setRows(summary);
     };
 
@@ -115,16 +116,16 @@ export function mountScorecard(root, season) {
     });
     draw();
 
-    const title = `CWL scorecard ${season.season}`;
+    const title = tr("CWL scorecard {0}", season.season);
     return {
         xlsx: () => exportScorecardExcel(title, season, compute(), weights, rounds),
         pdf: () => {
             const { summary } = compute();
-            const header = ['#', 'Player', 'TH', ...Array.from({ length: rounds }, (_, i) => `R${i + 1}`), 'Attacks', 'Stars', '3-star', 'Vs TH', 'Avg %', 'Missed', 'Def stars', 'Score'];
+            const header = ['#', tr("Player"), 'TH', ...Array.from({ length: rounds }, (_, i) => `R${i + 1}`), tr("Attacks"), tr("Stars"), tr("3-star"), tr("Vs TH"), tr("Avg %"), tr("Missed"), tr("Def stars"), tr("Score")];
             const body = summary.map(p => [p.rank, p.name, p.th,
                 ...Array.from({ length: rounds }, (_, i) => {
                     const x = p.rounds[i + 1];
-                    return !x ? '' : x.missed ? 'MISS' : x.pending ? '…' : `${x.stars} star ${x.destruction}% #${x.defPos}`;
+                    return !x ? '' : x.missed ? tr("MISS") : x.pending ? '…' : `${x.stars} star ${x.destruction}% #${x.defPos}`;
                 }),
                 `${p.attacks}/${p.wars}`, p.stars, p.triples, p.vsExpected == null ? '' : signed1(p.vsExpected), p.avgDestruction == null ? '' : Math.round(p.avgDestruction), p.missed, p.conceded, round2(p.score)]);
             const rules = Object.keys(defaultWeights).map(k => `${weightLabels[k]}: ${weights[k]}`).join(' · ');
@@ -139,9 +140,9 @@ export function mountScorecard(root, season) {
  */
 function exportScorecardExcel(title, season, { rows, summary }, weights, rounds) {
     const keys = Object.keys(defaultWeights);
-    const wRef = Object.fromEntries(keys.map((k, i) => [k, `Scoring!$B$${i + XLSX_FIRST_ROW}`]));
+    const wRef = Object.fromEntries(keys.map((k, i) => [k, `'${tr("Scoring")}'!$B$${i + XLSX_FIRST_ROW}`]));
 
-    const attackHeader = ['Player', 'Tag', 'TH', 'Round', 'Opponent clan', 'Map pos', 'Target pos', 'Target TH', 'TH diff', 'Stars', 'Destruction %', 'Three-star', 'Missed', 'Stars conceded', 'Score', 'Expected stars', 'Stars vs expected'];
+    const attackHeader = [tr("Player"), 'Tag', 'TH', tr("Round"), tr("Opponent clan"), tr("Map pos"), tr("Target pos"), tr("Target TH"), tr("TH diff"), tr("Stars"), tr("Destruction %"), tr("Three-star"), tr("Missed"), tr("Stars conceded"), tr("Score"), tr("Expected stars"), tr("Stars vs expected")];
     const attackBody = rows.map((r, i) => {
         const n = i + XLSX_FIRST_ROW;
         return [r.name, r.tag, r.th, r.round, r.opponent, r.mapPos, r.defPos ?? '', r.defTh ?? '', r.thDiff ?? '',
@@ -151,9 +152,9 @@ function exportScorecardExcel(title, season, { rows, summary }, weights, rounds)
             { f: `IF(P${n}="","",J${n}-P${n})`, v: r.vsExpected == null ? '' : round2(r.vsExpected) }];
     });
     const last = rows.length + XLSX_FIRST_ROW - 1;
-    const A = (col) => `Attacks!$${col}$${XLSX_FIRST_ROW}:$${col}$${last}`;
+    const A = (col) => `'${tr("Attacks")}'!$${col}$${XLSX_FIRST_ROW}:$${col}$${last}`;
 
-    const summaryHeader = ['Rank', 'Player', 'Tag', 'TH', ...Array.from({ length: rounds }, (_, i) => `R${i + 1} score`), 'Wars', 'Attacks', 'Missed', 'Stars', 'Three-stars', 'Avg destruction %', 'Stars conceded', 'Stars vs TH expected', 'Total score'];
+    const summaryHeader = [tr("Rank"), tr("Player"), 'Tag', 'TH', ...Array.from({ length: rounds }, (_, i) => tr("R{0} score", i + 1)), tr("Wars"), tr("Attacks"), tr("Missed"), tr("Stars"), tr("Three-stars"), tr("Avg destruction %"), tr("Stars conceded"), tr("Stars vs TH expected"), tr("Total score")];
     const col = (k) => colName(k);
     const summaryBody = summary.map((p, i) => {
         const n = i + XLSX_FIRST_ROW;
@@ -172,9 +173,9 @@ function exportScorecardExcel(title, season, { rows, summary }, weights, rounds)
     });
 
     return exportExcel(title, [
-        { name: 'Summary', header: summaryHeader, body: summaryBody, cols: [6, 22, 14, 5, ...Array(rounds).fill(10), 7, 8, 8, 7, 11, 17, 14, 18, 12] },
-        { name: 'Attacks', header: attackHeader, body: attackBody, cols: [22, 14, 5, 7, 24, 8, 10, 10, 8, 6, 13, 10, 8, 14, 9, 14, 16] },
-        { name: 'Scoring', header: ['Rule', 'Points'], body: keys.map(k => [weightLabels[k], weights[k]]), cols: [34, 10] }
+        { name: tr("Summary"), header: summaryHeader, body: summaryBody, cols: [6, 22, 14, 5, ...Array(rounds).fill(10), 7, 8, 8, 7, 11, 17, 14, 18, 12] },
+        { name: tr("Attacks"), header: attackHeader, body: attackBody, cols: [22, 14, 5, 7, 24, 8, 10, 10, 8, 6, 13, 10, 8, 14, 9, 14, 16] },
+        { name: tr("Scoring"), header: [tr("Rule"), tr("Points")], body: keys.map(k => [weightLabels[k], weights[k]]), cols: [34, 10] }
     ]);
 }
 
