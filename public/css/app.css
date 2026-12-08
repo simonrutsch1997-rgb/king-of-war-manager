@@ -786,11 +786,6 @@ details.disclosure > div { padding-bottom: 14px; }
 .form-ok b { color: inherit; }
 .auth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .auth-actions .btn { height: 44px; padding: 0 18px; }
-/* Sign in with Discord: Discord's blurple, darkened so white text passes AA (6.4:1); same in both themes. */
-.btn-discord { background: #4752c4; border-color: #4752c4; color: #fff; }
-.btn-discord:hover { background: #3c45a5; border-color: #3c45a5; color: #fff; }
-.btn-discord:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.btn-discord[disabled] { cursor: not-allowed; }
 .btn-danger { color: var(--bad); border-color: var(--bad); }
 .btn-danger:hover { background: var(--bad-bg); border-color: var(--bad); }
 .auth > .card + .card { margin-top: 16px; }
@@ -909,3 +904,10 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 #activityTable tbody tr td,
 #activityTable tbody tr td .player-link,
 #activityTable tbody tr td .activity-reasons { color: var(--activity-row-color, var(--text)); }
+
+/* Password screen retains theme/language controls but hides clan navigation. */
+.shared-signed-out .siderail, .shared-signed-out .bottomnav, .shared-signed-out #reloadBtn,
+.shared-signed-out #alerts, .shared-signed-out #account { display:none; }
+.shared-login-card { max-width:440px; margin:clamp(24px,8vw,100px) auto; }
+.shared-login-card form { margin-top:20px; }
+.shared-login-card .input { width:100%; }

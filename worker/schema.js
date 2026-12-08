@@ -30,34 +30,10 @@ export const STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS blacklist_alerts_open ON blacklist_alerts (left_at, tag)`,
     // Clash API player lookups for the blacklist form (found = 0: no such player), shared by all leaders and pruned after a week.
     `CREATE TABLE IF NOT EXISTS player_checks ( tag TEXT PRIMARY KEY, found INTEGER NOT NULL, name TEXT, town_hall INTEGER, clan TEXT, checked INTEGER NOT NULL )`,
-    // Accounts (worker/auth.js): Sign in with Discord. Times are epoch milliseconds; tokens are stored as SHA-256 hex only.
-    // The email + password tables of earlier versions are dropped (no emails or password hashes are kept). Their
-    // names are never reused, so dropping them on every first run of an isolate is a no-op once they are gone.
-    `DROP TABLE IF EXISTS users`,
-    `DROP TABLE IF EXISTS sessions`,
-    `DROP TABLE IF EXISTS verify_tickets`,
-    // One row per linked player: one Discord account per player and one player per Discord account.
-    // link_id is random per link; sessions belong to it, so unlinking / moving the player ends them.
-    `CREATE TABLE IF NOT EXISTS discord_links ( tag TEXT PRIMARY KEY, discord_id TEXT NOT NULL UNIQUE, discord_name TEXT, name TEXT, link_id TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, updated INTEGER NOT NULL )`,
-    `CREATE TABLE IF NOT EXISTS auth_sessions ( id_hash TEXT PRIMARY KEY, link_id TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, last_seen INTEGER NOT NULL )`,
-    `CREATE INDEX IF NOT EXISTS auth_sessions_link ON auth_sessions (link_id)`,
-    `CREATE INDEX IF NOT EXISTS auth_sessions_expires ON auth_sessions (expires)`,
-    // Pending Discord sign-ins live only in the sealed __Host-oauth cookie (auth.js); the table an earlier
-    // version kept them in is dropped. Like the other DROPs here this runs on each isolate's first request
-    // (a no-op once the table is gone), so the name `oauth_states` must never be used again.
-    `DROP TABLE IF EXISTS oauth_states`,
-    // Link tickets (after Discord, before a player is linked) live only in the sealed __Host-link cookie, so a
-    // Discord account that never links leaves no row behind; the table they were kept in is dropped. The name
-    // `link_tickets` must never be used again.
-    `DROP TABLE IF EXISTS link_tickets`,
-    // Rate-limit counters: one row per (scope, key, window, sub); keys are HMAC-SHA256 hex. WITHOUT ROWID
-    // and no secondary index, so an increment is a single row write.
-    `CREATE TABLE IF NOT EXISTS auth_limits ( scope TEXT NOT NULL, key TEXT NOT NULL, win INTEGER NOT NULL, sub TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (scope, key, win, sub) ) WITHOUT ROWID`,
-    // Replaced by auth_limits (a row per attempt cost too many D1 writes).
-    `DROP TABLE IF EXISTS auth_attempts`,
-    // Current roles of linked players (and the player being linked). in_clan: 1 in the clan, 0 not in it,
-    // -1 the live lookup failed at `checked`.
-    `CREATE TABLE IF NOT EXISTS role_cache ( tag TEXT PRIMARY KEY, name TEXT, role TEXT, in_clan INTEGER NOT NULL, checked INTEGER NOT NULL )`
+    // Shared administrator sessions; legacy tables are deliberately left untouched.
+    `CREATE TABLE IF NOT EXISTS shared_sessions (id_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS shared_sessions_expires ON shared_sessions (expires)`,
+    `CREATE TABLE IF NOT EXISTS auth_limits (scope TEXT NOT NULL, key TEXT NOT NULL, win INTEGER NOT NULL, sub TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (scope, key, win, sub)) WITHOUT ROWID`
 ];
 
 let ready = null;

@@ -1,12 +1,9 @@
-/** Shared clan rules. Optimistic revision check prevents concurrent editors
- * from silently overwriting one another. Only named, verified Access users can
- * write production settings. Demo saves are isolated to the preview D1. */
+/** Shared administrator clan rules with optimistic revision checks. */
 import { defaultRules, validateRules } from '../public/js/activity-rules.js';
-import { canEditActivity } from './activity-auth.js';
 import { isDemoPreview } from './preview.js';
-import { checkCsrf, readJson } from './auth.js';
+import { getSession, checkCsrf, readJson } from './auth.js';
 
-const response = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie, Cf-Access-Jwt-Assertion'}});
+const response = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const read = async (env) => {
     const row = await env.DB.prepare('SELECT data, revision, updated_at FROM clan_rules WHERE id = 1').first();
     if (!row) return {settings:defaultRules({demo:isDemoPreview(env)}),revision:0,updatedAt:null};
@@ -17,9 +14,9 @@ const read = async (env) => {
 
 export async function handleActivityRules(req,env,ctx) {
     if (req.method !== 'GET' && req.method !== 'PUT') return response({error:'Method not allowed'},405);
-    const canEdit = await canEditActivity(req,env,ctx);
+    const canEdit = !!(await getSession(req,env));
+    if (!canEdit) return response({error:'Sign in first.'},401);
     if (req.method === 'GET') return response({...await read(env),canEdit});
-    if (!canEdit) return response({error:'You do not have permission to change clan rules.'},403);
     checkCsrf(req);
     const body = await readJson(req);
     const settings = validateRules(body.settings);

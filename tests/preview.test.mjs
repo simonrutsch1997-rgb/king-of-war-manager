@@ -14,7 +14,8 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
                 sql,
                 bind(...values) { args = values; return this; },
                 async first() { return sqlite.prepare(sql).get(...args) ?? null; },
-                async all() { return { results: sqlite.prepare(sql).all(...args) }; }
+                async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+                async run() { return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}}; }
             };
         },
         async batch(stmts) {
@@ -34,7 +35,19 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     await ensurePreviewDemo(production);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM clan_daily').get().n, 0);
     const ctx = { waitUntil() { throw new Error('No background collection expected in preview'); } };
-    const res = await worker.fetch(new Request('https://preview.example/api/clan'), preview, ctx);
+    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','war-plans','blacklist','clan-badge','players/%23AAAA']){
+        const forbidden=await worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:'__Host-session=legacy'}}),preview,ctx);
+        assert.equal(forbidden.status,401,path);
+        assert.match(forbidden.headers.get('Cache-Control'),/no-store/);
+    }
+    const retired=await worker.fetch(new Request('https://preview.example/api/auth/discord/start'),preview,ctx);
+    assert.equal(retired.status,404);
+    const prodLogin=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Demo'})}),production,ctx);
+    assert.equal(prodLogin.status,503);
+    const login=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Demo'})}),preview,ctx);
+    assert.equal(login.status,200);
+    const cookie=login.headers.get('Set-Cookie').split(';')[0];
+    const res = await worker.fetch(new Request('https://preview.example/api/clan',{headers:{Cookie:cookie}}), preview, ctx);
     assert.equal(res.status, 200);
     const clan = await res.json();
     assert.equal(clan.name, 'Seeded Clan');
@@ -44,6 +57,17 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     for (const n of Object.values(counts)) assert.ok(n > 0);
     await ensurePreviewDemo(preview);
     for (const [t,n] of Object.entries(counts)) assert.equal(sqlite.prepare('SELECT count(*) AS n FROM '+t).get().n,n);
-    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM auth_sessions').get().n,0);
+    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM shared_sessions').get().n,1);
+    assert.equal(res.headers.get('Cache-Control'),'private, no-store');
+    const request=(path,method='GET',body)=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:cookie,Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},...(body?{body:JSON.stringify(body)}:{})}),preview,ctx);
+    const rules=await (await request('clan-rules')).json();
+    assert.equal(rules.canEdit,true);
+    assert.equal((await request('clan-rules','PUT',{settings:rules.settings,expectedRevision:rules.revision})).status,200);
+    assert.equal((await request('blacklist')).status,200);
+    const wars=await (await request('wars')).json();
+    const war=wars.find(w=>w.kind==='regular'&&w.state==='warEnded');
+    assert.ok(war);
+    const {plan}=await (await request('war-plans/'+war.id)).json();
+    assert.equal((await request('war-plans/'+war.id,'PUT',{strategy:'mirror',expectedUpdatedAt:plan?.updatedAt??null})).status,200);
     await worker.scheduled({ scheduledTime: Date.now() }, preview, ctx);
 });

@@ -13,10 +13,10 @@ import * as api from './api.js';
 import * as plans from './plans.js';
 import * as blacklist from './blacklist.js';
 import { refreshGames, getClanGames } from './games.js';
-import { requireRole, handleAuth, cleanupAuth } from './auth.js';
+import { requireRole, getSession, handleAuth, cleanupAuth } from './auth.js';
 
-/** Public data: browsers revalidate after a minute; the edge cache keeps it until the next collection. */
-const PUBLIC_CACHE = 'public, max-age=60';
+/** Protected data: never stored in browser or intermediary caches. */
+const PUBLIC_CACHE = 'private, no-store';
 const EDGE_TTL = 3600;
 /** Anything that depends on who is signed in. */
 const PRIVATE_HEADERS = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
@@ -50,7 +50,6 @@ const API_SECURITY_HEADERS = {
 function withSecurityHeaders(res) {
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(API_SECURITY_HEADERS)) {
-        // The Discord sign-in navigations send `no-referrer` (their URLs carry the OAuth code and state).
         if (k === 'Referrer-Policy' && out.headers.has(k)) continue;
         out.headers.set(k, v);
     }
@@ -115,7 +114,7 @@ function publicRoute(path, url, db) {
  */
 async function cachedPublic(url, path, route, version, ctx) {
     const cache = typeof caches !== 'undefined' ? caches.default : null;
-    const key = new Request(`${url.origin}/__edge/api/${path}?${route.key}&v=${encodeURIComponent(version)}`);
+    const key = new Request(`${url.origin}/__edge/private-v2/api/${path}?${route.key}&v=${encodeURIComponent(version)}`);
     if (cache) {
         const hit = await cache.match(key).catch(() => null);
         if (hit) {
@@ -163,7 +162,7 @@ async function clanBadge(db) {
     if (typeof src !== 'string' || !src.startsWith(BADGE_ORIGIN)) return json({ error: 'not found' }, 404);
     const res = await fetch(src, { cf: { cacheTtl: 86400, cacheEverything: true } });
     if (!res.ok || !(res.headers.get('Content-Type') || '').startsWith('image/png')) return json({ error: 'badge unavailable' }, 502);
-    return new Response(res.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } });
+    return new Response(res.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store' } });
 }
 
 /**
@@ -241,12 +240,12 @@ async function bootstrap(env, ctx, meta) {
 export default {
     async fetch(req, env, ctx) {
         const url = new URL(req.url);
-        // Accounts (each route applies the schema itself when it needs D1; starting a Discord sign-in
-        // never does), so a flood of sign-in starts costs no D1 reads or writes at all.
+        // Authentication endpoints are reachable without a session. All other APIs require one.
         if (url.pathname.startsWith('/api/auth/')) return withSecurityHeaders(await handleAuth(req, env, url.pathname.slice('/api/auth/'.length)));
         if (url.pathname.startsWith('/api/')) {
             try {
                 await ensureSchema(env.DB);
+                if (!await getSession(req,env)) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);

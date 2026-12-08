@@ -52,11 +52,11 @@ export function alertHtml(a, { compact = false } = {}) {
 
 export function render(root) {
     root.innerHTML = `<div class="page-head"><div><h1 class="page-title" tabindex="-1">${tr("Blacklist")}</h1>
-        <p class="page-sub">${tr("Players removed for breaking clan rules. If one joins again, Leaders and Co-Leaders get an alert on the bell.")}</p></div></div>
+        <p class="page-sub">${tr("Players removed for breaking clan rules. If one joins again, administrators get an alert on the bell.")}</p></div></div>
         <div class="stack" id="blBody"></div>`;
     const body = root.querySelector('#blBody');
-    if (!store.session) { body.innerHTML = ("<p class=\"note\"><a href=\"#/account\">" + tr("Sign in") + "</a> as a Leader or Co-Leader to see the blacklist.</p>"); return; }
-    if (!canManageBlacklist()) { body.innerHTML = ("<p class=\"note\">" + tr("Only Leaders and Co-Leaders can see the blacklist.") + "</p>"); return; }
+    if (!store.session) { body.innerHTML = ("<p class=\"note\"><a href=\"#/account\">" + tr("Sign in") + "</a> to see the blacklist.</p>"); return; }
+    if (!canManageBlacklist()) { body.innerHTML = ("<p class=\"note\">" + tr("Only administrators can see the blacklist.") + "</p>"); return; }
 
     let editing = null;     // tag being edited
     let status = { text: '', tone: '' };
