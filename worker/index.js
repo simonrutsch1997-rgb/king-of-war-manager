@@ -13,6 +13,7 @@ import * as api from './api.js';
 import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers } from './scouting.js';
+import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
 import { requireRole, getSession, handleAuth, cleanupAuth } from './auth.js';
 
@@ -149,7 +150,7 @@ async function handleApi(req, env, url, ctx, meta) {
         const tags = (url.searchParams.get('tags') || '').split(',').map(normalizeTag);
         const ths = (url.searchParams.get('ths') || '').split(',').map(Number);
         if (tags.length > 5 || tags.some(t=>!t) || new Set(tags).size !== tags.length) throw new BadRequest('Provide 1–5 unique player tags.');
-        return privateJson(await scoutPlayers(env,tags.map((tag,i)=>({tag,th:Number.isInteger(ths[i])&&ths[i]>=2&&ths[i]<=19?ths[i]:null}))));
+        return privateJson(await scoutPlayers(env,tags.map((tag,i)=>({tag,th:Number.isInteger(ths[i])&&ths[i]>=2&&ths[i]<=MAX_REFERENCE_TH?ths[i]:null}))));
     }
     if (path === 'status') return json(await api.getStatus(db));
     if (path === 'clan-badge') return clanBadge(db);

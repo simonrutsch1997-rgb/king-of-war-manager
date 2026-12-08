@@ -860,12 +860,8 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .scout-player-detail { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:var(--radius); }
 .offense-categories { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; align-items:start; }
 .offense-category { border:1px solid var(--line); border-radius:var(--radius-sm); padding:10px; min-width:0; }
-.offense-category summary { cursor:pointer; display:flex; justify-content:space-between; gap:8px; font-weight:600; }
-.offense-category summary::before { content:'▸'; color:var(--muted); }
-.offense-category[open] summary::before { content:'▾'; }
-.offense-category summary span { flex:1; }
-.offense-levels { margin-top:8px; font-size:12px; }
-.offense-levels .row { justify-content:space-between; flex-wrap:wrap; padding:3px 0; }
+.offense-category-value { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; }
+.offense-category-value b { flex:none; font-size:15px; font-variant-numeric:tabular-nums; }
 .member-offense { margin-top:6px; }
 .member-offense .badge { white-space:normal; }
 .member-offense-mini { display:flex; flex-wrap:wrap; gap:3px 9px; font-size:11px; color:var(--muted); margin-top:4px; }

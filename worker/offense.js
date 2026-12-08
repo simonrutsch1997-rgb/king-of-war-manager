@@ -7,6 +7,7 @@ export const EXCLUDED_PETS = new Set(['lassi', 'mightyyak', 'poisonlizard']);
 const key = name => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const weights = { heroes: 40, troops: 35, spells: 15, pets: 10 };
 export const REFERENCE_BUILD = reference.build;
+export const MAX_REFERENCE_TH = Object.values(reference.categories.heroes)[0].caps.length;
 export const PROFILE_TTL = 6 * 3600_000;
 
 export function compactPlayer(p) {
@@ -16,7 +17,7 @@ export function compactPlayer(p) {
 
 export function offenseScore(p) {
     const th = Number(p?.townHallLevel);
-    if (!Number.isInteger(th) || th < 2 || th > 19) return null;
+    if (!Number.isInteger(th) || th < 2 || th > MAX_REFERENCE_TH) return null;
     const target = th - 1;
     const categories = {};
     let sum = 0, total = 0, complete = true;
@@ -37,7 +38,7 @@ export function offenseScore(p) {
         const eligible = rows.filter(r => r.cap > 0);
         const score = eligible.length && Array.isArray(list)
             ? Math.round(100 * eligible.reduce((s,r)=>s+Math.min(1,Math.max(0,r.level)/r.cap),0)/eligible.length) : null;
-        categories[cat] = { score, rows };
+        categories[cat] = { score };
         if (weights[cat] && eligible.length) {
             if (score === null) complete = false;
             else { sum += score * weights[cat]; total += weights[cat]; }
@@ -55,7 +56,7 @@ export function profileStatement(db, p, at) {
 
 // Preview is entirely synthetic, using deterministic levels for its existing tags.
 export function demoPlayer(tag, th) {
-    if (!Number.isInteger(th) || th < 2 || th > 19) return null;
+    if (!Number.isInteger(th) || th < 2 || th > MAX_REFERENCE_TH) return null;
     const n = [...tag].reduce((s,c)=>s+c.charCodeAt(0),0);
     const ratio = [1,.98,.89,.73,.46][n%5];
     const p = {tag,townHallLevel:th,heroes:[],troops:[],spells:[],heroEquipment:[]};

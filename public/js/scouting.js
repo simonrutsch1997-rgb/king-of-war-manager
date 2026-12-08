@@ -17,9 +17,11 @@ export function offenseDetails(profile) {
     if (!profile?.categories) return '<p class="note">'+tr('No offense data available.')+'</p>';
     return `<div class="stack">
         <div class="row-wrap">${rushBadge(profile)} <span class="note">${tr('Reference: previous TH {0}',profile.target)} · ${esc(profile.fetchedAt?new Date(profile.fetchedAt).toLocaleString(): '—')}</span></div>
-        <div class="offense-categories">${Object.entries(profile.categories).map(([category,data])=>`<details class="offense-category"><summary><span>${tr(categoryLabels[category])}</span><b>${scoreText(data.score)}</b></summary>
-            ${category==='equipment'?'<p class="note">'+tr('Owned equipment only; not included in the rush rating.')+'</p>':''}
-            <div class="offense-levels">${data.rows.map(r=>`<div class="row"><span>${esc(r.name)}</span><span class="muted">${r.level??'—'} / ${r.cap||'—'} <small>(${tr("Current max: {0}",r.currentCap)})</small></span></div>`).join('') || '<p class="note">'+tr('Not applicable')+'</p>'}</div></details>`).join('')}</div>
+        <div class="offense-categories">${Object.entries(categoryLabels).map(([category,label])=>{
+            const value=profile.categories[category]?.score;
+            const color=Number.isFinite(value)?value>=95?'var(--good)':value>=80?'var(--warn)':value>=60?'var(--warn)':'var(--bad)':'var(--muted)';
+            return `<div class="offense-category"><div class="offense-category-value"><span>${tr(label)}</span><b style="color:${color}">${scoreText(value)}</b></div></div>`;
+        }).join('')}</div>
         <p class="note">${tr('Offense only; defenses, walls and traps are unavailable. L.A.S.S.I, Mighty Yak and Poison Lizard are excluded. Equipment is informational. Reference data: Goblins Farm, build {0}.',profile.build)}</p>
     </div>`;
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import ref from '../worker/offense-reference.json' with {type:'json'};
-import {offenseScore,compactPlayer,demoPlayer} from '../worker/offense.js';
+import {offenseScore,compactPlayer,demoPlayer,MAX_REFERENCE_TH} from '../worker/offense.js';
 import {trimCwlWar,trimCwlGroup} from '../worker/store.js';
 import {trackedPerformance,rushBadge} from '../public/js/scouting.js';
 import {clanWarProfile} from '../worker/opponent.js';
@@ -23,11 +23,12 @@ test('fresh town hall is 100%, three excluded pets never affect score; new unloc
         const p=fresh(th), score=offenseScore(p);
         assert.equal(score.score,100, String(th));
         assert.equal(score.status,'healthy');
+        const originalPets=score.categories.pets.score;
         for(const pet of ['L.A.S.S.I','Mighty Yak','Poison Lizard']){
             p.troops=p.troops.filter(x=>x.name!==pet);
             p.troops.push({name:pet,level:1});
             assert.equal(offenseScore(p).score,100);
-            assert.ok(!offenseScore(p).categories.pets.rows.some(r=>r.name===pet));
+            assert.equal(offenseScore(p).categories.pets.score,originalPets);
         }
     }
 });
@@ -40,7 +41,7 @@ test('owned equipment is informational, missing category is unknown, builder bas
     assert.equal(offenseScore(p).status,'unknown');
     p.troops.push({name:'Barbarian',level:3,village:'builderBase'});
     assert.equal(compactPlayer(p).troops.filter(x=>x.name==='Barbarian').length,1);
-    assert.equal(offenseScore({...p,townHallLevel:20}),null);
+    assert.equal(offenseScore({...p,townHallLevel:MAX_REFERENCE_TH+1}),null);
     const demo=offenseScore(demoPlayer('#PQL',18));
     assert.ok(demo.score>=0&&demo.score<=100);
     assert.match(rushBadge(demo,17),/keine Daten[\s\S]*Rush —/);
@@ -87,6 +88,8 @@ test('opponent profile renders the lineup, switches to the current roster, and o
     for(const fn of getNode('#scoutTable').events.click)fn({target:{closest:selector=>selector==='[data-player]'?{dataset:{player:player.tag}}:null}});
     assert.match(getNode('#scoutDetails').innerHTML,/Opponent One/);
     assert.match(getNode('#scoutDetails').innerHTML,/L.A.S.S.I/);
+    assert.match(getNode('#scoutDetails').innerHTML,/Helden/);
+    assert.doesNotMatch(getNode('#scoutDetails').innerHTML,/<details|<summary|Barbarian King|<select/);
     getNode('[data-seg="scoutScope"], [data-chips="scoutScope"]').events.click[0]({target:{closest:()=>({dataset:{value:'clan'}})}});
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(getNode('#scoutTable').innerHTML,/Current member/);
