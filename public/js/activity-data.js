@@ -1,0 +1,28 @@
+/** Shared activity evaluation and status metadata for the management and roster views. */
+import { store, members } from './store.js';
+import { validateRules } from './activity-rules.js';
+import { activityRows } from './activity-model.js';
+
+export const statuses = {
+    active: ['win', "Active"],
+    review: ['warn', "Needs review"],
+    violation: ['loss', "Rule violations"],
+    unknown: ['draw', "Insufficient data"],
+    grace: ['prep', "Grace period"],
+    unrated: ['draw', "Rules not enabled"]
+};
+
+export async function readRules() {
+    const res = await fetch('api/clan-rules',{cache:'no-store',credentials:'same-origin'});
+    if (!res.ok) throw new Error('Could not load clan rules');
+    const data = await res.json();
+    if (!validateRules(data.settings) || !Number.isSafeInteger(data.revision)) throw new Error('Invalid rules response');
+    return data;
+}
+
+export function currentActivityRows(settings) {
+    return activityRows({
+        members: members(), wars: store.wars, raids: store.raids, games: store.games,
+        history: store.history, memberDates: store.memberDates, available: store.dataAvailability
+    }, settings);
+}

@@ -26,8 +26,8 @@ const NAV = [
     { path: 'cwl', label: tr("CWL"), icon: icons.cwl },
     { path: 'raids', label: tr("Raids"), icon: icons.raids },
     { path: 'games', label: tr("Games"), icon: icons.games },
-    { path: 'reports', label: tr("Reports"), icon: icons.reports },
-    { path: 'activity', label: tr("Management"), icon: icons.activity }
+    { path: 'activity', label: tr("Management"), icon: icons.activity },
+    { path: 'reports', label: tr("Reports"), icon: icons.reports }
 ];
 
 function route() {

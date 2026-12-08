@@ -433,9 +433,9 @@ a.list-item:hover .li-title { color: var(--accent); }
 @media (min-width: 1100px) { .member-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .member-card {
     display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius);
-    background: var(--surface); border: 1px solid var(--line); text-decoration: none; min-width: 0;
+    background: var(--surface); border: 1px solid var(--activity-status-color, var(--line)); text-decoration: none; min-width: 0;
 }
-.member-card:hover { border-color: var(--line-strong); }
+.member-card:hover { border-color: var(--activity-status-color, var(--line-strong)); }
 .member-card:hover .li-title { color: var(--accent); }
 .member-stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .member-stats b { color: var(--text-2); font-weight: 600; }
@@ -895,15 +895,15 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .activity-reasons { font-size: 12px; white-space: normal; max-width: 220px; margin-top: 4px; color: var(--muted); line-height: 1.4; }
 @media (max-width: 440px) { .bottomnav a svg { width: 19px; height: 19px; } .bottomnav a span { font-size: 9px; text-align:center; overflow-wrap:anywhere; } html[lang="de"] .bottomnav a span { font-size: 8px; } }
 
-/* Activity status colours follow the whole row, including the sticky player link. */
-#activityTable .activity-status-active { --activity-row-color: var(--good); }
-#activityTable .activity-status-review { --activity-row-color: var(--warn); }
-#activityTable .activity-status-violation { --activity-row-color: var(--bad); }
-#activityTable .activity-status-grace { --activity-row-color: var(--info); }
-#activityTable .activity-status-unknown, #activityTable .activity-status-unrated { --activity-row-color: var(--muted); }
+/* Shared status colours for member-card borders and entire management rows. */
+.activity-status-active { --activity-status-color: var(--good); }
+.activity-status-review { --activity-status-color: var(--warn); }
+.activity-status-violation { --activity-status-color: var(--bad); }
+.activity-status-grace { --activity-status-color: var(--info); }
+.activity-status-unknown, .activity-status-unrated { --activity-status-color: var(--muted); }
 #activityTable tbody tr td,
 #activityTable tbody tr td .player-link,
-#activityTable tbody tr td .activity-reasons { color: var(--activity-row-color, var(--text)); }
+#activityTable tbody tr td .activity-reasons { color: var(--activity-status-color, var(--text)); }
 
 /* Password screen retains theme/language controls but hides clan navigation. */
 .shared-signed-out .siderail, .shared-signed-out .bottomnav, .shared-signed-out #reloadBtn,

@@ -58,33 +58,39 @@ export function scorecardHtml() {
 }
 
 /** Wires the scorecard for `season` inside `root`. */
-export function mountScorecard(root, season) {
+export function mountScorecard(root, season, { summaryFirst = false } = {}) {
     let weights = { ...defaultWeights, ...prefs.get('cwlWeights', defaultWeights) };
     const rounds = Math.max(...season.wars.filter(w => w.ours).map(w => w.round), 0);
 
-    const columns = () => [
-        { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player"><span class="rank" title="${tr("Rank by score")}">${r.rank}</span><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
-        ...Array.from({ length: rounds }, (_, i) => ({
-            key: `r${i + 1}`, label: `R${i + 1}`, value: r => r.rounds[i + 1]?.score ?? null,
-            render: r => {
-                const x = r.rounds[i + 1];
-                if (!x) return '<span class="muted">—</span>';
-                if (x.missed) return ("<span class=\"badge loss\">" + tr("Missed") + "</span>");
-                if (x.pending) return ("<span class=\"badge prep\">" + tr("To attack") + "</span>");
-                const exp = x.expected == null ? '' : ` title="Expected ${round1(x.expected)} stars in this matchup (${signed1(x.vsExpected)} vs expected)"`;
-                return `<div class="cwl-cell"${exp}>${starsHtml(x.stars)} ${x.destruction}%<div class="meta">#${x.defPos} TH${x.defTh}${x.thDiff ? ` (${x.thDiff > 0 ? '+' : ''}${x.thDiff})` : ''} · ${round2(x.score)} pts${x.vsExpected == null ? '' : ` · ${signed1(x.vsExpected)} vs TH`}</div></div>`;
-            }
-        })),
-        { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => `${r.attacks}/${r.wars}` },
-        { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
-        { key: 'triples', label: tr("3-star"), num: true, value: r => r.triples },
-        { key: 'vsExpected', label: tr("Vs TH"), num: true, value: r => r.vsExpected, title: tr("Stars above or below what an average attacker gets in the same Town Hall matchups"),
-            render: r => vsCell(r.vsExpected, r.vsExpected == null ? '' : `${r.stars} stars where an average attacker expects ${round1(r.expected)} (${signed1(r.vsExpectedAvg)} per attack)`) },
-        { key: 'avg', label: tr("Avg %"), num: true, value: r => r.avgDestruction, render: r => r.avgDestruction == null ? '—' : `${Math.round(r.avgDestruction)}%` },
-        { key: 'missed', label: tr("Missed"), num: true, value: r => r.missed, render: r => r.missed ? `<span class="down">${r.missed}</span>` : '0' },
-        { key: 'conceded', label: tr("Def stars"), num: true, value: r => r.conceded, title: tr("Stars conceded on own base") },
-        { key: 'score', label: tr("Score"), num: true, value: r => r.score, render: r => `<b>${round2(r.score)}</b>` }
-    ];
+    const columns = () => {
+        const cols = [
+            { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player"><span class="rank" title="${tr("Rank by score")}">${r.rank}</span><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
+            ...Array.from({ length: rounds }, (_, i) => ({
+                key: `r${i + 1}`, label: `R${i + 1}`, value: r => r.rounds[i + 1]?.score ?? null,
+                render: r => {
+                    const x = r.rounds[i + 1];
+                    if (!x) return '<span class="muted">—</span>';
+                    if (x.missed) return ("<span class=\"badge loss\">" + tr("Missed") + "</span>");
+                    if (x.pending) return ("<span class=\"badge prep\">" + tr("To attack") + "</span>");
+                    const exp = x.expected == null ? '' : ` title="Expected ${round1(x.expected)} stars in this matchup (${signed1(x.vsExpected)} vs expected)"`;
+                    return `<div class="cwl-cell"${exp}>${starsHtml(x.stars)} ${x.destruction}%<div class="meta">#${x.defPos} TH${x.defTh}${x.thDiff ? ` (${x.thDiff > 0 ? '+' : ''}${x.thDiff})` : ''} · ${round2(x.score)} pts${x.vsExpected == null ? '' : ` · ${signed1(x.vsExpected)} vs TH`}</div></div>`;
+                }
+            })),
+            { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => `${r.attacks}/${r.wars}` },
+            { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
+            { key: 'triples', label: tr("3-star"), num: true, value: r => r.triples },
+            { key: 'vsExpected', label: tr("Vs TH"), num: true, value: r => r.vsExpected, title: tr("Stars above or below what an average attacker gets in the same Town Hall matchups"),
+                render: r => vsCell(r.vsExpected, r.vsExpected == null ? '' : `${r.stars} stars where an average attacker expects ${round1(r.expected)} (${signed1(r.vsExpectedAvg)} per attack)`) },
+            { key: 'avg', label: tr("Avg %"), num: true, value: r => r.avgDestruction, render: r => r.avgDestruction == null ? '—' : `${Math.round(r.avgDestruction)}%` },
+            { key: 'missed', label: tr("Missed"), num: true, value: r => r.missed, render: r => r.missed ? `<span class="down">${r.missed}</span>` : '0' },
+            { key: 'conceded', label: tr("Def stars"), num: true, value: r => r.conceded, title: tr("Stars conceded on own base") },
+            { key: 'score', label: tr("Score"), num: true, value: r => r.score, render: r => `<b>${round2(r.score)}</b>` }
+        ];
+        if (!summaryFirst) return cols;
+        const score = cols.find(c => c.key === 'score');
+        const isRound = c => /^r\d+$/.test(c.key);
+        return [score, ...cols.filter(c => c !== score && !isRound(c)), ...cols.filter(isRound)];
+    };
 
     const tableEl = root.querySelector('#cwlScoreTable');
     let table = null;
