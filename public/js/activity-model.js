@@ -63,10 +63,19 @@ export function activityRows(data, settings, now = Date.now()) {
         const validAttacks = allAttacks.filter(a => finite(a.stars) && a.stars >= 0 && a.stars <= 3);
         const avgStars = validAttacks.length ? validAttacks.reduce((a,b) => a+b.stars,0) / validAttacks.length : null;
         const relevantWars = ownWars.filter(({w}) => finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
-        const relevantAttacks = relevantWars.flatMap(({m}) => Array.isArray(m.attacks) ? m.attacks : [])
+        // A final CW/CWL lineup already proves that an attack was required.
+        // With grace disabled, the start of roster tracking must not hide a
+        // recorded miss. Still exclude wars before a known current membership
+        // (e.g. a player who left and joined again). Grace-enabled rules keep
+        // the conservative existing eligibility window.
+        const eligibleAttackWars = rules.graceDays === 0
+            ? ownWars.filter(({w}) => !exact || eventTime(w.startTime) >= joinedTime)
+            : relevantWars;
+        const relevantAttacks = eligibleAttackWars.flatMap(({m}) => Array.isArray(m.attacks) ? m.attacks : [])
             .filter(a => finite(a.stars) && a.stars >= 0 && a.stars <= 3);
-        const missed = relevantWars.reduce((sum,{w,m}) => sum + Math.max(0, (w.attacksPerMember ?? (w.kind === 'cwl' ? 1 : 2)) - (m.attacks?.length ?? 0)), 0);
-        const allMissed = ownWars.reduce((sum,{w,m}) => sum + Math.max(0, (w.attacksPerMember ?? (w.kind === 'cwl' ? 1 : 2)) - (m.attacks?.length ?? 0)), 0);
+        const countMissed = entries => entries.reduce((sum,{w,m}) => sum + Math.max(0, (w.attacksPerMember ?? (w.kind === 'cwl' ? 1 : 2)) - (m.attacks?.length ?? 0)), 0);
+        const missed = countMissed(eligibleAttackWars);
+        const allMissed = countMissed(ownWars);
         const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
         const enteredRegular = relevantWars.filter(({w}) => w.kind !== 'cwl').length;
         // War log entries without detailed snapshots are not usable for participation.
@@ -102,16 +111,21 @@ export function activityRows(data, settings, now = Date.now()) {
             if (inGrace) assessment = result(key,'grace');
             else if (key === 'games' && gameEligible)
                 assessment = result(key,currentPoints >= target ? 'pass' : 'fail',currentPoints,target);
-            else if (key === 'raids' && sufficient && has('raids') && eligibleRaids.length)
+            // Completed weekends after known membership/grace are direct
+            // opportunities. They don't require seven days of roster history
+            // or any war data; evaluate the recorded eligible weekends.
+            else if (key === 'raids' && has('raids') && eligibleRaids.length)
                 assessment = result(key,raidRate >= target ? 'pass' : 'fail',raidRate,target);
             else if (key === 'cw' && sufficient && has('wars') && !missingWarDetails && eligibleRegular.length) {
                 const need = Math.min(eligibleRegular.length, Math.ceil(target * eligibleDays / 30));
                 assessment = result(key,enteredRegular >= need ? 'pass' : 'fail',enteredRegular,need);
-            } else if (key === 'missed' && has('wars') && relevantWars.length) {
+            } else if (key === 'missed' && has('wars') && eligibleAttackWars.length) {
                 // A proven breach remains a breach even with gaps; a pass needs
                 // complete coverage, otherwise additional missed attacks are unknown.
                 assessment = result(key,missed > target ? 'fail' : sufficient && !missingWarDetails ? 'pass' : 'unknown',missed,target);
-            } else if (key === 'stars' && has('wars') && relevantAttacks.length >= 3 && sufficient && !missingWarDetails) {
+            } else if (key === 'stars' && has('wars') && relevantAttacks.length >= 3) {
+                // Three recorded attacks provide an observed average, even if
+                // other criteria or earlier war history are not yet available.
                 const avg = relevantAttacks.reduce((sum,a) => sum + a.stars,0) / relevantAttacks.length;
                 assessment = result(key,avg >= target ? 'pass' : 'fail',avg,target);
             }
@@ -119,7 +133,10 @@ export function activityRows(data, settings, now = Date.now()) {
         }
         const failures = assessments.filter(a => a.status === 'fail').length;
         const unknown = assessments.filter(a => a.status === 'unknown').length;
-        const status = !assessments.length ? 'unrated' : inGrace ? 'grace' : failures >= 2 ? 'violation' :
+        // Severity depends on enabled rules, not on how many rules exist.
+        // Failing the only enabled rule is a full rule violation.
+        const violation = failures >= 2 || (assessments.length === 1 && failures === 1);
+        const status = !assessments.length ? 'unrated' : inGrace ? 'grace' : violation ? 'violation' :
             failures === 1 ? 'review' : unknown ? 'unknown' : 'active';
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
