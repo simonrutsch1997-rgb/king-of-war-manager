@@ -14,9 +14,11 @@ const read = async (env) => {
 
 export async function handleActivityRules(req,env,ctx) {
     if (req.method !== 'GET' && req.method !== 'PUT') return response({error:'Method not allowed'},405);
-    const canEdit = !!(await getSession(req,env));
-    if (!canEdit) return response({error:'Sign in first.'},401);
+    const user = await getSession(req,env);
+    const canEdit = user?.shared === true;
+    if (!user) return response({error:'Sign in first.'},401);
     if (req.method === 'GET') return response({...await read(env),canEdit});
+    if (!canEdit) return response({error:"Read-only access."},403);
     checkCsrf(req);
     const body = await readJson(req);
     const settings = validateRules(body.settings);

@@ -3,6 +3,7 @@ import { t as tr } from "../i18n.js";
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
 import { store, members, fetchPlayer } from '../store.js';
+import { renderPlayerArchive } from './playerArchive.js';
 import { loadOffense, offenseDetails } from '../scouting.js';
 import { esc, num, pct, thImg, roleNames, fmtDate, fmtDay, parseCoc, starsHtml, icons } from '../util.js';
 import { kpi, mountTable, exportButtons, tableData } from '../ui.js';
@@ -27,13 +28,16 @@ export function render(root, { tag }) {
 
         // Every attack this member made, newest first.
         const attacks = [];
-        for (const w of store.wars) {
-            const m = w.clan.members?.find(x => x.tag === tag);
-            if (!m) continue;
-            const opp = new Map((w.opponent.members || []).map(o => [o.tag, o]));
+        const warMap=new Map([...store.cwl.flatMap(s=>s.wars||[]),...store.wars].filter(w=>w.id).map(w=>[w.id,w]));
+        for (const w of warMap.values()) {
+            const side=w.clan?.members?.some(x=>x.tag===tag)?w.clan:w.opponent;
+            const other=side===w.clan?w.opponent:w.clan;
+            const m=side?.members?.find(x=>x.tag===tag);
+            if (!m||!other) continue;
+            const opp = new Map((other.members || []).map(o => [o.tag, o]));
             for (const a of m.attacks || []) {
                 const d = opp.get(a.defenderTag);
-                attacks.push({ war: w, date: parseCoc(w.startTime), opponent: w.opponent.name, kind: w.kind, defPos: d?.mapPosition, defTh: d?.townhallLevel, myTh: m.townhallLevel, stars: a.stars, dest: a.destructionPercentage, order: a.order });
+                attacks.push({ war: w, date: parseCoc(w.startTime), opponent: other.name, kind: w.kind, defPos: d?.mapPosition, defTh: d?.townhallLevel, myTh: m.townhallLevel, stars: a.stars, dest: a.destructionPercentage, order: a.order });
             }
         }
         attacks.sort((a, b) => b.date - a.date || b.order - a.order);
@@ -52,8 +56,8 @@ export function render(root, { tag }) {
             <div class="page-head">
                 <div class="row" style="gap:14px">
                     <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
-                    <div><h1 class="page-title">${esc(name)}</h1>
-                    <p class="page-sub">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || tr("Former member")}${current ? ` · XP ${current.expLevel}` : ''}</p>
+                    <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
+                    <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
                     <p class="page-sub ${current ? '' : 'down'}">${tenure}</p></div>
                 </div>
                 ${exportButtons()}
@@ -65,15 +69,24 @@ export function render(root, { tag }) {
                     ${kpi(tr("Capital gold"), num(raidGold), tr("{0} raid weekends", raids.length))}
                     ${kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received)))}
                 </div>
-                ${current ? `<section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>` : ''}
+                <section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
                 ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
                 <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("Completed attacks only, separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
+                <div id="playerArchive" class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
             </div>`;
 
-        if(current)loadOffense([current],data=>{if(!cancelled)root.querySelector('#playerOffense').innerHTML=offenseDetails(data[tag]);},()=>!cancelled);
+        loadOffense([current||{tag,townHallLevel:th}],data=>{
+            if(cancelled)return;
+            const p=data[tag];
+            root.querySelector('#playerOffense').innerHTML=offenseDetails(p);
+            if(!current&&p?.name){
+                root.querySelector('#playerName').textContent=p.name;
+                root.querySelector('#playerIdentity').textContent=tag+' · TH'+(p.th??'?')+(p.clan?.name?' · '+p.clan.name:'');
+            }
+        },()=>!cancelled).then(()=>{if(!cancelled)renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled);});
         const atkCols = [
             { key: 'date', label: tr("Date"), value: r => r.date.getTime(), render: r => `${fmtDay(r.date)}${r.kind === 'cwl' ? (" <span class=\"badge gold\">" + tr("CWL") + "</span>") : ''}`, exportValue: r => r.date.toISOString().slice(0, 10) },
             { key: 'opp', label: tr("Opponent"), value: r => r.opponent, render: r => `<a class="player-link" href="#/wars/${encodeURIComponent(r.war.id)}">${esc(r.opponent)}</a>` },

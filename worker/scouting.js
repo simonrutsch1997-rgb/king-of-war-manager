@@ -2,7 +2,7 @@ import { CocApi, encodeTag } from './coc.js';
 import { getClan } from './api.js';
 import { clanWarProfile, summarizeWarLog } from './opponent.js';
 import { isDemoPreview } from './preview.js';
-import { offenseScore, profileStatement, PROFILE_TTL, demoPlayer, compactPlayer } from './offense.js';
+import { offenseScore, profileStatement, historyStatement, PROFILE_TTL, demoPlayer, compactPlayer } from './offense.js';
 
 const warSide = (war, tag) => war.clan?.tag === tag ? war.clan : war.opponent?.tag === tag ? war.opponent : null;
 
@@ -47,7 +47,7 @@ export async function scoutPlayers(env, entries) {
         if (!row) return true;
         const p=JSON.parse(row.data);
         if (Date.now()-Date.parse(row.fetched_at)>=PROFILE_TTL) return true;
-        result[tag]={...offenseScore(p),fetchedAt:row.fetched_at};
+        result[tag]={...offenseScore(p),name:p.name,clan:p.clan,fetchedAt:row.fetched_at};
         return false;
     });
     if (due.length) {
@@ -60,8 +60,8 @@ export async function scoutPlayers(env, entries) {
             if (r.status==='fulfilled' && r.value?.tag===tag) {
                 const p=r.value;
                 // Filter builder-base units before scoring as well as storage.
-                result[tag]={...offenseScore(compactPlayer(p)),fetchedAt:at};
-                writes.push(profileStatement(db,p,at));
+                result[tag]={...offenseScore(compactPlayer(p)),name:p.name,clan:p.clan,fetchedAt:at};
+                writes.push(profileStatement(db,p,at),historyStatement(db,p,at));
             } else {
                 const row=byTag.get(tag);
                 result[tag]=row ? {...offenseScore(JSON.parse(row.data)),fetchedAt:row.fetched_at,stale:true} : null;

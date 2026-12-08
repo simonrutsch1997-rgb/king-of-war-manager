@@ -13,6 +13,7 @@ import * as api from './api.js';
 import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers } from './scouting.js';
+import { playerHistory } from './player-history.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
 import { requireRole, getSession, handleAuth, cleanupAuth } from './auth.js';
@@ -23,7 +24,7 @@ const EDGE_TTL = 3600;
 /** Anything that depends on who is signed in. */
 const PRIVATE_HEADERS = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
-const MEMBER_ROLES = ['leader', 'coLeader', 'admin', 'member'];
+const MEMBER_ROLES = ['leader', 'coLeader', 'admin', 'member', 'guest'];
 const EDITOR_ROLES = ['leader', 'coLeader'];
 
 const bodyText = (body) => body instanceof api.RawJson ? body.text : JSON.stringify(body);
@@ -146,6 +147,11 @@ async function handleApi(req, env, url, ctx, meta) {
         const clan = await scoutClan(env, tag);
         return clan ? privateJson(clan) : privateJson({error:'Clan unavailable.'},404);
     }
+    if (path.startsWith('scouting/player-history/')) {
+        const tag=normalizeTag(decodeParam(path.slice('scouting/player-history/'.length)));
+        if(!tag)throw new BadRequest('Invalid player tag.');
+        return privateJson(await playerHistory(env,tag));
+    }
     if (path === 'scouting/players') {
         const tags = (url.searchParams.get('tags') || '').split(',').map(normalizeTag);
         const ths = (url.searchParams.get('ths') || '').split(',').map(Number);
@@ -232,7 +238,9 @@ export default {
         if (url.pathname.startsWith('/api/')) {
             try {
                 await ensureSchema(env.DB);
-                if (!await getSession(req,env)) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
+                const user=await getSession(req,env);
+                if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
+                if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);

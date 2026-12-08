@@ -20,7 +20,7 @@
  */
 import { CocApi, encodeTag } from './coc.js';
 import { setMeta, tryLease } from './store.js';
-import { profileStatement } from './offense.js';
+import { profileStatement, historyStatement } from './offense.js';
 
 export const ACHIEVEMENT = 'Games Champion';
 const H = 3600_000;
@@ -90,7 +90,7 @@ export async function refreshGames(env, now = new Date()) {
         }
 
         for (const { p, value } of read) {
-            stmts.push(profileStatement(db, p, at));
+            stmts.push(profileStatement(db, p, at),historyStatement(db,p,at));
             stmts.push(db.prepare(`INSERT INTO games_players (tag, name, town_hall, value, value_at) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (tag) DO UPDATE SET name = excluded.name, town_hall = excluded.town_hall, value = excluded.value, value_at = excluded.value_at`)
                 .bind(p.tag, p.name ?? null, p.townHallLevel ?? null, value, at));
