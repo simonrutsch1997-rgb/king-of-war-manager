@@ -35,7 +35,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     await ensurePreviewDemo(production);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM clan_daily').get().n, 0);
     const ctx = { waitUntil() { throw new Error('No background collection expected in preview'); } };
-    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL']){
+    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
         const forbidden=await worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:'__Host-session=legacy'}}),preview,ctx);
         assert.equal(forbidden.status,401,path);
         assert.match(forbidden.headers.get('Cache-Control'),/no-store/);
@@ -86,5 +86,17 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.ok(Number.isFinite(offense.score));
     const {plan}=await (await request('war-plans/'+war.id)).json();
     assert.equal((await request('war-plans/'+war.id,'PUT',{strategy:'mirror',expectedUpdatedAt:plan?.updatedAt??null})).status,200);
+    const guest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Guest'})}),preview,ctx);
+    assert.equal(guest.status,200);
+    const gc=guest.headers.get('Set-Cookie').split(';')[0];
+    const g=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:gc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
+    assert.equal((await (await g('clan-rules')).json()).canEdit,false);
+    assert.equal((await g('clan-rules','PUT')).status,403);
+    assert.equal((await g('war-plans/'+war.id)).status,200);
+    assert.equal((await g('war-plans/'+war.id,'PUT')).status,403);
+    const archive=await (await g('scouting/player-history/'+encodeURIComponent(m.tag))).json();
+    assert.equal(archive.demo,true);
+    assert.ok(archive.snapshots.length>0);
+    assert.ok(Array.isArray(archive.attacks.items));
     await worker.scheduled({ scheduledTime: Date.now() }, preview, ctx);
 });

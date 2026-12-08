@@ -12,7 +12,7 @@ export const PROFILE_TTL = 6 * 3600_000;
 
 export function compactPlayer(p) {
     const list = a => Array.isArray(a) ? a.filter(x => x.village !== 'builderBase').map(({name, level, maxLevel}) => ({name, level, maxLevel})) : null;
-    return { tag: p.tag, townHallLevel: p.townHallLevel, heroes: list(p.heroes), troops: list(p.troops), spells: list(p.spells), heroEquipment: list(p.heroEquipment) };
+    return { tag: p.tag, name: p.name, clan: p.clan ? {tag:p.clan.tag,name:p.clan.name} : null, townHallLevel: p.townHallLevel, heroes: list(p.heroes), troops: list(p.troops), spells: list(p.spells), heroEquipment: list(p.heroEquipment) };
 }
 
 export function offenseScore(p) {
@@ -46,6 +46,14 @@ export function offenseScore(p) {
     }
     const score = complete && total ? Math.round(sum/total) : null;
     return { th, target, score, categories, build: reference.build, status: score === null ? 'unknown' : score >= 95 ? 'healthy' : score >= 80 ? 'light' : score >= 60 ? 'rushed' : 'severe' };
+}
+
+export function historyStatement(db,p,at) {
+    const score=offenseScore(compactPlayer(p));
+    return db.prepare(`INSERT INTO offense_history (tag,date,data,fetched_at) VALUES (?,?,?,?)
+        ON CONFLICT(tag,date) DO UPDATE SET data=excluded.data,fetched_at=excluded.fetched_at
+        WHERE excluded.fetched_at >= offense_history.fetched_at`)
+        .bind(p.tag,at.slice(0,10),JSON.stringify(score),at);
 }
 
 export function profileStatement(db, p, at) {

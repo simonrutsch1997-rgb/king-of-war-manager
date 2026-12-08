@@ -31,6 +31,7 @@ COC_API_BASE = "https://cocproxy.royaleapi.dev/v1"
 # Settings > Variables and Secrets, type Secret). Never put them in this file.
 #   COC_API_TOKEN          - Clash of Clans API token
 #   SITE_PASSWORD          - shared administrator password (at least 12 characters)
+#   GUEST_PASSWORD         - optional distinct read-only password (at least 12 characters)
 # Without SITE_PASSWORD, production sign-in fails closed.
 
 [observability.logs]

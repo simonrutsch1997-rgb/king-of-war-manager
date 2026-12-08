@@ -12,12 +12,12 @@ export async function signOut(all=false) {
 export function render(root) {
     if(store.session){
         root.innerHTML=`<h1 class="page-title">${tr("Your account")}</h1>
-            <section class="card shared-login-card"><h2 class="card-title">${tr("Administrator access")}</h2>
-            <p class="note">${tr("You are signed in with full management access.")}</p>
+            <section class="card shared-login-card"><h2 class="card-title">${tr(store.session.shared ? "Administrator access" : "Guest access")}</h2>
+            <p class="note">${tr(store.session.shared ? "You are signed in with full management access." : "You can view all areas, but cannot change settings or plans.")}</p>
             <div class="row"><button id="sharedLogout" type="button" class="btn">${tr("Sign out")}</button>
-            <button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button></div></section>`;
+            ${store.session.shared ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>`;
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
-        root.querySelector('#sharedLogoutAll').addEventListener('click',()=>{if(confirm(tr("End all administrator sessions?")))signOut(true);});
+        root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});
         return;
     }
     const configured=store.auth.signIn;

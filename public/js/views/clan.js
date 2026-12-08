@@ -85,7 +85,7 @@ export function render(root,{tag,context}){
                 el('scoutDetails').innerHTML=`<section class="scout-player-detail"><div class="card-head"><h3 class="card-title">${esc(m.name)} · TH${profiles[m.tag]?.th??m.townHallLevel}</h3><button class="btn" type="button" id="scoutClose">${tr('Close')}</button></div>
                     ${profiles[m.tag]?.th&&profiles[m.tag].th!==m.townHallLevel?'<p class="note">'+tr('Current TH differs from the recorded lineup.')+'</p>':''}
                     ${s?`<div class="row-wrap">${Object.entries(s.matchups).map(([k,v])=>`<span class="badge">${tr(k==='higher'?'Higher TH':k==='same'?'Same TH':'Lower TH')}: ${v.n?num(v.stars/v.n,2)+' ★ ('+v.n+')':'—'}</span>`).join('')}</div>`:''}
-                    ${offenseDetails(profiles[m.tag])}</section>`;
+                    ${offenseDetails(profiles[m.tag])}<p><a class="player-link" href="#/members/${encodeURIComponent(m.tag.slice(1))}">${tr("Full player profile")}</a></p></section>`;
             }
         }
     }
