@@ -43,7 +43,8 @@ test('owned equipment is informational, missing category is unknown, builder bas
     assert.equal(offenseScore({...p,townHallLevel:20}),null);
     const demo=offenseScore(demoPlayer('#PQL',18));
     assert.ok(demo.score>=0&&demo.score<=100);
-    assert.match(rushBadge(demo,17),/keine Daten/);
+    assert.match(rushBadge(demo,17),/keine Daten[\s\S]*Rush —/);
+    assert.match(rushBadge({score:53,th:18,target:17,status:'severe'}),/class="badge loss"[^>]*>Rush 53 %<\/span>/);
 });
 test('CWL compact data preserves attacks and lineup, statistics deduplicate and ignore incomplete logs',()=>{
     const w={id:'w',kind:'cwl',season:'2026-12',state:'warEnded',teamSize:1,attacksPerMember:1,
@@ -82,7 +83,7 @@ test('opponent profile renders the lineup, switches to the current roster, and o
     const cleanup=render(root,{tag:'#YYY',context:'war_test'});
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(getNode('#scoutTable').innerHTML,/Opponent One/);
-    assert.match(getNode('#scoutTable').innerHTML,/100% · RH-gerecht/);
+    assert.match(getNode('#scoutTable').innerHTML,/Rush 100 %/);
     for(const fn of getNode('#scoutTable').events.click)fn({target:{closest:selector=>selector==='[data-player]'?{dataset:{player:player.tag}}:null}});
     assert.match(getNode('#scoutDetails').innerHTML,/Opponent One/);
     assert.match(getNode('#scoutDetails').innerHTML,/L.A.S.S.I/);

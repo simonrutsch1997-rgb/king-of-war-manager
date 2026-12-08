@@ -33,7 +33,7 @@ export default {
     "Three-star rate": "Dreisternequote",
     "Win streak": "Siegesserie",
     "Avg Town Hall": "Ø Rathaus",
-    "Rush indicators": "Rush-Verdacht",
+    "Rush indicators": "Rush",
     "{0} of {1} evaluated": "{0} von {1} bewertet",
     "Last {0} available CW": "Letzte {0} verfügbare CW",
     "No public CW log available.": "Kein öffentliches CW-Log verfügbar.",

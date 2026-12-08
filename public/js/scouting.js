@@ -8,8 +8,9 @@ export const categoryLabels = {heroes:'Heroes',troops:'Troops & siege machines',
 export const scoreText = n => Number.isFinite(n) ? num(n,0)+'%' : '—';
 
 export function rushBadge(profile, th) {
-    if (!profile || profile.score == null || (th && profile.th !== th)) return '<span class="badge">'+tr('Offense: no data')+'</span>';
-    return `<span class="badge ${offenseColors[profile.status]||''}" title="${esc(tr('Offense compared with TH {0}',profile.target))}">${scoreText(profile.score)} · ${tr(offenseLabels[profile.status]||'Unknown')}${profile.stale?' · '+tr('Outdated'):''}</span>`;
+    if (!profile || profile.score == null || (th && profile.th !== th)) return `<span class="badge" title="${esc(tr('Offense: no data'))}">Rush —</span>`;
+    const detail = [tr(offenseLabels[profile.status]||'Unknown'), tr('Offense compared with TH {0}',profile.target), ...(profile.stale ? [tr('Outdated')] : [])].join(' · ');
+    return `<span class="badge ${offenseColors[profile.status]||''}" title="${esc(detail)}">Rush ${num(profile.score,0)} %</span>`;
 }
 
 export function offenseDetails(profile) {
