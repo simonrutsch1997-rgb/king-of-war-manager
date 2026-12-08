@@ -71,9 +71,9 @@ export function mountPlanCard(root, war) {
             return { label, tone, where, th, taken, odds: '', pct: null, d };
         }
         const [label, tone] = o.p3 >= 0.6 ? [tr("Easy"), 'win'] : o.p3 >= 0.3 ? [tr("Fair"), 'prep'] : o.mu >= 1.8 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
-        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ avg`, attacks: o.attacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
+        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ avg`, attacks: o.attacks, matchupAttacks:o.matchupAttacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
     };
-    const fitTitle = (f) => f.odds ? `Chances from ${f.attacks ? `${f.attacks} tracked attack${f.attacks === 1 ? '' : 's'} by this member` : 'the clan average (no tracked attacks yet)'} and the Town Hall gap.` : tr("Based on the Town Hall gap only.");
+    const fitTitle = (f) => f.odds ? `${tr('Personal matchup attacks: {0}',f.matchupAttacks||0)} · Chances from ${f.attacks ? `${f.attacks} tracked attack${f.attacks === 1 ? '' : 's'} by this member` : 'the clan average (no tracked attacks yet)'} and the Town Hall gap.` : tr("Based on the Town Hall gap only.");
     // Plans of ended wars: only the Leader may change them (the Worker enforces it too).
     const ended = () => ['ended', 'unconfirmed'].includes(warPhase(war));
     const canEdit = () => store.session?.shared === true;

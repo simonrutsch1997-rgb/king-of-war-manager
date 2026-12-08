@@ -162,11 +162,13 @@ const REPORTS = [
     },
     {
         id: 'predictions', icon: icons.trend, title: tr("Prediction track record"),
-        desc: tr("What the model said before battle day in each tracked regular war, using only what was known then, against the result."),
+        desc: tr("Retrospective predictions for tracked CW and CWL, compared with actual results."),
         render(body, s) {
             s.limit ??= '10';
-            body.innerHTML = `<div class="controls">${chips('limit', tr("Wars"), [{ value: '10', label: tr("Last 10") }, { value: '25', label: tr("Last 25") }, { value: 'all', label: tr("All tracked") }], s.limit)}</div>
+            s.kind ??= 'all';
+            body.innerHTML = `<div class="controls">${chips('limit', tr("Wars"), [{ value: '10', label: tr("Last 10") }, { value: '25', label: tr("Last 25") }, { value: 'all', label: tr("All tracked") }], s.limit)} ${chips('kind',tr("Wars"),warKinds,s.kind)}</div>
                 <div class="kpis" id="prKpis"></div>
+                <section class="card"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Pre-war prediction vs result")}</h2>
                     <p class="card-sub">${tr("The model learns from these: each war's misses correct the next prediction. Bold is the call it made; stars are the projected score.")}</p></div></div>
                     <div id="prTable" aria-live="polite"><p class="note">${tr("Checking past predictions…")}</p></div></section>`;
@@ -174,6 +176,7 @@ const REPORTS = [
             const columns = [
                 { key: 'date', label: tr("Date"), value: r => r.war.endTime, render: r => fmtDate(parseCoc(r.war.endTime)), exportValue: r => cocDay(r.war.endTime) },
                 { key: 'opp', label: tr("Opponent"), value: r => r.war.opponent.name, render: r => `<a class="player-link" href="#/wars/${encodeURIComponent(r.war.id)}">${esc(r.war.opponent.name)}</a>` },
+                { key: 'oldWin', label: tr("Previous model: win"), num: true, value: r => r.legacy?.pWin, render:r=>pctCell(r.legacy?.pWin), exportValue:r=>r.legacy?+(r.legacy.pWin*100).toFixed(1):null },
                 { key: 'win', label: tr("Win"), num: true, value: r => r.pre.pWin, render: r => r.pre.outcome === 'win' ? `<b>${pctCell(r.pre.pWin)}</b>` : pctCell(r.pre.pWin), exportValue: r => +(r.pre.pWin * 100).toFixed(1) },
                 { key: 'draw', label: tr("Draw"), num: true, value: r => r.pre.pDraw, render: r => r.pre.outcome === 'draw' ? `<b>${pctCell(r.pre.pDraw)}</b>` : pctCell(r.pre.pDraw), exportValue: r => +(r.pre.pDraw * 100).toFixed(1) },
                 { key: 'loss', label: tr("Loss"), num: true, value: r => r.pre.pLoss, render: r => r.pre.outcome === 'loss' ? `<b>${pctCell(r.pre.pLoss)}</b>` : pctCell(r.pre.pLoss), exportValue: r => +(r.pre.pLoss * 100).toFixed(1) },
@@ -188,10 +191,19 @@ const REPORTS = [
                 const box = body.querySelector('#prTable');
                 if (!table) box.innerHTML = ("<p class=\"note\">" + tr("Checking past predictions…") + "</p>");
                 const limit = s.limit === 'all' ? Infinity : Number(s.limit);
-                predictionRecord(store.wars.filter(w => w.kind !== 'cwl'), { limit, cancelled: () => id !== run || !box.isConnected }).then(list => {
+                predictionRecord(store.wars.filter(w => s.kind==='all'||(s.kind==='cwl' ? w.kind==='cwl' : w.kind!=='cwl')), { limit, compare:true, cancelled: () => id !== run || !box.isConnected }).then(list => {
                     if (!list || id !== run) return;
                     rows = list;
                     const a = recordAccuracy(rows);
+                    const paired=rows.filter(r=>r.legacy), latest=recordAccuracy(paired), old=recordAccuracy(paired.map(r=>({...r,pre:r.legacy})));
+                    const error=(rs,key)=>rs.length?rs.reduce((sum,r)=>sum+Math.abs(r[key].us.mean-r.war.clan.stars)+Math.abs(r[key].them.mean-r.war.opponent.stars),0)/(2*rs.length):null;
+                    const metrics=[
+                        [tr("Called it"),old.n?`${old.hits}/${old.n}`:'—',latest.n?`${latest.hits}/${latest.n}`:'—'],
+                        [tr("Brier score"),fix(old.brier,3),fix(latest.brier,3)],
+                        [tr("Chance given to the result"),pctCell(old.given,1),pctCell(latest.given,1)],
+                        [tr("Mean absolute star error"),fix(error(paired,'legacy'),2),fix(error(paired,'pre'),2)]
+                    ];
+                    body.querySelector('#prComparison').innerHTML=paired.length?`<p class="note">${tr("{0} wars",paired.length)} · ${tr("Retrospective comparison, not saved historical forecasts")}</p><div class="table-wrap"><table class="table"><thead><tr><th></th><th class="num">${tr("Previous model")}</th><th class="num">${tr("New model")}</th></tr></thead><tbody>${metrics.map(([label,old,current])=>`<tr><td>${label}</td><td class="num">${old}</td><td class="num">${current}</td></tr>`).join('')}</tbody></table></div>${paired.length<20?'<p class="note">'+tr("Small comparison sample")+'</p>':''}`:'<p class="note">'+tr("No finished tracked wars yet.")+'</p>';
                     body.querySelector('#prKpis').innerHTML = [
                         kpi(tr("Called it"), a.n ? `${a.hits}/${a.n}` : '—', a.n ? tr("{0}% of wars", Math.round(a.hits / a.n * 100)) : 'no finished wars'),
                         kpi(tr("Chance given to the result"), a.given == null ? '—' : pctCell(a.given), 'average, higher is better'),
@@ -204,8 +216,9 @@ const REPORTS = [
                 });
             };
             bindToggle(body, 'limit', v => { s.limit = v; draw(); });
+            bindToggle(body, 'kind', v => { s.kind = v; draw(); });
             draw();
-            const sub = () => s.limit === 'all' ? tr("all tracked regular wars") : tr("last {0} tracked regular wars", s.limit);
+            const sub = () => kindLabel(s.kind)+' · '+(s.limit==='all'?tr('All tracked'):tr('Last {0}',s.limit));
             return {
                 xlsx: () => exportExcel(tr("Prediction track record"), [{ name: tr("Predictions"), ...tableData(columns, table ? table.getSorted() : []) }], { subtitle: sub() }),
                 pdf: () => exportPdf(tr("Prediction track record"), sub(), [tableData(columns, table ? table.getSorted() : [])])

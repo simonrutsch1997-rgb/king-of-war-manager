@@ -31,6 +31,7 @@
 import { warPhase, parseCoc, warResult } from './util.js';
 import { store } from './store.js';
 import { ourWarLogSummary } from './stats.js';
+import { completeWar, completedAttackHistory, matchupEvidence, learnedDistribution, destructionEvidence, learnedDestruction, learnedUsage } from './matchup-history.js';
 
 const PRIOR_SKILL = 2.2;      // league-average expected stars vs. an equal TH
 const SHRINK = 5;             // pseudo-attacks pulling a member toward their clan average
@@ -91,9 +92,9 @@ const hash = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777
 
 function sampleDestruction(stars, r) {
     if (stars === 3) return 100;
-    if (stars === 2) return 55 + 44 * r();
-    if (stars === 1) return 30 + 40 * r();
-    return 8 + 41 * r();
+    if (stars === 2) return 55 + 44 * r;
+    if (stars === 1) return 30 + 40 * r;
+    return 8 + 41 * r;
 }
 
 /**
@@ -108,7 +109,9 @@ function makeSide(attackers, defenders) {
     const cdf = new Float64Array(A * D * 4);
     const gain = new Float64Array(A * D * 4); // expected new stars given the base's current best
     for (let a = 0; a < A; a++) for (let t = 0; t < D; t++) {
-        const p = starDist(matchupSkill(attackers[a].skill, attackers[a].th - defenders[t].th));
+        const base = starDist(matchupSkill(attackers[a].skill, attackers[a].th - defenders[t].th));
+        const evidence = attackers[a].evidence?.get(defenders[t].th);
+        const p = evidence ? learnedDistribution(base,evidence) : base;
         let c = 0;
         for (let k = 0; k < 4; k++) { c += p[k]; cdf[(a * D + t) * 4 + k] = c; }
         for (let b = 0; b < 4; b++) {
@@ -140,7 +143,9 @@ function makeSide(attackers, defenders) {
                 if (bestT < 0) continue;
                 const u = r(), base = (a * D + bestT) * 4;
                 const s = u < cdf[base] ? 0 : u < cdf[base + 1] ? 1 : u < cdf[base + 2] ? 2 : 3;
-                const d = sampleDestruction(s, r);
+                const evidence = attackers[a].destruction?.get(defenders[bestT].th);
+                const random = s===3 ? 0 : r();
+                const d = evidence ? learnedDestruction(s,random,evidence,sampleDestruction) : sampleDestruction(s,random);
                 if (s > best[bestT] || (s === best[bestT] && d > dest[bestT])) { best[bestT] = s; dest[bestT] = d; }
             }
         }
@@ -344,7 +349,7 @@ function paceScenarios(list, usual, apm, gLearned, gLate, pLate) {
  * can't reach the leader's stars. Otherwise null.
  */
 export function decidedResult(war) {
-    const apm = war.attacksPerMember || 2;
+    const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
     const maxGain = (attackers, bases) => {
         const left = attackers.reduce((s, m) => s + Math.max(0, apm - (m.attacks || []).length), 0);
         const gains = bases.map(b => 3 - (b.bestOpponentAttack?.stars ?? 0)).sort((a, b) => b - a);
@@ -410,7 +415,7 @@ function ourMemberModel(wars, log) {
             if (phase === 'ended') {
                 // In a war the clan cleared, attacks left over weren't needed: count only the
                 // first attack (and any made) as expected, so cleared wars don't read as no-shows.
-                const apm = w.attacksPerMember || 2, made = (m.attacks || []).length;
+                const apm = w.attacksPerMember || (w.kind==='cwl'?1:2), made = (m.attacks || []).length;
                 const expected = cleared(w) ? Math.min(apm, Math.max(made, 1)) : apm;
                 rec.used += made; rec.available += expected;
                 used += made; available += expected;
@@ -481,7 +486,7 @@ function profileShift(p, ourLeague) {
  * opponents have actually performed against us (matchmaking pairs similar clans).
  * `kind` names the source, so calibration can learn how reliable each one is.
  */
-function opponentClanModel(war, ours, ourLeague = store.clan?.warLeague?.name) {
+function opponentClanModel(war, ours, ourLeague) {
     const p = war.opponentProfile;
     const conceded = ours ? skillDraws(ours.concededRates, 0.9) : null;
     const typical = conceded ? {
@@ -536,11 +541,11 @@ function formPrior(draws, offset) {
 }
 
 /** Re-weights each level by how likely the attacks already made in this war are at that level. */
-function formPosterior(prior, observed, skillAt) {
+function formPosterior(prior, observed, skillAt, distribution = (o,L)=>starDist(matchupSkill(skillAt(o,L),o.d))) {
     if (!observed.length) return prior;
     const logw = LEVELS.map((L, i) => observed.reduce((ll, o) =>
         // A small floor: even a top clan sometimes fails an "easy" attack.
-        ll + Math.log(0.95 * starDist(matchupSkill(skillAt(o, L), o.d))[o.stars] + 0.0125), Math.log(prior[i])));
+        ll + Math.log(0.95 * distribution(o,L)[o.stars] + 0.0125), Math.log(prior[i])));
     const max = Math.max(...logw);
     return normalize(logw.map(x => Math.exp(x - max)));
 }
@@ -548,13 +553,16 @@ function formPosterior(prior, observed, skillAt) {
 /* ---- Calibration: learning from past predictions ---- */
 
 const memo = new Map();
-const remember = (key, fn) => { if (!memo.has(key)) memo.set(key, fn()); return memo.get(key); };
-const dataKey = (allWars, warlog) => `${allWars.length}:${warlog.length}`;
+const EMPTY_LOG=[];
+const remember = (key, fn) => { if (!memo.has(key)) { if(memo.size>=4000)memo.delete(memo.keys().next().value);memo.set(key, fn()); } return memo.get(key); };
+const identities = new WeakMap();let nextIdentity=0;
+const identity = x => {if(!identities.has(x))identities.set(x,++nextIdentity);return identities.get(x);};
+const dataKey = (allWars, warlog) => `${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}`;
 
 /** Uncalibrated pre-war prediction for a past war (what calibration is learned from). */
-function basePrewar(war, allWars, warlog) {
-    return remember(`base:${war.id}:${dataKey(allWars, warlog)}`, () =>
-        predictWar(warAt(war, 0), allWars, { warlog, sims: 800, calibrate: false, now: parseCoc(war.startTime).getTime() - 1 }));
+function basePrewar(war, allWars, warlog, model, foreignWars) {
+    return remember(`base:${model}:${war.id}:${dataKey(allWars, warlog)}:${identity(foreignWars)}`, () =>
+        predictWar(prewarSnapshot(war), allWars, { warlog, sims: 800, calibrate: false, model, foreignWars, historical:true, now: parseCoc(war.startTime).getTime() - 1 }));
 }
 
 /**
@@ -564,16 +572,16 @@ function basePrewar(war, allWars, warlog) {
  * The opponent's correction is learned per source (public log, private log...),
  * since each source misjudges clans in its own way.
  */
-function calibrationFor(war, allWars, warlog, kind) {
-    return remember(`cal:${war.id}:${kind}:${dataKey(allWars, warlog)}`, () => {
+function calibrationFor(war, allWars, warlog, kind, model, foreignWars) {
+    return remember(`cal:${model}:${war.id}:${kind}:${dataKey(allWars, warlog)}:${identity(foreignWars)}`, () => {
         const past = allWars
-            .filter(w => w.id !== war.id && w.startTime < war.startTime && warPhase(w) === 'ended' && (w.clan.members || []).length)
+            .filter(w => w.id !== war.id && w.startTime < war.startTime && w.endTime<war.startTime && warPhase(w) === 'ended' && completeWar(w))
             .sort((a, b) => b.startTime.localeCompare(a.startTime))
             .slice(0, CALIBRATION_WARS);
         const clip = (x) => Math.min(0.995, Math.max(0.2, x));
         let usW = 0, usSum = 0, themW = 0, themSum = 0, themWars = 0;
         past.forEach((w, j) => {
-            const p = basePrewar(w, allWars, warlog);
+            const p = basePrewar(w, allWars, warlog, model, foreignWars);
             if (!p) return;
             const weight = 0.85 ** j, max = w.teamSize * 3;
             const offset = (actual, projected, usage) => skillFromStarRate(clip(actual / max), usage) - skillFromStarRate(clip(projected / max), usage);
@@ -595,22 +603,50 @@ function calibrationFor(war, allWars, warlog, kind) {
  * model would have said at the time. Returns null for ended wars.
  * opts: { sims, now (ms), warlog, calibrate }
  */
-export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog = store.history?.warlog || [], calibrate = true } = {}) {
+let foreignSource, foreignCache=[];
+const foreignHistory = () => {
+    if(foreignSource!==store.cwl){foreignSource=store.cwl;foreignCache=(store.cwl||[]).flatMap(s=>s.wars||[]).filter(w=>w.ours===false);}
+    return foreignCache;
+};
+function prewarSnapshot(war) {
+    const snapshot=warAt(war,0);
+    // A profile fetched after battle begins is not valid pre-battle evidence.
+    if(!(Date.parse(snapshot.opponentProfile?.fetchedAt)<+parseCoc(war.startTime)))delete snapshot.opponentProfile;
+    return snapshot;
+}
+
+export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog = store.history?.warlog || EMPTY_LOG, calibrate = true, model='learned', foreignWars=foreignHistory(), historical=false } = {}) {
     const phase = warPhase(war, now);
     if (phase === 'ended' || phase === 'unconfirmed') return null;
-    const apm = war.attacksPerMember || 2;
+    const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
 
-    const prior = allWars.filter(w => w.id !== war.id && w.startTime < war.startTime);
+    const prior = allWars.filter(w => w.id !== war.id && w.startTime < war.startTime && w.state==='warEnded' && w.endTime<war.startTime);
     const log = ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime));
-    const ours = ourMemberModel(prior, log);
-    const oppClan = opponentClanModel(war, log);
-    const cal = calibrate ? calibrationFor(war, allWars, warlog, oppClan.kind) : null;
+    const ours = ourMemberModel(model==='learned'?prior.filter(completeWar):prior, log);
+    const oppClan = opponentClanModel(war, log, historical ? null : store.clan?.warLeague?.name);
+    const cal = calibrate ? calibrationFor(war, allWars, warlog, oppClan.kind, model, foreignWars) : null;
 
     const ourMembers = war.clan.members || [];
     const theirMembers = war.opponent.members || [];
+    const history = model==='learned'?completedAttackHistory([...prior,...foreignWars],war.startTime):null;
+    const evidence = new Map(), destruction = new Map();
+    if(history) for(const [side,targets] of [[war.clan,theirMembers],[war.opponent,ourMembers]]){
+        for(const m of side.members||[]){
+            const pairs=new Map(), dest=new Map();
+            for(const targetTh of new Set(targets.map(t=>t.townhallLevel))){
+                const e=matchupEvidence(history,war,side.tag,m.tag,m.townhallLevel,targetTh);
+                if(e.personal.n||e.pool.n){pairs.set(targetTh,e);dest.set(targetTh,destructionEvidence(e));}
+            }
+            evidence.set(m.tag,pairs);destruction.set(m.tag,dest);
+        }
+    }
+    const distribution=(skill,tag,d,targetTh)=>{
+        const base=starDist(matchupSkill(skill,d)), e=evidence.get(tag)?.get(targetTh);
+        return e?learnedDistribution(base,e):base;
+    };
     const thOf = new Map([...ourMembers, ...theirMembers].map(m => [m.tag, m.townhallLevel]));
     const inWar = new Map([...ourMembers, ...theirMembers].map(m => [m.tag,
-        (m.attacks || []).map(a => ({ tag: m.tag, stars: a.stars, d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
+        (m.attacks || []).map(a => ({ tag: m.tag, stars: a.stars, targetTh: thOf.get(a.defenderTag), d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
     // Attacks in this war refine each attacker's own skill.
     const refine = (base, tag) => {
         const atks = inWar.get(tag), n = atks.length;
@@ -620,8 +656,8 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     // Form: recent wars give the prior; attacks in this war update it.
     const ourPrior = formPrior(ours.draws, cal?.us ?? 0);
     const theirPrior = formPrior(oppClan.draws || [oppClan.skill], cal?.them ?? 0);
-    const ourForm = formPosterior(ourPrior, ourMembers.flatMap(m => inWar.get(m.tag)), (o, L) => clampSkill(L + ours.relative(o.tag)));
-    const theirForm = formPosterior(theirPrior, theirMembers.flatMap(m => inWar.get(m.tag)), (o, L) => L);
+    const ourForm = formPosterior(ourPrior, ourMembers.flatMap(m => inWar.get(m.tag)), (o, L) => clampSkill(L + ours.relative(o.tag)), (o,L)=>distribution(clampSkill(L+ours.relative(o.tag)),o.tag,o.d,o.targetTh));
+    const theirForm = formPosterior(theirPrior, theirMembers.flatMap(m => inWar.get(m.tag)), (o, L) => L, (o,L)=>distribution(L,o.tag,o.d,o.targetTh));
 
     // Usage: the chance an attack not made yet still gets made, per pace
     // scenario (see paceScenarios). Before battle it is the side's usual rate;
@@ -629,15 +665,17 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const start = parseCoc(war.startTime).getTime(), end = parseCoc(war.endTime).getTime();
     const tau = phase === 'inWar' ? Math.min(1, Math.max(0, (now - start) / (end - start))) : 0;
     const curve = attackCurve(prior);
-    const ourUse = paceScenarios(ourMembers, m => ours.usage(m.tag), apm, curve(tau), LATE_CURVE(tau), OUR_LATE);
-    const theirUse = paceScenarios(theirMembers, () => oppClan.usage, apm, curve(tau), LATE_CURVE(tau), THEIR_LATE);
+    const ourUse = paceScenarios(ourMembers, m => history?learnedUsage(history,war,m.tag,ours.clanUsage):ours.usage(m.tag), apm, curve(tau), LATE_CURVE(tau), OUR_LATE);
+    const theirUse = paceScenarios(theirMembers, m => history?learnedUsage(history,war,m.tag,oppClan.usage):oppClan.usage, apm, curve(tau), LATE_CURVE(tau), THEIR_LATE);
 
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
         skill: refine(clampSkill(L + ours.relative(m.tag)), m.tag), th: m.townhallLevel,
+        evidence:evidence.get(m.tag), destruction:destruction.get(m.tag),
         usage: ourUse.slot(i), remaining: apm - (m.attacks || []).length, pos: m.mapPosition
     }));
     const theirAttackersFor = (L) => theirMembers.map((m, i) => ({
         skill: refine(L, m.tag), th: m.townhallLevel,
+        evidence:evidence.get(m.tag), destruction:destruction.get(m.tag),
         usage: theirUse.slot(i), remaining: apm - (m.attacks || []).length, pos: m.mapPosition
     }));
 
@@ -698,15 +736,17 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
             // Form before and after this war's attacks, so the page can say what changed.
             ourForm: { before: levelMean(ourPrior), now: levelMean(ourForm), attacks: madeBy(ourMembers) },
             theirForm: { before: levelMean(theirPrior), now: levelMean(theirForm), attacks: madeBy(theirMembers) },
-            battleDayGone: tau, attackCurveWars: curve.wars
+            battleDayGone: tau, attackCurveWars: curve.wars, model,
+            ourMatchupPlayers:ourMembers.filter(m=>[...(evidence.get(m.tag)?.values()||[])].some(e=>e.personal.n)).length,
+            theirMatchupPlayers:theirMembers.filter(m=>[...(evidence.get(m.tag)?.values()||[])].some(e=>e.personal.n)).length
         }
     };
 }
 
 /** What the model said before battle day, using only what was known then. */
-export function prewarPrediction(war, allWars, { sims = 2000, warlog = store.history?.warlog || [] } = {}) {
-    return remember(`pre:${war.id}:${sims}:${dataKey(allWars, warlog)}`, () =>
-        predictWar(warAt(war, 0), allWars, { sims, warlog, now: parseCoc(war.startTime).getTime() - 1 }));
+export function prewarPrediction(war, allWars, { sims = 2000, warlog = store.history?.warlog || EMPTY_LOG, model='learned', foreignWars=foreignHistory() } = {}) {
+    return remember(`pre:${model}:${war.id}:${sims}:${dataKey(allWars, warlog)}:${identity(foreignWars)}`, () =>
+        predictWar(prewarSnapshot(war), allWars, { sims, warlog, model, foreignWars, historical:true, now: parseCoc(war.startTime).getTime() - 1 }));
 }
 
 /**
@@ -748,7 +788,7 @@ export function yieldToPage() {
  * Ends with the live prediction, or the result once the war is over.
  * Yields to the page between points; returns null if `cancelled()` turns true.
  */
-export async function predictionTimeline(war, allWars, { sims = 400, maxPoints = 40, cancelled = () => false, onProgress = () => {}, warlog = store.history?.warlog || [] } = {}) {
+export async function predictionTimeline(war, allWars, { sims = 400, maxPoints = 40, cancelled = () => false, onProgress = () => {}, warlog = store.history?.warlog || EMPTY_LOG } = {}) {
     const orders = attacksOf(war).map(a => a.order);
     const total = orders.length;
     const start = parseCoc(war.startTime).getTime();
@@ -783,13 +823,13 @@ export async function predictionTimeline(war, allWars, { sims = 400, maxPoints =
  * Returns (memberTag, ourTh, enemyTh) -> { mu, p3, d, attacks }: expected stars,
  * chance of three stars, Town Hall gap (ours - theirs) and tracked attacks behind it.
  */
-export function memberOdds(war, allWars = store.wars || [], warlog = store.history?.warlog || []) {
+export function memberOdds(war, allWars = store.wars || [], warlog = store.history?.warlog || EMPTY_LOG) {
     const model = remember(`odds:${war.id}:${dataKey(allWars, warlog)}`, () => {
-        const prior = allWars.filter(w => w.id !== war.id && w.startTime < war.startTime);
-        const ours = ourMemberModel(prior, ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime)));
+        const prior = allWars.filter(w => w.id !== war.id && w.state==='warEnded' && w.endTime < war.startTime);
+        const ours = ourMemberModel(prior.filter(completeWar), ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime)));
         const counts = new Map();
-        for (const w of prior) for (const m of w.clan.members || []) counts.set(m.tag, (counts.get(m.tag) || 0) + (m.attacks || []).length);
-        return { ours, counts };
+        for (const w of prior.filter(completeWar)) for (const m of w.clan.members || []) counts.set(m.tag, (counts.get(m.tag) || 0) + (m.attacks || []).length);
+        return { ours, counts, history:completedAttackHistory([...prior,...foreignHistory()],war.startTime) };
     });
     const thOf = new Map(war.opponent.members.map(m => [m.tag, m.townhallLevel]));
     const own = new Map(war.clan.members.map(m => [m.tag,
@@ -798,7 +838,9 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
         let skill = clampSkill(model.ours.clanSkill + model.ours.relative(tag));
         const atks = own.get(tag) || [];
         if (atks.length) skill = clampSkill(skill + (neutralStars(atks) - skill) * atks.length / (atks.length + SHRINK));
-        const d = th - enemyTh, mu = matchupSkill(skill, d);
-        return { mu, p3: starDist(mu)[3], d, attacks: (model.counts.get(tag) || 0) + atks.length };
+        const d = th - enemyTh;
+        const evidence=matchupEvidence(model.history,war,war.clan.tag,tag,th,enemyTh);
+        const p=learnedDistribution(starDist(matchupSkill(skill,d)),evidence);
+        return { mu:p.reduce((s,v,i)=>s+v*i,0), p3:p[3], d, matchupAttacks:evidence.personal.n, attacks: (model.counts.get(tag) || 0) + atks.length };
     };
 }
