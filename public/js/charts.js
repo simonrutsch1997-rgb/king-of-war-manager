@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n.js";
 /**
  * Chart.js wrappers. Colors come from CSS tokens so charts follow the theme;
  * every chart created here is destroyed when the route changes.
@@ -9,6 +10,7 @@ export const cssVar = (name) => getComputedStyle(document.documentElement).getPr
 
 function applyDefaults() {
     const C = window.Chart;
+    C.defaults.locale = locale;
     C.defaults.font.family = "'Inter', system-ui, sans-serif";
     C.defaults.font.size = 12;
     C.defaults.color = cssVar('--muted');
@@ -59,7 +61,7 @@ export function chart(canvas, config) {
     if (window.Chart) return draw();
     chartLib().then(draw).catch(e => {
         console.error(e);
-        if (canvas.isConnected) canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'note', textContent: 'The chart couldn’t load. Check your connection and reload the page.' }));
+        if (canvas.isConnected) canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'note', textContent: tr("The chart couldn’t load. Check your connection and reload the page.") }));
     });
 }
 

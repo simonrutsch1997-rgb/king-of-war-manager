@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n.js";
 /**
  * Excel and PDF export, branded like the site: a dark header band with the
  * clan's badge, name and tag, gold accents and dark table headers.
@@ -25,7 +26,7 @@ function loadScript([src, integrity]) {
         s.referrerPolicy = 'no-referrer';
         s.src = src;
         s.onload = resolve;
-        s.onerror = () => reject(new Error(`Could not load ${src}`));
+        s.onerror = () => reject(new Error(tr("Could not load {0}", src)));
         document.head.appendChild(s);
     });
 }
@@ -75,12 +76,12 @@ function clanBadge() {
 
 function brand() {
     const c = store.clan;
-    if (!c) return { name: 'Clan Stats', line: '' };
+    if (!c) return { name: tr("Clan Stats"), line: '' };
     const count = (c.memberList || []).length;
-    return { name: c.name, line: [c.tag, c.clanLevel && `Level ${c.clanLevel}`, count && `${count} members`].filter(Boolean).join('  ·  ') };
+    return { name: c.name, line: [c.tag, c.clanLevel && `Level ${c.clanLevel}`, count && tr("{0} members", count)].filter(Boolean).join('  ·  ') };
 }
 
-const exportedAt = () => new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const exportedAt = () => new Date().toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const isFormula = (c) => c && typeof c === 'object' && 'f' in c;
 
@@ -94,7 +95,7 @@ const pdfText = (v) => typeof v !== 'string' ? v : v.replace(/[\u2013\u2014\u221
 /** A table cell for the PDF: formulas show their value, numbers get thousands separators. */
 const pdfCell = (c) => {
     const v = isFormula(c) ? c.v : c;
-    return typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : pdfText(v);
+    return typeof v === 'number' ? v.toLocaleString(locale, { maximumFractionDigits: 2 }) : pdfText(v);
 };
 
 /** Per column: true when every filled cell is a number (or formula), so it is right-aligned. */
@@ -134,7 +135,7 @@ export async function exportExcel(title, sheets, { subtitle = '' } = {}) {
     const [, badge] = await Promise.all([ensure('xlsx'), clanBadge()]);
     const { Workbook } = window.ExcelJS;
     const wb = new Workbook();
-    wb.creator = 'Clan Stats';
+    wb.creator = tr("Clan Stats");
     wb.title = title;
     const b = brand();
     const badgeId = badge ? wb.addImage({ base64: badge, extension: 'png' }) : null;
@@ -247,7 +248,7 @@ function drawChrome(doc, badge, b) {
         doc.setDrawColor(...rgb(THEME.line)); doc.setLineWidth(0.5); doc.line(40, H - 28, W - 40, H - 28);
         doc.setTextColor(...rgb(THEME.muted)); doc.setFontSize(8);
         doc.text(pdfText(`${b.name}${store.clan?.tag ? ` ${store.clan.tag}` : ''}`), 40, H - 16);
-        doc.text(`Page ${i} of ${pages}`, W - 40, H - 16, { align: 'right' });
+        doc.text(tr("Page {0} of {1}", i, pages), W - 40, H - 16, { align: 'right' });
     }
 }
 
@@ -267,7 +268,7 @@ export async function exportPdf(title, subtitle, tables, { charts = [] } = {}) {
     const [, badge] = await Promise.all([ensure('pdf'), clanBadge()]);
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-    doc.setProperties({ title: pdfText(title), creator: 'Clan Stats' });
+    doc.setProperties({ title: pdfText(title), creator: tr("Clan Stats") });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const bottom = H - 44;
     const room = (need) => { if (y + need > bottom) { doc.addPage(); y = TOP; } };
@@ -330,9 +331,9 @@ export function bindExports(root, { xlsx, pdf }) {
         const label = btn.querySelector('span');
         const original = label.textContent;
         btn.disabled = true;
-        label.textContent = 'Preparing…';
+        label.textContent = tr("Preparing…");
         try { await fn(); }
-        catch (e) { console.error(e); alert(`Export failed: ${e.message}`); }
+        catch (e) { console.error(e); alert(tr("Export failed: {0}", e.message)); }
         finally { btn.disabled = false; label.textContent = original; }
     }));
 }

@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n.js";
 /**
  * Shared helpers: formatting, dates, Clash data conventions, small DOM utilities.
  */
@@ -22,9 +23,9 @@ export function safeDecode(s) {
 export const thImg = (lv) => `assets/Town_Hall${lv || 1}.webp`;
 
 /** "Electro League 33" -> "Electro 33" (the column or label already says it's a league). */
-export const leagueName = (name) => (name || 'Unranked').replace(/\s*\bLeague\b\s*/i, ' ').trim();
+export const leagueName = (name) => (name || tr("Unranked")).replace(/\s*\bLeague\b\s*/i, ' ').trim();
 
-export const roleNames = { leader: 'Leader', coLeader: 'Co-Leader', admin: 'Elder', member: 'Member' };
+export const roleNames = { leader: tr("Leader"), coLeader: tr("Co-Leader"), admin: tr("Elder"), member: tr("Member") };
 export const roleWeight = { leader: 4, coLeader: 3, admin: 2, member: 1 };
 
 /** "20260415T020302.000Z" -> Date */
@@ -40,15 +41,15 @@ export const cocDay = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}
  * war ending at 02:00 UTC reads as the evening before in the Americas.
  */
 const dateFmt = (opts) => (d) => typeof d === 'string' && d.length === 10
-    ? new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', ...opts })
-    : d.toLocaleDateString(undefined, opts);
+    ? new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', ...opts })
+    : d.toLocaleDateString(locale, opts);
 export const fmtDay = dateFmt({ month: 'short', day: 'numeric' });
 export const fmtDate = dateFmt({ month: 'short', day: 'numeric', year: 'numeric' });
 // Seasons may be "YYYY-MM" or a full date ("2026-11-02", as the CWL API now returns): use the month.
-export const fmtMonth = (ym) => new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' });
-export const fmtSeason = (ym) => new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const fmtMonth = (ym) => new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(locale, { month: 'short', year: '2-digit', timeZone: 'UTC' });
+export const fmtSeason = (ym) => new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-export const num = (n, digits = 0) => n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const num = (n, digits = 0) => n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const pct = (n, d, digits = 0) => d ? `${num(n / d * 100, digits)}%` : '—';
 /**
  * A predicted chance as a percentage. Only a result no remaining attack can
@@ -63,11 +64,11 @@ export const signed = (n) => n > 0 ? `+${n}` : `${n}`;
 
 export function timeAgo(iso) {
     const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
-    if (mins < 1) return 'just now';
-    if (mins < 60) return `${mins} min ago`;
+    if (mins < 1) return tr("just now");
+    if (mins < 60) return tr("{0} min ago", mins);
     const hrs = Math.round(mins / 60);
-    if (hrs < 48) return `${hrs} hr${hrs === 1 ? '' : 's'} ago`;
-    return `${Math.round(hrs / 24)} days ago`;
+    if (hrs < 48) return tr("{0} hr{1} ago", hrs, hrs === 1 ? '' : 's');
+    return tr("{0} days ago", Math.round(hrs / 24));
 }
 
 export function countdown(target) {
@@ -94,13 +95,13 @@ export function scoreResult(cs, os, cd, od) {
     return 'draw';
 }
 export const warResult = (w) => scoreResult(w.clan?.stars || 0, w.opponent?.stars || 0, w.clan?.destructionPercentage || 0, w.opponent?.destructionPercentage || 0);
-export const resultLabel = { win: 'Win', loss: 'Loss', draw: 'Draw' };
+export const resultLabel = { win: tr("Win"), loss: tr("Loss"), draw: tr("Draw") };
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
 
 /** Star rating drawn with SVG icons (n filled out of max). */
 export function starsHtml(n, max = 3) {
-    return `<span class="stars" role="img" aria-label="${n} of ${max} stars">${STAR.repeat(n)}<span class="off">${STAR.repeat(Math.max(0, max - n))}</span></span>`;
+    return `<span class="stars" role="img" aria-label="${tr("{0} of {1} stars", n, max)}">${STAR.repeat(n)}<span class="off">${STAR.repeat(Math.max(0, max - n))}</span></span>`;
 }
 
 export const icons = {

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
     <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
-    <meta name="description" content="Clan war, CWL, raid and roster statistics.">
-    <title>Clan Stats</title>
+    <meta name="description" data-i18n-content="Clan war, CWL, raid and roster statistics." content="Statistiken zu Clankriegen, Clankriegsliga, Überfällen und Mitgliedern.">
+    <title data-i18n="Clan Stats">Clanstatistik</title>
     <link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d9a21b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/%3E%3Cpath d="M9.5 6.5 6 3H3v3l3.5 3.5"/%3E%3C/svg%3E'>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,26 +15,27 @@
     <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-    <a class="skip-link" href="#main">Skip to content</a>
+    <a class="skip-link" href="#main" data-i18n="Skip to content">Zum Inhalt springen</a>
 
-    <nav class="siderail" aria-label="Main"></nav>
+    <nav class="siderail" aria-label="Hauptnavigation" data-i18n-label="Main"></nav>
 
     <header class="app-header">
         <div class="header-inner">
-            <a class="brand" href="#/" aria-label="Clan overview">
+            <a class="brand" href="#/" aria-label="Clanübersicht" data-i18n-label="Clan overview">
                 <img id="clanBadge" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="">
                 <span>
-                    <span class="brand-name" id="clanName">Clan Stats</span>
+                    <span class="brand-name" id="clanName" data-i18n="Clan Stats">Clanstatistik</span>
                     <span class="brand-sub" id="clanSub"></span>
                 </span>
             </a>
             <div class="header-actions">
                 <button type="button" class="status-pill" id="reloadBtn" aria-describedby="freshness">
                     <span class="dot" id="freshDot" aria-hidden="true"></span>
-                    <span id="freshness" aria-live="polite">Loading…</span>
+                    <span id="freshness" aria-live="polite" data-i18n="Loading…">Wird geladen…</span>
                     <span id="reloadIcon" aria-hidden="true"></span>
                 </button>
-                <button type="button" class="icon-btn" id="themeBtn" aria-label="Toggle dark mode"></button>
+                <button type="button" class="icon-btn" id="themeBtn" aria-label="Dunkelmodus umschalten" data-i18n-label="Toggle dark mode"></button>
+                <button type="button" class="icon-btn language-btn" id="languageBtn" aria-label="Sprache wechseln">DE</button>
                 <div class="alerts" id="alerts"></div>
                 <div class="account" id="account"></div>
             </div>
@@ -44,11 +45,11 @@
     <main id="main" tabindex="-1"></main>
 
     <footer class="site-foot">
-        <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
-        <p>This material is unofficial and is not endorsed by Supercell. For more information see <a href="https://supercell.com/en/fan-content-policy/">Supercell's Fan Content Policy</a>.</p>
+        <p><a href="/privacy" data-i18n="Privacy Policy">Datenschutzerklärung</a> · <a href="/terms" data-i18n="Terms of Service">Nutzungsbedingungen</a></p>
+        <p><span data-i18n="This material is unofficial and is not endorsed by Supercell. For more information see">Dieses Material ist inoffiziell und wird von Supercell nicht unterstützt. Weitere Informationen:</span> <a href="https://supercell.com/en/fan-content-policy/" data-i18n="Supercell's Fan Content Policy">Supercells Fan-Content-Richtlinie</a>.</p>
     </footer>
 
-    <nav class="bottomnav" aria-label="Main"></nav>
+    <nav class="bottomnav" aria-label="Hauptnavigation" data-i18n-label="Main"></nav>
 
     <script type="module" src="js/main.js"></script>
 </body>

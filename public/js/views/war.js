@@ -1,3 +1,4 @@
+import { t as tr, locale } from "../i18n.js";
 /**
  * War detail: scoreboard, prediction, both sides' attacks and the base-by-base matchup.
  */
@@ -10,12 +11,12 @@ import { planApplies } from '../warPlan.js';
 import { planCardHtml, mountPlanCard } from './warPlanCard.js';
 
 /** "Nov 11, 7:00 PM" in the viewer's time zone. */
-const fmtWhen = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtWhen = (d) => d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const state = { side: 'us', filter: 'all', sort: 'pos', q: '' };
 
 function attackCell(a, targets, apm, attackerTh) {
-    if (!a) return `<div class="atk atk-none">No attack</div>`;
+    if (!a) return `<div class="atk atk-none">${tr("No attack")}</div>`;
     const t = targets.get(a.defenderTag);
     const diff = t ? t.townhallLevel - attackerTh : 0;
     const color = a.stars === 3 ? 'var(--chart-good)' : a.stars === 2 ? 'var(--warn)' : a.stars === 1 ? 'var(--chart-bad)' : 'var(--chart-neutral)';
@@ -32,21 +33,21 @@ function rosterRow(m, targets, apm) {
     return `<div class="roster-row">
         <span class="pos">#${m.mapPosition}</span>
         <div class="row min-w-0"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-            <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel}${m.bestOpponentAttack ? ` · conceded ${m.bestOpponentAttack.stars} star${m.bestOpponentAttack.stars === 1 ? '' : 's'}` : ''}</p></div></div>
+            <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel}${m.bestOpponentAttack ? tr(" · conceded {0} star{1}", m.bestOpponentAttack.stars, m.bestOpponentAttack.stars === 1 ? '' : 's') : ''}</p></div></div>
         <div class="attacks" style="--apm:${apm}">${cells}</div>
-        <div class="roster-total"><b>${total}</b><p class="li-sub">stars</p></div>
+        <div class="roster-total"><b>${total}</b><p class="li-sub">${tr("Stars")}</p></div>
     </div>`;
 }
 
 function matchupRow(ours, theirs) {
     const cell = (m, side) => m ? `<div class="row min-w-0" style="${side === 'r' ? 'flex-direction:row-reverse;text-align:right' : ''}">
         <img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-        <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : 'not attacked'}</p></div></div>` : '<div></div>';
+        <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : tr("not attacked")}</p></div></div>` : '<div></div>';
     return `<div class="roster-row" style="grid-template-columns:34px minmax(0,1fr) auto auto minmax(0,1fr)">
         <span class="pos">#${(ours || theirs).mapPosition}</span>
         ${cell(ours, 'l')}
-        <span title="Stars the opponent took on our base">${starsHtml(ours?.bestOpponentAttack?.stars ?? 0)}</span>
-        <span title="Stars we took on their base">${starsHtml(theirs?.bestOpponentAttack?.stars ?? 0)}</span>
+        <span title="${tr("Stars the opponent took on our base")}">${starsHtml(ours?.bestOpponentAttack?.stars ?? 0)}</span>
+        <span title="${tr("Stars we took on their base")}">${starsHtml(theirs?.bestOpponentAttack?.stars ?? 0)}</span>
         ${cell(theirs, 'r')}
     </div>`;
 }
@@ -54,7 +55,7 @@ function matchupRow(ours, theirs) {
 export function render(root, { id }) {
     const war = store.wars.find(w => w.id === id);
     if (!war) {
-        root.innerHTML = `<a class="back-link" href="#/wars">${icons.back}Wars</a><h1 class="page-title">War not found</h1><p class="empty">This war isn't in the tracked history.</p>`;
+        root.innerHTML = `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
         return;
     }
     const phase = warPhase(war);
@@ -76,38 +77,38 @@ export function render(root, { id }) {
 
     root.innerHTML = `
         ${war.kind === 'cwl'
-            ? `<a class="back-link" href="#/cwl/${encodeURIComponent(war.season)}">${icons.back}CWL</a>`
-            : `<a class="back-link" href="#/wars">${icons.back}Wars</a>`}
+            ? `<a class="back-link" href="#/cwl/${encodeURIComponent(war.season)}">${icons.back}${tr("CWL")}</a>`
+            : `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a>`}
         <div class="page-head">
-            <div><h1 class="page-title">vs ${esc(war.opponent.name)}</h1>
-            <p class="page-sub">Battle day ${fmtWhen(parseCoc(war.startTime))} – ${fmtWhen(parseCoc(war.endTime))} · ${war.kind === 'cwl' ? `CWL round ${war.round}` : 'Regular war'} · ${war.teamSize} v ${war.teamSize}</p></div>
+            <div><h1 class="page-title">${tr("vs {0}", esc(war.opponent.name))}</h1>
+            <p class="page-sub">${tr("Battle day {0} – {1}", fmtWhen(parseCoc(war.startTime)), fmtWhen(parseCoc(war.endTime)))} · ${war.kind === 'cwl' ? tr("CWL round {0}", war.round) : tr("Regular war")} · ${war.teamSize} v ${war.teamSize}</p></div>
             ${exportButtons()}
         </div>
         <div class="stack">
             ${warHero(war, { link: false, review: true })}
             ${phase !== 'preparation' ? `<div class="kpis five">
-                ${kpi('Avg stars', avg(ourAtks, 'stars')?.toFixed(2) ?? '—', `opponent ${avg(theirAtks, 'stars')?.toFixed(2) ?? '—'}`)}
-                ${kpi('Avg destruction', ourAtks.length ? `${avg(ourAtks, 'destructionPercentage').toFixed(1)}%` : '—', `opponent ${theirAtks.length ? avg(theirAtks, 'destructionPercentage').toFixed(1) + '%' : '—'}`)}
-                ${kpi('Three-stars', triples(ourAtks), `opponent ${triples(theirAtks)}`)}
-                ${kpi(phase === 'ended' ? 'Missed attacks' : 'Attacks left', left(war.clan.members), `opponent ${left(war.opponent.members)}`, phase === 'ended' && left(war.clan.members) ? 'down' : '')}
-                ${kpi('Bases to clean up', cleanup, `${untouched} not attacked yet`)}
+                ${kpi(tr("Avg stars"), avg(ourAtks, 'stars')?.toFixed(2) ?? '—', tr("opponent {0}", avg(theirAtks, 'stars')?.toFixed(2) ?? '—'))}
+                ${kpi(tr("Avg destruction"), ourAtks.length ? `${avg(ourAtks, 'destructionPercentage').toFixed(1)}%` : '—', tr("opponent {0}", theirAtks.length ? avg(theirAtks, 'destructionPercentage').toFixed(1) + '%' : '—'))}
+                ${kpi(tr("Three-stars"), triples(ourAtks), tr("opponent {0}", triples(theirAtks)))}
+                ${kpi(phase === 'ended' ? tr("Missed attacks") : tr("Attacks left"), left(war.clan.members), tr("opponent {0}", left(war.opponent.members)), phase === 'ended' && left(war.clan.members) ? 'down' : '')}
+                ${kpi(tr("Bases to clean up"), cleanup, tr("{0} not attacked yet", untouched))}
             </div>` : ''}
             ${planApplies(war) ? planCardHtml(war) : ''}
             <section class="card" aria-labelledby="roster-h">
-                <div class="card-head"><h2 class="card-title" id="roster-h">Line-up</h2></div>
-                ${seg('side', 'View', [{ value: 'us', label: 'Our attacks' }, { value: 'them', label: 'Their attacks' }, { value: 'matchup', label: 'Base matchups' }], state.side, { submenu: true })}
+                <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
+                ${seg('side', tr("View"), [{ value: 'us', label: tr("Our attacks") }, { value: 'them', label: tr("Their attacks") }, { value: 'matchup', label: tr("Base matchups") }], state.side, { submenu: true })}
                 <div class="controls" style="margin:12px 0">
-                    ${chips('filter', 'Filter members', [{ value: 'all', label: 'Everyone' }, { value: 'left', label: 'Attacks left' }, { value: 'noTriple', label: 'No three-star' }], state.filter)}
-                    ${select('sort', 'Sort', [{ value: 'pos', label: 'Map position' }, { value: 'stars', label: 'Stars' }, { value: 'th', label: 'Town Hall' }], state.sort, { hideLabel: true })}
-                    <label class="field" style="flex:1;min-width:160px"><span class="sr-only">Search players</span>
-                        <input class="input" type="search" id="rosterSearch" placeholder="Search player" value="${esc(state.q)}" autocomplete="off"></label>
+                    ${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}
+                    ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
+                    <label class="field" style="flex:1;min-width:160px"><span class="sr-only">${tr("Search players")}</span>
+                        <input class="input" type="search" id="rosterSearch" placeholder="${tr("Search player")}" value="${esc(state.q)}" autocomplete="off"></label>
                 </div>
                 <div id="rosterHead"></div>
                 <div id="roster"></div>
             </section>
         </div>`;
 
-    const roster = mountPagedList(root.querySelector('#roster'), { className: 'roster', pageSize: 10, noun: 'bases', emptyHtml: '<p class="empty">No members match this filter.</p>' });
+    const roster = mountPagedList(root.querySelector('#roster'), { className: 'roster', pageSize: 10, noun: 'bases', emptyHtml: ("<p class=\"empty\">" + tr("No members match this filter.") + "</p>") });
     const head = root.querySelector('#rosterHead');
     const matches = (m) => !state.q || (m?.name || '').toLowerCase().includes(state.q.toLowerCase());
     const draw = () => {
@@ -146,22 +147,22 @@ export function render(root, { id }) {
         const d = defenders.get(a.defenderTag);
         return [side, m.mapPosition, m.name, m.townhallLevel, d?.mapPosition, d?.name, d?.townhallLevel, a.stars, a.destructionPercentage, a.order, a.duration];
     }));
-    const header = ['Side', 'Pos', 'Attacker', 'TH', 'Target pos', 'Target', 'Target TH', 'Stars', 'Destruction %', 'Order', 'Duration (s)'];
+    const header = [tr("Side"), tr("Pos"), tr("Attacker"), 'TH', tr("Target pos"), tr("Target"), tr("Target TH"), tr("Stars"), tr("Destruction %"), tr("Order"), tr("Duration (s)")];
     const body = () => [...rowsFor(war.clan.members, theirMap, war.clan.name), ...rowsFor(war.opponent.members, ourMap, war.opponent.name)].sort((a, b) => a[9] - b[9]);
-    const title = `War vs ${war.opponent.name}`;
+    const title = tr("War vs {0}", war.opponent.name);
     bindExports(root, {
         xlsx: () => exportExcel(title, [
-            { name: 'Attacks', header, body: body() },
-            { name: 'Summary', header: ['', war.clan.name, war.opponent.name], body: [
-                ['Stars', war.clan.stars, war.opponent.stars],
-                ['Destruction %', war.clan.destructionPercentage, war.opponent.destructionPercentage],
-                ['Attacks used', war.clan.attacks || 0, war.opponent.attacks || 0]
+            { name: tr("Attacks"), header, body: body() },
+            { name: tr("Summary"), header: ['', war.clan.name, war.opponent.name], body: [
+                [tr("Stars"), war.clan.stars, war.opponent.stars],
+                [tr("Destruction %"), war.clan.destructionPercentage, war.opponent.destructionPercentage],
+                [tr("Attacks used"), war.clan.attacks || 0, war.opponent.attacks || 0]
             ] }
         ]),
         pdf: () => exportPdf(title, `${fmtDate(parseCoc(war.startTime))} · ${war.clan.stars}–${war.opponent.stars} · ${num(war.clan.destructionPercentage, 1)}% vs ${num(war.opponent.destructionPercentage, 1)}%`, [{ header, body: body() }])
     });
 
     fillPredictions(root, { detailed: true });
-    document.title = `${title} · Clan Stats`;
+    document.title = tr("{0} · Clan Stats", title);
     return startCountdowns(root);
 }

@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.js";
 /**
  * Members: searchable, filterable roster for any snapshot date.
  */
@@ -8,11 +9,11 @@ import { seg, bindToggle, select, bindSelect, noDataMessage } from '../ui.js';
 const state = { role: 'all', sort: 'league', q: '', date: null, list: null };
 
 const SORTS = [
-    { value: 'league', label: 'League & trophies' },
-    { value: 'th', label: 'Town Hall' },
-    { value: 'donations', label: 'Donated' },
-    { value: 'received', label: 'Received' },
-    { value: 'role', label: 'Role' },
+    { value: 'league', label: tr("League & trophies") },
+    { value: 'th', label: tr("Town Hall") },
+    { value: 'donations', label: tr("Donated") },
+    { value: 'received', label: tr("Received") },
+    { value: 'role', label: tr("Role") },
     { value: 'name', label: 'Name' }
 ];
 
@@ -28,39 +29,39 @@ const sorters = {
 function card(m) {
     const league = m.leagueTier || m.league;
     return `<a class="member-card" href="#/members/${encodeURIComponent(m.tag.slice(1))}">
-        <img class="th-img" src="${thImg(m.townHallLevel)}" alt="Town Hall ${m.townHallLevel}">
+        <img class="th-img" src="${thImg(m.townHallLevel)}" alt="${tr("Town Hall {0}", m.townHallLevel)}">
         <div class="li-main">
             <p class="li-title">${esc(m.name)}</p>
             <p class="li-sub">${roleNames[m.role] || ''} · TH${m.townHallLevel} · XP ${m.expLevel}</p>
-            <p class="member-stats"><span>Donated <b>${num(m.donations)}</b></span><span>Received <b>${num(m.donationsReceived)}</b></span></p>
+            <p class="member-stats"><span>${tr("Donated")} <b>${num(m.donations)}</b></span><span>${tr("Received")} <b>${num(m.donationsReceived)}</b></span></p>
         </div>
         <div class="league">
             ${league?.iconUrls?.small ? `<img src="${esc(assetUrl(league.iconUrls.small))}" alt="">` : '<span class="league-icon-gap"></span>'}
             <span class="league-name">${esc(leagueName(league?.name))}</span>
-            <span class="league-trophies" aria-label="${m.trophies} trophies">${icons.trophy}${num(m.trophies)}</span>
+            <span class="league-trophies" aria-label="${tr("{0} trophies", m.trophies)}">${icons.trophy}${num(m.trophies)}</span>
         </div>
     </a>`;
 }
 
 export function render(root) {
-    if (!store.clan) { root.innerHTML = `<h1 class="sr-only">Members</h1>${noDataMessage()}`; return; }
+    if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Members")}</h1>${noDataMessage()}`; return; }
     const latest = store.memberDates[0];
     if (!state.date || !store.memberDates.includes(state.date)) { state.date = latest; state.list = null; }
     const roster = () => state.list || members();
 
     root.innerHTML = `
         <div class="page-head">
-            <div><h1 class="page-title">Members</h1><p class="page-sub" id="memberCount"></p></div>
+            <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub" id="memberCount"></p></div>
             ${canManageBlacklist() ? `<a class="btn" href="#/blacklist">${icons.ban}Blacklist</a>` : ''}
         </div>
         <div class="stack">
             <div class="controls">
-                <label class="field" style="flex:1;min-width:200px"><span>Search</span>
-                    <input class="input" type="search" id="memberSearch" placeholder="Player name or tag" value="${esc(state.q)}" autocomplete="off"></label>
-                ${select('sort', 'Sort by', SORTS, state.sort)}
-                ${select('date', 'Roster on', store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? `${fmtDate(d)} (latest)` : fmtDate(d) })), state.date)}
+                <label class="field" style="flex:1;min-width:200px"><span>${tr("Search")}</span>
+                    <input class="input" type="search" id="memberSearch" placeholder="${tr("Player name or tag")}" value="${esc(state.q)}" autocomplete="off"></label>
+                ${select('sort', tr("Sort by"), SORTS, state.sort)}
+                ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>
-            ${seg('role', 'Filter by role', [{ value: 'all', label: 'All' }, { value: 'leader', label: 'Leader' }, { value: 'coLeader', label: 'Co-leaders' }, { value: 'admin', label: 'Elders' }, { value: 'member', label: 'Members' }], state.role)}
+            ${seg('role', tr("Filter by role"), [{ value: 'all', label: tr("All") }, { value: 'leader', label: tr("Leader") }, { value: 'coLeader', label: tr("Co-leaders") }, { value: 'admin', label: tr("Elders") }, { value: 'member', label: tr("Members") }], state.role)}
             <div id="memberGrid"></div>
         </div>`;
 
@@ -72,8 +73,8 @@ export function render(root) {
             .filter(m => state.role === 'all' || m.role === state.role)
             .filter(m => !q || m.name.toLowerCase().includes(q) || m.tag.toLowerCase().includes(q))
             .sort(sorters[state.sort]);
-        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(card).join('')}</div>` : '<p class="empty">No members match.</p>';
-        root.querySelector('#memberCount').textContent = `${list.length === all.length ? `${all.length} members` : `${list.length} of ${all.length} members`}${state.date !== latest ? ` on ${fmtDate(state.date)}` : ''}`;
+        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(card).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+        root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 
     bindToggle(root, 'role', v => { state.role = v; draw(); });
