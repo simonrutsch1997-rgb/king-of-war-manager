@@ -29,6 +29,7 @@
  * positions attacking first, which approximates mirror-then-cleanup play.
  */
 import { warPhase, parseCoc, warResult } from './util.js';
+import { t as tr } from './i18n.js';
 import { store } from './store.js';
 import { ourWarLogSummary } from './stats.js';
 import { completeWar, completedAttackHistory, matchupEvidence, learnedDistribution, destructionEvidence, learnedDestruction, learnedUsage } from './matchup-history.js';
@@ -437,7 +438,7 @@ function ourMemberModel(wars, log) {
         usage.set(tag, (rec.used + clanUsage * USAGE_SHRINK) / (rec.available + USAGE_SHRINK));
     }
     return {
-        clanSkill, clanUsage, attackCount: all.length, source: log ? `our last ${log.wars} wars: ${Math.round(log.starRate * 100)}% of stars won` : 'tracked attacks',
+        clanSkill, clanUsage, attackCount: all.length, source: log ? tr('Own war log: {0}, {1}% of available stars earned', tr('{0} wars', log.wars), Math.round(log.starRate * 100)) : all.length ? tr('Recorded individual attacks') : tr('League-average estimate (no recorded attacks)'),
         // One clan level per past war, so simulations reflect good and bad days.
         draws: logDraws ? logDraws.draws : [clanSkill],
         /** How far a member sits above or below the clan level. */
@@ -472,13 +473,13 @@ function profileShift(p, ourLeague) {
     const theirs = leagueRank(p?.warLeague), ours = leagueRank(ourLeague);
     if (theirs != null && ours != null && theirs !== ours) {
         shift += Math.max(-LEAGUE_CAP, Math.min(LEAGUE_CAP, LEAGUE_STEP * (theirs - ours)));
-        notes.push(`${p.warLeague} (${theirs > ours ? 'above' : 'below'} our ${ourLeague})`);
+        notes.push(tr(theirs > ours ? 'Higher CWL league ({0} vs. {1})' : 'Lower CWL league ({0} vs. {1})', tr(p.warLeague), tr(ourLeague)));
     }
     if ((p?.warWinStreak || 0) > STREAK_FROM) {
         shift += Math.min(STREAK_CAP, STREAK_STEP * (p.warWinStreak - STREAK_FROM));
-        notes.push(`a ${p.warWinStreak}-war win streak`);
+        notes.push(tr('{0} consecutive CW wins', p.warWinStreak));
     }
-    return { shift, text: notes.length ? `, adjusted for ${notes.join(' and ')}` : '' };
+    return { shift, text: notes.length ? '. '+tr('Additional adjustments: {0}', notes.join(' · ')) : '' };
 }
 
 /**
@@ -492,7 +493,7 @@ function opponentClanModel(war, ours, ourLeague) {
     const typical = conceded ? {
         skill: conceded.skill,
         draws: conceded.draws,
-        text: `our last ${ours.wars} opponents took ${Math.round(ours.concededRate * 100)}% of the stars against us`
+        text: tr('In our last {0}, opponents earned {1}% of available stars', tr('{0} wars', ours.wars), Math.round(ours.concededRate * 100))
     } : null;
     // Spread around a point estimate: our past opponents' spread, re-centred.
     const spread = (skill) => typical ? typical.draws.map(d => clampSkill(d - typical.skill + skill)) : [skill];
@@ -503,7 +504,7 @@ function opponentClanModel(war, ours, ourLeague) {
         return {
             kind: 'log', skill, usage,
             draws: fromLog ? fromLog.draws : spread(skill),
-            source: `their last ${p.recent.wars} wars: ${Math.round(p.recent.starRate * 100)}% of stars won, ${Math.round(usage * 100)}% of attacks used`
+            source: tr('Opponent war log: {0}, {1}% of available stars earned, {2}% adjusted attack usage', tr('{0} wars', p.recent.wars), Math.round(p.recent.starRate * 100), Math.round(usage * 100))
         };
     }
     // A private war log hides losses and ties (the API leaves them out), so a
@@ -516,15 +517,15 @@ function opponentClanModel(war, ours, ourLeague) {
         const adj = profileShift(p, ourLeague);
         const skill = clampSkill(base + 0.6 * (wr - 0.5) + adj.shift);
         return { kind: 'record', skill, usage: 0.9, draws: spread(skill),
-            source: `${typical ? typical.text : 'a league-average clan'}, adjusted for their ${p.warWins}W–${p.warLosses}L record (${Math.round(wr * 100)}% wins)${adj.text.replace(', adjusted for', ',')}` };
+            source: tr('Baseline: {0}. Adjusted for war record: {1} wins, {2} losses ({3}% win rate)', typical ? typical.text : tr('League-average estimate'), p.warWins, p.warLosses, Math.round(wr * 100)) + adj.text };
     }
-    const why = p && !p.isWarLogPublic ? 'their war log is private' : 'no opponent history yet';
+    const why = tr(p && !p.isWarLogPublic ? 'Opponent CW log is private' : 'No opponent history available yet');
     if (typical) {
         const adj = profileShift(p, ourLeague);
         return { kind: 'typical', skill: clampSkill(typical.skill + adj.shift), usage: 0.9,
-            draws: typical.draws.map(d => clampSkill(d + adj.shift)), source: `${why}; ${typical.text}${adj.text}` };
+            draws: typical.draws.map(d => clampSkill(d + adj.shift)), source: why+'. '+typical.text+adj.text };
     }
-    return { kind: 'none', skill: PRIOR_SKILL, usage: 0.88, draws: [PRIOR_SKILL], source: `${why}; using a league-average estimate` };
+    return { kind: 'none', skill: PRIOR_SKILL, usage: 0.88, draws: [PRIOR_SKILL], source: why+'. '+tr('League-average estimate') };
 }
 
 /* ---- Form: each clan's level for this war ---- */

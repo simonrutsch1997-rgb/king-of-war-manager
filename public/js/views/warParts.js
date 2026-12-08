@@ -155,36 +155,36 @@ function reviewHtml(pre, war, detailed) {
         ${detailed ? `<div data-timeline></div>${explainHtml(pre, war)}` : ''}`;
 }
 
-function explainHtml(p, war) {
-    const phase = warPhase(war);
+export function explainHtml(p, war) {
     const i = p.inputs, cal = p.calibration;
-    const skillChange = (f) => Math.abs(f.now - f.before) < 0.01 ? tr("no change yet") : `${f.before.toFixed(2)} → ${f.now.toFixed(2)}`;
-    const signedSkill = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`;
-    const kindText = { log: tr("with a public war log"), record: tr("with a private war log but a full record"), typical: tr("without a public war log"), none: tr("with no history") }[i.theirKind];
+    const skillChange = (f) => Math.abs(f.now - f.before) < 0.01 ? tr("no change yet") : `${num(f.before,2)} → ${num(f.now,2)}`;
+    const signedSkill = (x) => `${x >= 0 ? '+' : '−'}${num(Math.abs(x),2)}`;
+    const kindText = { log: tr('Public CW log'), record: tr('Win/loss record'), typical: tr('Comparable opponents'), none: tr('No opponent history') }[i.theirKind] || tr('No opponent history');
     return `
         <details class="disclosure" style="margin-top:12px">
             <summary>${tr("How this is calculated")}</summary>
             <div class="stack" style="gap:10px">
-                <p class="note">Every remaining attack is simulated ${war.teamSize > 30 ? '1,200' : '2,000'} times. Each attack's stars depend on the attacker's skill, the Town Hall gap to the target and how often that side uses its attacks. Every run also draws each clan's form from its recent wars, so good and bad days (and perfect clears that end in draws) show up as often as they really happen. Stars already on the board are kept${phase === 'preparation' ? ' (none yet: it’s preparation day)' : ''}.</p>
-                <p class="note">${tr("Matchup model explanation")}</p>
-                <p class="note"><b>As the war goes on</b> the prediction updates from the attacks made so far: each clan's form is re-weighted by how well it explains them, each attacker's skill moves toward how they're doing, and attacks not made yet count for less as battle day runs out, unless the clan may be saving them for a late push (both are weighed by how well they fit the pace so far, and each simulation picks one, so a comeback by a clan that attacks at the last minute stays possible)${i.attackCurveWars ? ` (the pace comes from ${i.attackCurveWars} earlier war${i.attackCurveWars === 1 ? '' : 's'} recorded hour by hour)` : ''}.</p>
+                <p class="note">${tr("The remaining war is simulated {0} times. Each attack is based on the attacker’s strength, the TH matchup and the chance that the attack will be used. Both clans’ form varies between simulations, including strong and weak days. Stars and destruction already achieved are retained.", num(war.teamSize > 30 ? 1200 : 2000))}</p>
+                <p class="note">${tr("Historical stars and destruction are evaluated by player and TH gap. Recent attacks, matching TH levels and the same war format receive more weight. Small samples are combined with clan data and the previous estimate.")}</p>
+                <p class="note"><b>${tr("During battle day:")}</b> ${tr("The forecast updates after each recorded attack. The model adjusts both clans’ form and individual players’ strength based on their performance so far. The less time remains, the lower the chance of unused attacks being made. A late offensive remains possible: the model also simulates clans that attack towards the end of battle day.")}${i.attackCurveWars ? ' '+tr("Attack timing is estimated from earlier snapshots of {0}.", tr('{0} wars',i.attackCurveWars)) : ''}</p>
                 <div class="table-wrap"><table class="table">
                     <thead><tr><th scope="col"></th><th scope="col" class="num">${tr("Us")}</th><th scope="col" class="num">${tr("Opponent")}</th></tr></thead>
                     <tbody>
-                        <tr><td>${tr("Skill (expected stars vs. equal TH)")}</td><td class="num">${i.ourSkill.toFixed(2)}</td><td class="num">${i.theirSkill.toFixed(2)}</td></tr>
+                        <tr><td>${tr("Skill (expected stars vs. equal TH)")}</td><td class="num">${num(i.ourSkill,2)}</td><td class="num">${num(i.theirSkill,2)}</td></tr>
                         ${i.ourForm.attacks || i.theirForm.attacks ? `<tr><td>${tr("Form from attacks in this war")}</td><td class="num">${skillChange(i.ourForm)}</td><td class="num">${skillChange(i.theirForm)}</td></tr>` : ''}
                         <tr><td>${tr("Players with personal matchup data")}</td><td class="num">${i.ourMatchupPlayers}/${war.teamSize}</td><td class="num">${i.theirMatchupPlayers}/${war.teamSize}</td></tr>
                         <tr><td>${tr("Attack usage")}</td><td class="num">${pc(i.ourUsage)}</td><td class="num">${pc(i.theirUsage)}</td></tr>
-                        <tr><td>${tr("Average Town Hall")}</td><td class="num">${i.ourAvgTh.toFixed(1)}</td><td class="num">${i.theirAvgTh.toFixed(1)}</td></tr>
+                        <tr><td>${tr("Average Town Hall")}</td><td class="num">${num(i.ourAvgTh,1)}</td><td class="num">${num(i.theirAvgTh,1)}</td></tr>
                         <tr><td>${tr("Projected stars (80% range)")}</td><td class="num">${Math.round(p.us.mean)} (${p.us.lo}–${p.us.hi})</td><td class="num">${Math.round(p.them.mean)} (${p.them.lo}–${p.them.hi})</td></tr>
-                        <tr><td>${tr("Projected destruction")}</td><td class="num">${p.us.dest.toFixed(1)}%</td><td class="num">${p.them.dest.toFixed(1)}%</td></tr>
+                        <tr><td>${tr("Projected destruction")}</td><td class="num">${num(p.us.dest,1)}%</td><td class="num">${num(p.them.dest,1)}%</td></tr>
                     </tbody>
                 </table></div>
-                <p class="note"><b>${tr("Us:")}</b> ${esc(i.ourSource)}${i.ourAttacksTracked ? `; each member adjusted up or down by their tracked attacks (${i.ourAttacksTracked} so far), allowing for the Town Halls they hit` : ''}. <b>${tr("Opponent:")}</b> ${esc(i.theirSource)}.</p>
+                <p class="note"><b>${tr("Us:")}</b> ${esc(i.ourSource)}.${i.ourAttacksTracked ? ' '+tr("Individual forecast uses {0} recorded attacks and their TH matchups.",num(i.ourAttacksTracked)) : ''}</p>
+                <p class="note"><b>${tr("Opponent:")}</b> ${esc(i.theirSource)}.</p>
                 ${cal ? `<p class="note"><b>${tr("Learning from past predictions:")}</b> ${cal.wars
-                    ? `checked against ${cal.wars} earlier tracked war${cal.wars === 1 ? '' : 's'}, the model corrects our level by ${signedSkill(cal.us)}${cal.themWars
-                        ? `, from ${cal.themWars} opponent${cal.themWars === 1 ? '' : 's'} ${kindText}, theirs by ${signedSkill(cal.them)}`
-                        : ` and leaves theirs as is (no earlier opponent ${kindText} to learn from yet)`}. Corrections grow as more wars confirm them.`
+                    ? tr("Calibration from {0}: our model strength is adjusted by {1}.",tr('{0} wars',cal.wars),signedSkill(cal.us))+' '+(cal.themWars
+                        ? tr("Opponent model: adjustment of {0} based on {1} with the same data source ({2}).",signedSkill(cal.them),tr('{0} wars',cal.themWars),kindText)
+                        : tr("No comparable past wars for opponent data source ({0}); no opponent adjustment yet.",kindText))+' '+tr("Corrections are weighted by recency and amount of evidence.")
                     : tr("no earlier tracked wars to learn from yet; corrections start after the first one ends.")}</p>` : ''}
             </div>
         </details>`;
