@@ -11,7 +11,7 @@ import { handleActivityRules } from './activity.js';
 import { setMeta, tryLease } from './store.js';
 import * as api from './api.js';
 import * as plans from './plans.js';
-import * as blacklist from './blacklist.js';
+import { normalizeTag } from './coc.js';
 import { refreshGames, getClanGames } from './games.js';
 import { requireRole, getSession, handleAuth, cleanupAuth } from './auth.js';
 
@@ -99,7 +99,7 @@ function publicRoute(path, url, db) {
     }
     if (path.startsWith('players/')) {
         // Only well-formed tags reach D1 and the edge cache (random strings would each get an entry).
-        const tag = blacklist.normalizeTag(decodeParam(path.slice('players/'.length)));
+        const tag = normalizeTag(decodeParam(path.slice('players/'.length)));
         if (!tag) throw new BadRequest('That isn\'t a valid player tag.');
         return { key: `tag=${encodeURIComponent(tag)}`, load: () => api.getPlayer(db, tag) };
     }
@@ -135,7 +135,7 @@ async function handleApi(req, env, url, ctx, meta) {
 
     // (Accounts, /api/auth/*, are routed in fetch() before this.)
     if (path === 'war-plans' || path.startsWith('war-plans/')) return handlePlans(req, env, path);
-    if (path === 'blacklist' || path.startsWith('blacklist/')) return handleBlacklist(req, env, path);
+    if (path === 'blacklist' || path.startsWith('blacklist/')) return privateJson({ error: 'not found' }, 404);
     if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
 
     if (path === 'status') return json(await api.getStatus(db));
@@ -183,33 +183,6 @@ async function handlePlans(req, env, path) {
         }
         const user = await requireRole(req, env, EDITOR_ROLES);
         return privateJson(id === 'defaults' ? await plans.putDefaults(db, req, user) : await plans.putWarPlan(db, id, req, user));
-    } catch (e) {
-        if (isClientError(e)) return privateJson({ error: e.message }, e.status);
-        throw e;
-    }
-}
-
-/**
- * Blacklist, private to Leaders and Co-Leaders: GET /api/blacklist (entries and
- * alerts), GET /api/blacklist/lookup/:tag (who a tag is, from the Clash API),
- * PUT / DELETE /api/blacklist/:tag, POST /api/blacklist/alerts/:id/handled.
- * Never cached anywhere (private, no-store, Vary: Cookie).
- */
-async function handleBlacklist(req, env, path) {
-    const db = env.DB;
-    const rest = path === 'blacklist' ? '' : decodeParam(path.slice('blacklist/'.length));
-    const alert = /^alerts\/([^/]+)\/handled$/.exec(rest);
-    const lookup = /^lookup\/(.+)$/.exec(rest);
-    const ok = (req.method === 'GET' && (!rest || lookup)) || (alert && req.method === 'POST')
-        || (rest && !alert && !lookup && !rest.startsWith('alerts/') && (req.method === 'PUT' || req.method === 'DELETE'));
-    if (!ok) return privateJson({ error: 'method not allowed' }, 405);
-    try {
-        const user = await requireRole(req, env, EDITOR_ROLES);
-        if (lookup) return privateJson(await blacklist.lookupPlayer(env, lookup[1], user));
-        if (req.method === 'GET') return privateJson(await blacklist.getBlacklist(db));
-        if (alert) return privateJson(await blacklist.handleAlert(db, alert[1], user));
-        if (req.method === 'DELETE') return privateJson(await blacklist.deleteEntry(db, rest, user));
-        return privateJson(await blacklist.putEntry(env, rest, req, user));
     } catch (e) {
         if (isClientError(e)) return privateJson({ error: e.message }, e.status);
         throw e;
@@ -276,9 +249,6 @@ export default {
             if (!onTheHour) {
                 const g = await refreshGames(env, at).catch(e => `error: ${e?.message}`);
                 if (g) console.log('clan games', g);
-                // Blacklisted players are spotted within 5 minutes, not just at the hourly sync.
-                const b = await blacklist.watchBlacklist(env, at.getTime()).catch(e => `error: ${e?.message}`);
-                if (b) console.log('blacklist', b);
             }
         }).catch(e => console.error('scheduled', e?.message)));
     }

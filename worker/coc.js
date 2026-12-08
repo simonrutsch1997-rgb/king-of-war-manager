@@ -111,3 +111,10 @@ export function warResult(war) {
     if (cd !== od) return cd > od ? 'victory' : 'loss';
     return 'draw';
 }
+
+/** "#abc o2" -> "#ABC02". Tags use 0289PYLQGRJCUV only; a letter O is a typo for zero. */
+export function normalizeTag(raw) {
+    if (typeof raw !== 'string') return null;
+    const t = raw.trim().toUpperCase().replace(/^#/, '').replace(/O/g, '0').replace(/\s+/g, '');
+    return /^[0289PYLQGRJCUV]{3,12}$/.test(t) ? `#${t}` : null;
+}

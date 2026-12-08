@@ -23,13 +23,7 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS clan_games_seasons ( season TEXT PRIMARY KEY, started_at TEXT NOT NULL, last_change_at TEXT NOT NULL, ended_at TEXT )`,
     `CREATE TABLE IF NOT EXISTS clan_games ( season TEXT NOT NULL, tag TEXT NOT NULL, name TEXT, town_hall INTEGER, start_value INTEGER NOT NULL, start_at TEXT NOT NULL, value INTEGER NOT NULL, value_at TEXT NOT NULL, PRIMARY KEY (season, tag) )`,
     `CREATE TABLE IF NOT EXISTS war_plans ( war_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL )`,
-    // Blacklist (worker/blacklist.js): players removed for breaking clan rules, and an alert per stay when one is back
-    // in the clan. Times are epoch milliseconds; added_by / updated_by / handled_by are JSON { tag, name }.
-    `CREATE TABLE IF NOT EXISTS blacklist ( tag TEXT PRIMARY KEY, name TEXT, reason TEXT NOT NULL, added_by TEXT, added_at INTEGER NOT NULL, updated_by TEXT, updated_at INTEGER NOT NULL )`,
-    `CREATE TABLE IF NOT EXISTS blacklist_alerts ( id INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT NOT NULL, name TEXT, seen_at INTEGER NOT NULL, left_at INTEGER, handled_by TEXT, handled_at INTEGER )`,
-    `CREATE INDEX IF NOT EXISTS blacklist_alerts_open ON blacklist_alerts (left_at, tag)`,
-    // Clash API player lookups for the blacklist form (found = 0: no such player), shared by all leaders and pruned after a week.
-    `CREATE TABLE IF NOT EXISTS player_checks ( tag TEXT PRIMARY KEY, found INTEGER NOT NULL, name TEXT, town_hall INTEGER, clan TEXT, checked INTEGER NOT NULL )`,
+    // Retired blacklist tables in existing databases are deliberately not dropped.
     // Shared administrator sessions; legacy tables are deliberately left untouched.
     `CREATE TABLE IF NOT EXISTS shared_sessions (id_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS shared_sessions_expires ON shared_sessions (expires)`,

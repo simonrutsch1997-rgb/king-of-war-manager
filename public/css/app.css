@@ -316,14 +316,15 @@ a.card:hover { border-color: var(--line-strong); }
 .seg::-webkit-scrollbar { display: none; }
 /* A page's sub-menu (switches between its views) sits centred above them. */
 .seg.submenu { display: flex; width: fit-content; margin-inline: auto; }
-.seg button {
+.seg button, .seg.member-subnav a {
     border: 0; background: transparent; padding: 0 14px; height: 34px; border-radius: 9px;
     font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background 0.15s, color 0.15s;
 }
-.seg button:hover { color: var(--text); }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.seg.member-subnav a { display: inline-flex; align-items: center; text-decoration: none; flex: none; }
+.seg button:hover, .seg.member-subnav a:hover { color: var(--text); }
+.seg button[aria-pressed="true"], .seg.member-subnav a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 :root[data-theme="dark"] .seg button[aria-pressed="true"],
-.seg button[aria-pressed="true"] { outline: 1px solid var(--line); }
+.seg button[aria-pressed="true"], .seg.member-subnav a[aria-current="page"] { outline: 1px solid var(--line); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -816,69 +817,6 @@ details.disclosure > div { padding-bottom: 14px; }
 .site-foot p { margin: 4px 0; }
 @media (min-width: 900px) { .site-foot { padding: 0 24px 32px; } }
 
-/* ---------- Alerts bell and blacklist ---------- */
-.alerts-wrap { position: relative; }
-.alerts-btn { position: relative; }
-.alerts-btn.has-alerts { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
-.alerts-count {
-    position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-    background: var(--bad); color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
-    box-shadow: 0 0 0 2px var(--surface);
-}
-.alerts-menu { width: 360px; max-height: min(70vh, 520px); overflow-y: auto; }
-.alerts-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
-.alerts-head a { font-size: 13px; font-weight: 600; }
-.alerts-empty { padding: 10px; font-size: 14px; color: var(--muted); }
-.alerts-menu .bl-alert { border: 0; padding: 8px 10px; }
-.alerts-menu .bl-alert + .bl-alert { border-top: 1px solid var(--line); border-radius: 0; }
-.bl-alert { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
-.bl-alert.handled { opacity: 0.8; }
-.bl-alert-icon { color: var(--bad); padding-top: 2px; }
-.bl-alert-icon svg { width: 18px; height: 18px; }
-.bl-alert.handled .bl-alert-icon { color: var(--muted); }
-.bl-alert-title { font-size: 14px; line-height: 1.45; }
-.bl-alert-reason { font-size: 13px; line-height: 1.45; color: var(--text-2); margin-top: 2px; overflow-wrap: anywhere; }
-.bl-open { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
-.bl-form { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bl-form .bl-reason, .bl-form .row-wrap { grid-column: 1 / -1; }
-.bl-form .input { width: 100%; }
-.bl-form textarea.input { height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical; font-family: inherit; }
-.tag-input { display: flex; align-items: stretch; }
-.tag-prefix {
-    display: grid; place-items: center; padding: 0 10px 0 12px; border: 1px solid var(--line); border-right: 0;
-    border-radius: 10px 0 0 10px; background: var(--surface-2); color: var(--muted); font-weight: 700;
-}
-.tag-input .input { border-radius: 0 10px 10px 0; flex: 1; min-width: 0; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-.tag-input .input::placeholder { text-transform: none; }
-.tag-input:focus-within .tag-prefix { border-color: var(--line-strong); }
-.tag-input:has(.tag-search) .input { border-radius: 0; }
-.tag-search {
-    display: grid; place-items: center; width: 42px; flex: none; border: 1px solid var(--line); border-left: 0;
-    border-radius: 0 10px 10px 0; background: var(--surface-2); color: var(--text-2); cursor: pointer;
-}
-.tag-search:hover { color: var(--text); background: var(--surface-3); }
-.tag-paste {
-    display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; flex: none; border: 1px solid var(--line); border-left: 0;
-    background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.tag-paste:hover { color: var(--text); background: var(--surface-2); }
-.tag-paste:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.tag-paste svg { width: 15px; height: 15px; }
-.tag-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.tag-search svg { width: 18px; height: 18px; }
-.tag-input.readonly .input { background: var(--surface-2); }
-.bl-lookup { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--text-2); }
-.bl-lookup svg { width: 14px; height: 14px; flex: none; color: var(--good); }
-.bl-form .field > label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.bl-reason-cell { min-width: 200px; max-width: 360px; line-height: 1.45; }
-@media (max-width: 599px) {
-    .bl-form { grid-template-columns: 1fr; }
-    .bl-form .input { font-size: 16px; }
-    .alerts-menu { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 64px); width: auto; }
-    .bl-alert { grid-template-columns: 20px minmax(0, 1fr); }
-    .bl-alert > .btn { grid-column: 2; justify-self: start; }
-}
-
 /* The language toggle fits alongside the existing compact header controls. */
 .language-btn { font-size: 11px; font-weight: 700; flex: none; }
 html[lang="de"] .bottomnav a span { font-size: 9px; text-align: center; overflow-wrap: anywhere; }
@@ -907,7 +845,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 
 /* Password screen retains theme/language controls but hides clan navigation. */
 .shared-signed-out .siderail, .shared-signed-out .bottomnav, .shared-signed-out #reloadBtn,
-.shared-signed-out #alerts, .shared-signed-out #account { display:none; }
+.shared-signed-out #account { display:none; }
 .shared-login-card { max-width:440px; margin:clamp(24px,8vw,100px) auto; }
 .shared-login-card form { margin-top:20px; }
 .shared-login-card .input { width:100%; }

@@ -60,10 +60,6 @@ export async function requireRole(req,env,_roles) {
     if(!user)throw new HttpError(401,'Sign in first.');
     return user;
 }
-export async function reserveApiCall(env,kind,_user,now=Date.now()) {
-    // All administrators share one site-wide API budget.
-    await reserve(env.DB,'shared-'+kind,'global',30,now);
-}
 function response(data,status=200,sessionCookie) {
     const headers={'Cache-Control':'private, no-store',Vary:'Cookie'};
     if(sessionCookie)headers['Set-Cookie']=sessionCookie;

@@ -13,7 +13,6 @@ import { storeClan, storeWar, storeRaid, setMeta, getMeta, tryLease, trimCwlWar,
 import { clanWarProfile } from './opponent.js';
 import { rebuildHistory, publicReason } from './api.js';
 import { freezeEndedWars } from './plans.js';
-import { checkBlacklist } from './blacklist.js';
 
 /** A run that was killed (never released its lease) blocks others for at most this long. */
 export const COLLECT_LEASE_MS = 10 * 60_000;
@@ -60,9 +59,6 @@ async function run(env, { warOnly, bootstrap }) {
         if (!clan) throw new Error('clan not found');
         const day = isoDay();
         await storeClan(db, clan, day);
-        // Blacklisted players back in the clan open an alert on the leaders' bell.
-        const opened = await checkBlacklist(db, clan.memberList || []).catch(e => { console.error('blacklist', e?.message); return 0; });
-        if (opened) console.log('blacklist alerts', opened);
         return `${(clan.memberList || []).length} members`;
     });
 

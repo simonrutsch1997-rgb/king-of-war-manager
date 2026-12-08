@@ -63,7 +63,12 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const rules=await (await request('clan-rules')).json();
     assert.equal(rules.canEdit,true);
     assert.equal((await request('clan-rules','PUT',{settings:rules.settings,expectedRevision:rules.revision})).status,200);
-    assert.equal((await request('blacklist')).status,200);
+    assert.equal((await request('blacklist')).status,404);
+    assert.equal((await request('blacklist/lookup/%23AAAA')).status,404);
+    assert.equal((await request('blacklist/%23AAAA','PUT',{reason:'retired'})).status,404);
+    assert.equal((await request('blacklist/%23AAAA','DELETE')).status,404);
+    assert.equal((await request('blacklist/alerts/1/handled','POST',{})).status,404);
+    assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'blacklist%' OR name = 'player_checks'").get().n,0);
     const wars=await (await request('wars')).json();
     const war=wars.find(w=>w.kind==='regular'&&w.state==='warEnded');
     assert.ok(war);
