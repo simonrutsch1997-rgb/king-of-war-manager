@@ -70,8 +70,8 @@ export async function getRaids(db) {
 }
 
 /**
- * Every CWL season we have: the group and the OTHER clans' wars (scores only,
- * for the standings). Our own CWL wars are in /api/wars (kind 'cwl', with the
+ * Every CWL season we have: the group and the OTHER clans' wars (scores
+ * and compact player attacks for the standings and scouting). Our own CWL wars are in /api/wars (kind 'cwl', with the
  * same season); the dashboard joins them.
  */
 export async function getCwl(db) {

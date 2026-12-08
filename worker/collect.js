@@ -62,7 +62,7 @@ async function run(env, { warOnly, bootstrap }) {
         return `${(clan.memberList || []).length} members`;
     });
 
-    // One-off: older deployments stored other clans' CWL wars whole.
+    // One-off: compact older full CWL snapshots without losing attacks.
     if (!warOnly) await step('cwlTrim', () => trimStoredCwl(db));
 
     // CWL first, so the regular-war step can recognise a CWL war in /currentwar.
@@ -112,7 +112,7 @@ async function run(env, { warOnly, bootstrap }) {
     return report;
 }
 
-/** Trims other clans' CWL wars and the groups' member lists stored before trimming existed (runs once). */
+/** Compacts older full CWL snapshots (runs once). */
 async function trimStoredCwl(db) {
     if (await getMeta(db, 'cwl_trimmed')) return 'done';
     const wars = (await db.prepare("SELECT id, data FROM wars WHERE kind = 'cwl' AND ours = 0").all()).results;
@@ -159,9 +159,9 @@ async function collectCwl(api, db, clanTag, tag) {
     await db.prepare('INSERT OR REPLACE INTO cwl_groups (season, state, data, updated_at) VALUES (?, ?, ?, ?)')
         .bind(group.season, group.state, JSON.stringify(trimCwlGroup(group)), new Date().toISOString()).run();
 
-    // Finished wars never change; only re-fetch wars that may still move.
-    const { results } = await db.prepare('SELECT id, state FROM wars WHERE season = ?').bind(group.season).all();
-    const done = new Set(results.filter(r => r.state === 'warEnded').map(r => r.id));
+    // Finished wars with rosters never change; re-fetch score-only rows while still available.
+    const { results } = await db.prepare("SELECT id, state, json_type(data, '$.clan.members') AS has_roster FROM wars WHERE season = ?").bind(group.season).all();
+    const done = new Set(results.filter(r => r.state === 'warEnded' && r.has_roster === 'array').map(r => r.id));
 
     let fetched = 0;
     for (const [i, round] of (group.rounds || []).entries()) {

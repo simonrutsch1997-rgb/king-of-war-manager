@@ -4,11 +4,12 @@
  */
 import { encodeTag } from './coc.js';
 
-export async function clanWarProfile(api, tag) {
+export async function clanWarProfile(api, tag, { roster = false } = {}) {
     const clan = await api.get(`/clans/${encodeTag(tag)}`);
     if (!clan) return null;
     const profile = {
         tag,
+        ...(roster ? {name:clan.name, badgeUrls:clan.badgeUrls, description:clan.description, memberList:clan.memberList || []} : {}),
         fetchedAt: new Date().toISOString(),
         clanLevel: clan.clanLevel,
         members: clan.members,
@@ -21,8 +22,19 @@ export async function clanWarProfile(api, tag) {
         recent: null
     };
     if (clan.isWarLogPublic) {
-        const log = await api.get(`/clans/${encodeTag(tag)}/warlog?limit=30`);
-        profile.recent = summarizeWarLog(log?.items || []);
+        try {
+            const log = await api.get(`/clans/${encodeTag(tag)}/warlog?limit=30`);
+            profile.recent = summarizeWarLog(log?.items || []);
+            if (roster) {
+                const wars=(log?.items || []).filter(i=>i.result && (i.attacksPerMember || 2) === 2 && i.teamSize);
+                profile.results=wars.map(i=>i.result);
+                const known=wars.filter(w=>Number.isFinite(w.clan?.attacks));
+                if(profile.recent) {
+                    profile.recent.attackUsage=known.length?known.reduce((s,w)=>s+Math.min(1,w.clan.attacks/(w.teamSize*2)),0)/known.length:null;
+                    profile.recent.attackUsageWars=known.length;
+                }
+            }
+        } catch (e) { if (!roster) throw e; profile.logUnavailable = true; }
     }
     return profile;
 }

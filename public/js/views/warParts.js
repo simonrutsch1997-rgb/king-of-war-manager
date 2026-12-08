@@ -6,6 +6,7 @@ import { esc, assetUrl, parseCoc, warPhase, countdown, fmtDate, num, resultLabel
 import { predictWar, prewarPrediction, predictionTimeline, yieldToPage } from '../predict.js';
 import { chart, cssVar } from '../charts.js';
 import { store } from '../store.js';
+import { clanHref } from '../scouting.js';
 
 export function phaseBadge(phase, kind, round) {
     const cwl = kind === 'cwl' ? `<span class="badge gold">${tr("CWL")}${round ? tr(" · Round {0}", round) : ''}</span>` : '';
@@ -50,10 +51,10 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
                 <p class="score-sub">${num(war.clan.destructionPercentage, 1)}% · ${num(war.opponent.destructionPercentage, 1)}%</p>
                 <p class="score-sub">${war.teamSize} v ${war.teamSize}</p>
             </div>
-            <div class="team right">
+            <a class="team right scout-clan-link" href="${clanHref(war.opponent.tag,war.id)}" title="${tr("Open clan profile")}">
                 <img src="${esc(assetUrl(war.opponent.badgeUrls?.small))}" alt="">
                 <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.opponent.attacks || 0, total)}</p></div>
-            </div>
+            </a>
         </div>
         ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}"><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}
         ${link ? `<div class="prob" style="padding-top:0;border-top:0"><a class="btn" href="#/wars/${encodeURIComponent(war.id)}">${tr("Open war details")}</a></div>` : ''}
@@ -298,5 +299,6 @@ export function warRow(e) {
     // A CWL season total opens that season's rounds when they were tracked.
     const season = e.kind === 'cwl' ? `${e.endTime.slice(0, 4)}-${e.endTime.slice(4, 6)}` : null;
     if (season && store.cwl.some(s => s.season === season)) return `<a class="war-row" href="#/cwl/${season}">${inner}</a>`;
+    if (e.opponent?.tag && e.opponent?.name) return `<a class="war-row scout-clan-link" href="${clanHref(e.opponent.tag)}">${inner}</a>`;
     return `<div class="war-row">${inner}</div>`;
 }

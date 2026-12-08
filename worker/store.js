@@ -31,21 +31,25 @@ export async function storeClan(db, clan, date = isoDay()) {
 }
 
 /**
- * Another clan's CWL war, cut down to what the standings need (scores, no
- * line-ups). Our own wars are stored whole.
+ * Another clan's CWL war: keep scores and compact lineups/attacks for scouting.
+ * Our own wars are stored whole.
  */
 export function trimCwlWar(war) {
     const side = (s) => s && {
         tag: s.tag, name: s.name, badgeUrls: s.badgeUrls, clanLevel: s.clanLevel,
-        attacks: s.attacks, stars: s.stars, destructionPercentage: s.destructionPercentage
+        attacks: s.attacks, stars: s.stars, destructionPercentage: s.destructionPercentage,
+        ...(Array.isArray(s.members) ? {members:s.members.map(m=>({
+            tag:m.tag,name:m.name,townhallLevel:m.townhallLevel,mapPosition:m.mapPosition,
+            attacks:(m.attacks||[]).map(a=>({defenderTag:a.defenderTag,stars:a.stars,destructionPercentage:a.destructionPercentage,order:a.order}))
+        }))} : {})
     };
     const { clan, opponent, ...rest } = war;
     return { ...rest, clan: side(clan), opponent: side(opponent), trimmed: true };
 }
 
-/** A CWL group without each clan's member list (the dashboard only uses the clans' names, badges and levels). */
+/** A CWL group with compact registered rosters. */
 export function trimCwlGroup(group) {
-    return { ...group, clans: (group.clans || []).map(({ members, ...c }) => c) };
+    return { ...group, clans: (group.clans || []).map(c => ({...c, ...(Array.isArray(c.members) ? {members:c.members.map(m=>({tag:m.tag,name:m.name,townHallLevel:m.townHallLevel}))} : {})})) };
 }
 
 /** Saves one war. `opts`: { kind, ours, season, round, warTag, clanTag } */

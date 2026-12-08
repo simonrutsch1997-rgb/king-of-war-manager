@@ -849,3 +849,23 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .shared-login-card { max-width:440px; margin:clamp(24px,8vw,100px) auto; }
 .shared-login-card form { margin-top:20px; }
 .shared-login-card .input { width:100%; }
+
+/* Scouting: same cards, tables and semantic colors as the existing dashboard. */
+.scout-clan-link { text-decoration: none; color: inherit; }
+.scout-clan-link:hover .team-name, .scout-clan-link:hover span { color: var(--accent); text-decoration: underline; }
+.scout-player { display:inline-flex; align-items:center; gap:8px; color:inherit; font:inherit; font-weight:600; background:none; border:0; cursor:pointer; padding:0; text-align:left; }
+.scout-player:hover { color:var(--accent); text-decoration:underline; }
+.scout-ths { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px 18px; margin:14px 0; }
+.scout-distribution { display:grid; grid-template-columns:26px 42px minmax(30px,1fr) 24px; align-items:center; gap:8px; font-size:12px; }
+.scout-player-detail { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:var(--radius); }
+.offense-categories { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; align-items:start; }
+.offense-category { border:1px solid var(--line); border-radius:var(--radius-sm); padding:10px; min-width:0; }
+.offense-category summary { cursor:pointer; display:flex; justify-content:space-between; gap:8px; font-weight:600; }
+.offense-category summary::before { content:'▸'; color:var(--muted); }
+.offense-category[open] summary::before { content:'▾'; }
+.offense-category summary span { flex:1; }
+.offense-levels { margin-top:8px; font-size:12px; }
+.offense-levels .row { justify-content:space-between; flex-wrap:wrap; padding:3px 0; }
+.member-offense { margin-top:6px; }
+.member-offense .badge { white-space:normal; }
+.member-offense-mini { display:flex; flex-wrap:wrap; gap:3px 9px; font-size:11px; color:var(--muted); margin-top:4px; }
