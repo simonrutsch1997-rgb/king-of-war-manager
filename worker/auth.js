@@ -1,7 +1,9 @@
 /** Shared administrator password. All protected API routes require a live
  * server-side session. The password itself is configured only as a Worker secret. */
 import { ensureSchema } from './schema.js';
-import { isDemoPreview } from './preview.js';
+import { isDemoPreview, ensurePreviewDemo } from './preview.js';
+import { CocApi, encodeTag } from './coc.js';
+import {parseVillage,VillageError,VILLAGE_LIMIT} from './village.js';
 
 const COOKIE = '__Host-kow-session';
 const TTL = 7 * 86400000;
@@ -9,11 +11,6 @@ const WINDOW = 15 * 60000;
 const encode = new TextEncoder();
 const hex = a => Array.from(new Uint8Array(a), b=>b.toString(16).padStart(2,'0')).join('');
 const secret = env => isDemoPreview(env) ? 'KOW-Preview-Demo' : typeof env.SITE_PASSWORD === 'string' && env.SITE_PASSWORD.length >= 12 ? env.SITE_PASSWORD : null;
-const guestSecret = env => {
-    const p = isDemoPreview(env) ? 'KOW-Preview-Guest' : env.GUEST_PASSWORD;
-    return typeof p === 'string' && p.length >= 12 && p !== secret(env) ? p : null;
-};
-const guest = {tag:'shared-guest',name:'Guest',role:'guest',shared:false};
 const administrator = {tag:'shared-admin',name:'Admin',role:'leader',shared:true};
 const cookie = (value,age) => COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
 const token = req => {
@@ -38,11 +35,11 @@ export function checkCsrf(req) {
     if(req.headers.get('Origin')!==new URL(req.url).origin)throw new HttpError(403,'Request blocked (cross-site).');
     if(req.headers.get('X-Requested-With')!=='fetch')throw new HttpError(403,'Request blocked (missing header).');
 }
-export async function readJson(req) {
+export async function readJson(req,limit=4096) {
     if((req.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new HttpError(415,'Send JSON.');
-    if(Number(req.headers.get('Content-Length'))>4096)throw new HttpError(413,'Request too large.');
+    if(Number(req.headers.get('Content-Length'))>limit)throw new HttpError(413,'Request too large.');
     const reader=req.body?.getReader();let size=0;const chunks=[];
-    if(reader)for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4096){await reader.cancel();throw new HttpError(413,'Request too large.');}chunks.push(value);}
+    if(reader)for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new HttpError(413,'Request too large.');}chunks.push(value);}
     const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
     try {const body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(!body||typeof body!=='object'||Array.isArray(body))throw Error();return body;}
     catch{throw new HttpError(400,'Request body must be JSON.');}
@@ -58,10 +55,21 @@ export async function getSession(req,env,now=Date.now()) {
     const id=await mac(pass,'session:'+t);
     const row=await env.DB.prepare('SELECT expires FROM shared_sessions WHERE id_hash=? AND expires>?').bind(id,now).first();
     if(row)return {...administrator};
-    const gp=guestSecret(env);
-    if(!gp)return null;
-    const g=await env.DB.prepare('SELECT expires FROM shared_sessions WHERE id_hash=? AND expires>?').bind(await mac(gp,'guest-session:'+t),now).first();
-    return g?{...guest}:null;
+    const memberId=await mac(pass,'member-session:'+t);
+    const m=await env.DB.prepare('SELECT tag,name,expires,verified_at FROM member_sessions WHERE id_hash=? AND expires>?').bind(memberId,now).first();
+    if(!m)return null;
+    // The login checked the live API. Recheck against every newer collected roster.
+    // An older roster may not yet include someone who has just joined.
+    const latest=await env.DB.prepare('SELECT date,updated_at FROM clan_daily ORDER BY date DESC LIMIT 1').first();
+    if(latest && latest.updated_at>=m.verified_at){
+        const current=await env.DB.prepare('SELECT name FROM member_daily WHERE date=? AND tag=?').bind(latest.date,m.tag).first();
+        if(!current){
+            await env.DB.prepare('DELETE FROM member_sessions WHERE id_hash=?').bind(memberId).run();
+            return null;
+        }
+        return {tag:m.tag,name:current.name||m.name,role:'guest',shared:false,expiresAt:new Date(m.expires).toISOString()};
+    }
+    return {tag:m.tag,name:m.name,role:'guest',shared:false,expiresAt:new Date(m.expires).toISOString()};
 }
 export async function requireRole(req,env,roles) {
     checkCsrf(req);
@@ -78,11 +86,18 @@ function response(data,status=200,sessionCookie) {
 }
 export async function handleAuth(req,env,name,now=Date.now()) {
     try {
-        if(!['me','login','logout','logout-all'].includes(name))return response({error:'Not found.'},404);
+        if(!['me','login','member-login','logout','logout-all'].includes(name))return response({error:'Not found.'},404);
         if(req.method!==(name==='me'?'GET':'POST'))return response({error:'Method not allowed.'},405);
         await ensureSchema(env.DB);
         const pass=secret(env);
-        if(name==='me')return response({user:await getSession(req,env,now),signIn:!!pass});
+        if(name==='me'){
+            let demoTag;
+            if(isDemoPreview(env)){
+                await ensurePreviewDemo(env);
+                demoTag=(await env.DB.prepare('SELECT tag FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag LIMIT 1').first())?.tag;
+            }
+            return response({user:await getSession(req,env,now),signIn:!!pass,...(demoTag?{demoTag}:{})});
+        }
         checkCsrf(req);
         if(name==='login'){
             if(!pass)throw new HttpError(503,'Sign-in is not configured.');
@@ -91,36 +106,71 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             const ip=req.headers.get('CF-Connecting-IP')||'unknown';
             await reserve(env.DB,'shared-login-ip',await mac(pass,'ip:'+ip),8,now);
             await reserve(env.DB,'shared-login-global','global',80,now);
-            const gp=guestSecret(env);
-            const [adminMatch,guestMatch]=await Promise.all([matches(pass,body.password),gp?matches(gp,body.password):false]);
-            if(!adminMatch&&!guestMatch)throw new HttpError(401,'Incorrect password.');
-            const user=adminMatch?administrator:guest;
-            const key=adminMatch?pass:gp, prefix=adminMatch?'session:':'guest-session:';
+            if(!await matches(pass,body.password))throw new HttpError(401,'Incorrect password.');
             const old=token(req),fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
             if(old)await clearSession(env,old);
-            await env.DB.prepare('INSERT INTO shared_sessions (id_hash,expires) VALUES (?,?)').bind(await mac(key,prefix+fresh),now+TTL).run();
+            await env.DB.prepare('INSERT INTO shared_sessions (id_hash,expires) VALUES (?,?)').bind(await mac(pass,'session:'+fresh),now+TTL).run();
+            return response({user:administrator,signIn:true},200,cookie(fresh,TTL/1000));
+        }
+        if(name==='member-login'){
+            if(!pass)throw new HttpError(503,'Sign-in is not configured.');
+            const ip=req.headers.get('CF-Connecting-IP')||'unknown';
+            await reserve(env.DB,'member-login-ip',await mac(pass,'ip:'+ip),12,now);
+            await reserve(env.DB,'member-login-global','global',200,now);
+            const body=await readJson(req,VILLAGE_LIMIT);
+            if(typeof body.playerToken!=='string'||!body.playerToken.trim()||body.playerToken.length>128)throw new HttpError(400,'Enter your player API token.');
+            const village=parseVillage(body.village,now);
+            let player;
+            if(isDemoPreview(env)){
+                await ensurePreviewDemo(env);
+                if(body.playerToken.trim()!=='KOW-Preview-Member')throw new HttpError(401,'Invalid player API token.');
+                const m=await env.DB.prepare('SELECT data FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) AND tag=?').bind(village.tag).first();
+                if(m)player=JSON.parse(m.data);
+            }else{
+                try{
+                    const api=new CocApi(env);
+                    // Token verification establishes ownership; never trust a tag in uploaded JSON alone.
+                    if(await api.verifyPlayerToken(village.tag,body.playerToken.trim())!=='ok')throw new HttpError(401,'Invalid player API token.');
+                    player=await api.get('/players/'+encodeTag(village.tag));
+                    if(player?.tag!==village.tag||player?.clan?.tag!==env.CLAN_TAG)player=null;
+                }catch(e){if(e instanceof HttpError)throw e;throw new HttpError(503,'Player verification unavailable. Try again later.');}
+            }
+            if(!player)throw new HttpError(403,'Only current clan members can sign in.');
+            const fresh=hex(crypto.getRandomValues(new Uint8Array(32))),verifiedAt=new Date(now).toISOString();
+            const old=token(req);
+            if(old)await clearSession(env,old);
+            // One timestamp = one snapshot. Repeated login with the same export does not duplicate it.
+            await env.DB.batch([
+                env.DB.prepare('INSERT OR IGNORE INTO village_snapshots (tag,exported_at,imported_at,th,data,summary) VALUES (?,?,?,?,?,?)')
+                    .bind(village.tag,village.exportedAt,verifiedAt,player.townHallLevel??null,JSON.stringify(village.data),JSON.stringify(village.summary)),
+                env.DB.prepare('INSERT INTO member_sessions (id_hash,tag,name,expires,verified_at) VALUES (?,?,?,?,?)')
+                    .bind(await mac(pass,'member-session:'+fresh),village.tag,player.name||village.tag,now+TTL,verifiedAt)
+            ]);
+            const user={tag:village.tag,name:player.name||village.tag,role:'guest',shared:false,expiresAt:new Date(now+TTL).toISOString()};
             return response({user,signIn:true},200,cookie(fresh,TTL/1000));
         }
         if(name==='logout-all'){
             const user=await getSession(req,env,now);
             if(!user)throw new HttpError(401,'Sign in first.');
             if(!user.shared)throw new HttpError(403,'Read-only access.');
-            await env.DB.prepare('DELETE FROM shared_sessions').run();
+            await env.DB.batch([env.DB.prepare('DELETE FROM shared_sessions'),env.DB.prepare('DELETE FROM member_sessions')]);
         }else if(pass&&token(req))await clearSession(env,token(req));
         return response({user:null},200,cookie('',0));
     } catch(e) {
-        if(e instanceof HttpError)return response({error:e.message},e.status);
+        if(e instanceof HttpError||e instanceof VillageError)return response({error:e.message},e.status);
         console.error('authentication failed',e?.name);
         return response({error:'Something went wrong.'},500);
     }
 }
 async function clearSession(env,t){
-    const gp=guestSecret(env);
-    const ids=[await mac(secret(env),'session:'+t)];
-    if(gp)ids.push(await mac(gp,'guest-session:'+t));
-    await env.DB.batch(ids.map(id=>env.DB.prepare('DELETE FROM shared_sessions WHERE id_hash=?').bind(id)));
+    const pass=secret(env);
+    await env.DB.batch([
+        env.DB.prepare('DELETE FROM shared_sessions WHERE id_hash=?').bind(await mac(pass,'session:'+t)),
+        env.DB.prepare('DELETE FROM member_sessions WHERE id_hash=?').bind(await mac(pass,'member-session:'+t))
+    ]);
 }
 export async function cleanupAuth(db,now=Date.now()){
     await db.batch([db.prepare('DELETE FROM shared_sessions WHERE expires<=?').bind(now),
+        db.prepare('DELETE FROM member_sessions WHERE expires<=?').bind(now),
         db.prepare('DELETE FROM auth_limits WHERE win<?').bind(Math.floor(now/WINDOW)-1)]);
 }

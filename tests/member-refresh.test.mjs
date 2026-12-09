@@ -94,12 +94,15 @@ test('refresh endpoints require a signed-in admin, same-origin POST and valid cu
     const call=(path,body={},cookie='',extra={})=>worker.fetch(new Request('https://app.example/api/'+path,{method:'POST',headers:{...headers,Cookie:cookie,...extra},body:JSON.stringify(body)}),env,ctx);
     assert.equal((await call('refresh-members')).status,401);
     const login=async password=>(await call('auth/login',{password})).headers.get('Set-Cookie').split(';')[0];
-    const guest=await login(env.GUEST_PASSWORD),admin=await login(env.SITE_PASSWORD);
+    t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).endsWith('/verifytoken')?{status:'ok'}:{...existing,clan:{tag:env.CLAN_TAG}}));
+    const guest=(await call('auth/member-login',{playerToken:'test-token',village:{tag:existing.tag,timestamp:Math.floor(Date.now()/1000),buildings:[{data:1000001,lvl:15}]}})).headers.get('Set-Cookie').split(';')[0];
+    const admin=await login(env.SITE_PASSWORD);
     assert.equal((await call('refresh-members',{},guest)).status,403);
     assert.equal((await call('refresh-members/profiles',{tags:[existing.tag]},guest)).status,403);
     assert.equal((await call('refresh-members',{},admin,{Origin:'https://evil.example'})).status,403);
     assert.equal((await call('refresh-members/profiles',{tags:[existing.tag,existing.tag]},admin)).status,400);
     assert.equal((await call('refresh-members/profiles',{tags:['#QQQ']},admin)).status,409);
+    t.mock.restoreAll();
     t.mock.method(globalThis,'fetch',async()=>Response.json(clan));
     const result=await call('refresh-members',{},admin);
     assert.equal(result.status,200);

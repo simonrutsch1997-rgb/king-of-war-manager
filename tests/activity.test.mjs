@@ -210,25 +210,27 @@ test('password sessions, shared rules, rotation, CSRF, revocation and edit permi
     sqlite.close();
 });
 
-test('guest sessions may read rules and plans but cannot write, revoke others or escalate',async()=>{
+test('member sessions may read rules and plans but cannot write, revoke others or escalate',async t=>{
     const {DB,sqlite}=database();
-    const env={DB,SITE_PASSWORD:'admin-test-password',GUEST_PASSWORD:'guest-test-password'};
+    const env={DB,SITE_PASSWORD:'admin-test-password',GUEST_PASSWORD:'guest-test-password',CLAN_TAG:'#PQL',COC_API_TOKEN:'mock-token'};
+    t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).endsWith('/verifytoken')?{status:'ok'}:{tag:'#GRC',name:'Member',clan:{tag:env.CLAN_TAG},townHallLevel:15}));
     const origin='https://app.test',url=origin+'/api/';
     const post=(path,password,cookie='')=>new Request(url+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Requested-With':'fetch',Cookie:cookie},body:JSON.stringify({password})});
     const admin=await handleAuth(post('auth/login',env.SITE_PASSWORD),env,'login');
-    const guest=await handleAuth(post('auth/login',env.GUEST_PASSWORD),env,'login');
+    const guest=await handleAuth(new Request(url+'auth/member-login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({playerToken:'mock',village:{tag:'#GRC',timestamp:Math.floor(Date.now()/1000),buildings:[{data:1000001,lvl:15}]}})}),env,'member-login');
     assert.equal(admin.status,200);assert.equal(guest.status,200);
     const ac=admin.headers.get('Set-Cookie').split(';')[0],gc=guest.headers.get('Set-Cookie').split(';')[0];
     const req=(cookie,method='GET')=>new Request(url+'clan-rules',{method,headers:{Cookie:cookie,Origin:origin,'X-Requested-With':'fetch'}});
     assert.equal((await getSession(req(ac),env)).shared,true);
-    assert.deepEqual(await getSession(req(gc),env),{tag:'shared-guest',name:'Guest',role:'guest',shared:false});
+    assert.equal((await getSession(req(gc),env)).tag,'#GRC');
+    assert.equal((await getSession(req(gc),env)).shared,false);
     assert.equal((await (await handleActivityRules(req(gc),env)).json()).canEdit,false);
     assert.equal((await handleActivityRules(req(gc,'PUT'),env)).status,403);
     assert.equal((await requireRole(req(gc),env,['leader','guest'])).role,'guest');
     await assert.rejects(requireRole(req(gc,'PUT'),env,['leader','coLeader']),e=>e.status===403);
     assert.equal((await handleAuth(post('auth/logout-all',null,gc),env,'logout-all')).status,403);
     assert.equal((await getSession(req(ac),env)).shared,true);
-    assert.equal(await getSession(req(gc),{...env,GUEST_PASSWORD:'rotated-guest-password'}),null);
+    assert.equal((await getSession(req(gc),{...env,GUEST_PASSWORD:'rotated-guest-password'})).tag,'#GRC');
     assert.equal((await getSession(req(ac),{...env,GUEST_PASSWORD:'rotated-guest-password'})).shared,true);
     assert.equal((await handleAuth(post('auth/logout',null,gc),env,'logout')).status,200);
     assert.equal(await getSession(req(gc),env),null);

@@ -219,15 +219,15 @@ function renderAccount() {
     const el = document.getElementById('account');
     const s = store.session;
     if (!s) { el.innerHTML=''; return; }
-    const role = tr(s.shared ? "Administrator" : "Guest");
+    const role = tr(s.shared ? "Administrator" : "Member");
     // A fresh wrapper per render, so listeners never pile up on #account.
     el.innerHTML = `<div class="account-wrap">
         <button type="button" class="btn account-btn" id="accountBtn" aria-expanded="false" aria-controls="accountMenu"
-            aria-label="Account: ${esc(s.shared?s.name:tr("Guest"))}, ${esc(role)}">
-            ${icons.user}<span class="account-label"><span class="account-name">${esc(s.shared?s.name:tr("Guest"))}</span><span class="account-role">${esc(role)}</span></span>
+            aria-label="Account: ${esc(s.name)}, ${esc(role)}">
+            ${icons.user}<span class="account-label"><span class="account-name">${esc(s.name)}</span><span class="account-role">${esc(role)}</span></span>
         </button>
         <div class="account-menu" id="accountMenu" hidden>
-            <p class="account-who"><b>${esc(s.shared?s.name:tr("Guest"))}</b><span>${esc(role)}</span></p>
+            <p class="account-who"><b>${esc(s.name)}</b><span>${esc(role)}</span></p>
             <a href="#/account" class="account-item">${tr("Your account")}</a>
             <button type="button" class="account-item" id="signOutMenu">${tr("Sign out")}</button>
         </div></div>`;
@@ -291,7 +291,14 @@ async function boot() {
     render({ keepScroll: true });
     window.addEventListener('hashchange', () => { render(); void refreshDashboard(); });
     // Start the timer even when a user signs in after boot.
-    setInterval(() => { if (store.session) { updateFreshness(); void refreshDashboard(); } }, 60000);
+    setInterval(async () => {
+        if (!store.session || document.hidden) return;
+        if(!store.session.shared){
+            const res=await fetch('api/auth/me',{cache:'no-store'}).catch(()=>null);
+            if(res?.ok && !(await res.json()).user){location.reload();return;}
+        }
+        updateFreshness();void refreshDashboard();
+    }, 60000);
     window.addEventListener('session-change', () => { void refreshDashboard(); });
     if (!store.session) return;
     document.addEventListener('visibilitychange', async () => { if (!document.hidden) { const session = await loadSession(); if (!session || session.shared !== store.session?.shared) location.reload(); else void refreshDashboard(); } });

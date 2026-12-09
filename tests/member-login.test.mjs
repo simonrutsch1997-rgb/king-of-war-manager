@@ -1,0 +1,93 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {STATEMENTS} from '../worker/schema.js';
+import {handleAuth,getSession,cleanupAuth} from '../worker/auth.js';
+import {parseVillage,villageHistory} from '../worker/village.js';
+import {storeClan} from '../worker/store.js';
+import {villageHistoryHtml} from '../public/js/views/villageHistory.js';
+
+const day=86400000,now=Date.now(),tag='#PQL',clanTag='#280RQCV22';
+function exportFor(at=now){
+    return {tag,timestamp:Math.floor(at/1000),buildings:[
+        {data:1000001,lvl:15},{data:1000008,lvl:12,cnt:4},{data:1000008,lvl:13,timer:3600},
+        {data:1000010,lvl:14,cnt:200},{data:1000010,lvl:15,cnt:100}],
+        traps:[{data:12000000,lvl:8,cnt:6}],heroes:[{data:28000000,lvl:80}],
+        password:'not stored',units:[{data:4000000,lvl:10}]};
+}
+function database(){
+    const sqlite=new DatabaseSync(':memory:');
+    for(const sql of STATEMENTS)sqlite.exec(sql);
+    const db={prepare(sql){let args=[];return{
+        bind(...values){args=values;return this;},
+        async first(){return sqlite.prepare(sql).get(...args)??null;},
+        async all(){return {results:sqlite.prepare(sql).all(...args)};},
+        async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}};}
+    };},async batch(stmts){sqlite.exec('BEGIN');try{for(const s of stmts)await s.run();sqlite.exec('COMMIT');}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
+    return {db,sqlite};
+}
+test('snapshot parser preserves counted levels, running upgrades and wall distributions without unrelated fields',()=>{
+    const result=parseVillage(exportFor(),now);
+    assert.deepEqual(result.summary.buildings,{count:6,levels:76,upgrading:1});
+    assert.deepEqual(result.summary.walls,{count:300,levels:4300,upgrading:0,distribution:{14:200,15:100}});
+    assert.deepEqual(result.summary.traps,{count:6,levels:48,upgrading:0});
+    assert.equal(result.data.password,undefined);
+    assert.equal(result.data.buildings[2].timer,3600);
+    assert.throws(()=>parseVillage(exportFor(now-2*day),now),/fresh/);
+    assert.throws(()=>parseVillage({...exportFor(),buildings:[]},now),/home village/);
+    assert.throws(()=>parseVillage({...exportFor(),tag:'bad'},now),/valid player tag/);
+    assert.throws(()=>parseVillage({...exportFor(),buildings:[{data:1000001,lvl:15,cnt:-1}]},now),/Invalid village item count/);
+});
+test('member login verifies ownership and live clan, stores weekly snapshots, revokes expired or departed sessions',async t=>{
+    const {db,sqlite}=database(),env={DB:db,SITE_PASSWORD:'admin-test-password',GUEST_PASSWORD:'old-guest-password',CLAN_TAG:clanTag,COC_API_TOKEN:'mock-token'};
+    let tokenValid=true,playerClan=clanTag;
+    const calls=[];
+    t.mock.method(globalThis,'fetch',async (url,options)=>{
+        calls.push(String(url));
+        return Response.json(String(url).endsWith('/verifytoken')?{status:tokenValid?'ok':'invalid'}:{tag,name:'Test member',clan:{tag:playerClan},townHallLevel:15});
+    });
+    const request=(name,body,cookie='',origin='https://app.example')=>new Request('https://app.example/api/auth/'+name,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Requested-With':'fetch',Cookie:cookie},body:JSON.stringify(body)});
+    const login=(body,at=now)=>handleAuth(request('member-login',body),env,'member-login',at);
+    const payload={playerToken:'secret-player-token',village:exportFor()};
+    const me=cookie=>new Request('https://app.example/api/auth/me',{headers:{Cookie:cookie}});
+    // A cached roster alone may not establish clan membership or ownership.
+    await storeClan(db,{tag:clanTag,name:'Test clan',memberList:[{tag,name:'Test member',role:'member',townHallLevel:15}]});
+    assert.equal((await handleAuth(request('login',{password:env.GUEST_PASSWORD}),env,'login',now)).status,401);
+    assert.equal((await handleAuth(request('member-login',payload,'','https://evil.example'),env,'member-login',now)).status,403);
+    tokenValid=false;
+    assert.equal((await login(payload)).status,401);
+    tokenValid=true;playerClan='#QGR';
+    assert.equal((await login(payload)).status,403);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM village_snapshots').get().n,0);
+    playerClan=clanTag;
+    const response=await login(payload);
+    assert.equal(response.status,200);
+    const cookie=response.headers.get('Set-Cookie').split(';')[0];
+    assert.match(response.headers.get('Set-Cookie'),/Max-Age=604800/);
+    const session=await getSession(me(cookie),env,now);
+    assert.equal(session.tag,tag);
+    assert.equal(session.shared,false);
+    assert.equal(await getSession(me(cookie),env,now+7*day),null);
+    const stored=sqlite.prepare('SELECT data,summary FROM village_snapshots').get();
+    assert.doesNotMatch(stored.data,/secret-player-token|not stored/);
+    assert.equal((await login(payload)).status,200);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM village_snapshots').get().n,1);
+    // A fresh export a week later creates a dated second snapshot.
+    const next=exportFor(now+7*day);
+    next.buildings[1].lvl=13;
+    const later=await login({playerToken:payload.playerToken,village:next},now+7*day);
+    assert.equal(later.status,200);
+    const history=await villageHistory(db,tag);
+    assert.equal(history.snapshots.length,2);
+    assert.equal(history.snapshots[0].summary.buildings.levels-history.snapshots[1].summary.buildings.levels,4);
+    assert.match(villageHistoryHtml(history),/\+4/);
+    assert.equal(await getSession(me(cookie),env,now+7*day),null);
+    // Newer authoritative roster excludes a member: revoke on next request.
+    const nextCookie=later.headers.get('Set-Cookie').split(';')[0];
+    sqlite.prepare('UPDATE clan_daily SET updated_at=?').run(new Date(now+7*day+1000).toISOString());
+    sqlite.prepare('DELETE FROM member_daily WHERE tag=?').run(tag);
+    assert.equal(await getSession(me(nextCookie),env,now+7*day+2000),null);
+    await cleanupAuth(db,now+8*day);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM member_sessions').get().n,0);
+    assert.ok(calls.some(url=>url.includes('/verifytoken')));
+});

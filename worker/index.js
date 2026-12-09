@@ -18,6 +18,7 @@ import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers } from './scouting.js';
 import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
+import { villageHistory } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
 import { requireRole, getSession, handleAuth, cleanupAuth, checkCsrf, readJson } from './auth.js';
@@ -154,6 +155,11 @@ async function handleApi(req, env, url, ctx, meta) {
         return clan ? privateJson(clan) : privateJson({error:'Clan unavailable.'},404);
     }
     if(path==='scouting/archive-evidence')return privateJson(await archiveEvidence(env));
+    if (path.startsWith('village-history/')) {
+        const tag=normalizeTag(decodeParam(path.slice('village-history/'.length)));
+        if(!tag)throw new BadRequest('Invalid player tag.');
+        return privateJson(await villageHistory(db,tag));
+    }
     if (path.startsWith('scouting/player-history/')) {
         const tag=normalizeTag(decodeParam(path.slice('scouting/player-history/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');

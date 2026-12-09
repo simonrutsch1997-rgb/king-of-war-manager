@@ -1129,3 +1129,8 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 @media screen and (min-width:390px) and (max-width:599px) {
     .seg.cwl-round-tabs { grid-template-columns:repeat(7,minmax(0,1fr)); }
 }
+
+/* Member sign-in uses the same dark card and fields as admin access. */
+.village-json-input { min-height:108px; height:auto; resize:vertical; padding:12px; font:inherit; font-size:14px; color:inherit; }
+.admin-login { margin-top:20px; border-top:1px solid var(--line); padding-top:16px; }
+.admin-login summary { cursor:pointer; font-weight:600; }

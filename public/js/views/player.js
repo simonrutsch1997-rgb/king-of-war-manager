@@ -6,6 +6,7 @@ import { store, members, fetchPlayer, canViewMemberValue } from '../store.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
+import {renderVillageHistory} from './villageHistory.js';
 import { renderPlayerArchive } from './playerArchive.js';
 import {readValueSettings,currentValueContext,memberValue} from '../member-value-data.js';
 import {valueDetailsHtml} from './memberValue.js';
@@ -79,6 +80,7 @@ export function render(root, { tag }) {
                 </div>
                 ${current&&showValue?`<section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan value")}</h2><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a></div><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></section>`: ''}
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
+                <section class="card"><div class="card-head"><h2 class="card-title">${tr("Village progress")}</h2></div><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></section>
                 ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
                 <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("Completed attacks only, separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
@@ -87,6 +89,7 @@ export function render(root, { tag }) {
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
             </div>`;
 
+        void renderVillageHistory(root.querySelector('#playerVillageHistory'),tag,()=>!cancelled);
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,showValue,clan:store.clan?.tag,daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });

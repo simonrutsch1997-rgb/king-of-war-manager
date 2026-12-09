@@ -21,7 +21,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
         async batch(stmts) {
             sqlite.exec('BEGIN');
             try {
-                for (const { sql } of stmts) sqlite.exec(sql);
+                for (const stmt of stmts) await stmt.run();
                 sqlite.exec('COMMIT');
             } catch (e) { sqlite.exec('ROLLBACK'); throw e; }
         }
@@ -122,10 +122,14 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(saved.status,200);assert.equal((await saved.json()).revision,1);
     assert.equal((await (await request('cwl-plans/2099-01')).json()).plan.lineups[1].length,15);
     assert.equal((await (await request('cwl-plans/2099-01-02')).json()).plan.lineups[1].length,15);
-    const guest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Guest'})}),preview,ctx);
+    const guest=await worker.fetch(new Request('https://preview.example/api/auth/member-login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({playerToken:'KOW-Preview-Member',village:{tag:m.tag,timestamp:Math.floor(Date.now()/1000),buildings:[{data:1000001,lvl:15}]}})}),preview,ctx);
     assert.equal(guest.status,200);
     const gc=guest.headers.get('Set-Cookie').split(';')[0];
     const g=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:gc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
+    const villageHistory=await g('village-history/'+encodeURIComponent(m.tag));
+    assert.equal(villageHistory.status,200);
+    assert.equal((await villageHistory.json()).snapshots.length,1);
+    assert.equal((await g('village-history/'+encodeURIComponent(m.tag),'POST')).status,403);
     assert.equal((await (await g('clan-rules')).json()).canEdit,false);
     assert.equal((await g('clan-rules','PUT')).status,403);
     const guestValue=await g('member-value');
