@@ -969,6 +969,8 @@ export default {
     "Open round": "Offene Runde",
     "Expected stars vs same TH": "Erw. Sterne bei gleichem TH",
     "Roster and availability": "Kader und Verfügbarkeit",
+    "Original position {0}": "CWL-Position {0}",
+    "Rows are consecutive lineup slots; each player retains their original CWL position.": "Die Zeilen sind fortlaufende Aufstellungsplätze. Die ursprüngliche CWL-Position steht beim Spieler.",
     "Click a round cell for a selected player to mark them unavailable. Check mark = planned, star = attack used, dot = available, cross = unavailable.": "Klicke in eine Runde eines ausgewählten Spielers, um ihn als nicht verfügbar zu markieren. Haken = eingeplant, Stern = Angriff ausgeführt, Punkt = verfügbar, Kreuz = nicht verfügbar.",
     "Select all": "Alle auswählen",
     "Clear selection": "Auswahl aufheben",

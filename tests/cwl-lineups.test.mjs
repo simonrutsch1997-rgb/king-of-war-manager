@@ -51,3 +51,37 @@ test('league projection shares the standard clan badge, link, table and highligh
     assert.doesNotMatch(html,/javascript:bad/);
     assert.match(html,/cwl-projection-kpis/);
 });
+
+test('live CWL roster positions can exceed team size without creating extra slots or losing players',()=>{
+    const positions=[20,29,3,15,4,18,42,10,2,1,11,31,13,12,26];
+    const make=(prefix,ps)=>ps.map((mapPosition,i)=>({tag:prefix+i,name:prefix+i,townhallLevel:15,mapPosition}));
+    const ours=make('#A',positions),enemy=make('#B',[18,1,6,17,8,3,13,5,14,2,15,16,11,7,4]);
+    const round={fixed:true,war:{state:'warEnded',clan:{members:ours},opponent:{members:enemy}}};
+    const c=roundComparison(round,[],15);
+    assert.equal(c.rows.length,15);
+    assert.equal(c.ourCount,15);
+    assert.equal(c.enemyCount,15);
+    assert.equal(c.compacted,true);
+    assert.deepEqual(c.rows.map(r=>r.position),Array.from({length:15},(_,i)=>i+1));
+    for(const [side,members] of [['ours',ours],['enemy',enemy]]){
+        assert.deepEqual(c.rows.map(r=>r[side].tag),members.slice().sort((a,b)=>a.mapPosition-b.mapPosition).map(m=>m.tag));
+    }
+    assert.equal(c.rows.at(-1).ours.mapPosition,42);
+    assert.match(lineupPlayerHtml(c.rows.at(-1).ours,{showPosition:true}),/#42/);
+    const valid30=make('#C',Array.from({length:30},(_,i)=>i+1));
+    const d=roundComparison({fixed:true,war:{clan:{members:valid30},opponent:{members:valid30}}},[],30);
+    assert.equal(d.rows.length,30);
+    assert.equal(d.compacted,false);
+});
+
+test('unexpected oversized predictions and repeated positions cannot inflate the table',()=>{
+    const players=Array.from({length:30},(_,i)=>({tag:'#P'+i,th:18-i%5}));
+    const c=roundComparison({fixed:false,scenarios:[{tag:'#X',players}]},players,15);
+    assert.equal(c.rows.length,15);
+    assert.equal(c.ourCount,15);
+    assert.equal(c.enemyCount,15);
+    const members=[{tag:'#A',mapPosition:1,th:16},{tag:'#B',mapPosition:1,th:15}];
+    const d=roundComparison({fixed:true,war:{clan:{members},opponent:{members}}},[],15);
+    assert.equal(d.ourCount,2);
+    assert.equal(d.rows[1].ours.tag,'#B');
+});
