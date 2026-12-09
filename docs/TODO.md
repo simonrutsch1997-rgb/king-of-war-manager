@@ -48,3 +48,21 @@ Alle Änderungen zuerst im Preview testen; keine Live-Veröffentlichung ohne Fre
 
 ### Umsetzung
 Rollenänderungen protokollieren und Hauptadministrator vor versehentlicher Aussperrung schützen. Bei Wiederbeitritt klären, ob eine frühere Administratorrolle ausdrücklich neu vergeben werden muss (Sicherheitsvorschlag: keine automatische Wiederherstellung). Tests für Hauptadministrator, ernannte Administratoren, reguläre Member, Gäste, manipulierte Anmeldedaten, direkten API-Zugriff, Ernennung, Rechteentzug und Clanaustritt ergänzen. Zuerst im Preview testen, keine Live-Veröffentlichung ohne Freigabe.
+
+
+## Umsetzungsstand – 10.12.2026
+
+Die fachlichen Punkte sind auf `feature/cwl-planner` implementiert (Commit `e8c0c4f9a922040165a3ec9c68c690d48e20a5ab`). Die Checkboxen bleiben bis zur erfolgreichen Preview-Abnahme offen. `main` wurde nicht geändert.
+
+Festgelegte Implementierungsdetails:
+- Fünf eigene gültige Beobachtungen ersetzen historische Daten; bei 1–4 Beobachtungen steigt der Anteil eigener Daten linear in 20-%-Schritten. Kampfstärke zählt relevante Angriffe, Zuverlässigkeit abgeschlossene Kriegseinsätze und Teilnahme beobachtete Kriegsgelegenheiten. Historische Teilnahme wird gegen den konfigurierten Zielwert des letzten historischen Zeitfensters geschätzt, da das Archiv keine vollständigen früheren Kader enthält.
+- Kampfstärke: 85 % offensive Erwartung und 15 % Defensivausbau (Verteidigungen, Mauern, Fallen); fehlende Dorf-JSON neutral und vorläufig. Zerstörung bis zu 0,25 Sternäquivalente innerhalb der jeweiligen Sternstufe; drei Sterne bleiben der Maximalwert. Prognosemodell für unbeobachtete Matchups bleibt erhalten; CW/CWL im Score gleich gewichtet.
+- 14/21/30 Tage als feste Fristen. Bei Kriegsinaktivität muss mindestens ein abgeschlossener Krieg in der Frist beobachtet worden sein; nicht verfügbare Datenquellen werden nicht als Inaktivität gewertet. Nullsetzungen löschen keine Rohdaten.
+- Hauptadmin allein verwaltet Rollen. Ernannte Admins erhalten Managementrechte beim Spielerlogin; Rollenentzug wird bei der nächsten API-Abfrage wirksam. Clanaustritt wird beim nächsten autoritativen Kaderabgleich erkannt und entzieht alle Spieler-Sitzungen und die Rolle; bei Wiederbeitritt keine automatische Wiederernennung. Gastzugang liest alle Fachansichten, darf nicht schreiben oder Rollen einsehen. Gemäß zuletzt abgestimmter Matrix ist Score auch für normale Member lesbar, Anmeldestatus nicht.
+- Automatischer Regressionstest-Workflow für den Preview-Branch ergänzt; keine Deployment-Aktion im Workflow.
+
+### Noch abzunehmen
+- [ ] Letzten CI-Lauf prüfen.
+- [ ] Cloudflare-Preview-Build auslösen bzw. aktuellen ausgelieferten Stand prüfen.
+- [ ] Score-Ansichten, CWL-Verlauf und vier Rollen im Browser mit Demo-Daten prüfen.
+- [ ] Erst nach ausdrücklicher Freigabe auf `main` übernehmen.
