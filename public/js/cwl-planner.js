@@ -27,6 +27,34 @@ export function seasonProgress(season,clanTag){
     }
     return progress;
 }
+/** Only a complete final snapshot of our CWL lineup can establish a miss.
+ * Pending attacks, cancelled/unknown wars and partial war-log data are not misses. */
+export function missedCwlRounds(season,clanTag){
+    const missed={};
+    for(const w of season?.wars||[]){
+        const members=w.clan?.members;
+        if(!w.ours||w.clan?.tag!==clanTag||w.state!=='warEnded'||w.finalizedFromWarLog||
+            !Number.isInteger(w.round)||w.round<1||w.round>ROUND_COUNT||
+            !Number.isInteger(w.teamSize)||!w.teamSize||members?.length!==w.teamSize||
+            new Set(members.map(m=>m.tag)).size!==w.teamSize||
+            !members.every(m=>m.tag&&(!m.attacks||Array.isArray(m.attacks)))||
+            !Number.isInteger(w.clan.attacks)||members.reduce((n,m)=>n+(m.attacks?.length||0),0)!==w.clan.attacks)continue;
+        for(const m of members)if(!m.attacks?.length){
+            const r=missed[m.tag]??=[];
+            if(!r.includes(w.round))r.push(w.round);
+        }
+    }
+    for(const r of Object.values(missed))r.sort((a,b)=>a-b);
+    return missed;
+}
+export const isAutoBlocked=(tag,missedRounds={},reinstatedMisses={})=>
+    (missedRounds[tag]||[]).some(r=>!(reinstatedMisses[tag]||[]).includes(r));
+/** Stable descending TH order, shared by generated and manually edited lineups. */
+export function sortLineup(tags,roster){
+    const byTag=new Map(roster.map(m=>[m.tag,m]));
+    return tags.slice().sort((a,b)=>(byTag.get(b)?.th||0)-(byTag.get(a)?.th||0)||
+        (byTag.get(a)?.name||a).localeCompare(byTag.get(b)?.name||b)||a.localeCompare(b));
+}
 /** Forecast each opponent separately: recent selection frequency, observed
  * stars and TH strength, using the registered roster. No invented player tags. */
 export function forecastOpponent(clan,wars,size,beforeRound=8){
@@ -176,8 +204,8 @@ export function competitiveBaseline(players,round,teamSize,rating){
     const benchmark=score(strongest);
     return {baseline,core,benchmark,score,targets};
 }
-export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={}}){
-    const players=roster.filter(m=>selected.includes(m.tag)).sort((a,b)=>a.tag.localeCompare(b.tag));
+export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={}}){
+    const players=roster.filter(m=>selected.includes(m.tag)&&!isAutoBlocked(m.tag,missedRounds,reinstatedMisses)).sort((a,b)=>a.tag.localeCompare(b.tag));
     const byTag=new Map(roster.map(m=>[m.tag,m]));
     const count=new Map(players.map(m=>[m.tag,rounds.filter(r=>r.fixed&&r.actual.includes(m.tag)).length]));
     const open=rounds.filter(r=>!r.fixed);
@@ -248,6 +276,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
             current=best.score;
         }
     }
+    for(const r of open)lineups[r.round]=sortLineup(lineups[r.round],roster);
     const evaluate=r=>bestTargets(lineups[r.round].map(t=>byTag.get(t)).filter(Boolean),r.targets,rating);
     const deficits=players.filter(m=>count.get(m.tag)<goals.get(m.tag)).map(m=>({tag:m.tag,missing:goals.get(m.tag)-count.get(m.tag)}));
     return {lineups,deficits,goals:Object.fromEntries(goals),unfilled:open.reduce((n,r)=>n+Math.max(0,teamSize-lineups[r.round].length),0),counts:Object.fromEntries(count),rounds:open.map(r=>({round:r.round,...evaluate(r),core:protection.get(r.round).core,benchmarkStars:protection.get(r.round).benchmark.stars,benchmarkTh:protection.get(r.round).benchmark.th}))};

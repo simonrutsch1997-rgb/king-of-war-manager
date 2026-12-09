@@ -910,3 +910,5 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .cwl-lineup-name { display:block; font-weight:600; overflow-wrap:anywhere; }
 .cwl-lineup-player .li-sub { display:block; }
 .cwl-lineup-player .badge { margin-top:3px; }
+@media (min-width:760px) { .cwl-projection-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:759px) { .cwl-projection-kpis > .kpi:last-child { grid-column:1/-1; } }

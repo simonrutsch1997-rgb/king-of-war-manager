@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {optimizeCwl,bestTargets,seasonRounds,seasonRoster,nextSeason,seasonProgress,forecastOpponent} from '../public/js/cwl-planner.js';
+import {optimizeCwl,bestTargets,seasonRounds,seasonRoster,nextSeason,seasonProgress,forecastOpponent,missedCwlRounds,isAutoBlocked,sortLineup} from '../public/js/cwl-planner.js';
 import {validateCwlPlan} from '../worker/cwl-plans.js';
 const roster=Array.from({length:50},(_,i)=>({tag:'p'+i,th:10+Math.floor(i/5),name:'Player '+i}));
 const rating=(tag,th,target)=>({stars:Math.min(3,Math.max(0,2.1+(th-target)*.25+Number(tag.slice(1))*.001))});
@@ -146,4 +146,38 @@ test('a high TH is defended as a roster strength advantage even with equal attac
     const progress=Object.fromEntries(members.slice(0,5).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
     const result=build(20,15,{roster:members,progress,rating:()=>({stars:3})});
     assert.ok(result.rounds.every(r=>members.slice(0,5).every(m=>result.lineups[r.round].includes(m.tag))));
+});
+
+test('only confirmed ended own CWL misses exclude automatic selection; manual reinstatement is round-specific',()=>{
+    const members=Array.from({length:16},(_,i)=>({tag:'p'+i,th:i===0?18:15,name:'Player '+i}));
+    const war=(round,state,opts={})=>({ours:true,round,state,teamSize:15,clan:{tag:'own',attacks:14,members:members.slice(0,15).map((m,i)=>({tag:m.tag,attacks:i?[{stars:3}]:[]}))},...opts});
+    const season={wars:[war(1,'warEnded'),war(1,'warEnded'),war(2,'inWar'),war(3,'warEnded',{finalizedFromWarLog:true}),war(4,'warEnded',{ours:false}),war(5,'warEnded',{teamSize:30})]};
+    const misses=missedCwlRounds(season,'own');
+    assert.deepEqual(misses,{p0:[1]});
+    const rr=rounds();rr[0]={...rr[0],fixed:true,actual:members.slice(0,15).map(m=>m.tag)};
+    const opts={roster:members,rounds:rr,missedRounds:misses,rating:(_t,th)=>({stars:th===18?3:2})};
+    const excluded=build(16,15,opts);
+    assert.ok(excluded.lineups[1].includes('p0'),'actual lineup must not change');
+    assert.ok(Object.entries(excluded.lineups).filter(([r])=>r!=='1').every(([,a])=>!a.includes('p0')));
+    const reinstated=build(16,15,{...opts,reinstatedMisses:{p0:[1]}});
+    assert.ok(Object.values(reinstated.lineups).every(a=>a.includes('p0')));
+    const again=build(16,15,{...opts,missedRounds:{p0:[1,2]},reinstatedMisses:{p0:[1]}});
+    assert.ok(!again.lineups[7].includes('p0'));
+    assert.equal(isAutoBlocked('p0',{p0:[1,2]},{p0:[1]}),true);
+    assert.equal(isAutoBlocked('p0',{p0:[1]},{p0:[1]}),false);
+});
+test('reinstatement is persisted in the plan and invalid player or round is rejected',()=>{
+    const selected=roster.slice(0,15).map(m=>m.tag);
+    const plan={teamSize:15,minRounds:3,selected,unavailable:{},lineups:{1:selected},reinstatedMisses:{p0:[3,1,1]}};
+    assert.deepEqual(validateCwlPlan(plan,roster,{},15).reinstatedMisses,{p0:[1,3]});
+    assert.throws(()=>validateCwlPlan({...plan,reinstatedMisses:{p49:[1]}},roster,{},15),/reinstatement/);
+    assert.throws(()=>validateCwlPlan({...plan,reinstatedMisses:{p0:[8]}},roster,{},15),/reinstatement/);
+});
+test('generated rosters use descending TH and alphabetical ties rather than tag order',()=>{
+    const result=build(30,15,{roster});
+    const th=new Map(roster.map(m=>[m.tag,m.th]));
+    for(const a of Object.values(result.lineups)){
+        assert.deepEqual(a,sortLineup(a,roster));
+        assert.ok(a.every((t,i)=>!i||th.get(t)<=th.get(a[i-1])));
+    }
 });

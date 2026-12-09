@@ -1,5 +1,7 @@
 import {t as tr} from '../i18n.js';
-import {esc,num,chance} from '../util.js';
+import {esc,num,chance,assetUrl} from '../util.js';
+import {clanHref} from '../scouting.js';
+import {kpi} from '../ui.js';
 
 const pct=(p,known=false)=>chance(p,known);
 const interval=x=>num(x.mean,1)+' ('+num(x.lo)+'–'+num(x.hi)+')';
@@ -33,14 +35,20 @@ function progressionPlot(standings,ownTag){
         ${Array.from({length:n},(_,i)=>`<text x="${x(i+1)}" y="${h-8}" text-anchor="middle" fill="var(--muted)" font-size="11">R${i+1}</text>`).join('')}
     </svg><p class="note"><span style="color:var(--series-1);font-weight:700">━ ${tr('Our clan')}</span> · ━ ${tr('Other clans')}</p></div>`;
 }
-export function leagueSimulationHtml(sim,ownTag){
+export function leagueSimulationHtml(sim,ownTag,clans=[],season=''){
     if(!sim)return '<p class="note">'+tr('Calculating CWL simulation…')+'</p>';
     if(sim.reason)return '<p class="note">'+esc(tr(sim.reason))+'</p>';
     const own=sim.standings.find(c=>c.tag===ownTag);
-    return `<p class="note">${tr('{0} simulations · {1}/{2} wars final',num(sim.sims),sim.observedMatches,sim.possibleMatches)}${sim.observedMatches<sim.possibleMatches?' · '+tr('{0} sampled schedule scenarios',sim.scheduleScenarios):''}</p>
+    const byTag=new Map(clans.map(c=>[c.tag,c]));
+    const clanCell=c=>{
+        const clan=byTag.get(c.tag)||c;
+        const name=clan.name||c.name||c.tag;
+        return `<a class="cell-player scout-clan-link" href="${esc(clanHref(c.tag,season))}"><img src="${esc(assetUrl(clan.badgeUrls?.small))}" alt=""><span class="${c.tag===ownTag?'strong':''}" title="${esc(name)}">${esc(name)}</span></a>`;
+    };
+    return `<div class="stack"><p class="note">${tr('{0} simulations · {1}/{2} wars final',num(sim.sims),sim.observedMatches,sim.possibleMatches)}${sim.observedMatches<sim.possibleMatches?' · '+tr('{0} sampled schedule scenarios',sim.scheduleScenarios):''}</p>
         ${!sim.complete?`<p class="note">${tr('Full league projection requires complete planned lineups and available opponent data. Known rounds can still be viewed.')}</p>`:''}
-        ${own?`<div class="kpis"><div class="kpi"><div class="kpi-label">${tr('Expected final rank')}</div><div class="kpi-value">${num(own.rank.mean,1)}</div><div class="kpi-sub">${tr('80% range')}: ${own.rank.lo}–${own.rank.hi}</div></div><div class="kpi"><div class="kpi-label">${tr('Probability of first place')}</div><div class="kpi-value">${esc(pct(own.pFirst,sim.observedMatches===sim.possibleMatches))}</div></div><div class="kpi"><div class="kpi-label">${tr('Expected league stars')}</div><div class="kpi-value">${num(own.stars.mean,1)}</div><div class="kpi-sub">${own.stars.lo}–${own.stars.hi}</div></div></div>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>${tr('Clan')}</th><th>${tr('Expected final rank')}</th><th>${tr('League stars incl. win bonus')}</th><th>${tr('First place')}</th><th>${tr('Top 3')}</th></tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${esc(c.name||c.tag)}</td><td>${interval(c.rank)}</td><td>${interval(c.stars)}</td><td>${esc(pct(c.pFirst,sim.observedMatches===sim.possibleMatches))}</td><td>${esc(pct(c.pTop3,sim.observedMatches===sim.possibleMatches))}</td></tr>`).join('')}</tbody></table></div>
-        ${progressionPlot(sim.standings,ownTag)}<details><summary>${tr('Projected league progression')}</summary><div class="table-wrap"><table class="data-table"><thead><tr><th>${tr('Clan')}</th>${own.progress.map((_,i)=>`<th>R${i+1}</th>`).join('')}</tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${esc(c.name||c.tag)}</td>${c.progress.map(p=>`<td>${num(p.mean,1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${tr('Cumulative expected stars including the win bonus after each round.')}</p></details>`:''}
-        <p class="note">${tr('Known results remain fixed; open wars use recorded matchup evidence, live attack usage and inferred clan form. Future lineups and schedules are estimates, not guaranteed results.')}</p>`;
+        ${own?`<div class="kpis cwl-projection-kpis">${kpi(tr('Expected final rank'),num(own.rank.mean,1),tr('80% range')+': '+own.rank.lo+'–'+own.rank.hi)}${kpi(tr('Probability of first place'),pct(own.pFirst,sim.observedMatches===sim.possibleMatches))}${kpi(tr('Expected league stars'),num(own.stars.mean,1),own.stars.lo+'–'+own.stars.hi)}</div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>${tr('Clan')}</th><th class="num">${tr('Expected final rank')}</th><th class="num">${tr('League stars incl. win bonus')}</th><th class="num">${tr('First place')}</th><th class="num">${tr('Top 3')}</th></tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${clanCell(c)}</td><td class="num">${interval(c.rank)}</td><td class="num">${interval(c.stars)}</td><td class="num">${esc(pct(c.pFirst,sim.observedMatches===sim.possibleMatches))}</td><td class="num">${esc(pct(c.pTop3,sim.observedMatches===sim.possibleMatches))}</td></tr>`).join('')}</tbody></table></div>
+        ${progressionPlot(sim.standings,ownTag)}<details class="disclosure"><summary>${tr('Projected league progression')}</summary><div class="table-wrap"><table class="table"><thead><tr><th>${tr('Clan')}</th>${own.progress.map((_,i)=>`<th class="num">R${i+1}</th>`).join('')}</tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${clanCell(c)}</td>${c.progress.map(p=>`<td class="num">${num(p.mean,1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${tr('Cumulative expected stars including the win bonus after each round.')}</p></details>`:''}
+        <p class="note">${tr('Known results remain fixed; open wars use recorded matchup evidence, live attack usage and inferred clan form. Future lineups and schedules are estimates, not guaranteed results.')}</p></div>`;
 }

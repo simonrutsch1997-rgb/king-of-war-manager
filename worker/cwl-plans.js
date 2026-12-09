@@ -9,12 +9,17 @@ const validSeason=s=>/^20\d\d-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.test(
 const own=(o,k)=>Object.hasOwn(o,k);
 export function validateCwlPlan(body,roster,fixed,actualSize){
     if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid CWL plan.');
-    const {teamSize,minRounds,selected,unavailable,lineups}=body;
+    const {teamSize,minRounds,selected,unavailable,lineups,reinstatedMisses={}}=body;
     if(![15,30].includes(teamSize)||(actualSize&&teamSize!==actualSize)||!Number.isInteger(minRounds)||minRounds<0||minRounds>7)fail('Invalid CWL settings.');
     const eligible=new Set(roster.map(m=>m.tag));
     if(!Array.isArray(selected)||selected.length>50||new Set(selected).size!==selected.length||selected.some(t=>!eligible.has(t)))fail('The selected roster is no longer valid.');
     if(!unavailable||typeof unavailable!=='object'||Array.isArray(unavailable)||!lineups||typeof lineups!=='object'||Array.isArray(lineups))fail('Invalid CWL lineups.');
-    const chosen=new Set(selected), off={}, clean={};
+    const chosen=new Set(selected), off={}, clean={}, reinstated={};
+    if(!reinstatedMisses||typeof reinstatedMisses!=='object'||Array.isArray(reinstatedMisses))fail('Invalid CWL reinstatement.');
+    for(const [tag,rounds] of Object.entries(reinstatedMisses)){
+        if(!chosen.has(tag)||!Array.isArray(rounds)||rounds.length>7||rounds.some(r=>!Number.isInteger(r)||r<1||r>7))fail('Invalid CWL reinstatement.');
+        reinstated[tag]=[...new Set(rounds)].sort((a,b)=>a-b);
+    }
     for(const [tag,rounds] of Object.entries(unavailable)){
         if(!chosen.has(tag)||!Array.isArray(rounds)||rounds.length>7||rounds.some(r=>!Number.isInteger(r)||r<1||r>7))fail('Invalid CWL availability.');
         off[tag]=[...new Set(rounds)].sort();
@@ -28,7 +33,7 @@ export function validateCwlPlan(body,roster,fixed,actualSize){
         if(d.some(t=>!chosen.has(t)||(off[t]||[]).includes(r)))fail('Unselected or unavailable CWL player.');
         clean[r]=d;
     }
-    return {selected,teamSize,minRounds,unavailable:off,lineups:clean};
+    return {selected,teamSize,minRounds,unavailable:off,lineups:clean,reinstatedMisses:reinstated};
 }
 async function context(db,season){
     const clan=await getClan(db);
