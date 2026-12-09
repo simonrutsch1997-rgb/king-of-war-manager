@@ -39,7 +39,7 @@ test('roster card border classes match current management evaluations and disapp
     cleanup();
 });
 
-test('report scorecard starts with score and ends with R1–R7; existing CWL view stays unchanged', () => {
+test('report and CWL scorecards start with score and end with R1–R7', () => {
     globalThis.window={addEventListener(){}};
     const season={season:'2026-12',wars:Array.from({length:7},(_,i)=>({round:i+1,ours:true,state:'warEnded',clan:{members:[{tag:'#A',name:'A',townhallLevel:16,mapPosition:1,attacks:[{defenderTag:'#B',stars:3,destructionPercentage:100}]}]},opponent:{name:'Opp',members:[{tag:'#B',townhallLevel:16,mapPosition:1}]}}))};
     const table={innerHTML:'',addEventListener(){},clientWidth:1000};
@@ -53,6 +53,8 @@ test('report scorecard starts with score and ends with R1–R7; existing CWL vie
     assert.equal(keys().at(-1),'score');
     const report=readFileSync(new URL('../public/js/views/reports.js',import.meta.url),'utf8');
     assert.match(report,/mountScorecard\(body, season, \{ summaryFirst: true \}\)/);
+    const cwl=readFileSync(new URL('../public/js/views/cwl.js',import.meta.url),'utf8');
+    assert.match(cwl,/mountScorecard\(body, season, \{ summaryFirst: true \}\)/);
 });
 
 test('management is now inside members and old bookmarks still work',()=>{

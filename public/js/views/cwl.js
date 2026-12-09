@@ -63,7 +63,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
         body.innerHTML = `<section class="card" aria-labelledby="sc-h"><div class="card-head"><div><h2 class="card-title" id="sc-h">${tr("Member scorecard")}</h2>
             <p class="card-sub">${tr("Every attack per round, scored with the rules below. Sort any column; export to Excel to keep tweaking the scoring.")}</p></div></div>
             <div class="stack">${scorecardHtml()}</div></section>`;
-        exporters = mountScorecard(body, season);
+        exporters = mountScorecard(body, season, { summaryFirst: true });
     } else {
         body.innerHTML = `
             ${live.length ? `<div class="stack">${live.map(w => warHero(w, { title: tr("Round {0}", w.round) })).join('')}</div>` : ''}
