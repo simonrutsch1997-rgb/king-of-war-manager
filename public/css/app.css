@@ -444,6 +444,9 @@ a.list-item:hover .li-title { color: var(--accent); }
 .member-identity .li-title { font-size: 15px; line-height: 1.35; }
 .member-identity .li-sub { font-size: 12px; line-height: 1.4; }
 .member-identity .li-sub + .li-sub { margin-top: 2px; }
+.member-role-line { display: flex; align-items: center; gap: 5px; height: 1.4em; }
+.member-role-line > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.badge.member-new-badge { height: 16px; padding: 0 5px; font-size: 10px; line-height: 1; flex: none; }
 .league {
     display: grid; grid-template-rows: 30px 30px 18px; justify-items: center; align-content: start; align-items: center; gap: 2px;
     min-width: 0; text-align: center; font-size: 11px; color: var(--muted);

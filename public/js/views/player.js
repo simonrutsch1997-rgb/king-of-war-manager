@@ -3,6 +3,7 @@ import { t as tr } from "../i18n.js";
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
 import { store, members, fetchPlayer } from '../store.js';
+import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 import { renderPlayerArchive } from './playerArchive.js';
@@ -62,7 +63,7 @@ export function render(root, { tag }) {
                     <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
                     <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
-                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap"></div></div>
+                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span></div></div>
                 </div>
                 ${exportButtons()}
             </div>
@@ -91,7 +92,7 @@ export function render(root, { tag }) {
         if(current)readRules().then(({settings})=>{
             if(cancelled)return;
             const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
-            if(status)root.querySelector('#plStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
+            if(status)root.querySelector('#plRuleStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
             dashboard.update({cgTarget:settings.rules.games.enabled?settings.rules.games.value:null});
         }).catch(()=>{});
         let valueCtx=null, valueProfile=null;
