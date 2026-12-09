@@ -11,10 +11,11 @@ export async function signOut(all=false) {
 
 export function render(root) {
     if(store.session){
+        const isGuest=store.session.tag==='shared-guest';
         root.innerHTML=`<h1 class="page-title">${tr("Your account")}</h1>
-            <section class="card shared-login-card"><h2 class="card-title">${tr(store.session.shared ? "Administrator access" : "Member access")}</h2>
+            <section class="card shared-login-card"><h2 class="card-title">${tr(store.session.shared ? "Administrator access" : isGuest ? "Guest access" : "Member access")}</h2>
             <p class="note">${tr(store.session.shared ? "You are signed in with full management access." : "You have read-only access to the shared dashboard.")}</p>
-            ${!store.session.shared?`<p class="note">${esc(store.session.name)} · ${esc(store.session.tag)} · ${tr("Session expires {0}",new Date(store.session.expiresAt).toLocaleString())}</p><p><a class="btn" href="#/members/${encodeURIComponent(store.session.tag.slice(1))}">${tr("My player profile")}</a></p>`:''}
+            ${!store.session.shared&&!isGuest?`<p class="note">${esc(store.session.name)} · ${esc(store.session.tag)} · ${tr("Session expires {0}",new Date(store.session.expiresAt).toLocaleString())}</p><p><a class="btn" href="#/members/${encodeURIComponent(store.session.tag.slice(1))}">${tr("My player profile")}</a></p>`:''}
             <div class="row"><button id="sharedLogout" type="button" class="btn">${tr("Sign out")}</button>
             ${store.session.shared ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>`;
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
@@ -29,13 +30,14 @@ export function render(root) {
             <label class="field"><span>${tr("Village JSON")}</span><textarea id="villageJson" class="input village-json-input" placeholder="${tr('Paste your village export here')}" maxlength="240000" required ${configured?'':'disabled'}></textarea></label>
             <p class="note">${tr("In-game: Settings → More Settings → Data Export → Copy. Your player tag is read from the export.")}</p>
             <label class="field"><span>${tr("Player API token")}</span><input id="playerToken" class="input" type="password" maxlength="128" autocomplete="off" required ${configured?'':'disabled'}></label>
-            <p class="note">${tr("Find the token in More Settings. We verify it once and never store it. Your village levels are saved for progress tracking and visible to signed-in members.")}</p>
+            <p class="note">${tr("Find the token in More Settings. We verify it once and never store it. Your village levels are saved for progress tracking and visible to signed-in users.")}</p>
             ${store.auth.demoTag?`<button id="demoVillage" type="button" class="btn">${tr('Fill demo village')}</button>`:''}
             <button type="submit" class="btn btn-primary" ${configured?'':'disabled'}>${icons.logIn}${tr("Sign in as member")}</button>
             <p class="note" role="status" id="memberLoginMessage">${configured?'':tr("Sign-in is not configured.")}</p>
         </form>
         <details class="admin-login"><summary>${tr("Administrator access")}</summary>
         <form id="sharedLogin" class="stack">
+            <p class="note">${tr("Use the administrator or guest password. Guest access is read-only.")}</p>
             <label class="field"><span>${tr("Password")}</span><input id="sharedPassword" class="input" type="password" maxlength="512" autocomplete="current-password" required ${configured?'':'disabled'}></label>
             <button type="submit" class="btn btn-primary" ${configured?'':'disabled'}>${icons.logIn}${tr("Sign in")}</button>
             <p class="note" role="status" id="loginMessage">${configured?'':tr("Sign-in is not configured.")}</p>

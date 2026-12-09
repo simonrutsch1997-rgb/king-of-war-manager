@@ -1,12 +1,13 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Use the administrator or guest password. Guest access is read-only.": "Hier kannst du das Admin- oder Gastpasswort eingeben. Gäste haben nur Lesezugriff.",
     "Member access": "Member-Zugang",
     "Member sign-in requires a fresh village export and your personal player API token. Access lasts seven days.": "Melde dich mit einem aktuellen Dorf-Export und deinem persönlichen Spieler-API-Token an. Die Anmeldung gilt sieben Tage.",
     "Village JSON": "Dorf-JSON",
     "Paste your village export here": "Dorf-Export hier einfügen",
     "In-game: Settings → More Settings → Data Export → Copy. Your player tag is read from the export.": "Im Spiel: Einstellungen → Weitere Einstellungen → Datenexport → Kopieren. Dein Spielertag wird automatisch ausgelesen.",
     "Player API token": "Spieler-API-Token",
-    "Find the token in More Settings. We verify it once and never store it. Your village levels are saved for progress tracking and visible to signed-in members.": "Den Token findest du unter Weitere Einstellungen. Er wird einmalig geprüft und nicht gespeichert. Deine Dorfstufen werden für das Fortschrittstracking gespeichert und sind für angemeldete Member sichtbar.",
+    "Find the token in More Settings. We verify it once and never store it. Your village levels are saved for progress tracking and visible to signed-in users.": "Den Token findest du unter Weitere Einstellungen. Er wird einmalig geprüft und nicht gespeichert. Deine Dorfstufen werden für das Fortschrittstracking gespeichert und sind für angemeldete Nutzer sichtbar.",
     "Sign in as member": "Als Member anmelden",
     "Fill demo village": "Demo-Dorf einfügen",
     "Session expires {0}": "Anmeldung gültig bis {0}",

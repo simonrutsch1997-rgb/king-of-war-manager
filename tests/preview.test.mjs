@@ -122,6 +122,14 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(saved.status,200);assert.equal((await saved.json()).revision,1);
     assert.equal((await (await request('cwl-plans/2099-01')).json()).plan.lineups[1].length,15);
     assert.equal((await (await request('cwl-plans/2099-01-02')).json()).plan.lineups[1].length,15);
+    const passwordGuest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Guest'})}),preview,ctx);
+    assert.equal(passwordGuest.status,200);
+    assert.equal((await passwordGuest.json()).user.tag,'shared-guest');
+    const pgc=passwordGuest.headers.get('Set-Cookie').split(';')[0];
+    const pg=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:pgc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
+    assert.equal((await pg('clan')).status,200);
+    assert.equal((await pg('member-value')).status,403);
+    assert.equal((await pg('clan-rules','PUT')).status,403);
     const guest=await worker.fetch(new Request('https://preview.example/api/auth/member-login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({playerToken:'KOW-Preview-Member',village:{tag:m.tag,timestamp:Math.floor(Date.now()/1000),buildings:[{data:1000001,lvl:15}]}})}),preview,ctx);
     assert.equal(guest.status,200);
     const gc=guest.headers.get('Set-Cookie').split(';')[0];

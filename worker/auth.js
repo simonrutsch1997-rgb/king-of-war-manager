@@ -11,6 +11,11 @@ const WINDOW = 15 * 60000;
 const encode = new TextEncoder();
 const hex = a => Array.from(new Uint8Array(a), b=>b.toString(16).padStart(2,'0')).join('');
 const secret = env => isDemoPreview(env) ? 'KOW-Preview-Demo' : typeof env.SITE_PASSWORD === 'string' && env.SITE_PASSWORD.length >= 12 ? env.SITE_PASSWORD : null;
+const guestSecret = env => {
+    const p = isDemoPreview(env) ? 'KOW-Preview-Guest' : env.GUEST_PASSWORD;
+    return typeof p === 'string' && p.length >= 12 && p !== secret(env) ? p : null;
+};
+const guest = {tag:'shared-guest',name:'Guest',role:'guest',shared:false};
 const administrator = {tag:'shared-admin',name:'Admin',role:'leader',shared:true};
 const cookie = (value,age) => COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
 const token = req => {
@@ -55,6 +60,11 @@ export async function getSession(req,env,now=Date.now()) {
     const id=await mac(pass,'session:'+t);
     const row=await env.DB.prepare('SELECT expires FROM shared_sessions WHERE id_hash=? AND expires>?').bind(id,now).first();
     if(row)return {...administrator};
+    const gp=guestSecret(env);
+    if(gp){
+        const g=await env.DB.prepare('SELECT expires FROM shared_sessions WHERE id_hash=? AND expires>?').bind(await mac(gp,'guest-session:'+t),now).first();
+        if(g)return {...guest,expiresAt:new Date(g.expires).toISOString()};
+    }
     const memberId=await mac(pass,'member-session:'+t);
     const m=await env.DB.prepare('SELECT tag,name,expires,verified_at FROM member_sessions WHERE id_hash=? AND expires>?').bind(memberId,now).first();
     if(!m)return null;
@@ -106,11 +116,14 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             const ip=req.headers.get('CF-Connecting-IP')||'unknown';
             await reserve(env.DB,'shared-login-ip',await mac(pass,'ip:'+ip),8,now);
             await reserve(env.DB,'shared-login-global','global',80,now);
-            if(!await matches(pass,body.password))throw new HttpError(401,'Incorrect password.');
+            const gp=guestSecret(env);
+            const [adminMatch,guestMatch]=await Promise.all([matches(pass,body.password),gp?matches(gp,body.password):false]);
+            if(!adminMatch&&!guestMatch)throw new HttpError(401,'Incorrect password.');
             const old=token(req),fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
             if(old)await clearSession(env,old);
-            await env.DB.prepare('INSERT INTO shared_sessions (id_hash,expires) VALUES (?,?)').bind(await mac(pass,'session:'+fresh),now+TTL).run();
-            return response({user:administrator,signIn:true},200,cookie(fresh,TTL/1000));
+            await env.DB.prepare('INSERT INTO shared_sessions (id_hash,expires) VALUES (?,?)').bind(await mac(adminMatch?pass:gp,(adminMatch?'session:':'guest-session:')+fresh),now+TTL).run();
+            const user=adminMatch?administrator:{...guest,expiresAt:new Date(now+TTL).toISOString()};
+            return response({user,signIn:true},200,cookie(fresh,TTL/1000));
         }
         if(name==='member-login'){
             if(!pass)throw new HttpError(503,'Sign-in is not configured.');
@@ -164,8 +177,10 @@ export async function handleAuth(req,env,name,now=Date.now()) {
 }
 async function clearSession(env,t){
     const pass=secret(env);
+    const gp=guestSecret(env);
     await env.DB.batch([
         env.DB.prepare('DELETE FROM shared_sessions WHERE id_hash=?').bind(await mac(pass,'session:'+t)),
+        ...(gp?[env.DB.prepare('DELETE FROM shared_sessions WHERE id_hash=?').bind(await mac(gp,'guest-session:'+t))]:[]),
         env.DB.prepare('DELETE FROM member_sessions WHERE id_hash=?').bind(await mac(pass,'member-session:'+t))
     ]);
 }

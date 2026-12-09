@@ -52,7 +52,15 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     const me=cookie=>new Request('https://app.example/api/auth/me',{headers:{Cookie:cookie}});
     // A cached roster alone may not establish clan membership or ownership.
     await storeClan(db,{tag:clanTag,name:'Test clan',memberList:[{tag,name:'Test member',role:'member',townHallLevel:15}]});
-    assert.equal((await handleAuth(request('login',{password:env.GUEST_PASSWORD}),env,'login',now)).status,401);
+    const sharedGuest=await handleAuth(request('login',{password:env.GUEST_PASSWORD}),env,'login',now);
+    assert.equal(sharedGuest.status,200);
+    const guestCookie=sharedGuest.headers.get('Set-Cookie').split(';')[0];
+    assert.equal((await getSession(me(guestCookie),env,now)).tag,'shared-guest');
+    assert.equal((await getSession(me(guestCookie),env,now)).shared,false);
+    assert.equal(await getSession(me(guestCookie),{...env,GUEST_PASSWORD:'changed-guest-password'},now),null);
+    assert.equal((await handleAuth(request('logout-all',{},guestCookie),env,'logout-all',now)).status,403);
+    assert.equal((await handleAuth(request('logout',{},guestCookie),env,'logout',now)).status,200);
+    assert.equal(await getSession(me(guestCookie),env,now),null);
     assert.equal((await handleAuth(request('member-login',payload,'','https://evil.example'),env,'member-login',now)).status,403);
     tokenValid=false;
     assert.equal((await login(payload)).status,401);
