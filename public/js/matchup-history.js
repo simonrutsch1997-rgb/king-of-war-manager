@@ -19,8 +19,9 @@ export function completeWar(w) {
         validSide(w.clan,w.opponent) && validSide(w.opponent,w.clan));
 }
 
-export function completedAttackHistory(wars, before, {includeLive=false}={}) {
-    const seen = new Set(), attacks = [], appearances = [];
+export function completedAttackHistory(wars, before, {includeLive=false,archiveWars=[]}={}) {
+    const seen = new Set(), localAppearances=new Set(), attacks = [], appearances = [];
+    const appearanceKey=(tag,clan,enemy,end)=>[tag,clan,enemy,end.slice(0,15)].join('|');
     for (const w of wars) {
         const finished=!!(w.endTime&&w.endTime<before&&completeWar(w));
         // A live CWL forecast may learn from already observed attacks in
@@ -35,6 +36,7 @@ export function completedAttackHistory(wars, before, {includeLive=false}={}) {
             for (const m of side.members||[]) {
                 if (!m.tag || !validTh(th(m))) continue;
                 const made = (m.attacks||[]).length;
+                if(finished)localAppearances.add(appearanceKey(m.tag,side.tag,other.tag,w.endTime));
                 if(finished)appearances.push({tag:m.tag, clan:side.tag, kind:kind(w), end:w.endTime,
                     used:made, available:side.stars===w.teamSize*3?Math.max(made,1):apm});
                 for (const a of m.attacks||[]) {
@@ -45,6 +47,26 @@ export function completedAttackHistory(wars, before, {includeLive=false}={}) {
                 }
             }
         }
+    }
+    // External records describe individual participants, not entire wars.
+    // Avoid duplicates with our complete snapshots and prevent future leakage.
+    const externalSeen=new Set();
+    for(const w of archiveWars||[]){
+        if(!w.tag||!w.clan||!w.enemy||!['CW','CWL'].includes(w.kind)||!Number.isFinite(Date.parse(w.date)))continue;
+        const end=new Date(w.date).toISOString().replace(/[-:]/g,'');
+        const key=appearanceKey(w.tag,w.clan,w.enemy,end);
+        if(end>=before||localAppearances.has(key)||externalSeen.has(key))continue;
+        externalSeen.add(key);
+        const k=w.kind==='CWL'?'cwl':'regular';
+        const seenAttacks=new Set();
+        for(const a of w.attacks||[]){
+            const attackKey=[a.order,a.defender,a.stars,a.destruction].join('|');
+            if(seenAttacks.has(attackKey)||!validTh(a.th)||!validTh(a.target)||!valid({stars:a.stars,destructionPercentage:a.destruction}))continue;
+            seenAttacks.add(attackKey);
+            attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,external:true});
+        }
+        if(Number.isInteger(w.used)&&Number.isInteger(w.available)&&w.used>=0&&w.available>=1&&w.used<=w.available)
+            appearances.push({tag:w.tag,clan:w.clan,kind:k,end,used:w.used,available:w.available,external:true});
     }
     const byGap=new Map();
     for(const a of attacks){if(!byGap.has(a.gap))byGap.set(a.gap,[]);byGap.get(a.gap).push(a);}
@@ -68,7 +90,7 @@ export function matchupEvidence(history, context, clan, tag, level, targetLevel)
     const pool={n:0,weight:0,counts:[0,0,0,0],dest:[[],[],[],[]]};
     const personal={n:0,weight:0,counts:[0,0,0,0],dest:[[],[],[],[]]};
     for (const row of history.byGap.get(gap)||[]) {
-        if(row.gap!==gap || (row.tag!==tag && row.clan!==clan))continue;
+        if(row.gap!==gap || (row.tag!==tag && (row.external||row.clan!==clan)))continue;
         const w=weight(row,context,level);
         if(!w)continue;
         const bucket=row.tag===tag?personal:pool;

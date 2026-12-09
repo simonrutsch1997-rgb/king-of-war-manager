@@ -14,7 +14,7 @@ import * as api from './api.js';
 import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers } from './scouting.js';
-import { playerHistory } from './player-history.js';
+import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
 import { requireRole, getSession, handleAuth, cleanupAuth } from './auth.js';
@@ -148,6 +148,7 @@ async function handleApi(req, env, url, ctx, meta) {
         const clan = await scoutClan(env, tag);
         return clan ? privateJson(clan) : privateJson({error:'Clan unavailable.'},404);
     }
+    if(path==='scouting/archive-evidence')return privateJson(await archiveEvidence(env));
     if (path.startsWith('scouting/player-history/')) {
         const tag=normalizeTag(decodeParam(path.slice('scouting/player-history/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
@@ -276,6 +277,8 @@ export default {
                 const g = await refreshGames(env, at).catch(e => `error: ${e?.message}`);
                 if (g) console.log('clan games', g);
             }
+            const archived=r?0:await refreshRosterArchive(env,at).catch(e=>{console.error('archive refresh',e?.message);return 0;});
+            if(archived)console.log('ClashKing archive',archived,'players');
         }).catch(e => console.error('scheduled', e?.message)));
     }
 };

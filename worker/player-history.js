@@ -1,4 +1,4 @@
-/** Public third-party archive, independent of the official API and prediction.
+/** Public third-party archive, separate from official war snapshots.
  * No Supercell credentials are sent to ClashKing. No calls in demo previews.
  */
 import { normalizeTag } from './coc.js';
@@ -6,7 +6,8 @@ import { isDemoPreview } from './preview.js';
 import { offenseScore, demoPlayer } from './offense.js';
 
 const ROOT='https://api.clashk.ing/v2/player/';
-const TTL=12*3600_000, RETRY=30*60_000, LIMIT=500, PAGES=8;
+const TTL=7*86400_000, RETRY=60*60_000, LIMIT=500, PAGES=8;
+export const WAR_SOURCE='war-stats-v2';
 const date = v => {
     if(typeof v!=='string')return null;
     const iso=v.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6');
@@ -19,7 +20,7 @@ export function archiveAttack(a,tag) {
     const end=date(a.warEndTime), clan=normalizeTag(a.attackingClanTag), enemy=normalizeTag(a.defendingClanTag);
     const kind=String(a.warType||'').toLowerCase();
     const stars=number(a.stars,0,3), destruction=number(a.destructionPercentage,0,100);
-    if(normalizeTag(a.attackerTag)!==tag||!end||!clan||!enemy||!['random','regular','cwl'].includes(kind)||stars===null||!Number.isInteger(stars)||destruction===null||stars===3&&destruction!==100)return null;
+    if(!tag||normalizeTag(a.attackerTag)!==tag||!end||!clan||!enemy||!['random','regular','cwl'].includes(kind)||stars===null||!Number.isInteger(stars)||destruction===null||stars===3&&destruction!==100)return null;
     return {date:end,warId:string(String(a.war_id??'')),clan,enemy,kind:kind==='cwl'?'CWL':'CW',attacker:string(a.attackerName),defender:normalizeTag(a.defenderTag),name:string(a.defenderName),th:number(a.attackerTownhall,1,100),target:number(a.defenderTownhall,1,100),stars,destruction,order:number(a.attackOrder,1,1000),duration:number(a.duration,0,300),size:number(a.warSize,1,100),position:number(a.attackerMapPosition,1,100),targetPosition:number(a.defenderMapPosition,1,100)};
 }
 export function archiveChange(a) {
@@ -34,11 +35,15 @@ export function archiveChange(a) {
 async function request(tag,path,params={},fetcher=fetch) {
     const u=new URL(ROOT+encodeURIComponent(tag)+'/'+path);
     for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
-    const r=await fetcher(u,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6000)});
-    if(!r.ok)throw Error('Archive HTTP '+r.status);
-    const body=await r.json();
-    if(!Array.isArray(body?.items))throw Error('Unexpected archive response');
-    return body.items;
+    // Use the runtime-portable AbortController, not AbortSignal.timeout().
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
+    try {
+        const r=await fetcher(u,{headers:{Accept:'application/json','User-Agent':'King-of-War-Manager/1.0'},redirect:'error',signal:controller.signal});
+        if(!r.ok)throw Error('Archive HTTP '+r.status);
+        const body=await r.json();
+        if(!Array.isArray(body?.items))throw Error('Unexpected archive response');
+        return body.items;
+    }finally{clearTimeout(timer);}
 }
 /** Time cursor overlaps the boundary; dedup and explicit coverage flags. */
 export async function archivePages(tag,path,timeField,transform,fetcher=fetch) {
@@ -63,7 +68,7 @@ export async function archivePages(tag,path,timeField,transform,fetcher=fetch) {
             // A page consisting entirely of the overlap cannot prove further coverage.
             if(items.length>=LIMIT)truncated=true;
             else {
-                const earlier=earliest;
+                const earlier=new Date(Date.parse(earliest)-1).toISOString();
                 if(earlier>=before) {truncated=true;break;}
                 before=earlier;
                 if(i===PAGES-1)truncated=true;
@@ -84,16 +89,112 @@ async function cache(db,tag,source,loader) {
     let data;
     try {
         data=await loader();
-        if(data.failed&&old?.items?.length){
-            const items=new Map([...old.items,...data.items].map(x=>[JSON.stringify(x),x]));
-            data={...data,items:[...items.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,LIMIT*PAGES),stale:true};
+        if(old?.items?.length){
+            const items=new Map([...old.items,...data.items].map(x=>[source===WAR_SOURCE?warKey(x):JSON.stringify(x),x]));
+            data={...data,items:[...items.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,source===WAR_SOURCE?1000:LIMIT*PAGES),...(data.failed?{stale:true}:{})};
         }
-    } catch { data=old?{...old,stale:true,failed:true}:{items:[],unavailable:true}; }
+    } catch(e) {
+        const reason=e?.message?.match(/^Archive HTTP \d{3}$/)?.[0]|| (e?.name==='AbortError'?'Archive timeout':e?.message==='Unexpected archive response'?'Unexpected archive response':'Archive connection failed');
+        console.error('ClashKing archive',source,reason,e?.name||'');
+        data=old?{...old,stale:true,failed:true,reason}:{items:[],unavailable:true,reason};
+    }
+    // Keep individual D1 values bounded even for very active players.
+    if(source===WAR_SOURCE&&data.items.length>1000)data={...data,items:data.items.slice(0,1000),truncated:true};
     // A D1 row is limited to 2 MB; track bounded pages and keep compact records.
+    while(JSON.stringify(data).length>1450000&&data.items.length){data={...data,items:data.items.slice(0,Math.floor(data.items.length*.8)),truncated:true};}
     await db.prepare('INSERT OR REPLACE INTO player_archive (tag,source,data,fetched_at) VALUES (?,?,?,?)').bind(tag,source,JSON.stringify(data),at).run();
     return {...data,fetchedAt:at};
 }
 
+// A player's recorded participation (even with zero attacks) is a
+// different fact from an attack. Never construct full clan wars out of it.
+const warKey=w=>[w.tag,w.date,w.clan,w.enemy].join('|');
+export function archiveWar(w,tag) {
+    const day=date(w.endTime),clan=normalizeTag(w.clan?.tag),enemy=normalizeTag(w.opponent?.tag);
+    const kind=String(w.type||'').toLowerCase(),player=w.player;
+    if(!day||!clan||!enemy||normalizeTag(player?.tag)!==tag||!['random','regular','cwl'].includes(kind))return null;
+    const playerTh=player.townhallLevel??player.townHallLevel;
+    const dto=(a,defense=false)=>{
+        const attacker=defense?a.player:player, defender=defense?player:a.player;
+        return archiveAttack({warEndTime:day,warType:kind,warSize:w.teamSize,attackingClanTag:defense?enemy:clan,defendingClanTag:defense?clan:enemy,
+            attackerTag:attacker?.tag,attackerName:attacker?.name,attackerTownhall:attacker?.townhallLevel??attacker?.townHallLevel,
+            defenderTag:defender?.tag,defenderName:defender?.name,defenderTownhall:defender?.townhallLevel??defender?.townHallLevel,
+            stars:a.stars,destructionPercentage:a.destructionPercentage,attackOrder:a.order,duration:a.duration,
+            attackerMapPosition:attacker?.mapPosition,defenderMapPosition:defender?.mapPosition},normalizeTag(attacker?.tag));
+    };
+    const attacks=(Array.isArray(w.attacks)?w.attacks:[]).map(a=>dto(a)).filter(Boolean);
+    const defenses=(Array.isArray(w.defenses)?w.defenses:[]).map(a=>dto(a,true)).filter(Boolean);
+    const apm=number(w.attacksPerMember,1,2)??(kind==='cwl'?1:2);
+    const used=Array.isArray(w.attacks)?w.attacks.length:null;
+    return {tag,date:day,clan,enemy,clanName:string(w.clan.name),enemyName:string(w.opponent.name),
+        kind:kind==='cwl'?'CWL':'CW',th:number(playerTh,1,100),used,available:used===null?null:apm,
+        usageAvailable:used===null?null:((w.clan.stars===w.teamSize*3)?Math.max(used,1):apm),
+        attacks,defenses};
+}
+export function localAppearances(wars,tag){
+    const rows=[];
+    for(const w of wars){
+        if(w.state!=='warEnded'||w.finalizedFromWarLog)continue;
+        for(const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]){
+            const m=side?.members?.find(x=>x.tag===tag);
+            if(!m||!other?.members)continue;
+            const attacks=(m.attacks||[]).map(a=>({...a,player:other.members.find(x=>x.tag===a.defenderTag)}));
+            const defenses=other.members.flatMap(x=>(x.attacks||[]).filter(a=>a.defenderTag===tag).map(a=>({...a,player:x})));
+            const full=[side,other].every(s=>s.members?.length===w.teamSize&&s.members.reduce((n,x)=>n+(x.attacks||[]).length,0)===s.attacks);
+            const row=archiveWar({endTime:w.endTime,type:w.kind,teamSize:w.teamSize,attacksPerMember:w.attacksPerMember,
+                clan:side,opponent:other,player:m,attacks,defenses},tag);
+            if(row){if(!full){row.available=null;row.used=null;row.usageAvailable=null;}rows.push(row);}
+        }
+    }
+    return rows;
+}
+export function mergeAppearances(...groups){
+    const rows=new Map();
+    for(const row of groups.flat()){
+        const k=warKey(row),old=rows.get(k);
+        if(!old){rows.set(k,row);continue;}
+        // Preserve recorded attacks missing from either source, while preferring
+        // the latest local snapshot for overlapping details.
+        const merge=(a,b)=>[...new Map([...a,...b].map(x=>[[x.order,x.defender,x.stars,x.destruction].join('|'),x])).values()];
+        rows.set(k,{...old,...row,used:row.used??old.used,available:row.available??old.available,usageAvailable:row.usageAvailable??old.usageAvailable,
+            attacks:merge(old.attacks,row.attacks),defenses:merge(old.defenses,row.defenses)});
+    }
+    return [...rows.values()].sort((a,b)=>b.date.localeCompare(a.date));
+}
+export async function refreshPlayerWars(db,tag,fetcher=fetch){
+    return cache(db,tag,WAR_SOURCE,()=>archivePages(tag,'war/stats','endTime',archiveWar,fetcher));
+}
+export async function currentRosterTags(db){
+    return (await db.prepare('SELECT tag FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag').all()).results.map(r=>r.tag);
+}
+// Bounded batches each cron: current members first, failed imports retried
+// later, successful archives retained and refreshed weekly. No extra DB.
+export async function refreshRosterArchive(env,at=new Date()){
+    if(isDemoPreview(env))return 0;
+    const db=env.DB;
+    const tags=await currentRosterTags(db);
+    const rows=(await db.prepare("SELECT tag,fetched_at,json_extract(data,'$.unavailable') AS unavailable,json_extract(data,'$.failed') AS failed FROM player_archive WHERE source=?").bind(WAR_SOURCE).all()).results;
+    const byTag=new Map(rows.map(r=>[r.tag,r]));
+    const due=tags.filter(tag=>{
+        const row=byTag.get(tag);
+        if(!row)return true;
+        return +at-Date.parse(row.fetched_at)>=(row.unavailable||row.failed?RETRY:TTL);
+    }).sort((a,b)=>(byTag.get(a)?.fetched_at||'').localeCompare(byTag.get(b)?.fetched_at||'')).slice(0,3);
+    await Promise.all(due.map(tag=>refreshPlayerWars(db,tag)));
+    return due.length;
+}
+export async function archiveEvidence(env){
+    if(isDemoPreview(env))return [];
+    const db=env.DB;
+    const rows=(await db.prepare('SELECT a.tag,a.data FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source=?').bind(WAR_SOURCE).all()).results;
+    // Keep the UI payload bounded; older evidence is negligible after the
+    // existing 90-day half-life, but remains in the player's full archive.
+    const cutoff=new Date(Date.now()-730*86400_000).toISOString();
+    return rows.flatMap(r=>(JSON.parse(r.data).items||[]).filter(w=>w.date>=cutoff).slice(0,150).map(w=>({
+        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used,available:w.usageAvailable??w.available,
+        attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
+    })));
+}
 export async function playerHistory(env,tag) {
     const db=env.DB;
     const snapshots=(await db.prepare('SELECT data,fetched_at FROM offense_history WHERE tag=? ORDER BY date DESC').bind(tag).all()).results.map(r=>({...JSON.parse(r.data),date:r.fetched_at}));
@@ -103,44 +204,50 @@ export async function playerHistory(env,tag) {
         if(score)snapshots.push({...score,date:latest.fetched_at});
     }
     snapshots.sort((a,b)=>b.date.localeCompare(a.date));
-    if(isDemoPreview(env)){
-        const rows=(await db.prepare("SELECT data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results;
-        const items=[], names=new Map();
-        for(const row of rows){
-            const w=JSON.parse(row.data);
-            if(w.finalizedFromWarLog)continue;
-            for(const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]){
-                const m=side?.members?.find(m=>m.tag===tag);
-                if(!m||!other)continue;
-                names.set(side.tag,side.name);
-                for(const a of m.attacks||[]){
-                    const d=other.members?.find(m=>m.tag===a.defenderTag);
-                    const attack=archiveAttack({war_id:w.id,warEndTime:w.endTime,warType:w.kind,attackingClanTag:side.tag,defendingClanTag:other.tag,attackerTag:tag,attackerName:m.name,defenderTag:a.defenderTag,defenderName:d?.name,attackerTownhall:m.townhallLevel,defenderTownhall:d?.townhallLevel,stars:a.stars,destructionPercentage:a.destructionPercentage,attackOrder:a.order,duration:a.duration,warSize:w.teamSize},tag);
-                    if(attack)items.push(attack);
-                }
-            }
-        }
-        items.sort((a,b)=>b.date.localeCompare(a.date));
-        const latestTh=(await db.prepare('SELECT town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1').bind(tag).first())?.town_hall||items[0]?.th;
-        if(latestTh&&!snapshots.length){const score=offenseScore(demoPlayer(tag,latestTh));if(score)snapshots.push({...score,date:new Date().toISOString()});}
-        return {demo:true,snapshots,attacks:{items},changes:{items:[]},clans:groupClans(items,names)};
-    }
-    const [attacks,changes,names]=await Promise.all([
-        cache(db,tag,'attacks',()=>archivePages(tag,'war/attacks','warEndTime',archiveAttack)),
+    const local=localAppearances((await db.prepare("SELECT kind, data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results.map(r=>({...JSON.parse(r.data),kind:r.kind})),tag);
+    const demo=isDemoPreview(env);
+    const [external,changes,legacy,cwl]=demo?[{items:[]},{items:[]},null,{items:[]}]:await Promise.all([
+        refreshPlayerWars(db,tag),
         cache(db,tag,'changes',()=>archivePages(tag,'history/changes','time',archiveChange)),
-        cache(db,tag,'clan-names',async()=>({items:(await request(tag,'join-leave/totals')).flatMap(x=>{
-            const tag=normalizeTag(x.clan?.tag);return tag?[{tag,name:string(x.clan?.name)}]:[];
+        db.prepare("SELECT data FROM player_archive WHERE tag=? AND source='attacks'").bind(tag).first(),
+        cache(db,tag,'cwl-seasons-v2',async()=>({items:(await request(tag,'cwl/history',{limit:100})).flatMap(w=>{
+            const day=date(w.season),clan=normalizeTag(w.clan?.tag);
+            if(!day||!clan)return [];
+            const a=Array.isArray(w.attacks)?w.attacks:null;
+            return [{date:day,clan,name:string(w.clan.name),th:number(w.townHallLevel,1,100),attacks:a?.length??null,
+                stars:a&&a.every(x=>Number.isInteger(x.stars)&&x.stars>=0&&x.stars<=3)?a.reduce((n,x)=>n+x.stars,0):null,
+                missed:number(w.missedAttacks,0,7)}];
         })}))
     ]);
-    return {snapshots,attacks,changes,clans:groupClans(attacks.items,new Map(names.items.map(x=>[x.tag,x.name])))};
+    if(demo){
+        const latestTh=(await db.prepare('SELECT town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1').bind(tag).first())?.town_hall||local[0]?.th;
+        if(latestTh&&!snapshots.length){const score=offenseScore(demoPlayer(tag,latestTh));if(score)snapshots.push({...score,date:new Date().toISOString()});}
+    }
+    const appearances=mergeAppearances(external.items||[],local);
+    const names=new Map(appearances.flatMap(w=>[[w.clan,w.clanName||w.clan],[w.enemy,w.enemyName||w.enemy]]));
+    const attacks=appearances.flatMap(w=>w.attacks);
+    // Retain already-cached legacy observations that weren't in the new source.
+    for(const a of legacy?JSON.parse(legacy.data).items||[]:[]){
+        if(!attacks.some(x=>x.date===a.date&&x.clan===a.clan&&x.enemy===a.enemy&&x.order===a.order&&x.defender===a.defender))attacks.push(a);
+    }
+    attacks.sort((a,b)=>b.date.localeCompare(a.date));
+    const defenses=appearances.flatMap(w=>w.defenses);
+    return {demo,snapshots,attacks:{...external,items:attacks,externalCount:(external.items||[]).reduce((n,w)=>n+w.attacks.length,0)},
+        appearances,defenses,changes,cwl,clans:groupClans(attacks,names,appearances)};
 }
-function groupClans(items,clanNames){
+function groupClans(items,clanNames,appearances=[]){
     const clans=new Map();
     // Only clans for which the archive has evidence of actual war attacks;
     // no inference of exact join/leave dates or historical privacy setting.
     for(const a of items){
         const c=clans.get(a.clan)||{tag:a.clan,name:clanNames.get(a.clan)||a.clan,first:a.date,last:a.date,n:0,stars:0};
         c.n++;c.stars+=a.stars;if(a.date<c.first)c.first=a.date;if(a.date>c.last)c.last=a.date;clans.set(a.clan,c);
+    }
+    for(const w of appearances){
+        const c=clans.get(w.clan)||{tag:w.clan,name:w.clanName||w.clan,first:w.date,last:w.date,n:0,stars:0};
+        c.nWars=(c.nWars||0)+1;
+        if(w.date<c.first)c.first=w.date;if(w.date>c.last)c.last=w.date;
+        clans.set(w.clan,c);
     }
     return [...clans.values()].sort((a,b)=>b.last.localeCompare(a.last));
 }

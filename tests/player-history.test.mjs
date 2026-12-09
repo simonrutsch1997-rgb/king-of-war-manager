@@ -25,3 +25,49 @@ test('archive follows time cursor, deduplicates overlap and marks failed continu
     const partial=await archivePages(tag,'war/attacks','warEndTime',archiveAttack,async()=>++count===1?Response.json({items:[sample]}):new Response('',{status:429}));
     assert.equal(partial.failed,true);assert.equal(partial.truncated,true);assert.equal(partial.items.length,1);
 });
+
+import {archiveWar,mergeAppearances,localAppearances,refreshPlayerWars} from '../worker/player-history.js';
+import {completedAttackHistory,matchupEvidence,learnedUsage} from '../public/js/matchup-history.js';
+const warRecord={endTime:'20261201T100000.000Z',type:'cwl',teamSize:15,attacksPerMember:1,
+    clan:{tag:'#PQL',name:'Our clan',stars:35},opponent:{tag:'#YYY',name:'Enemy'},
+    player:{tag,name:'Player',townhallLevel:16},attacks:[{stars:2,destructionPercentage:91,order:1,player:{tag:'#YQL',name:'Target',townhallLevel:17}}],
+    defenses:[{stars:3,destructionPercentage:100,order:2,player:{tag:'#YQL',name:'Target',townhallLevel:17}}]};
+test('war stats preserve past clan, actual matchups, defense and zero-attack participation',()=>{
+    const row=archiveWar(warRecord,tag);
+    assert.equal(row.clanName,'Our clan');assert.equal(row.attacks[0].target,17);assert.equal(row.defenses[0].target,16);
+    assert.equal(row.used,1);assert.equal(row.available,1);assert.equal(row.kind,'CWL');
+    const missed=archiveWar({...warRecord,attacks:[]},tag);
+    assert.equal(missed.used,0);assert.equal(missed.available,1);assert.equal(missed.attacks.length,0);
+    assert.equal(archiveWar({...warRecord,type:'friendly'},tag),null);
+    assert.equal(mergeAppearances([row],[row]).length,1);
+    assert.equal(mergeAppearances([row],[row])[0].attacks.length,1);
+    assert.equal(mergeAppearances([row],[row])[0].defenses.length,1);
+});
+test('external evidence is personal, dated before forecast, deduplicated and not clan form',()=>{
+    const row=archiveWar(warRecord,tag);
+    const missed=archiveWar({...warRecord,endTime:'20261202T100000.000Z',attacks:[],defenses:[]},tag);
+    const future=archiveWar({...warRecord,endTime:'20261206T100000.000Z'},tag);
+    const cutoff='20261205T100000.000Z',context={kind:'cwl',startTime:cutoff};
+    const history=completedAttackHistory([],cutoff,{archiveWars:[row,row,missed,future]});
+    assert.equal(history.attacks.length,1);assert.equal(history.appearances.length,2);
+    assert.equal(matchupEvidence(history,context,'#PQL',tag,16,17).personal.n,1);
+    assert.equal(matchupEvidence(history,context,'#PQL','#YQL',16,17).pool.n,0);
+    assert.ok(learnedUsage(history,context,tag,.9)<.9);
+});
+test('complete local war supersedes identical external appearance',()=>{
+    const local={id:'w',state:'warEnded',kind:'cwl',teamSize:1,attacksPerMember:1,endTime:warRecord.endTime,
+      clan:{tag:'#PQL',name:'Our clan',stars:2,attacks:1,members:[{tag,townhallLevel:16,attacks:[{defenderTag:'#YQL',stars:2,destructionPercentage:91,order:1}]}]},
+      opponent:{tag:'#YYY',name:'Enemy',stars:3,attacks:1,members:[{tag:'#YQL',townhallLevel:17,attacks:[{defenderTag:tag,stars:3,destructionPercentage:100,order:2}]}]}};
+    const localRows=localAppearances([local],tag);
+    assert.equal(localRows[0].attacks.length,1);assert.equal(localRows[0].defenses.length,1);
+    const history=completedAttackHistory([local],'20261205T100000.000Z',{archiveWars:[archiveWar(warRecord,tag)]});
+    assert.equal(history.attacks.filter(a=>a.tag===tag).length,1);
+    assert.equal(history.attacks.filter(a=>a.external).length,0);
+});
+test('new archive source bypasses failed legacy cache and records safe error reasons',async()=>{
+    let persisted;
+    const db={prepare(sql){return {bind(...args){return {first:async()=>null,run:async()=>{persisted=args;}};}};}};
+    const result=await refreshPlayerWars(db,tag,async()=>new Response('',{status:503}));
+    assert.equal(result.unavailable,true);assert.equal(result.reason,'Archive HTTP 503');
+    assert.equal(persisted[1],'war-stats-v2');
+});

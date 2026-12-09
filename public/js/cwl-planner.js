@@ -101,10 +101,10 @@ const targetScore=(rating,m,t)=>{
 };
 /** Identical historical TH-gap evidence and decay to the existing predictor;
  * usage is learned for each player, and shrunk toward the clan's observed rate. */
-export function makeCwlRating(wars,clanTag,cutoff,roster){
+export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[]){
     const context={kind:'cwl',startTime:cutoff};
-    const history=completedAttackHistory(wars,cutoff,{includeLive:true});
-    const own=history.appearances.filter(a=>a.clan===clanTag);
+    const history=completedAttackHistory(wars,cutoff,{includeLive:true,archiveWars});
+    const own=history.appearances.filter(a=>!a.external&&a.clan===clanTag);
     const usage=(sum(own.map(a=>a.used))+8*.9)/(sum(own.map(a=>a.available))+8);
     const memo=new Map(), profile=new Map();
     for(const m of roster){

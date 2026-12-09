@@ -65,7 +65,7 @@ function board(side,other){
     return {members,bases};
 }
 function observedForm(history,tag,known){
-    const attacks=history.attacks.filter(a=>a.clan===tag);
+    const attacks=history.attacks.filter(a=>!a.external&&a.clan===tag);
     const neutral=a=>clamp(a.stars-(a.gap>0?.25*Math.min(a.gap,3):.6*a.gap),0,3);
     const groups=new Map();
     for(const a of attacks){const row=groups.get(a.end)||[];row.push(neutral(a));groups.set(a.end,row);}
@@ -86,7 +86,7 @@ function observedForm(history,tag,known){
     const daily=[...groups.values()].filter(a=>a.length>=4).map(a=>sum(a)/a.length);
     const variance=daily.length>1?sum(daily.map(x=>(x-skill)**2))/daily.length:.04;
     const spread=clamp(Math.sqrt(variance),.10,.35);
-    const appearances=history.appearances.filter(a=>a.clan===tag&&a.kind==='cwl');
+    const appearances=history.appearances.filter(a=>!a.external&&a.clan===tag&&a.kind==='cwl');
     const usage=clamp((sum(appearances.map(a=>a.used))+extraUsed+8*.9)/(sum(appearances.map(a=>a.available))+extraSlots+8),0,1);
     return {skill,spread,usage,n:attacks.length};
 }
@@ -122,12 +122,12 @@ function result(acc){return acc.n?{us:{...stat(acc.s),dest:sum(acc.d)/acc.n},the
 
 /** Real final wars are always exact; future rounds need real registered
  * player rosters and a complete own planned lineup. No fabricated league. */
-export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],now=Date.now(),sims=1200}){
+export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],now=Date.now(),sims=1200}){
     const clans=season?.group?.clans||[];
     if(!clans.some(c=>c.tag===ownTag)||clans.length<2)return {reason:'No opponent group known yet.'};
     const roundCount=season.group.rounds?.length||clans.length-1,tags=clans.map(c=>c.tag);
     const known=dedup(season.wars||[]).filter(w=>w.state!=='notInWar');
-    const cutoff=timeString(now),history=completedAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true});
+    const cutoff=timeString(now),history=completedAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars});
     const context={kind:'cwl',startTime:cutoff};
     const forms=new Map(tags.map(t=>[t,observedForm(history,t,known)]));
     const r=rng(hash(season.season+'|'+sims+'|'+known.map(w=>w.id+':'+w.clan.stars+':'+w.opponent.stars).join('|')));

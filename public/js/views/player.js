@@ -42,7 +42,7 @@ export function render(root, { tag }) {
         }
         attacks.sort((a, b) => b.date - a.date || b.order - a.order);
 
-        const historical=completedAttackHistory([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],new Date().toISOString().replace(/[-:]/g,''));
+        const historical=completedAttackHistory([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],new Date().toISOString().replace(/[-:]/g,''),{archiveWars:store.archiveWars});
         const matchup=matchupRows(historical,tag);
         const raids = store.raids.map(r => ({ raid: r, m: (r.members || []).find(x => x.tag === tag) })).filter(x => x.m);
         const raidGold = raids.reduce((s, x) => s + (x.m.capitalResourcesLooted || 0), 0);

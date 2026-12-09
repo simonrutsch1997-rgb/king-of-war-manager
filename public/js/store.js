@@ -11,6 +11,7 @@ async function getJSON(path) {
 
 export const store = {
     clan: null,
+    archiveWars: [], // verified external player appearances, never full clan wars
     wars: [],          // tracked wars (regular + CWL), newest first
     raids: [],         // newest first
     cwl: [],           // seasons, newest first; each season's `wars` = our CWL wars (from /api/wars) + the other clans' (scores only)
@@ -101,11 +102,11 @@ function joinCwl() {
 }
 
 export async function loadAll() {
-    const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games'];
-    const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games'];
+    const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games', 'archiveWars'];
+    const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games','api/scouting/archive-evidence'];
     store.session = await loadSession();
     if (!store.session) {
-        for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
+        for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates','archiveWars'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
         resetWarPlans('signedOut'); store.loaded=true; return store;
     }
     const results = await Promise.allSettled(paths.map(getJSON));

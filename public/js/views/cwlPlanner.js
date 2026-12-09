@@ -56,9 +56,9 @@ export function renderPlanner(root,seasonParam){
     const before=formatDate(new Date(league?.state==='ended'?Math.min(Date.now(),...((league?.wars||[]).filter(w=>w.ours).map(w=>Date.parse(w.startTime?.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6'))).filter(Number.isFinite))):Date.now()));
     let simulationHistory=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
     let summaryUsage=cwlUsageIndex(simulationHistory,season);
-    let {rating,profile}=makeCwlRating(simulationHistory,identity,before,roster);
+    let {rating,profile}=makeCwlRating(simulationHistory,identity,before,roster,store.archiveWars);
     let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=1,solution=null,refreshing=false;
-    let simWorker=null,simKey='',simResult=null;
+    let simWorker=null,simKey='',simResult=null,archiveRevision=0;
     const opponentChoice={};
     let rosterTable=null;
     const rosterColumns=['','Player','TH','CWL stars','Attacks','Attack usage','Expected stars vs same TH','Planned rounds','Planning status'].map((label,i)=>({
@@ -70,7 +70,7 @@ export function renderPlanner(root,seasonParam){
         if(roundBox)roundBox.innerHTML=roundSimulationHtml(simResult,focusedRound,league?.group?.clans||[]);
     }
     function updateSimulation(lineups){
-        const key=JSON.stringify([league,lineups,draft.teamSize]);
+        const key=JSON.stringify([league,lineups,draft.teamSize,archiveRevision]);
         if(key===simKey){drawSimulation();return;}
         simKey=key;simWorker?.terminate();simWorker=null;simResult=null;
         if(!league?.group?.clans?.length){simResult={reason:'No opponent group known yet.'};drawSimulation();return;}
@@ -79,7 +79,7 @@ export function renderPlanner(root,seasonParam){
             const job=simWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
             job.onmessage=({data})=>{if(!alive||simWorker!==job)return;simResult=data.result||{reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
             job.onerror=()=>{if(!alive||simWorker!==job)return;simResult={reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
-            job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,historyWars:simulationHistory,now:Date.now(),sims:1200});
+            job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,historyWars:simulationHistory,archiveWars:store.archiveWars,now:Date.now(),sims:1200});
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p></div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
@@ -247,15 +247,17 @@ export function renderPlanner(root,seasonParam){
         if(!alive||refreshing||saving||!doc||document.hidden||league?.state==='ended')return;
         refreshing=true;
         try{
-            const responses=await Promise.all(['api/cwl','api/wars'].map(path=>fetch(path,{cache:'no-store'})));
-            if(responses.some(r=>!r.ok))return;
-            const [seasons,wars]=await Promise.all(responses.map(r=>r.json()));
+            const responses=await Promise.all(['api/cwl','api/wars','api/scouting/archive-evidence'].map(path=>fetch(path,{cache:'no-store'})));
+            if(responses.slice(0,2).some(r=>!r.ok))return;
+            const [seasons,wars,archives]=await Promise.all(responses.map((r,i)=>i===2&&!r.ok?null:r.json()));
             if(!alive||saving)return;
             const fresh=seasons.find(s=>s.season===season||s.season.slice(0,7)===season.slice(0,7));
             if(!fresh)return;
             fresh.wars=[...wars.filter(w=>w.kind==='cwl'&&w.season===fresh.season).map(w=>({...w,ours:true})),...(fresh.wars||[]).filter(w=>!w.ours)];
             const stable=s=>JSON.stringify([s?.state,s?.group,s?.wars?.slice().sort((a,b)=>a.id.localeCompare(b.id))]);
-            if(stable(fresh)===stable(league))return;
+            const archiveChanged=Array.isArray(archives)&&JSON.stringify(archives)!==JSON.stringify(store.archiveWars);
+            if(archiveChanged){store.archiveWars=archives;archiveRevision++;}
+            if(stable(fresh)===stable(league)&&!archiveChanged)return;
             league=fresh;
             const updated=seasonRoster(store.clan,league).sort((a,b)=>b.th-a.th||a.name.localeCompare(b.name));
             roster.splice(0,roster.length,...updated);
@@ -266,7 +268,7 @@ export function renderPlanner(root,seasonParam){
             if(size){actualSize=size;draft.teamSize=size;}
             simulationHistory=[...wars,...seasons.flatMap(s=>s===fresh?fresh.wars:s.wars||[])];
             summaryUsage=cwlUsageIndex(simulationHistory,season);
-            ({rating,profile}=makeCwlRating(simulationHistory,identity,formatDate(new Date()),roster));
+            ({rating,profile}=makeCwlRating(simulationHistory,identity,formatDate(new Date()),roster,store.archiveWars));
             if(draft.selected.length){recalculate();dirty=edit;}
             draw();
         }catch(e){if(alive)message(root,tr('Could not refresh CWL data.'));}finally{refreshing=false;}
