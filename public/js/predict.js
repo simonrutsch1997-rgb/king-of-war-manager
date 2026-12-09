@@ -104,7 +104,7 @@ function sampleDestruction(stars, r) {
  * Returns a per-simulation function (r, use?) -> [stars, destruction]; `use`
  * optionally replaces each attacker's usage for that simulation.
  */
-function makeSide(attackers, defenders) {
+export function makeSide(attackers, defenders) {
     const A = attackers.length, D = defenders.length;
     // Cumulative star distributions per attacker/defender pair.
     const cdf = new Float64Array(A * D * 4);
@@ -302,7 +302,7 @@ const LATE_CURVE = (tau) => tau ** 3;
 const PACE_U = Array.from({ length: 10 }, (_, i) => 0.1 + i * 0.1);
 const PACE_SPREAD = 0.15;     // spread of a clan's usage around its usual rate, war to war
 
-function paceScenarios(list, usual, apm, gLearned, gLate, pLate) {
+export function paceScenarios(list, usual, apm, gLearned, gLate, pLate) {
     const n = list.length, slots = n * apm;
     const made = list.reduce((s, m) => s + (m.attacks || []).length, 0);
     const mean = n ? list.reduce((s, m) => s + usual(m), 0) / n : 0.9;

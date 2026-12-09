@@ -19,23 +19,28 @@ export function completeWar(w) {
         validSide(w.clan,w.opponent) && validSide(w.opponent,w.clan));
 }
 
-export function completedAttackHistory(wars, before) {
+export function completedAttackHistory(wars, before, {includeLive=false}={}) {
     const seen = new Set(), attacks = [], appearances = [];
     for (const w of wars) {
-        if (!w.id || seen.has(w.id) || !w.endTime || w.endTime >= before || !completeWar(w)) continue;
+        const finished=!!(w.endTime&&w.endTime<before&&completeWar(w));
+        // A live CWL forecast may learn from already observed attacks in
+        // parallel games, but not count unplayed slots as missed attacks.
+        const live=includeLive&&w.kind==='cwl'&&w.state==='inWar'&&w.startTime<before&&w.endTime>=before;
+        if(!w.id||seen.has(w.id)||(!finished&&!live))continue;
         seen.add(w.id);
         for (const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]) {
-            const targets = new Map(other.members.map(m=>[m.tag,m]));
+            if(!side?.tag||!other?.tag)continue;
+            const targets = new Map((other.members||[]).map(m=>[m.tag,m]));
             const apm = w.attacksPerMember || (kind(w)==='cwl'?1:2);
-            for (const m of side.members) {
+            for (const m of side.members||[]) {
                 if (!m.tag || !validTh(th(m))) continue;
                 const made = (m.attacks||[]).length;
-                appearances.push({tag:m.tag, clan:side.tag, kind:kind(w), end:w.endTime,
+                if(finished)appearances.push({tag:m.tag, clan:side.tag, kind:kind(w), end:w.endTime,
                     used:made, available:side.stars===w.teamSize*3?Math.max(made,1):apm});
                 for (const a of m.attacks||[]) {
                     const target=targets.get(a.defenderTag);
                     if (!validTh(th(target)) || !valid(a)) continue;
-                    attacks.push({tag:m.tag,clan:side.tag,kind:kind(w),end:w.endTime,
+                    attacks.push({tag:m.tag,clan:side.tag,kind:kind(w),end:finished?w.endTime:before,
                         th:th(m),targetTh:th(target),gap:th(m)-th(target),stars:a.stars,dest:a.destructionPercentage});
                 }
             }

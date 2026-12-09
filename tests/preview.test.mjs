@@ -90,6 +90,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const saved=await request('cwl-plans/2099-01','PUT',cwlPlan);
     assert.equal(saved.status,200);assert.equal((await saved.json()).revision,1);
     assert.equal((await (await request('cwl-plans/2099-01')).json()).plan.lineups[1].length,15);
+    assert.equal((await (await request('cwl-plans/2099-01-02')).json()).plan.lineups[1].length,15);
     const guest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Guest'})}),preview,ctx);
     assert.equal(guest.status,200);
     const gc=guest.headers.get('Set-Cookie').split(';')[0];

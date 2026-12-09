@@ -5,7 +5,7 @@ const ROUND_COUNT=7;
 const seasonRoster=(clan,season)=>{const registered=season?.group?.clans?.find(c=>c.tag===clan.tag)?.members;return registered?.length?registered:clan.memberList||[];};
 
 const fail=message=>{throw new HttpError(400,message);};
-const validSeason=s=>/^20\d\d-(0[1-9]|1[0-2])$/.test(s);
+const validSeason=s=>/^20\d\d-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.test(s);
 const own=(o,k)=>Object.hasOwn(o,k);
 export function validateCwlPlan(body,roster,fixed,actualSize){
     if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid CWL plan.');
@@ -33,9 +33,9 @@ export function validateCwlPlan(body,roster,fixed,actualSize){
 async function context(db,season){
     const clan=await getClan(db);
     if(!clan)throw new HttpError(409,'Current clan roster unavailable.');
-    const g=await db.prepare('SELECT state,data FROM cwl_groups WHERE season=?').bind(season).first();
+    const g=await db.prepare('SELECT state,data FROM cwl_groups WHERE substr(season,1,7)=? ORDER BY season DESC LIMIT 1').bind(season.slice(0,7)).first();
     const group=g?JSON.parse(g.data):null;
-    const rows=(await db.prepare("SELECT round,data FROM wars WHERE kind='cwl' AND ours=1 AND season=?").bind(season).all()).results;
+    const rows=(await db.prepare("SELECT round,data FROM wars WHERE kind='cwl' AND ours=1 AND substr(season,1,7)=?").bind(season.slice(0,7)).all()).results;
     const fixed=g?.state==='ended'?Object.fromEntries(Array.from({length:7},(_,i)=>[i+1,[]])):{};let actualSize=null;
     for(const row of rows){
         const w=JSON.parse(row.data);
@@ -48,6 +48,7 @@ async function context(db,season){
 export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB){
     if(!validSeason(season))throw new HttpError(400,'Invalid CWL season.');
     const db=env.DB;
+    season=season.slice(0,7); // plans made before registration remain available after the group supplies a full date
     const row=await db.prepare('SELECT data,revision,updated_at FROM cwl_plans WHERE season=?').bind(season).first();
     if(req.method==='GET')return {plan:row?JSON.parse(row.data):null,revision:row?.revision??0,updatedAt:row?.updated_at??null,canEdit:user.shared===true};
     if(req.method!=='PUT')throw new HttpError(405,'Method not allowed.');
