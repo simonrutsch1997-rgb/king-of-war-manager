@@ -13,6 +13,10 @@ const planPath=s=>'api/cwl-plans/'+encodeURIComponent(s);
 const selectedSeason=s=>store.cwl.find(x=>x.season===s);
 const today=()=>new Date().toISOString().slice(0,7);
 const formatDate=d=>d.toISOString().replace(/[-:]/g,'');
+const ratingCutoff=league=>formatDate(new Date(league?.state==='ended'?Math.min(Date.now(),...((league?.wars||[]).filter(w=>w.ours).map(w=>Date.parse(w.startTime?.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6'))).filter(Number.isFinite))):Date.now()));
+// Compare all historical war snapshots, not only the selected league. A
+// newly completed regular CW changes the upcoming CWL rating too.
+export const warEvidenceSignature=wars=>JSON.stringify([...new Map(wars.map(w=>[w.id,w])).values()].sort((a,b)=>a.id.localeCompare(b.id)));
 const empty=(size=15)=>({teamSize:size,minRounds:3,selected:[],unavailable:{},lineups:{},reinstatedMisses:{}});
 const message=(root,s)=>{const e=root.querySelector('#cwlPlannerMessage');if(e)e.textContent=s;};
 const request=async(s,body)=>{
@@ -53,7 +57,7 @@ export function renderPlanner(root,seasonParam){
     const roster=seasonRoster(store.clan,league).sort((a,b)=>b.th-a.th||a.name.localeCompare(b.name));
     let actualSize=league?.wars?.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
     const edit=store.session?.shared===true;
-    const before=formatDate(new Date(league?.state==='ended'?Math.min(Date.now(),...((league?.wars||[]).filter(w=>w.ours).map(w=>Date.parse(w.startTime?.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6'))).filter(Number.isFinite))):Date.now()));
+    const before=ratingCutoff(league);
     let simulationHistory=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
     let summaryUsage=cwlUsageIndex(simulationHistory,season);
     let {rating,profile}=makeCwlRating(simulationHistory,identity,before,roster,store.archiveWars);
@@ -244,7 +248,7 @@ export function renderPlanner(root,seasonParam){
     // Poll stored snapshots, not the game API. Replan only when the actual
     // league snapshot changes; never overwrite a plan in the database.
     const timer=setInterval(async()=>{
-        if(!alive||refreshing||saving||!doc||document.hidden||league?.state==='ended')return;
+        if(!alive||refreshing||saving||!doc||document.hidden)return;
         refreshing=true;
         try{
             const responses=await Promise.all(['api/cwl','api/wars','api/scouting/archive-evidence'].map(path=>fetch(path,{cache:'no-store'})));
@@ -252,24 +256,27 @@ export function renderPlanner(root,seasonParam){
             const [seasons,wars,archives]=await Promise.all(responses.map((r,i)=>i===2&&!r.ok?null:r.json()));
             if(!alive||saving)return;
             const fresh=seasons.find(s=>s.season===season||s.season.slice(0,7)===season.slice(0,7));
-            if(!fresh)return;
-            fresh.wars=[...wars.filter(w=>w.kind==='cwl'&&w.season===fresh.season).map(w=>({...w,ours:true})),...(fresh.wars||[]).filter(w=>!w.ours)];
+            for(const s of seasons)s.wars=[...wars.filter(w=>w.kind==='cwl'&&w.season===s.season).map(w=>({...w,ours:true})),...(s.wars||[]).filter(w=>!w.ours)];
             const stable=s=>JSON.stringify([s?.state,s?.group,s?.wars?.slice().sort((a,b)=>a.id.localeCompare(b.id))]);
             const archiveChanged=Array.isArray(archives)&&JSON.stringify(archives)!==JSON.stringify(store.archiveWars);
             if(archiveChanged){store.archiveWars=archives;archiveRevision++;}
-            if(stable(fresh)===stable(league)&&!archiveChanged)return;
+            const history=[...wars,...seasons.flatMap(s=>s.wars||[])];
+            const historyChanged=warEvidenceSignature(history)!==warEvidenceSignature(simulationHistory);
+            if(stable(fresh)===stable(league)&&!archiveChanged&&!historyChanged)return;
             league=fresh;
+            store.wars=[...wars].reverse();
+            store.cwl=seasons;
             const updated=seasonRoster(store.clan,league).sort((a,b)=>b.th-a.th||a.name.localeCompare(b.name));
             roster.splice(0,roster.length,...updated);
             const valid=new Set(roster.map(m=>m.tag));draft.selected=draft.selected.filter(t=>valid.has(t));
             draft.unavailable=Object.fromEntries(Object.entries(draft.unavailable).filter(([t])=>valid.has(t)));
             draft.reinstatedMisses=Object.fromEntries(Object.entries(draft.reinstatedMisses).filter(([t])=>valid.has(t)));
-            const size=league.wars.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
+            const size=league?.wars?.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
             if(size){actualSize=size;draft.teamSize=size;}
-            simulationHistory=[...wars,...seasons.flatMap(s=>s===fresh?fresh.wars:s.wars||[])];
+            simulationHistory=history;
             summaryUsage=cwlUsageIndex(simulationHistory,season);
-            ({rating,profile}=makeCwlRating(simulationHistory,identity,formatDate(new Date()),roster,store.archiveWars));
-            if(draft.selected.length){recalculate();dirty=edit;}
+            ({rating,profile}=makeCwlRating(simulationHistory,identity,ratingCutoff(league),roster,store.archiveWars));
+            if(draft.selected.length&&league?.state!=='ended'){recalculate();dirty=edit;}
             draw();
         }catch(e){if(alive)message(root,tr('Could not refresh CWL data.'));}finally{refreshing=false;}
     },60000);

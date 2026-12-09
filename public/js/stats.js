@@ -61,9 +61,10 @@ export function warHistory() {
         merged.push({
             id: w.id, war: w, endTime: w.endTime, startTime: w.startTime, kind: w.kind, round: w.round, teamSize: w.teamSize,
             opponent: w.opponent, clanStars: w.clan.stars, oppStars: w.opponent.stars,
-            clanDest: w.clan.destructionPercentage, oppDest: w.opponent.destructionPercentage, phase,
-            // The war log is authoritative for results; otherwise only ended wars have one.
-            result: log?.result ?? (phase === 'ended' ? warResult(w) : null),
+            clanDest: w.clan.destructionPercentage, oppDest: w.opponent.destructionPercentage, phase: phase === 'unconfirmed' && log?.result && log.opponent?.tag ? 'ended' : phase,
+            // An anonymous CWL log entry is not a reliable individual-round result.
+            // Prefer a complete round's actual scores, and use named logs for regular CWs.
+            result: w.kind === 'cwl' && phase === 'ended' ? warResult(w) : log?.result ?? (phase === 'ended' ? warResult(w) : null),
             // Final score from the log when our last snapshot predates the end.
             ...(phase === 'unconfirmed' && log ? { clanStars: log.clanStars, oppStars: log.oppStars, clanDest: log.clanDest, oppDest: log.oppDest } : {})
         });

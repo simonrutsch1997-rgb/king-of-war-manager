@@ -122,6 +122,35 @@ function updateFreshness() {
     btn.setAttribute('aria-label', tr("{0}. Reload data", text.textContent));
 }
 
+// Read-only dashboards refresh automatically when a new collection lands.
+// Never redraw the planner or an editor: their unsaved state belongs to the user.
+function autoRefreshRoute() {
+    const {view,params} = route();
+    return view === overview || (view === cwl && params?.season !== 'planner');
+}
+let autoRefreshing = false;
+async function refreshDashboard() {
+    if (!store.session || document.hidden || !autoRefreshRoute() || autoRefreshing || document.getElementById('reloadBtn').disabled) return;
+    autoRefreshing = true;
+    const hash = location.hash;
+    try {
+        const res = await fetch('api/status', {cache:'no-store'});
+        if (!res.ok) return;
+        const status = await res.json();
+        if (hash !== location.hash || !autoRefreshRoute()) return;
+        const version = status.dataVersion || status.lastSuccess;
+        const previous = store.status?.dataVersion || store.status?.lastSuccess;
+        if (version && (version !== previous || ['wars','cwl','history'].some(k=>!store.dataAvailability[k]))) {
+            await loadAll();
+            if (hash === location.hash && autoRefreshRoute()) {
+                renderHeader();
+                render({keepScroll:true});
+            }
+        }
+    } catch (e) { console.error('Could not refresh dashboard', e); }
+    finally { autoRefreshing = false; }
+}
+
 async function reload() {
     const btn = document.getElementById('reloadBtn');
     btn.disabled = true;
@@ -209,10 +238,12 @@ async function boot() {
     await loadAll();
     renderHeader();
     render({ keepScroll: true });
-    window.addEventListener('hashchange', () => render());
+    window.addEventListener('hashchange', () => { render(); void refreshDashboard(); });
+    // Start the timer even when a user signs in after boot.
+    setInterval(() => { if (store.session) { updateFreshness(); void refreshDashboard(); } }, 60000);
+    window.addEventListener('session-change', () => { void refreshDashboard(); });
     if (!store.session) return;
-    setInterval(updateFreshness, 60000);
-    document.addEventListener('visibilitychange', async () => { if (!document.hidden) { const session = await loadSession(); if (!session || session.shared !== store.session?.shared) location.reload(); } });
+    document.addEventListener('visibilitychange', async () => { if (!document.hidden) { const session = await loadSession(); if (!session || session.shared !== store.session?.shared) location.reload(); else void refreshDashboard(); } });
 
     // A brand-new deployment collects its first data in the background; re-check until it lands.
     const poll = async () => {

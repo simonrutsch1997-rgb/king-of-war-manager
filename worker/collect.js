@@ -68,7 +68,6 @@ async function run(env, { warOnly, bootstrap }) {
     // CWL first, so the regular-war step can recognise a CWL war in /currentwar.
     await step('cwl', () => collectCwl(api, db, clanTag, tag));
 
-    let warEnded = false;
     await step('currentWar', async () => {
         const war = await api.get(`/clans/${tag}/currentwar`);
         if (!war || war.state === 'notInWar') return 'not in war';
@@ -77,12 +76,19 @@ async function run(env, { warOnly, bootstrap }) {
         if (isCwl) return 'cwl war (stored by cwl step)';
         await carryOver(api, db, `war_${war.startTime}`, war, war.opponent?.tag);
         await storeWar(db, war, { kind: 'regular', clanTag });
-        warEnded = war.state === 'warEnded';
         return war.state;
     });
 
     if (warOnly) {
-        if (warEnded) await step('freezePlans', async () => `${await freezeEndedWars(db)} frozen`);
+        // The league group can disappear immediately after its last round.
+        // Refresh the public log and its derived history during deadline runs too.
+        await step('warlog', async () => {
+            const row = await db.prepare('SELECT data FROM clan_daily ORDER BY date DESC LIMIT 1').first();
+            if (row && JSON.parse(row.data).isWarLogPublic) return collectWarLog(api, db, tag);
+            return 'private or unavailable';
+        });
+        await step('freezePlans', async () => `${await freezeEndedWars(db)} frozen`);
+        await step('history', () => rebuildHistory(db).then(() => 'ok'));
         report.finishedAt = new Date().toISOString();
         // Quick runs keep their own record so the dashboard's status reflects the full hourly run.
         await setMeta(db, 'last_war_refresh', report);
@@ -132,7 +138,7 @@ async function trimStoredCwl(db) {
  * Whether one of our wars is near a deadline at `now`, worth a refresh
  * between hourly runs (the cron fires every 5 minutes; this check needs no
  * API call):
- * - its last 30 minutes and the 15 after it ends: /currentwar only shows a
+ * - its last 30 minutes and the 120 after it ends: /currentwar only shows a
  *   finished war until the next search starts, so this catches the final attacks
  * - the 10 minutes before targets open to anyone (the war plan's hours-left
  *   rule), so the violations report knows which attacks came before it
@@ -148,26 +154,36 @@ export async function warDeadlineSoon(db, now = new Date()) {
         const end = parseCocDate(r.end_time)?.getTime();
         if (!end) return false;
         const open = end - Number(hoursOf(r.plan) ?? hoursOf(defaults?.value) ?? 8) * 3600_000;
-        return (t >= end - 30 * MIN && t <= end + 15 * MIN) || (t >= open - 10 * MIN && t <= open);
+        return (t >= end - 30 * MIN && t <= end + 120 * MIN) || (t >= open - 10 * MIN && t <= open);
     });
 }
 
-async function collectCwl(api, db, clanTag, tag) {
-    const group = await api.get(`/clans/${tag}/currentwar/leaguegroup`, { nullOn: [404, 500] });
-    if (!group || !group.season) return 'no active CWL';
-
-    await db.prepare('INSERT OR REPLACE INTO cwl_groups (season, state, data, updated_at) VALUES (?, ?, ?, ?)')
+export async function collectCwl(api, db, clanTag, tag) {
+    let group = await api.get(`/clans/${tag}/currentwar/leaguegroup`, { nullOn: [404, 500] });
+    const liveGroup = !!group?.season;
+    if (!liveGroup) {
+        // At the season boundary the live group endpoint may disappear before
+        // all final snapshots are collected. Known war tags remain queryable.
+        const row = await db.prepare("SELECT data FROM cwl_groups WHERE updated_at > ? ORDER BY season DESC LIMIT 1")
+            .bind(new Date(Date.now() - 48 * 3600000).toISOString()).first();
+        if (!row) return 'no active CWL';
+        group = JSON.parse(row.data);
+    }
+    if (liveGroup) await db.prepare('INSERT OR REPLACE INTO cwl_groups (season, state, data, updated_at) VALUES (?, ?, ?, ?)')
         .bind(group.season, group.state, JSON.stringify(trimCwlGroup(group)), new Date().toISOString()).run();
 
     // Finished wars with rosters never change; re-fetch score-only rows while still available.
-    const { results } = await db.prepare("SELECT id, state, json_type(data, '$.clan.members') AS has_roster FROM wars WHERE season = ?").bind(group.season).all();
-    const done = new Set(results.filter(r => r.state === 'warEnded' && r.has_roster === 'array').map(r => r.id));
+    const { results } = await db.prepare("SELECT id, state, json_array_length(data, '$.clan.members') AS own_count, json_array_length(data, '$.opponent.members') AS opp_count, json_extract(data, '$.teamSize') AS team_size FROM wars WHERE season = ?").bind(group.season).all();
+    const done = new Set(results.filter(r => r.state === 'warEnded' && r.team_size > 0 && r.own_count === r.team_size && r.opp_count === r.team_size).map(r => r.id));
 
     let fetched = 0;
+    const failures = [];
     for (const [i, round] of (group.rounds || []).entries()) {
         for (const warTag of round.warTags || []) {
             if (!warTag || warTag === '#0' || done.has(`cwl_${warTag.replace('#', '')}`)) continue;
-            const war = await api.get(`/clanwarleagues/wars/${encodeTag(warTag)}`);
+            let war;
+            try { war = await api.get(`/clanwarleagues/wars/${encodeTag(warTag)}`); }
+            catch (e) { failures.push(e); continue; }
             if (!war || war.state === 'notInWar') continue;
             const ours = war.clan?.tag === clanTag || war.opponent?.tag === clanTag;
             if (ours) {
@@ -177,9 +193,19 @@ async function collectCwl(api, db, clanTag, tag) {
             await storeWar(db, { attacksPerMember: 1, ...war }, {
                 kind: 'cwl', ours, season: group.season, round: i + 1, warTag, clanTag
             });
+            if (war.state === 'warEnded' && war.teamSize > 0 && war.clan?.members?.length === war.teamSize && war.opponent?.members?.length === war.teamSize) done.add(`cwl_${warTag.replace('#', '')}`);
             fetched++;
         }
     }
+    // Only confirm the season once every scheduled matchup has a final
+    // snapshot; never invent the result of a missing CWL war.
+    if (!liveGroup && group.state !== 'ended' && group.rounds?.length === 7 &&
+        group.rounds.every(r => r.warTags?.length === 4 && r.warTags.every(t => t && t !== '#0' && done.has(`cwl_${t.replace('#', '')}`)))) {
+        group.state = 'ended';
+        await db.prepare('UPDATE cwl_groups SET state = ?, data = ? WHERE season = ?')
+            .bind(group.state, JSON.stringify(trimCwlGroup(group)), group.season).run();
+    }
+    if (failures.length) throw failures[0];
     return `${group.season} ${group.state}, ${fetched} wars updated`;
 }
 

@@ -238,7 +238,7 @@ export function publicReport(r) {
 }
 
 export async function getStatus(db) {
-    const { results } = await db.prepare("SELECT key, value FROM meta WHERE key IN ('last_collect', 'last_success')").all();
+    const { results } = await db.prepare("SELECT key, value FROM meta WHERE key IN ('last_collect', 'last_success', 'data_version')").all();
     const meta = Object.fromEntries(results.map(r => [r.key, JSON.parse(r.value)]));
-    return { lastCollect: publicReport(meta.last_collect), lastSuccess: typeof meta.last_success === 'string' ? meta.last_success : null };
+    return { lastCollect: publicReport(meta.last_collect), lastSuccess: typeof meta.last_success === 'string' ? meta.last_success : null, dataVersion: meta.data_version || meta.last_success || null };
 }

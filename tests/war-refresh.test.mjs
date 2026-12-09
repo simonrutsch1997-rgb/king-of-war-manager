@@ -1,0 +1,69 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {STATEMENTS} from '../worker/schema.js';
+import {collectCwl,warDeadlineSoon} from '../worker/collect.js';
+import {storeWar,setMeta} from '../worker/store.js';
+import {getStatus} from '../worker/api.js';
+import {warEvidenceSignature} from '../public/js/views/cwlPlanner.js';
+import {store} from '../public/js/store.js';
+import {warHistory} from '../public/js/stats.js';
+import {clanFeed} from '../public/js/overview-management.js';
+
+function setup(){
+    const sqlite=new DatabaseSync(':memory:');
+    for(const sql of STATEMENTS)sqlite.exec(sql);
+    const db={prepare(sql){let args=[];return {bind(...a){args=a;return this;},
+        async first(){return sqlite.prepare(sql).get(...args)??null;},
+        async all(){return {results:sqlite.prepare(sql).all(...args)};},
+        async run(){return sqlite.prepare(sql).run(...args);}};}};
+    return {db,sqlite};
+}
+const own='#OWN', enemy='#ENEMY';
+const war={state:'warEnded',teamSize:1,startTime:'20261208T121010.000Z',endTime:'20261209T121010.000Z',
+    clan:{tag:own,name:'Our clan',stars:3,attacks:1,destructionPercentage:100,members:[{tag:'#A',townhallLevel:15,attacks:[{defenderTag:'#B',stars:3,destructionPercentage:100,order:1}]}]},
+    opponent:{tag:enemy,name:'Enemy',stars:2,attacks:1,destructionPercentage:80,members:[{tag:'#B',townhallLevel:15,attacks:[{defenderTag:'#A',stars:2,destructionPercentage:80,order:2}]}]}};
+
+test('last CWL round can be collected even after leaguegroup disappears',async()=>{
+    const {db,sqlite}=setup();
+    const group={season:'2026-12-01',state:'inWar',rounds:Array.from({length:7},(_,i)=>({warTags:Array.from({length:4},(_,j)=>'#W'+i+j)})),clans:[]};
+    sqlite.prepare('INSERT INTO cwl_groups VALUES (?,?,?,?)').run(group.season,group.state,JSON.stringify(group),new Date().toISOString());
+    for(const [i,r] of group.rounds.entries())for(const tag of r.warTags) {
+        const last=tag==='#W60';
+        await storeWar(db,{...war,state:last?'inWar':'warEnded'},{kind:'cwl',ours:last,season:group.season,round:i+1,warTag:tag,clanTag:own});
+    }
+    const calls=[];
+    const api={async get(path){calls.push(path);return path.endsWith('leaguegroup')?null:war;}};
+    await collectCwl(api,db,own,encodeURIComponent(own));
+    assert.deepEqual(calls,['/clans/%23OWN/currentwar/leaguegroup','/clanwarleagues/wars/%23W60']);
+    assert.equal(sqlite.prepare("SELECT state FROM wars WHERE id='cwl_W60'").get().state,'warEnded');
+    assert.equal(sqlite.prepare('SELECT state FROM cwl_groups').get().state,'ended');
+});
+
+test('deadline retries continue after end, stop after two hours',async()=>{
+    const {db}=setup();
+    await storeWar(db,{...war,state:'inWar'},{kind:'regular',clanTag:own});
+    assert.equal(await warDeadlineSoon(db,new Date('2026-12-09T12:50:00Z')),true);
+    assert.equal(await warDeadlineSoon(db,new Date('2026-12-09T14:11:00Z')),false);
+});
+
+test('quick collection version is visible independently of last hourly collection',async()=>{
+    const {db}=setup();
+    await setMeta(db,'last_success','hourly');
+    await setMeta(db,'data_version','quick');
+    assert.equal((await getStatus(db)).dataVersion,'quick');
+});
+
+test('latest completed CWL round appears in feed and alters planner evidence signature',()=>{
+    const saved={wars:store.wars,history:store.history};
+    const round={...war,id:'cwl_W60',kind:'cwl',round:7,ours:true};
+    try {
+        store.wars=[round];store.history={warlog:[{endTime:'20261209T122141.000Z',teamSize:1,result:'lose',clan:{stars:1},opponent:{}}]};
+        const now=Date.parse('2026-12-09T12:30:00Z');
+        assert.equal(clanFeed([],[],warHistory(),now)[0].id,round.id);
+        assert.equal(clanFeed([],[],warHistory(),now)[0].result,'win');
+        assert.notEqual(warEvidenceSignature([{...round,state:'inWar'}]),warEvidenceSignature([round]));
+        assert.notEqual(warEvidenceSignature([round]),warEvidenceSignature([round,{...war,id:'regular',kind:'regular'}]));
+        assert.equal(warEvidenceSignature([round,round]),warEvidenceSignature([round]));
+    } finally {Object.assign(store,saved);}
+});
