@@ -132,7 +132,7 @@ export async function loadSession() {
         const res = await fetch('api/auth/me', { cache: 'no-store', credentials: 'same-origin' });
         if (!res.ok) return null;
         const data = await res.json();
-        store.auth = {signIn:data.signIn !== false, demoTag:data.demoTag || null};
+        store.auth = {signIn:data.signIn !== false, demoTag:data.demoTag || null, demoVillage:data.demoVillage || null};
         return data.user || null;
     } catch (e) {
         console.error('Could not load the session', e);

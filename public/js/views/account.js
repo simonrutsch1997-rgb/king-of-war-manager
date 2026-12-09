@@ -46,7 +46,7 @@ export function render(root) {
     if(memberForm){
         const village=root.querySelector('#villageJson'),token=root.querySelector('#playerToken'),message=root.querySelector('#memberLoginMessage'),button=memberForm.querySelector('button[type="submit"]');
         root.querySelector('#demoVillage')?.addEventListener('click',()=>{
-            village.value=JSON.stringify({tag:store.auth.demoTag,timestamp:Math.floor(Date.now()/1000),buildings:[{data:1000001,lvl:15},{data:1000008,lvl:15,cnt:6},{data:1000010,lvl:14,cnt:200},{data:1000010,lvl:15,cnt:125}],traps:[{data:12000000,lvl:8,cnt:6}],heroes:[{data:28000000,lvl:80}]});
+            village.value=JSON.stringify({...store.auth.demoVillage,tag:store.auth.demoTag,timestamp:Math.floor(Date.now()/1000)});
             token.value='KOW-Preview-Member';
         });
         memberForm.addEventListener('submit',async e=>{

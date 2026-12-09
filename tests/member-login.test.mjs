@@ -88,7 +88,8 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     const history=await villageHistory(db,tag);
     assert.equal(history.snapshots.length,2);
     assert.equal(history.snapshots[0].summary.buildings.levels-history.snapshots[1].summary.buildings.levels,4);
-    assert.match(villageHistoryHtml(history),/\+4/);
+    assert.match(villageHistoryHtml(history),/offense-categories/);
+    assert.match(villageHistoryHtml(history),/%/);
     assert.equal(await getSession(me(cookie),env,now+7*day),null);
     // Newer authoritative roster excludes a member: revoke on next request.
     const nextCookie=later.headers.get('Set-Cookie').split(';')[0];

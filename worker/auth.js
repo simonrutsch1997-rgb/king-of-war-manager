@@ -4,6 +4,7 @@ import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo } from './preview.js';
 import { CocApi, encodeTag } from './coc.js';
 import {parseVillage,VillageError,VILLAGE_LIMIT} from './village.js';
+import {demoVillageData} from './village-score.js';
 
 const COOKIE = '__Host-kow-session';
 const TTL = 7 * 86400000;
@@ -101,12 +102,14 @@ export async function handleAuth(req,env,name,now=Date.now()) {
         await ensureSchema(env.DB);
         const pass=secret(env);
         if(name==='me'){
-            let demoTag;
+            let demoTag,demoVillage;
             if(isDemoPreview(env)){
                 await ensurePreviewDemo(env);
-                demoTag=(await env.DB.prepare('SELECT tag FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag LIMIT 1').first())?.tag;
+                const demo=await env.DB.prepare('SELECT tag,town_hall FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag LIMIT 1').first();
+                demoTag=demo?.tag;
+                if(demoTag)demoVillage=demoVillageData(demoTag,demo.town_hall);
             }
-            return response({user:await getSession(req,env,now),signIn:!!pass,...(demoTag?{demoTag}:{})});
+            return response({user:await getSession(req,env,now),signIn:!!pass,...(demoTag?{demoTag,demoVillage}:{})});
         }
         checkCsrf(req);
         if(name==='login'){

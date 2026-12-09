@@ -1,5 +1,8 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Overall": "Gesamt",
+    "Completed levels relative to the previous TH. Merged defenses are taken into account. Equal category weighting. Reference data: Goblins Farm, build {0}.": "Abgeschlossener Ausbau im Vergleich zur vorherigen Rathausstufe. Fusionierte Verteidigungen werden berücksichtigt. Alle Kategorien zählen gleich. Referenzdaten: Goblins Farm, Build {0}.",
+
     "Use the administrator or guest password. Guest access is read-only.": "Hier kannst du das Admin- oder Gastpasswort eingeben. Gäste haben nur Lesezugriff.",
     "Member access": "Member-Zugang",
     "Member sign-in requires a fresh village export and your personal player API token. Access lasts seven days.": "Melde dich mit einem aktuellen Dorf-Export und deinem persönlichen Spieler-API-Token an. Die Anmeldung gilt sieben Tage.",

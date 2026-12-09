@@ -1,22 +1,20 @@
 import {t as tr} from '../i18n.js';
-import {esc,num,fmtDate} from '../util.js';
-const labels={buildings:'Buildings',walls:'Walls',traps:'Traps',troops:'Troops',spells:'Spells',heroes:'Heroes',pets:'Pets',equipment:'Hero equipment',helpers:'Helpers',builderBuildings:'Builder Base buildings',builderTraps:'Builder Base traps',builderTroops:'Builder Base troops',builderHeroes:'Builder Base heroes'};
+import {esc,fmtDate} from '../util.js';
+import {scoreText,offenseScoreColor,offenseColors} from '../scouting.js';
+
+const labels={defenses:'Defenses',buildings:'Buildings',walls:'Walls',traps:'Traps'};
+const valueHtml=value=>`<b style="color:${offenseScoreColor(value)}">${scoreText(value)}</b>`;
 export function villageHistoryHtml({snapshots=[]}={}){
     if(!snapshots.length)return `<p class="note">${tr('No village exports yet. A snapshot is saved on each member sign-in.')}</p>`;
-    const [current,previous]=snapshots;
-    const rows=Object.entries(labels).filter(([key])=>current.summary?.[key]).map(([key,label])=>{
-        const stat=current.summary[key],before=previous?.summary?.[key],delta=before?stat.levels-before.levels:null;
-        const distribution=stat.distribution?Object.entries(stat.distribution).sort(([a],[b])=>Number(b)-Number(a)).map(([level,count])=>`${num(count)} × Lv ${esc(level)}`).join(' · '):'';
-        return `<tr><td>${tr(label)}${distribution?`<p class="note">${distribution}</p>`:''}</td><td class="num">${num(stat.count)}</td><td class="num">${num(stat.levels)}</td><td class="num">${delta==null?'—':(delta>0?'+':'')+num(delta)}</td><td class="num">${num(stat.upgrading)}</td></tr>`;
-    }).join('');
-    const dates=snapshots.map((s,i)=>{
-        const b=s.summary?.buildings,w=s.summary?.walls,t=s.summary?.traps;
-        return `<tr><td>${fmtDate(new Date(s.exportedAt))} · ${new Date(s.exportedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td><td>TH${esc(s.th??'—')}</td><td class="num">${num(b?.levels)}</td><td class="num">${num(w?.levels)}</td><td class="num">${num(t?.levels)}</td></tr>`;
-    }).join('');
-    return `<div class="stack"><p class="note">${tr('Last village export: {0}',new Date(current.exportedAt).toLocaleString())} · ${tr('Self-reported village data; not verified by Supercell.')}</p>
-        <div class="table-wrap"><table class="table"><thead><tr><th>${tr('Category')}</th><th>${tr('Count')}</th><th>${tr('Level total')}</th><th>${tr('Change since last export')}</th><th>${tr('Upgrading at export')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <p class="note">${tr('Level totals measure progress within a category, not completion percentages. Merged buildings may reduce totals.')}</p>
-        <h3 class="card-title">${tr('Village progress history')}</h3><div class="table-wrap"><table class="table"><thead><tr><th>${tr('Date')}</th><th>TH</th><th>${tr('Buildings')}</th><th>${tr('Walls')}</th><th>${tr('Traps')}</th></tr></thead><tbody>${dates}</tbody></table></div></div>`;
+    const current=snapshots[0],profile=current.progress;
+    const score=profile?.score;
+    const dates=snapshots.map(s=>`<tr><td>${fmtDate(new Date(s.exportedAt))}</td><td>TH${esc(s.th??'—')}</td><td class="num">${valueHtml(s.progress?.score)}</td>${Object.keys(labels).map(key=>`<td class="num">${valueHtml(s.progress?.categories?.[key]?.score)}</td>`).join('')}</tr>`).join('');
+    return `<div class="stack">
+        <div class="row-wrap"><span class="badge ${offenseColors[profile?.status]||''}">${tr('Village progress')} ${scoreText(score)}</span>
+        <span class="note">${profile?tr('Reference: previous TH {0}',profile.target)+' · ':''}${esc(new Date(current.exportedAt).toLocaleString())}</span></div>
+        <div class="offense-categories">${Object.entries(labels).map(([key,label])=>`<div class="offense-category"><div class="offense-category-value"><span>${tr(label)}</span>${valueHtml(profile?.categories?.[key]?.score)}</div></div>`).join('')}</div>
+        <p class="note">${tr('Completed levels relative to the previous TH. Merged defenses are taken into account. Equal category weighting. Reference data: Goblins Farm, build {0}.',profile?.build||'—')} ${tr('Self-reported village data; not verified by Supercell.')}</p>
+        ${snapshots.length>1?`<h3 class="card-title">${tr('Village progress history')}</h3><div class="table-wrap"><table class="table"><thead><tr><th>${tr('Date')}</th><th>TH</th><th>${tr('Overall')}</th>${Object.values(labels).map(label=>`<th>${tr(label)}</th>`).join('')}</tr></thead><tbody>${dates}</tbody></table></div>`:''}</div>`;
 }
 export async function renderVillageHistory(root,tag,alive){
     try{

@@ -1,4 +1,5 @@
 import { normalizeTag } from './coc.js';
+import {villageScore} from './village-score.js';
 
 const DAY=86400000;
 export const VILLAGE_LIMIT=256*1024;
@@ -51,6 +52,6 @@ export function parseVillage(value,now=Date.now()){
 }
 
 export async function villageHistory(db,tag){
-    const {results}=await db.prepare('SELECT exported_at, imported_at, th, summary FROM village_snapshots WHERE tag=? ORDER BY exported_at DESC LIMIT 26').bind(tag).all();
-    return {snapshots:results.map(r=>({exportedAt:r.exported_at,importedAt:r.imported_at,th:r.th,summary:JSON.parse(r.summary)}))};
+    const {results}=await db.prepare('SELECT exported_at, imported_at, th, summary, data FROM village_snapshots WHERE tag=? ORDER BY exported_at DESC LIMIT 26').bind(tag).all();
+    return {snapshots:results.map(r=>({exportedAt:r.exported_at,importedAt:r.imported_at,th:r.th,summary:JSON.parse(r.summary),progress:villageScore(JSON.parse(r.data),r.th)}))};
 }
