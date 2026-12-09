@@ -6,6 +6,8 @@ export const offenseLabels = {healthy:'TH-appropriate',light:'Slightly rushed',r
 export const offenseColors = {healthy:'win',light:'warn',rushed:'warn',severe:'loss'};
 export const categoryLabels = {heroes:'Heroes',troops:'Troops & siege machines',spells:'Spells',pets:'Pets',equipment:'Hero equipment'};
 export const scoreText = n => Number.isFinite(n) ? num(n,0)+'%' : '—';
+// Same score bands as the overall Rush badge; incomplete values stay neutral.
+export const offenseScoreColor = n => !Number.isFinite(n) ? 'var(--muted)' : n>=95 ? 'var(--good)' : n>=60 ? 'var(--warn)' : 'var(--bad)';
 
 export function rushBadge(profile, th) {
     if (!profile || profile.score == null || (th && profile.th !== th)) return `<span class="badge" title="${esc(tr('Offense: no data'))}">Rush —</span>`;
@@ -19,7 +21,7 @@ export function offenseDetails(profile) {
         <div class="row-wrap">${rushBadge(profile)} <span class="note">${tr('Reference: previous TH {0}',profile.target)} · ${esc(profile.fetchedAt?new Date(profile.fetchedAt).toLocaleString(): '—')}</span></div>
         <div class="offense-categories">${Object.entries(categoryLabels).map(([category,label])=>{
             const value=profile.categories[category]?.score;
-            const color=Number.isFinite(value)?value>=95?'var(--good)':value>=80?'var(--warn)':value>=60?'var(--warn)':'var(--bad)':'var(--muted)';
+            const color=offenseScoreColor(value);
             return `<div class="offense-category"><div class="offense-category-value"><span>${tr(label)}</span><b style="color:${color}">${scoreText(value)}</b></div></div>`;
         }).join('')}</div>
         <p class="note">${tr('Offense only; defenses, walls and traps are unavailable. L.A.S.S.I, Mighty Yak and Poison Lizard are excluded. Equipment is informational. Reference data: Goblins Farm, build {0}.',profile.build)}</p>

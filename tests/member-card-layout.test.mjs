@@ -23,3 +23,14 @@ test('historical snapshots have no current value, rush badges or status colors',
     assert.doesNotMatch(html,/member-card-metrics|activity-status-|Mehrwert|Rush/);
     assert.match(html,/member-card-head/);
 });
+
+test('all four individual offense scores use the Rush bands, and unknown or outdated TH stays neutral',()=>{
+    const mixed={...profile,categories:{heroes:{score:95},troops:{score:60},spells:{score:59},pets:{score:null}}};
+    const html=card(m,'active',mixed,true,null);
+    assert.match(html,/Helden<\/span><strong style="color:var\(--good\)">95%/);
+    assert.match(html,/Truppen<\/span><strong style="color:var\(--warn\)">60%/);
+    assert.match(html,/Zauber<\/span><strong style="color:var\(--bad\)">59%/);
+    assert.match(html,/Begleiter<\/span><strong style="color:var\(--muted\)">—/);
+    const outdated=card(m,'active',{...mixed,th:16},true,null);
+    assert.equal((outdated.match(/color:var\(--muted\)/g)||[]).length,4);
+});

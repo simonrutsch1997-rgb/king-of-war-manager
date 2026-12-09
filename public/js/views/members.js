@@ -9,7 +9,7 @@ import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 import { newMemberBadge } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { readValueSettings,currentValueContext,memberValue } from '../member-value-data.js';
-import { loadOffense, rushBadge, scoreText } from '../scouting.js';
+import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
 const state = { role: 'all', sort: 'league', q: '', date: null, list: null };
 
@@ -57,7 +57,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
                 <span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>
                 ${rushBadge(profile,m.townHallLevel)}
             </div>
-            <div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong>${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>
+            <div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>
         </div>` : ''}
     </a>`;
 }
