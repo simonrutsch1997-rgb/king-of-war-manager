@@ -36,7 +36,7 @@ function route() {
     switch (section) {
         case 'members':
             if (a === 'value') return { view: memberValue, section };
-            if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a } };
+            if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a, status: b } };
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };
         // CWL war pages belong to the CWL tab in the navigation.
         case 'wars': return a ? { view: war, section: a.startsWith('cwl_') ? 'cwl' : section, params: { id: a } } : { view: wars, section };

@@ -41,7 +41,8 @@ const raidCell = r => r.raidCount == null ? '—' : r.raidEligible > 0
 let filter = 'all';
 let query = '';
 
-export function render(root, { tab = 'activity' } = {}) {
+export function render(root, { tab = 'activity', status } = {}) {
+    if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
     const selectedTab = tab === 'rules' ? 'rules' : 'activity';
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">

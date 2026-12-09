@@ -11,6 +11,7 @@ import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js
 import { mountTownHallSummary } from './townHallSummary.js';
 import { recentCWUsage } from '../attack-usage.js';
 import { clanHref } from '../scouting.js';
+import { mountOverviewManagement } from './overviewManagement.js';
 
 export function render(root) {
     const c = store.clan;
@@ -39,6 +40,8 @@ export function render(root) {
 
             <div id="overviewOwnTH"></div>
             ${active.map((w,i) => `<div class="stack">${warHero(w, { title: tr("Current war") })}<div id="overviewEnemyTH${i}"></div></div>`).join('')}
+
+            <div id="overviewManagement"></div>
 
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="recent-h">
@@ -105,6 +108,7 @@ export function render(root) {
             warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]
         }));
     });
+    cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());

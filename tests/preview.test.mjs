@@ -35,7 +35,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     await ensurePreviewDemo(production);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM clan_daily').get().n, 0);
     const ctx = { waitUntil() { throw new Error('No background collection expected in preview'); } };
-    for(const path of ['clan','wars','raids','raid-participation','history','status','clan-games','clan-rules','member-value','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
+    for(const path of ['clan','wars','raids','raid-participation','overview-evidence','history','status','clan-games','clan-rules','member-value','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
         const forbidden=await worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:'__Host-session=legacy'}}),preview,ctx);
         assert.equal(forbidden.status,401,path);
         assert.match(forbidden.headers.get('Cache-Control'),/no-store/);
@@ -67,6 +67,11 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.ok(raidStats.some(r=>r.participationRate!=null));
     assert.ok(raidStats.some(r=>r.attackUsage!=null));
     assert.ok(raidStats.every(r=>r.participationRate==null || (r.participationRate>=0 && r.participationRate<=1)));
+    const overviewRes=await request('overview-evidence');
+    assert.equal(overviewRes.status,200);
+    const overview=await overviewRes.json();
+    assert.ok(Array.isArray(overview.upgrades));
+    assert.equal(typeof overview.scores,'object');
     const rules=await (await request('clan-rules')).json();
     assert.equal(rules.canEdit,true);
     assert.equal((await request('clan-rules','PUT',{settings:rules.settings,expectedRevision:rules.revision})).status,200);

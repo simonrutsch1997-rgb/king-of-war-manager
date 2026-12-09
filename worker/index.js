@@ -1,3 +1,4 @@
+import { overviewEvidence } from './overview.js';
 import { getRaidParticipation } from './raid-participation.js';
 /**
  * CoC Stats Worker
@@ -99,6 +100,7 @@ function publicRoute(path, url, db) {
         case 'wars': return { key: '', load: () => api.getWars(db) };
         case 'raids': return { key: '', load: () => api.getRaids(db) };
         case 'raid-participation': return { key: '', load: () => getRaidParticipation(db) };
+        case 'overview-evidence': return { key: '', load: () => overviewEvidence(db) };
         case 'cwl': return { key: '', load: () => api.getCwl(db) };
         case 'history': return { key: '', load: () => api.getHistory(db) };
         case 'clan-games': return { key: '', load: () => getClanGames(db) };

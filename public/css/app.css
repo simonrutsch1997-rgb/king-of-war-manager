@@ -962,3 +962,24 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .player-dashboard-bar > span { min-width: 0; overflow-wrap: anywhere; }
 .player-dashboard-bar b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 480px) { .player-dashboard-controls .card-head { flex-wrap: wrap; } .player-dashboard-card .chart-box.sm { height: 185px; } }
+
+/* Overview management: compact metrics and actionable links. */
+.overview-management-card { min-width: 0; }
+.overview-status-track { display:flex; height:12px; border-radius:8px; overflow:hidden; background:var(--surface-2); margin:4px 0 12px; }
+.overview-status-legend { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; font-size:12px; }
+.overview-status-legend a { display:flex; align-items:center; gap:7px; min-width:0; }
+.overview-status-legend a span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.overview-status-legend i { width:8px; height:8px; flex:none; border-radius:50%; }
+.overview-status-legend a:hover, .overview-stat:hover strong { color:var(--accent); }
+.overview-mini-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:14px 0 10px; }
+.overview-stat { min-width:0; display:flex; flex-direction:column; gap:3px; padding:10px; background:var(--surface-2); border:1px solid var(--line); border-radius:10px; font-size:12px; text-decoration:none; overflow-wrap:anywhere; }
+.overview-stat strong { font-size:20px; font-variant-numeric:tabular-nums; color:var(--text); }
+.overview-stat .note { font-size:11px; margin:0; }
+.overview-list-icon { display:grid; place-items:center; width:32px; height:32px; border-radius:9px; flex:none; background:var(--surface-2); color:var(--muted); }
+.overview-list-icon svg { width:18px; height:18px; }
+.overview-list-icon.tone-success { color:var(--good); background:var(--good-bg); }
+.overview-list-icon.tone-danger { color:var(--bad); background:var(--bad-bg); }
+.overview-list-icon.tone-warning { color:var(--warn); background:var(--warn-bg); }
+.overview-list-icon.tone-info { color:var(--info); background:var(--info-bg); }
+.overview-list-row .li-title { white-space:normal; overflow-wrap:anywhere; }
+.overview-event-date { flex:none; white-space:nowrap; text-align:right; font-size:12px; }

@@ -1,0 +1,74 @@
+/** Aggregation for the overview. Use recorded event totals and explicit denominators. */
+import {parseCoc,warPhase} from './util.js';
+import {attackUsageRows,averageAttackUsage} from './attack-usage.js';
+import {isNewMember} from './member-new.js';
+const DAY=86400000;
+export const time=s=>typeof s==='string'?(/^\d{8}T/.test(s)?+parseCoc(s):Date.parse(s)):NaN;
+const valid=n=>Number.isInteger(n)&&n>=0;
+const day=t=>new Date(t).toISOString().slice(0,10);
+const startWeek=t=>{const d=new Date(t);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return +d;};
+const mean=a=>a.length?a.reduce((n,x)=>n+x,0)/a.length:null;
+const knownRate=n=>Number.isFinite(n)&&n>=0&&n<=1;
+export const statusKeys=['active','review','violation','grace','unknown','unrated'];
+
+export function summaryRates(wars,log,tag,raidRows,now=Date.now()){
+    const cw=attackUsageRows(wars,log,tag).filter(r=>r.kind==='regular'&&time(r.endTime)<=now);
+    const recent=cw.filter(r=>time(r.endTime)>=now-30*DAY), raids=(raidRows||[]).filter(r=>time(r.startTime)<=now&&knownRate(r.participationRate));
+    const recentRaids=raids.filter(r=>time(r.startTime)>=now-30*DAY);
+    return {cw:averageAttackUsage(recent),raid:{rate:mean(recentRaids.map(r=>r.participationRate)),count:recentRaids.length},cwRows:cw,raidRows:raids};
+}
+export function weeklyPerformance(cws,raids,now=Date.now(),weeks=12){
+    const first=startWeek(now)-(weeks-1)*7*DAY;
+    const rows=Array.from({length:weeks},(_,i)=>({date:day(first+i*7*DAY),cw:[],raid:[]}));
+    for(const [list,kind,field,rate] of [[cws,'cw','endTime','rate'],[raids,'raid','startTime','participationRate']])
+        for(const r of list){const t=time(r[field]),index=(startWeek(t)-first)/(7*DAY);if(t<=now&&knownRate(r[rate])&&rows[index])rows[index][kind].push(r[rate]);}
+    return rows.map(r=>({date:r.date,cw:mean(r.cw),raid:mean(r.raid),cwCount:r.cw.length,raidCount:r.raid.length}));
+}
+export function activitySummary(rows){
+    if(!Array.isArray(rows))return null;
+    const counts=Object.fromEntries(statusKeys.map(k=>[k,rows.filter(r=>r.status===k).length]));
+    return {counts,total:rows.length};
+}
+export function cgParticipation(season,roster){
+    // Full pre-event baseline and confirmed final reading; positive partial readings
+    // show evidence of participation but incomplete zero readings remain unknown.
+    if(!season?.end||!Array.isArray(roster))return null;
+    const byTag=new Map((season.players||[]).map(p=>[p.tag,p]));
+    let known=0,participated=0;
+    for(const m of roster){
+        const p=byTag.get(m.tag);if(!p||!Number.isFinite(p.value)||!Number.isFinite(p.startValue)||p.value<p.startValue)continue;
+        if(p.value>p.startValue){known++;participated++;}
+        else if(time(p.startAt)<time(season.start)&&time(p.valueAt)>=time(season.end))known++;
+    }
+    return {rate:known?participated/known:null,participated,known,total:roster.length};
+}
+export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,clanTag},now=Date.now()){
+    const alerts=[];
+    for(const w of wars){
+        if(w.state!=='inWar'||warPhase(w,now)!=='inWar'||time(w.endTime)<=now)continue;
+        const side=w.clan?.tag===clanTag?w.clan:w.opponent?.tag===clanTag?w.opponent:null;
+        const max=w.teamSize*(w.attacksPerMember??(w.kind==='cwl'?1:2));
+        if(!side||!valid(max)||!valid(side.attacks)||side.attacks>=max||side.stars===w.teamSize*3)continue;
+        const apm=max/w.teamSize, lineup=side.members;
+        const names=Array.isArray(lineup)&&lineup.length===w.teamSize&&lineup.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks?lineup.filter(m=>(m.attacks||[]).length<apm).map(m=>m.name):[];
+        alerts.push({type:'war',count:max-side.attacks,end:time(w.endTime),kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:time(w.endTime)-now<6*3600000?'danger':'warning'});
+    }
+    for(const status of ['violation','review']){
+        const rows=(activity||[]).filter(r=>r.status===status);
+        if(rows.length)alerts.push({type:status,count:rows.length,names:rows.map(r=>r.name),href:'#/members/activity/'+status,tone:status==='violation'?'danger':'warning'});
+    }
+    const raid=raids.find(r=>r.state==='ongoing'&&time(r.startTime)<=now&&time(r.endTime)>now);
+    if(raid&&Array.isArray(raid.members)&&valid(raid.totalAttacks)&&raid.members.every(m=>valid(m.attacks))&&raid.members.reduce((n,m)=>n+m.attacks,0)===raid.totalAttacks){
+        const active=new Set(raid.members.filter(m=>m.attacks>0).map(m=>m.tag)), missing=members.filter(m=>!active.has(m.tag));
+        if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:'warning'});
+    }
+    const newcomers=members.filter(m=>isNewMember(joinedAt[m.tag],now));
+    if(newcomers.length)alerts.push({type:'new',count:newcomers.length,names:newcomers.map(m=>m.name),href:'#/members',tone:'info'});
+    return alerts;
+}
+export function clanFeed(events,upgrades,wars,now=Date.now()){
+    const members=(events||[]).filter(e=>['join','leave'].includes(e.type)).map(e=>({...e,at:time(e.date)}));
+    const th=(upgrades||[]).filter(e=>valid(e.from)&&valid(e.to)&&e.to>e.from).map(e=>({...e,type:'upgrade',at:time(e.date)}));
+    const finished=(wars||[]).filter(w=>['win','loss','draw'].includes(w.result)&&w.phase!=='preparation'&&w.phase!=='inWar').map(w=>({type:'war',at:time(w.endTime),...w}));
+    return [...members,...th,...finished].filter(e=>Number.isFinite(e.at)&&e.at<=now&&e.at>=now-30*DAY).sort((a,b)=>b.at-a.at).slice(0,8);
+}

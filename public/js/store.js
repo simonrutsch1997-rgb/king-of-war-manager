@@ -160,6 +160,7 @@ export async function apiPost(path, body = {}) {
     return { ok: res.ok, status: res.status, data };
 }
 
+export const fetchOverviewEvidence = () => getJSON('api/overview-evidence');
 export const fetchRaidParticipation = () => getJSON('api/raid-participation');
 export const fetchMembersOn = (date) => getJSON(`api/members?date=${encodeURIComponent(date)}`);
 export const fetchPlayer = (tag) => getJSON(`api/players/${encodeURIComponent(tag)}`);
