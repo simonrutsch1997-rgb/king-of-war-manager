@@ -8,6 +8,8 @@ import { offenseScore, demoPlayer } from './offense.js';
 const ROOT='https://api.clashk.ing/v2/player/';
 const TTL=7*86400_000, RETRY=60*60_000, LIMIT=500, PAGES=8;
 export const WAR_SOURCE='war-stats-v2';
+const transportVersion=2;
+const archiveFetch=(url,init)=>globalThis.fetch(url.toString(),init);
 const date = v => {
     if(typeof v!=='string')return null;
     const iso=v.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6');
@@ -32,7 +34,7 @@ export function archiveChange(a) {
     if(current===null||previous!==null&&current<=previous)return null;
     return {date:day,category,item,th:number(a.townhall_level,1,100),previous,current};
 }
-async function request(tag,path,params={},fetcher=fetch) {
+async function request(tag,path,params={},fetcher=archiveFetch) {
     const u=new URL(ROOT+encodeURIComponent(tag)+'/'+path);
     for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
     // Use the runtime-portable AbortController, not AbortSignal.timeout().
@@ -46,7 +48,7 @@ async function request(tag,path,params={},fetcher=fetch) {
     }finally{clearTimeout(timer);}
 }
 /** Time cursor overlaps the boundary; dedup and explicit coverage flags. */
-export async function archivePages(tag,path,timeField,transform,fetcher=fetch) {
+export async function archivePages(tag,path,timeField,transform,fetcher=archiveFetch) {
     let before=null, truncated=false, verified=false, failed=false;
     const rows=new Map();
     for(let i=0;i<PAGES;i++){
@@ -84,7 +86,7 @@ export async function archivePages(tag,path,timeField,transform,fetcher=fetch) {
 async function cache(db,tag,source,loader) {
     const row=await db.prepare('SELECT data,fetched_at FROM player_archive WHERE tag=? AND source=?').bind(tag,source).first();
     const old=row?JSON.parse(row.data):null;
-    if(old&&Date.now()-Date.parse(row.fetched_at)<(old.unavailable||old.failed?RETRY:TTL))return {...old,fetchedAt:row.fetched_at};
+    if(old&&(!(old.unavailable||old.failed)||old.transportVersion===transportVersion)&&Date.now()-Date.parse(row.fetched_at)<(old.unavailable||old.failed?RETRY:TTL))return {...old,fetchedAt:row.fetched_at};
     const at=new Date().toISOString();
     let data;
     try {
@@ -94,10 +96,11 @@ async function cache(db,tag,source,loader) {
             data={...data,items:[...items.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,source===WAR_SOURCE?1000:LIMIT*PAGES),...(data.failed?{stale:true}:{})};
         }
     } catch(e) {
-        const reason=e?.message?.match(/^Archive HTTP \d{3}$/)?.[0]|| (e?.name==='AbortError'?'Archive timeout':e?.message==='Unexpected archive response'?'Unexpected archive response':'Archive connection failed');
+        const reason=e?.message?.match(/^Archive HTTP \d{3}$/)?.[0]|| (e?.name==='AbortError'?'Archive timeout':e?.message==='Unexpected archive response'?'Unexpected archive response':'Archive connection failed: '+String(e?.message||e?.name||'unknown').replace(/https?:\/\/[^\s]+/g,'[URL]').slice(0,120));
         console.error('ClashKing archive',source,reason,e?.name||'');
         data=old?{...old,stale:true,failed:true,reason}:{items:[],unavailable:true,reason};
     }
+    data.transportVersion=transportVersion;
     // Keep individual D1 values bounded even for very active players.
     if(source===WAR_SOURCE&&data.items.length>1000)data={...data,items:data.items.slice(0,1000),truncated:true};
     // A D1 row is limited to 2 MB; track bounded pages and keep compact records.
@@ -161,7 +164,7 @@ export function mergeAppearances(...groups){
     }
     return [...rows.values()].sort((a,b)=>b.date.localeCompare(a.date));
 }
-export async function refreshPlayerWars(db,tag,fetcher=fetch){
+export async function refreshPlayerWars(db,tag,fetcher=archiveFetch){
     return cache(db,tag,WAR_SOURCE,()=>archivePages(tag,'war/stats','endTime',archiveWar,fetcher));
 }
 export async function currentRosterTags(db){
@@ -173,11 +176,11 @@ export async function refreshRosterArchive(env,at=new Date()){
     if(isDemoPreview(env))return 0;
     const db=env.DB;
     const tags=await currentRosterTags(db);
-    const rows=(await db.prepare("SELECT tag,fetched_at,json_extract(data,'$.unavailable') AS unavailable,json_extract(data,'$.failed') AS failed FROM player_archive WHERE source=?").bind(WAR_SOURCE).all()).results;
+    const rows=(await db.prepare("SELECT tag,fetched_at,json_extract(data,'$.unavailable') AS unavailable,json_extract(data,'$.failed') AS failed,json_extract(data,'$.transportVersion') AS transportVersion FROM player_archive WHERE source=?").bind(WAR_SOURCE).all()).results;
     const byTag=new Map(rows.map(r=>[r.tag,r]));
     const due=tags.filter(tag=>{
         const row=byTag.get(tag);
-        if(!row)return true;
+        if(!row||((row.unavailable||row.failed)&&row.transportVersion!==transportVersion))return true;
         return +at-Date.parse(row.fetched_at)>=(row.unavailable||row.failed?RETRY:TTL);
     }).sort((a,b)=>(byTag.get(a)?.fetched_at||'').localeCompare(byTag.get(b)?.fetched_at||'')).slice(0,3);
     await Promise.all(due.map(tag=>refreshPlayerWars(db,tag)));
