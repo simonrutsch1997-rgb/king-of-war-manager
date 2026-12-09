@@ -35,7 +35,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     await ensurePreviewDemo(production);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM clan_daily').get().n, 0);
     const ctx = { waitUntil() { throw new Error('No background collection expected in preview'); } };
-    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','member-value','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
+    for(const path of ['clan','wars','raids','raid-participation','history','status','clan-games','clan-rules','member-value','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
         const forbidden=await worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:'__Host-session=legacy'}}),preview,ctx);
         assert.equal(forbidden.status,401,path);
         assert.match(forbidden.headers.get('Cache-Control'),/no-store/);
@@ -60,6 +60,13 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM shared_sessions').get().n,1);
     assert.equal(res.headers.get('Cache-Control'),'private, no-store');
     const request=(path,method='GET',body)=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:cookie,Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},...(body?{body:JSON.stringify(body)}:{})}),preview,ctx);
+    const raidStatsRes=await request('raid-participation');
+    assert.equal(raidStatsRes.status,200);
+    const raidStats=await raidStatsRes.json();
+    assert.equal(raidStats.length,sqlite.prepare("SELECT count(*) AS n FROM raids WHERE state='ended'").get().n);
+    assert.ok(raidStats.some(r=>r.participationRate!=null));
+    assert.ok(raidStats.some(r=>r.attackUsage!=null));
+    assert.ok(raidStats.every(r=>r.participationRate==null || (r.participationRate>=0 && r.participationRate<=1)));
     const rules=await (await request('clan-rules')).json();
     assert.equal(rules.canEdit,true);
     assert.equal((await request('clan-rules','PUT',{settings:rules.settings,expectedRevision:rules.revision})).status,200);
@@ -107,6 +114,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await g('clan-rules','PUT')).status,403);
     assert.equal((await (await g('member-value')).json()).canEdit,false);
     assert.equal((await g('member-value','PUT')).status,403);
+    assert.equal((await g('raid-participation')).status,200);
     assert.equal((await g('war-plans/'+war.id)).status,200);
     assert.equal((await g('war-plans/'+war.id,'PUT')).status,403);
     assert.equal((await (await g('cwl-plans/2099-01')).json()).canEdit,false);

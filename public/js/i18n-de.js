@@ -1,5 +1,17 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Avg raid participation": "Ø Überfallbeteiligung",
+    "{0} recorded weekends": "{0} erfasste Wochenenden",
+    "Last weekend participation": "Beteiligung letztes Wochenende",
+    "Raid participation over time": "Überfallbeteiligung im Verlauf",
+    "Member participation": "Member-Teilnahme",
+    "Only completed weekends. Participation uses the recorded member roster on the start day (UTC); other raiders are counted separately. Attack usage is used attacks divided by the recorded attack allowance of participants, including unlocked bonus attacks. Missing data is not counted as zero; averages weight each available weekend equally.": "Nur abgeschlossene Wochenenden. Die Beteiligung bezieht sich auf den erfassten Member-Kader am Starttag (UTC). Weitere Teilnehmer werden separat gezählt. Die Angriffsquote entspricht den genutzten Angriffen im Verhältnis zu den verfügbaren Angriffen der Teilnehmer inklusive freigeschalteter Bonusangriffe. Fehlende Daten werden nicht als 0 gewertet. Jedes Wochenende mit verfügbaren Daten zählt im Durchschnitt gleich.",
+    "Participation rate": "Beteiligungsquote",
+    "All raiders": "Teilnehmer gesamt",
+    "Other raiders": "Weitere Teilnehmer",
+    "Participation and attack usage per completed raid weekend.": "Member-Beteiligung und Angriffsquote je abgeschlossenem Überfallwochenende.",
+    "Raid participation could not be loaded.": "Die Überfallstatistik konnte nicht geladen werden.",
+
     "Clan value": "Mehrwert",
     "Clan value weighting": "Mehrwert-Gewichtung",
     "Clan value ranking": "Mehrwert-Rangliste",

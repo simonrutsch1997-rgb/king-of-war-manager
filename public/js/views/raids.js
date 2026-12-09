@@ -3,12 +3,59 @@ import { t as tr } from "../i18n.js";
  * Raid weekends: per-player summary, our raids on other capitals, and defenses.
  * Route: #/raids or #/raids/<startTime>
  */
-import { store, members } from '../store.js';
-import { esc, assetUrl, num, thImg, parseCoc, fmtDate } from '../util.js';
+import { store, members, fetchRaidParticipation } from '../store.js';
+import { esc, assetUrl, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
+import { chart, lineConfig, cssVar } from '../charts.js';
+
 const state = { tab: 'summary' };
+const pct = r => r == null ? '—' : num(r * 100, 1) + '%';
+const fraction = (n, d) => n == null || d == null ? '—' : `${num(n)}/${num(d)}`;
+const average = (rows, key) => {
+    const known = rows.filter(r => r[key] != null);
+    return { rate: known.length ? known.reduce((n,r) => n+r[key], 0)/known.length : null, count: known.length };
+};
+
+function drawParticipation(body, rows) {
+    const participation = average(rows, 'participationRate'), usage = average(rows, 'attackUsage');
+    body.innerHTML = `
+        <div class="kpis">
+            ${kpi(tr('Avg raid participation'), pct(participation.rate), tr('{0} recorded weekends', participation.count))}
+            ${kpi(tr('Avg attack usage'), pct(usage.rate), tr('{0} recorded weekends', usage.count))}
+            ${kpi(tr('Last weekend participation'), pct(rows[0]?.participationRate), fraction(rows[0]?.memberParticipants, rows[0]?.rosterCount))}
+        </div>
+        <div class="chart-box"><canvas aria-label="${tr('Raid participation over time')}"></canvas></div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>${tr('Member participation')}</span><span><i style="background:var(--series-2)"></i>${tr('Attack usage')}</span></div>
+        <p class="note">${tr('Only completed weekends. Participation uses the recorded member roster on the start day (UTC); other raiders are counted separately. Attack usage is used attacks divided by the recorded attack allowance of participants, including unlocked bonus attacks. Missing data is not counted as zero; averages weight each available weekend equally.')}</p>
+        <div class="stack"><div id="raidParticipationTable"></div></div>`;
+    const chronological = [...rows].reverse();
+    const canvas = body.querySelector('canvas');
+    const config = lineConfig(chronological.map(r => fmtDay(parseCoc(r.startTime))), chronological.map(r => r.participationRate == null ? null : r.participationRate*100), {
+        label:tr('Member participation'), yMin:0, yMax:100, yFormat:v=>v+'%', tooltipTitle:items=>fmtDate(parseCoc(chronological[items[0].dataIndex].startTime))
+    });
+    const first = config.data.datasets[0];
+    first.fill = false;
+    first.spanGaps = false;
+    const color = cssVar('--series-2');
+    config.data.datasets.push({...first, label:tr('Attack usage'), data:chronological.map(r=>r.attackUsage==null?null:r.attackUsage*100), borderColor:color, backgroundColor:color+'22', pointBackgroundColor:color});
+    config.options.plugins.tooltip.callbacks.label = ctx => {
+        const r = chronological[ctx.dataIndex];
+        return ctx.datasetIndex === 0 ? `${tr('Member participation')}: ${pct(r.participationRate)} · ${fraction(r.memberParticipants,r.rosterCount)}` : `${tr('Attack usage')}: ${pct(r.attackUsage)} · ${fraction(r.used,r.available)}`;
+    };
+    if (rows.some(r => r.participationRate != null || r.attackUsage != null)) chart(canvas,config);
+    else canvas.parentElement.replaceWith(Object.assign(document.createElement('p'),{className:'note',textContent:tr('No data')}));
+    mountTable(body.querySelector('#raidParticipationTable'), { rows, sort:{key:'date',dir:'desc'}, caption:tr('Raid participation over time'), limit:10, noun:'rows', columns:[
+        {key:'date',label:tr('Weekend'),value:r=>r.startTime,render:r=>`<a class="player-link" href="#/raids/${encodeURIComponent(r.startTime)}">${fmtDate(parseCoc(r.startTime))}</a>`},
+        {key:'memberParticipants',label:tr('Member participation'),num:true,value:r=>r.memberParticipants,render:r=>fraction(r.memberParticipants,r.rosterCount)},
+        {key:'participationRate',label:tr('Participation rate'),num:true,value:r=>r.participationRate,render:r=>pct(r.participationRate)},
+        {key:'participants',label:tr('All raiders'),num:true,value:r=>r.participants},
+        {key:'outside',label:tr('Other raiders'),num:true,value:r=>r.outside},
+        {key:'used',label:tr('Attacks'),num:true,value:r=>r.used,render:r=>r.used==null?'—':r.available==null?num(r.used):fraction(r.used,r.available)},
+        {key:'attackUsage',label:tr('Attack usage'),num:true,value:r=>r.attackUsage,render:r=>pct(r.attackUsage)}
+    ]});
+}
 
 export function playerRows(raid) {
     const th = new Map(members().map(m => [m.tag, m.townHallLevel]));
@@ -53,6 +100,10 @@ export function render(root, { start }) {
                 ${kpi(tr("Districts destroyed"), num(raid.enemyDistrictsDestroyed))}
                 ${kpi(tr("Gold per raider"), players.length ? num(raid.capitalTotalLoot / players.length) : '—', 'average')}
             </div>
+            <section class="card">
+                <div class="card-head"><div><h2 class="card-title">${tr('Raid participation over time')}</h2><p class="card-sub">${tr('Participation and attack usage per completed raid weekend.')}</p></div></div>
+                <div id="raidParticipation" class="stack"><p class="note">${tr('Loading…')}</p></div>
+            </section>
             ${seg('tab', tr("Raid view"), [{ value: 'summary', label: tr("Players") }, { value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true })}
             <section class="card"><div id="raidTable"></div></section>
         </div>`;
@@ -87,10 +138,20 @@ export function render(root, { start }) {
     bindSelect(root, 'weekend', v => { location.hash = `#/raids/${v}`; });
     drawTable();
 
+    let alive = true;
+    const participationBody = root.querySelector('#raidParticipation');
+    fetchRaidParticipation().then(rows => {
+        if (alive && participationBody.isConnected) drawParticipation(participationBody, rows);
+    }).catch(error => {
+        console.error(error);
+        if (alive && participationBody.isConnected) participationBody.textContent = tr('Raid participation could not be loaded.');
+    });
+
     const title = tr("Raid Weekend {0}", parseCoc(raid.startTime).toISOString().slice(0, 10));
     const sheets = () => Object.values(views).map(v => ({ name: v.title, ...tableData(v.columns, v.rows) }));
     bindExports(root, {
         xlsx: () => exportExcel(title, sheets()),
         pdf: () => exportPdf(title, tr("{0} capital gold · {1} attacks", num(raid.capitalTotalLoot), raid.totalAttacks), sheets().map(s => ({ title: s.name, header: s.header, body: s.body })))
     });
+    return () => { alive = false; };
 }
