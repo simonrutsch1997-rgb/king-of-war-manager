@@ -6,7 +6,7 @@ import { getRaidParticipation } from './raid-participation.js';
  * - Serves JSON from D1 under /api/*
  * - Collects fresh data from the Clash of Clans API on the hourly cron
  */
-import { collect, warDeadlineSoon } from './collect.js';
+import { collect, warDeadlineSoon, refreshMembers } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo } from './preview.js';
 import { handleCwlPlan } from './cwl-plans.js';
@@ -20,7 +20,7 @@ import { scoutClan, scoutPlayers } from './scouting.js';
 import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
-import { requireRole, getSession, handleAuth, cleanupAuth } from './auth.js';
+import { requireRole, getSession, handleAuth, cleanupAuth, checkCsrf, readJson } from './auth.js';
 
 /** Protected data: never stored in browser or intermediary caches. */
 const PUBLIC_CACHE = 'private, no-store';
@@ -249,6 +249,29 @@ export default {
                 if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname === '/api/refresh-members' || url.pathname === '/api/refresh-members/profiles') {
+                    if (req.method !== 'POST') return withSecurityHeaders(privateJson({error:'Method not allowed.'},405));
+                    checkCsrf(req);
+                    if (url.pathname.endsWith('/profiles')) {
+                        const {tags} = await readJson(req);
+                        if (!Array.isArray(tags) || !tags.length || tags.length>5 || tags.some(t=>typeof t!=='string'||normalizeTag(t)!==t) || new Set(tags).size!==tags.length)
+                            throw new BadRequest('Provide 1–5 unique player tags.');
+                        if (isDemoPreview(env)) {
+                            const clan=await api.getClan(env.DB);
+                            if (tags.some(t=>!clan?.memberList.some(m=>m.tag===t))) return withSecurityHeaders(privateJson({error:'Roster changed. Refresh again.'},409));
+                            return withSecurityHeaders(privateJson({updated:tags.length,failed:0,gamesMissing:0,demo:true}));
+                        }
+                        const result=await refreshGames(env,new Date(),{tags});
+                        if (result?.busy) return withSecurityHeaders(privateJson({error:'Player refresh already running.',busy:true},409));
+                        if (result?.changedRoster) return withSecurityHeaders(privateJson({error:'Roster changed. Refresh again.'},409));
+                        return withSecurityHeaders(privateJson(result));
+                    }
+                    if (isDemoPreview(env)) return withSecurityHeaders(privateJson({tags:(await api.getClan(env.DB))?.memberList.map(m=>m.tag)||[],demo:true}));
+                    const result=await refreshMembers(env);
+                    if (result.busy) return withSecurityHeaders(privateJson({error:'Collection already running.',busy:true},409));
+                    if (result.cooldown) return withSecurityHeaders(privateJson({error:'Please wait 30 seconds before refreshing again.'},429));
+                    return withSecurityHeaders(privateJson(result));
+                }
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
                 if (url.pathname === '/api/member-value') return withSecurityHeaders(await handleMemberValue(req, env));
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));

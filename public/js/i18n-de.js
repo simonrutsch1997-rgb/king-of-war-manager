@@ -1,5 +1,17 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Members updated {0}": "Member aktualisiert {0}",
+    "Refresh members from Supercell": "Member-Daten bei Supercell aktualisieren",
+    "Refreshing clan roster…": "Clan-Kader wird aktualisiert…",
+    "Refreshing member profiles {0}/{1}…": "Member-Profile werden aktualisiert ({0}/{1})…",
+    "Member refresh failed: {0}": "Member konnten nicht aktualisiert werden: {0}",
+    "Roster updated. {0} profiles and {1} CG readings could not be refreshed.": "Kader aktualisiert. {0} Profile und {1} CG-Punktestände konnten nicht aktualisiert werden.",
+    "Member data could not be loaded.": "Member-Daten konnten nicht geladen werden.",
+    "Collection already running.": "Eine Aktualisierung läuft bereits. Bitte erneut versuchen.",
+    "Player refresh already running.": "Spielerprofile werden bereits aktualisiert.",
+    "Please wait 30 seconds before refreshing again.": "Bitte warte 30 Sekunden, bevor du erneut aktualisierst.",
+    "Roster changed. Refresh again.": "Der Kader hat sich geändert. Bitte erneut aktualisieren.",
+
     "Chart could not load.": "Diagramm konnte nicht geladen werden.",
     "Retry chart": "Diagramm erneut laden",
     "Current rule status and participation": "Aktueller Regelstatus und Beteiligung",

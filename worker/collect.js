@@ -28,6 +28,30 @@ export async function collect(env, { warOnly = false, bootstrap = false } = {}) 
     }
 }
 
+/** Manual roster refresh: share the collector lease so an hourly run cannot
+ * overwrite a newer roster or race the history rebuild. Never touch war data. */
+export async function refreshMembers(env) {
+    const db = env.DB;
+    const lease = await tryLease(db, 'collect_lease', COLLECT_LEASE_MS);
+    if (!lease) return { busy: true };
+    try {
+        const previous = await getMeta(db, 'last_member_refresh');
+        if (previous && Date.now() - Date.parse(previous) < 30_000) return { cooldown: true };
+        const clan = await new CocApi(env).get('/clans/' + encodeTag(env.CLAN_TAG));
+        if (clan?.tag !== env.CLAN_TAG || !Array.isArray(clan.memberList)) throw new Error('Clan roster unavailable');
+        await storeClan(db, clan);
+        await rebuildHistory(db);
+        // Own clan scouting must not keep an older roster for another hour.
+        await db.prepare('DELETE FROM scouting_clans WHERE tag=?').bind(env.CLAN_TAG).run();
+        const refreshedAt = new Date().toISOString();
+        await setMeta(db, 'last_member_refresh', refreshedAt);
+        await setMeta(db, 'data_version', refreshedAt);
+        return { tags: clan.memberList.map(m => m.tag), refreshedAt };
+    } finally {
+        await lease.release().catch(e => console.error('lease release', e?.message));
+    }
+}
+
 async function run(env, { warOnly, bootstrap }) {
     const db = env.DB;
     const report = { startedAt: new Date().toISOString(), steps: {}, ...(warOnly ? { warOnly } : {}), ...(bootstrap ? { bootstrap } : {}) };

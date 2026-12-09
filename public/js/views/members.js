@@ -67,7 +67,7 @@ export function render(root) {
     if (!showValue && state.sort==='value') state.sort='league';
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav('roster')}${noDataMessage()}</div>`; return; }
     const latest = store.memberDates[0];
-    if (!state.date || !store.memberDates.includes(state.date)) { state.date = latest; state.list = null; }
+    if (state.list === null || !state.date || !store.memberDates.includes(state.date)) { state.date = latest; state.list = null; }
     const roster = () => state.list || members();
 
     root.innerHTML = `

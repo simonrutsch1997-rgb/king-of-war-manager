@@ -47,37 +47,41 @@ async function activeSeason(db, t) {
  * Reads the next batch of due members (5-minute cron). Members come from the
  * latest daily roster. Returns a short summary, or null when nothing was due.
  */
-export async function refreshGames(env, now = new Date()) {
+export async function refreshGames(env, now = new Date(), { tags = null } = {}) {
     const db = env.DB, t = now.getTime();
-    let season = await activeSeason(db, t);
-    const roster = (await db.prepare('SELECT tag FROM member_daily WHERE date = (SELECT MAX(date) FROM member_daily)').all()).results;
-    if (!roster.length) return null;
-    const prev = new Map((await db.prepare('SELECT tag, value, value_at FROM games_players').all()).results.map(r => [r.tag, r]));
-    const every = season ? REFRESH_LIVE : REFRESH_IDLE;
-    const due = roster.map(r => r.tag)
-        .filter(tag => !prev.has(tag) || t - Date.parse(prev.get(tag).value_at) >= every)
-        .sort((a, b) => (prev.get(a)?.value_at || '').localeCompare(prev.get(b)?.value_at || ''))
-        .slice(0, BATCH);
-    if (!due.length) return null;
-
+    const manual = Array.isArray(tags);
     const lease = await tryLease(db, 'games_lease', 5 * 60_000);
-    if (!lease) return 'skipped: another refresh is running';
+    if (!lease) return manual ? {busy:true} : 'skipped: another refresh is running';
     try {
+        let season = await activeSeason(db, t);
+        const roster = (await db.prepare('SELECT tag FROM member_daily WHERE date = (SELECT MAX(date) FROM member_daily)').all()).results;
+        if (manual && tags.some(tag => !roster.some(r=>r.tag===tag))) return { changedRoster:true };
+        if (!roster.length) return null;
+        const prev = new Map((await db.prepare('SELECT tag, value, value_at FROM games_players').all()).results.map(r => [r.tag, r]));
+        const every = season ? REFRESH_LIVE : REFRESH_IDLE;
+        const due = manual ? tags : roster.map(r => r.tag)
+            .filter(tag => !prev.has(tag) || t - Date.parse(prev.get(tag).value_at) >= every)
+            .sort((a, b) => (prev.get(a)?.value_at || '').localeCompare(prev.get(b)?.value_at || ''))
+            .slice(0, BATCH);
+        if (!due.length) return null;
+
         const api = new CocApi(env);
-        const read = [];
+        const read = [], profiles = [];
         let failed = 0;
         for (let i = 0; i < due.length; i += PARALLEL) {
             const got = await Promise.allSettled(due.slice(i, i + PARALLEL).map(tag => api.get(`/players/${encodeTag(tag)}`)));
-            for (const r of got) {
-                const value = r.status === 'fulfilled' ? r.value?.achievements?.find(a => a.name === ACHIEVEMENT)?.value : undefined;
+            for (let j=0; j<got.length; j++) {
+                const r=got[j];
+                if (r.status==='fulfilled' && r.value?.tag===due[i+j]) profiles.push(r.value);
+                else { failed++; if (r.status==='rejected') console.error('games player',r.reason?.message); continue; }
+                const value = r.value?.achievements?.find(a => a.name === ACHIEVEMENT)?.value;
                 if (Number.isFinite(value)) read.push({ p: r.value, value });
-                else { failed++; if (r.status === 'rejected') console.error('games player', r.reason?.message); }
             }
         }
-        if (!read.length) return `${failed} failed`;
+        if (!profiles.length) return manual ? {updated:0, failed, gamesMissing:0} : `${failed} failed`;
         const at = iso(t);
         const rose = read.some(({ p, value }) => prev.has(p.tag) && value > prev.get(p.tag).value);
-        const stmts = [];
+        const stmts = profiles.flatMap(p=>[profileStatement(db,p,at),historyStatement(db,p,at)]);
 
         if (rose && !season) {
             // First points seen: a season starts (re-opened if this month's already ended, e.g. a lull over 36 h).
@@ -90,7 +94,6 @@ export async function refreshGames(env, now = new Date()) {
         }
 
         for (const { p, value } of read) {
-            stmts.push(profileStatement(db, p, at),historyStatement(db,p,at));
             stmts.push(db.prepare(`INSERT INTO games_players (tag, name, town_hall, value, value_at) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (tag) DO UPDATE SET name = excluded.name, town_hall = excluded.town_hall, value = excluded.value, value_at = excluded.value_at`)
                 .bind(p.tag, p.name ?? null, p.townHallLevel ?? null, value, at));
@@ -107,6 +110,7 @@ export async function refreshGames(env, now = new Date()) {
         await db.batch(stmts);
         // Cached /api/clan-games responses are keyed by this.
         await setMeta(db, 'games_version', at);
+        if (manual) return { updated: profiles.length, failed, gamesMissing:profiles.length-read.length };
         return `${season ? `${season.season} live` : 'idle'}: ${read.length} read${rose ? ', points rose' : ''}${failed ? `, ${failed} failed` : ''}`;
     } finally {
         await lease.release().catch(e => console.error('games lease release', e?.message));

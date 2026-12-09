@@ -60,6 +60,17 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM shared_sessions').get().n,1);
     assert.equal(res.headers.get('Cache-Control'),'private, no-store');
     const request=(path,method='GET',body)=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:cookie,Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},...(body?{body:JSON.stringify(body)}:{})}),preview,ctx);
+    const refresh=await request('refresh-members','POST',{});
+    assert.equal(refresh.status,200);
+    const refreshData=await refresh.json();
+    assert.equal(refreshData.demo,true);
+    assert.deepEqual(refreshData.tags,clan.memberList.map(m=>m.tag));
+    for(let i=0;i<refreshData.tags.length;i+=5){
+        const tags=refreshData.tags.slice(i,i+5);
+        const result=await request('refresh-members/profiles','POST',{tags});
+        assert.equal(result.status,200);
+        assert.equal((await result.json()).updated,tags.length);
+    }
     const raidStatsRes=await request('raid-participation');
     assert.equal(raidStatsRes.status,200);
     const raidStats=await raidStatsRes.json();

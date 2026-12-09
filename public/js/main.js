@@ -3,7 +3,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
  * App shell: navigation, routing and data freshness.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
-import { store, loadAll, loadSession, collectError, canViewMemberValue } from './store.js';
+import { store, loadAll, loadSession, collectError, canViewMemberValue, apiPost } from './store.js';
 import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import { navigationLink, renderBottomNav } from './mobile-nav.js';
@@ -101,7 +101,10 @@ function updateFreshness() {
     const text = document.getElementById('freshness');
     const dot = document.getElementById('freshDot');
     const btn = document.getElementById('reloadBtn');
-    const last = store.status?.lastSuccess;
+    if (btn.getAttribute('aria-busy') === 'true') return;
+    const memberRefresh = store.status?.lastMemberRefresh;
+    const memberLatest = memberRefresh && (!store.status?.lastSuccess || memberRefresh > store.status.lastSuccess);
+    const last = memberLatest ? memberRefresh : store.status?.lastSuccess;
     const err = collectError();
     const collecting = store.status?.lastCollect && !store.status.lastCollect.finishedAt;
     dot.className = 'dot';
@@ -115,10 +118,10 @@ function updateFreshness() {
         text.textContent = tr("Waiting for first update");
         dot.classList.add('stale');
     } else {
-        text.textContent = tr("Updated {0}", timeAgo(last));
+        text.textContent = tr(memberLatest ? "Members updated {0}" : "Updated {0}", timeAgo(last));
         if (Date.now() - Date.parse(last) > 2 * 3600000) dot.classList.add('stale');
     }
-    btn.title = err ? tr("Last update failed: {0}", err) : tr("Reload the latest data (collected hourly)");
+    btn.title = store.session?.shared ? tr("Refresh members from Supercell") : tr("Reload the latest data (collected hourly)");
     btn.setAttribute('aria-label', tr("{0}. Reload data", text.textContent));
 }
 
@@ -137,7 +140,7 @@ async function refreshDashboard() {
         const res = await fetch('api/status', {cache:'no-store'});
         if (!res.ok) return;
         const status = await res.json();
-        if (hash !== location.hash || !autoRefreshRoute()) return;
+        if (hash !== location.hash || !autoRefreshRoute() || document.getElementById('reloadBtn').disabled) return;
         const version = status.dataVersion || status.lastSuccess;
         const previous = store.status?.dataVersion || store.status?.lastSuccess;
         if (version && (version !== previous || ['wars','cwl','history'].some(k=>!store.dataAvailability[k]))) {
@@ -151,15 +154,63 @@ async function refreshDashboard() {
     finally { autoRefreshing = false; }
 }
 
+// A manual refresh calls the upstream API, not just the stored dashboard data.
 async function reload() {
     const btn = document.getElementById('reloadBtn');
+    const status = document.getElementById('freshness');
+    if (btn.disabled) return;
     btn.disabled = true;
+    btn.setAttribute('aria-busy','true');
+    const progress = message => {
+        status.textContent = message;
+        btn.title = message;
+        btn.setAttribute('aria-label',message);
+        document.getElementById('freshDot').className='dot stale live';
+    };
+    const request = async (path, body) => {
+        // The scheduled collector can briefly hold the same lease.
+        for (let attempt=0;;attempt++) {
+            const result=await apiPost(path,body);
+            if (!result.data?.busy || attempt>=4) return result;
+            await new Promise(resolve=>setTimeout(resolve,2000));
+        }
+    };
+    let warning = '';
     try {
+        if (store.session?.shared) {
+            progress(tr("Refreshing clan roster…"));
+            const result=await request('api/refresh-members',{});
+            if (!result.ok) {
+                warning=tr("Member refresh failed: {0}",tr(result.data?.error || 'Data unavailable'));
+            } else {
+                const tags=result.data.tags || [];
+                let failed=0, gamesMissing=0;
+                for(let i=0;i<tags.length;i+=5) {
+                    const batch=tags.slice(i,i+5);
+                    progress(tr("Refreshing member profiles {0}/{1}…",i,tags.length));
+                    const res=await request('api/refresh-members/profiles',{tags:batch});
+                    if(!res.ok) failed+=batch.length;
+                    else {
+                        failed+=batch.length-(res.data.updated||0);
+                        gamesMissing+=res.data.gamesMissing||0;
+                    }
+                }
+                if(failed || gamesMissing) warning=tr("Roster updated. {0} profiles and {1} CG readings could not be refreshed.",failed,gamesMissing);
+            }
+        }
+        progress(tr("Loading…"));
         await loadAll();
         renderHeader();
         render({ keepScroll: true });
+        if (!store.dataAvailability.clan) warning ||= tr("Member data could not be loaded.");
+    } catch (e) {
+        console.error('Manual refresh failed',e);
+        warning ||= tr("Member data could not be loaded.");
     } finally {
         btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        updateFreshness();
+        if (warning) alert(warning);
     }
 }
 
