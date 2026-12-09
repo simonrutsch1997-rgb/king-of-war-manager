@@ -1,95 +1,10 @@
 /*
  * Clan Stats design system
- * Tokens first (light + dark), then layout, components and views.
- * Text tokens meet WCAG AA (>= 4.5:1) on their surfaces in both themes.
+ * Dark theme tokens first, then layout, components and views.
+ * Text tokens meet WCAG AA (>= 4.5:1) on their surfaces.
  */
 
 :root {
-    color-scheme: light;
-    --bg: #f5f6f8;
-    --surface: #ffffff;
-    --surface-2: #f0f2f5;
-    --surface-3: #e6e9ee;
-    --line: #dde1e7;
-    --line-strong: #c4cad3;
-    --text: #12151b;
-    --text-2: #3d4452;
-    --muted: #5c6474;
-    --accent: #8a5f00;          /* gold, darkened for contrast on light (>= 4.5:1 on accent-bg) */
-    --accent-ink: #ffffff;
-    --accent-bg: #fff4d6;
-    --accent-solid: #d9a21b;
-    --focus: #2563eb;
-
-    --good: #0a7d32;
-    --good-bg: #e3f6e9;
-    --bad: #b42323;
-    --bad-bg: #fde8e8;
-    --warn: #8a5a00;
-    --warn-bg: #fff1d6;
-    --info: #1d5fbf;
-    --info-bg: #e3edfc;
-
-    /* Chart palette (validated categorical + status steps) */
-    --series-1: #2a78d6;
-    --series-2: #eb6834;
-    --series-3: #1baf7a;
-    --chart-good: #0ca30c;
-    --chart-bad: #d03b3b;
-    --chart-neutral: #9aa1ad;
-    --chart-grid: #e6e9ee;
-    --star-3: #c48a00;
-    --star-2: #e0b44f;
-    --star-1: #efd59a;
-    --star-0: #c9ced6;
-
-    --radius: 14px;
-    --radius-sm: 10px;
-    --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
-    --nav-h: 64px;
-    --rail-w: 68px;
-    --header-h: 64px;
-    --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-        color-scheme: dark;
-        --bg: #0b0d12;
-        --surface: #12151c;
-        --surface-2: #181c25;
-        --surface-3: #212633;
-        --line: #252b37;
-        --line-strong: #353c4b;
-        --text: #eef0f4;
-        --text-2: #c3c9d4;
-        --muted: #9aa3b2;
-        --accent: #f0c04f;
-        --accent-ink: #1a1405;
-        --accent-bg: rgba(240, 192, 79, 0.12);
-        --accent-solid: #e9b949;
-        --focus: #7aa7ff;
-        --good: #4cd07d;
-        --good-bg: rgba(76, 208, 125, 0.12);
-        --bad: #ff7a7a;
-        --bad-bg: rgba(255, 122, 122, 0.12);
-        --warn: #ffc65c;
-        --warn-bg: rgba(255, 198, 92, 0.12);
-        --info: #7fb0ff;
-        --info-bg: rgba(127, 176, 255, 0.12);
-        --series-1: #3987e5;
-        --series-2: #d95926;
-        --series-3: #199e70;
-        --chart-grid: #232833;
-        --chart-neutral: #6b7485;
-        --star-3: #e9b949;
-        --star-2: #b08a35;
-        --star-1: #765d27;
-        --star-0: #3a404c;
-        --shadow: none;
-    }
-}
-:root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #0b0d12;
     --surface: #12151c;
@@ -122,7 +37,16 @@
     --star-2: #b08a35;
     --star-1: #765d27;
     --star-0: #3a404c;
+    --chart-good: #0ca30c;
+    --chart-bad: #d03b3b;
     --shadow: none;
+
+    --radius: 14px;
+    --radius-sm: 10px;
+    --nav-h: 64px;
+    --rail-w: 68px;
+    --header-h: 64px;
+    --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 /* ---------- Base ---------- */
@@ -323,7 +247,6 @@ a.card:hover { border-color: var(--line-strong); }
 .seg.member-subnav a { display: inline-flex; align-items: center; text-decoration: none; flex: none; }
 .seg button:hover, .seg.member-subnav a:hover { color: var(--text); }
 .seg button[aria-pressed="true"], .seg.member-subnav a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
-:root[data-theme="dark"] .seg button[aria-pressed="true"],
 .seg button[aria-pressed="true"], .seg.member-subnav a[aria-current="page"] { outline: 1px solid var(--line); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

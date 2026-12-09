@@ -1,10 +1,10 @@
 import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.js";
 /**
- * App shell: navigation, routing, theme and data freshness.
+ * App shell: navigation, routing and data freshness.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
 import { store, loadAll, loadSession, collectError } from './store.js';
-import { icons, timeAgo, prefs, esc, assetUrl, safeDecode } from './util.js';
+import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import * as overview from './views/overview.js';
 import * as members from './views/members.js';
@@ -134,11 +134,6 @@ async function reload() {
     }
 }
 
-function currentTheme() {
-    return document.documentElement.dataset.theme
-        || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-}
-
 /** Header account control: "Sign in", or the user's name + role with a menu to sign out. */
 function renderAccount() {
     const el = document.getElementById('account');
@@ -175,13 +170,6 @@ function renderAccount() {
     });
 }
 
-function renderThemeButton() {
-    const btn = document.getElementById('themeBtn');
-    const dark = currentTheme() === 'dark';
-    btn.innerHTML = dark ? icons.sun : icons.moon;
-    btn.setAttribute('aria-label', dark ? tr("Switch to light mode") : tr("Switch to dark mode"));
-}
-
 let bootstrapChecks = 0;
 
 async function boot() {
@@ -198,14 +186,6 @@ async function boot() {
     });
     document.getElementById('reloadIcon').innerHTML = icons.reload;
     document.getElementById('reloadBtn').addEventListener('click', reload);
-    document.getElementById('themeBtn').addEventListener('click', () => {
-        const next = currentTheme() === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = next;
-        prefs.set('theme', next);
-        renderThemeButton();
-        if(store.loaded)render({ keepScroll: true });
-    });
-    renderThemeButton();
     document.documentElement.classList.add('shared-signed-out');
     renderNav(route().section);
     document.addEventListener('click', (e) => {
