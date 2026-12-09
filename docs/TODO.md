@@ -25,7 +25,7 @@ Nullsetzungen betreffen die Score-Berechnung, nicht das Löschen historischer Ro
 
 ## UI und Reporting (offen, 10.12.2026)
 
-- [ ] „Mehrwert“ / „Mehrwertscore“ in der gesamten sichtbaren UI in „Score“ umbenennen, einschließlich Überschriften, Sortierung, Gewichtung und Erklärungen. Bestehende Gastzugriffsbeschränkung beibehalten; interne Datenstruktur nicht unnötig ändern.
+- [ ] „Mehrwert“ / „Mehrwertscore“ in der gesamten sichtbaren UI in „Score“ umbenennen, einschließlich Überschriften, Sortierung, Gewichtung und Erklärungen. Score auch für den separaten Gastzugang vollständig lesbar machen; interne Datenstruktur nicht unnötig ändern.
 - [ ] Im Übersicht-Dashboard unter „Leistungsverlauf“ die CWL-Angriffsquote zusätzlich zur bestehenden CW-Angriffsquote anzeigen. CW und CWL getrennt ausweisen und die bestehende Definition der Angriffsquote verwenden.
 
 Alle Änderungen zuerst im Preview testen; keine Live-Veröffentlichung ohne Freigabe.
@@ -34,13 +34,17 @@ Alle Änderungen zuerst im Preview testen; keine Live-Veröffentlichung ohne Fre
 ## Administratoren: Anmeldestatus und personenbezogene Rollen (offen, 10.12.2026)
 
 - [ ] Zwei Administratorrollen unterscheiden: Hauptadministrator (ausschließlich über den bestehenden separaten Adminzugang authentifiziert) und ernannter Spieler-Administrator (über Dorf-JSON und gültigen eigenen Spieler-API-Token authentifiziert).
-- [ ] Den Tool-Anmeldestatus („angemeldet“, „ausstehend“, „Keine Daten“) ausschließlich Administratoren anzeigen, einschließlich ernannter Spieler-Administratoren. Für reguläre Member und Gäste vollständig ausblenden; die Statusdaten auch serverseitig nur für Administratoren freigeben.
+- [ ] Den Tool-Anmeldestatus („angemeldet“, „ausstehend“, „Keine Daten“) für Hauptadministrator, ernannte Spieler-Administratoren und den separaten Gastzugang anzeigen. Für reguläre Member vollständig ausblenden und serverseitig sperren. Der Gastzugang ist die ausdrücklich vorgesehene Ausnahme für externe Einsicht.
 - [ ] Ausschließlich dem Hauptadministrator nach Anmeldung über den separaten Adminzugang in Spielerprofilen die Rollenverwaltung anzeigen: Administratorstatus einsehen, Spieler zum Administrator ernennen und Administratorrechte entziehen.
 - [ ] Bei jeder Anmeldung über Dorf-JSON und Spieler-API-Token die Rollenverwaltung vollständig ausblenden und serverseitig sperren, auch bei ernannten Spieler-Administratoren. Keine Vergabe oder Entziehung von Administratorrechten und kein Zugriff auf die ausschließlich dem Hauptadministrator vorbehaltenen Rollenverwaltungsdaten oder -Endpunkte.
 - [ ] Die ernannte Administratorrolle dauerhaft mit dem verifizierten Spieler-Tag verknüpfen. Bei regulärer Anmeldung mit Dorf-JSON und gültigem eigenem Spieler-API-Token automatisch die übrigen Administratorrechte erhalten, jedoch niemals die Rechte zur Rollenverwaltung. Kein separates Admin-Passwort für ernannte Spieler erforderlich.
 - [ ] Rollen serverseitig prüfen und speichern. Weder selbst eingereichte JSON noch clientseitige Rollenwerte dürfen Rechte verleihen. Authentifizierungsweg und verifizierte Spieleridentität bei geschützten API-Aufrufen prüfen.
 - [ ] Bei Entzug der Administratorrolle die Adminrechte auch in bereits aktiven Sessions wirksam entziehen; regulärer Member-Zugang bleibt bei bestehender Clanmitgliedschaft erhalten.
 - [ ] Bei Clanaustritt wie bei allen anderen Spielern den gesamten personenbezogenen Tool-Zugang einschließlich Administratorrechten und aktiven Sessions entziehen. Weitere Spieler-Anmeldungen ohne gültige Clanmitgliedschaft verweigern. Keine Ausnahme für ernannte Administratoren.
+
+- [ ] Separaten Gastzugang als umfassenden Lesezugang für externe Interessenten und gegebenenfalls weitere Entwickler behandeln, nicht als eingeschränkten Clan-Member-Zugang. Alle fachlichen Ansichten, Auswertungen, Scores, Anmeldestatus und administrativen Fachansichten einschließlich ihrer Einstellungen lesbar machen. Keine Änderungen an produktiven Daten, Einstellungen, Aufstellungen oder Berechtigungen erlauben; Schreibzugriffe serverseitig sperren.
+- [ ] Rollenverwaltung einschließlich Administratorstatus, Ernennung und Entziehung bleibt ausschließlich dem Hauptadministrator vorbehalten. Keine Offenlegung von Zugangsdaten, API-Tokens, Passwörtern oder Session-Geheimnissen an Gäste.
+- [ ] Gastzugang getrennt von personenbezogenen Clan-Logins halten; nicht an Clanmitglieder vergeben und nicht als Ersatz für den bei Clanaustritt entzogenen Spielerzugang verwenden.
 
 ### Umsetzung
 Rollenänderungen protokollieren und Hauptadministrator vor versehentlicher Aussperrung schützen. Bei Wiederbeitritt klären, ob eine frühere Administratorrolle ausdrücklich neu vergeben werden muss (Sicherheitsvorschlag: keine automatische Wiederherstellung). Tests für Hauptadministrator, ernannte Administratoren, reguläre Member, Gäste, manipulierte Anmeldedaten, direkten API-Zugriff, Ernennung, Rechteentzug und Clanaustritt ergänzen. Zuerst im Preview testen, keine Live-Veröffentlichung ohne Freigabe.
