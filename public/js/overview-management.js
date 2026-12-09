@@ -12,17 +12,18 @@ const knownRate=n=>Number.isFinite(n)&&n>=0&&n<=1;
 export const statusKeys=['active','review','violation','grace','unknown','unrated'];
 
 export function summaryRates(wars,log,tag,raidRows,now=Date.now()){
-    const cw=attackUsageRows(wars,log,tag).filter(r=>r.kind==='regular'&&time(r.endTime)<=now);
+    const all=attackUsageRows(wars,log,tag).filter(r=>time(r.endTime)<=now);
+    const cw=all.filter(r=>r.kind==='regular'),cwl=all.filter(r=>r.kind==='cwl');
     const recent=cw.filter(r=>time(r.endTime)>=now-30*DAY), raids=(raidRows||[]).filter(r=>time(r.startTime)<=now&&knownRate(r.participationRate));
     const recentRaids=raids.filter(r=>time(r.startTime)>=now-30*DAY);
-    return {cw:averageAttackUsage(recent),raid:{rate:mean(recentRaids.map(r=>r.participationRate)),count:recentRaids.length},cwRows:cw,raidRows:raids};
+    return {cw:averageAttackUsage(recent),raid:{rate:mean(recentRaids.map(r=>r.participationRate)),count:recentRaids.length},cwRows:cw,cwlRows:cwl,raidRows:raids};
 }
-export function weeklyPerformance(cws,raids,now=Date.now(),weeks=12){
+export function weeklyPerformance(cws,raids,now=Date.now(),weeks=12,cwls=[]){
     const first=startWeek(now)-(weeks-1)*7*DAY;
-    const rows=Array.from({length:weeks},(_,i)=>({date:day(first+i*7*DAY),cw:[],raid:[]}));
-    for(const [list,kind,field,rate] of [[cws,'cw','endTime','rate'],[raids,'raid','startTime','participationRate']])
+    const rows=Array.from({length:weeks},(_,i)=>({date:day(first+i*7*DAY),cw:[],cwl:[],raid:[]}));
+    for(const [list,kind,field,rate] of [[cws,'cw','endTime','rate'],[cwls,'cwl','endTime','rate'],[raids,'raid','startTime','participationRate']])
         for(const r of list){const t=time(r[field]),index=(startWeek(t)-first)/(7*DAY);if(t<=now&&knownRate(r[rate])&&rows[index])rows[index][kind].push(r[rate]);}
-    return rows.map(r=>({date:r.date,cw:mean(r.cw),raid:mean(r.raid),cwCount:r.cw.length,raidCount:r.raid.length}));
+    return rows.map(r=>({date:r.date,cw:mean(r.cw),cwl:mean(r.cwl),raid:mean(r.raid),cwCount:r.cw.length,cwlCount:r.cwl.length,raidCount:r.raid.length}));
 }
 export function activitySummary(rows){
     if(!Array.isArray(rows))return null;

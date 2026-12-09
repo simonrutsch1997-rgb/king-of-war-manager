@@ -53,11 +53,11 @@ export function mountOverviewManagement(root,history){
     }
     function drawTrend(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
-        const rows=weeklyPerformance(rates.cwRows,rates.raidRows,now);
-        const hasData=rows.some(r=>r.cw!=null||r.raid!=null);
+        const rows=weeklyPerformance(rates.cwRows,rates.raidRows,now,12,rates.cwlRows);
+        const hasData=rows.some(r=>r.cw!=null||r.cwl!=null||r.raid!=null);
         const wrap=el('ovTrend');
         if(!wrap.querySelector('canvas')){
-            wrap.innerHTML=`<div class="chart-box sm"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${tr('Raid participation')}</span></div><p class="note" id="ovTrendNote"></p>`;
+            wrap.innerHTML=`<div class="chart-box sm"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${tr('Raid participation')}</span><span><i style="background:var(--series-3)"></i>${tr('CWL attack usage')}</span></div><p class="note" id="ovTrendNote"></p>`;
         }
         const canvas=wrap.querySelector('canvas');
         if(hasData){
@@ -65,7 +65,9 @@ export function mountOverviewManagement(root,history){
             const first=cfg.data.datasets[0];first.fill=false;first.spanGaps=false;
             const color=cssVar('--series-2');
             cfg.data.datasets.push({...first,label:tr('Raid participation'),data:rows.map(r=>r.raid==null?null:r.raid*100),borderColor:color,backgroundColor:color+'22',pointBackgroundColor:color});
-            cfg.options.plugins.tooltip.callbacks.label=ctx=>{const r=rows[ctx.dataIndex];return ctx.dataset.label+': '+pct(ctx.datasetIndex?r.raid:r.cw)+' · '+(ctx.datasetIndex?tr('{0} recorded weekends',r.raidCount):tr('{0} recorded wars',r.cwCount));};
+            const cwlColor=cssVar('--series-3');
+            cfg.data.datasets.push({...first,label:tr('CWL attack usage'),data:rows.map(r=>r.cwl==null?null:r.cwl*100),borderColor:cwlColor,backgroundColor:cwlColor+'22',pointBackgroundColor:cwlColor});
+            cfg.options.plugins.tooltip.callbacks.label=ctx=>{const r=rows[ctx.dataIndex],key=['cw','raid','cwl'][ctx.datasetIndex];return ctx.dataset.label+': '+pct(r[key])+' · '+tr(key==='raid'?'{0} recorded weekends':'{0} recorded wars',r[key+'Count']);};
             chart(canvas,cfg);
         }
         el('ovTrendNote').textContent=(!hasData?tr('No data')+' · ':'')+tr('Only completed events with confirmed totals; each recorded event has equal weight. Gaps indicate missing data.')+(raidState==='error'?' '+tr('Raid participation unavailable'):'');

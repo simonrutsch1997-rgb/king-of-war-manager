@@ -53,3 +53,12 @@ test('overview evidence accepts only adjacent-day upgrades and latest cached sco
     assert.deepEqual(result.upgrades.map(x=>[x.tag,x.from,x.to]),[['#A',14,15]]);
     assert.deepEqual(result.scores,{'#A':{score:91,th:16}});
 });
+
+
+test('weekly performance keeps CWL separate and missing weeks null',()=>{
+    const cwl={...war,id:'cwl2',kind:'cwl',attacksPerMember:1,clan:{...war.clan,attacks:1}};
+    const r=summaryRates([war,cwl],[],own,[],now);
+    const rows=weeklyPerformance(r.cwRows,r.raidRows,now,3,r.cwlRows);
+    assert.equal(rows[1].cw,.75);assert.equal(rows[1].cwl,.5);assert.equal(rows[1].cwlCount,1);
+    assert.equal(rows[0].cwl,null);assert.equal(rows[2].cwl,null);
+});

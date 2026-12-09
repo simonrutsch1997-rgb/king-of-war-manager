@@ -34,7 +34,7 @@ const singularDe = {
 export function t(message, ...args) {
     const translated = language === 'de' && Object.hasOwn(de, message)
         ? (Number(args[0]) === 1 && Object.hasOwn(singularDe, message) ? singularDe[message] : de[message])
-        : message;
+        : message.replace(/clan value|member value/gi, match => /^[A-Z]/.test(match) ? 'Score' : 'score');
     return translated.replace(/\{(\d+)\}/g, (match, pos) => pos < args.length ? String(args[pos]) : match);
 }
 
