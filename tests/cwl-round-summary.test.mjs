@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cwlUsageIndex,cwlRosterStats,roundSummaryHtml} from '../public/js/views/cwlRoundSummary.js';
+import {roundComparison} from '../public/js/views/cwlLineups.js';
+
+const own=Array.from({length:15},(_,i)=>({tag:'#A'+i,name:'A'+i,townHallLevel:i===0?18:15}));
+const enemy=Array.from({length:15},(_,i)=>({tag:'#B'+i,name:'B'+i,townHallLevel:16}));
+const side=(tag,members,used)=>({tag,attacks:used,members:members.map((m,i)=>({...m,attacks:i<used?[{stars:2}]:[]}))});
+const war=(id,state,season='2026-12')=>({id,kind:'cwl',state,season,teamSize:15,clan:side('#OWN',own,12),opponent:side('#OPP',enemy,9)});
+test('attack usage uses both clans, counts completed records only and deduplicates own and group snapshots',()=>{
+    const w=war('1','warEnded');
+    const usage=cwlUsageIndex([w,w,war('2','inWar'),war('3','warEnded','2027-01'),{...war('4','warEnded'),finalizedFromWarLog:true},war('5','warEnded','2026-11')],'2026-12');
+    const a=cwlRosterStats(own,usage),b=cwlRosterStats(enemy,usage);
+    assert.deepEqual([a.total,a.average,a.rate,a.used,a.available,a.usageKnown],[15,15.2,.8,24,30,15]);
+    assert.deepEqual([b.average,b.rate,b.used,b.available],[16,.6,18,30]);
+    const partial=cwlRosterStats([own[0],{tag:'#UNKNOWN',th:17}],usage);
+    assert.equal(partial.average,17.5);
+    assert.equal(partial.rate,1);
+    assert.equal(partial.usageKnown,1);
+    assert.equal(cwlRosterStats([{tag:'#UNKNOWN',th:17}],usage).rate,null);
+});
+test('round summary switches actual/predicted lineups and opponent group roster, unknown stats never fabricated',()=>{
+    const ownClan={tag:'#OWN',name:'Our clan',members:own,badgeUrls:{small:'https://api-assets.clashofclans.com/badges/our.png'}};
+    const enemyClan={tag:'#OPP',name:'Rival',members:[...enemy,{tag:'#B15',townHallLevel:18}]};
+    const enemy2={tag:'#OTHER',name:'Other',members:[{tag:'#C0',townHallLevel:14}]};
+    const round={fixed:false,scenarios:[{tag:'#OPP',name:'Rival',players:enemy.map(m=>({...m,th:16}))},{tag:'#OTHER',name:'Other',players:[{tag:'#C0',th:14}]}]};
+    const usage=cwlUsageIndex([war('1','warEnded')],'2026-12');
+    const opts={clans:[ownClan,enemyClan,enemy2],ownClan,ownRoster:own,registered:true,usage,season:'2026-12',teamSize:15,round};
+    const comparison=roundComparison(round,[{...own[0],th:18}],15,'#OPP');
+    const html=roundSummaryHtml({...opts,comparison});
+    assert.match(html,/Rival/);
+    assert.match(html,/badges\/our\.png/);
+    assert.match(html,/80%/);
+    assert.match(html,/60%/);
+    assert.match(html,/<strong>16<\/strong>/);
+    assert.match(html,/<strong>1\/15<\/strong>/);
+    const changed=roundSummaryHtml({...opts,comparison:roundComparison(round,[{...own[1],th:15}],15,'#OTHER')});
+    assert.match(changed,/Other/);
+    assert.doesNotMatch(changed,/Rival/);
+    assert.match(changed,/<strong>14[,.]0<\/strong>/);
+    const unknown=roundSummaryHtml({...opts,comparison:roundComparison({fixed:false,scenarios:[]},[],15)});
+    assert.match(unknown,/<strong>—<\/strong>/);
+});
