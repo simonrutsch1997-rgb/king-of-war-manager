@@ -58,13 +58,19 @@ test('eight actual stars release minimum priority, low results still receive opp
     const chosen=roster.slice(0,16).map(m=>m.tag);
     const progress=Object.fromEntries(chosen.map(t=>[t,{stars:8,attacks:3,pending:0}]));
     progress.p0={stars:6,attacks:3,pending:0};
-    const result=build(16,15,{rounds:rr,progress,rating:(t)=>({stars:t==='p0'?1.5:t==='p1'?1.8:3})});
+    const result=build(16,15,{rounds:rr,progress,rating:(t)=>({stars:t==='p0'?1.6:t==='p1'?1.8:3})});
     assert.ok(result.lineups[7].includes('p0'));
     assert.ok(!result.lineups[7].includes('p1'));
     progress.p0.stars=8;
-    const complete=build(16,15,{rounds:rr,progress,rating:(t)=>({stars:t==='p0'?1.5:t==='p1'?1.8:3})});
+    const complete=build(16,15,{rounds:rr,progress,rating:(t)=>({stars:t==='p0'?1.6:t==='p1'?1.8:3})});
     assert.ok(!complete.lineups[7].includes('p0'));
     assert.ok(complete.lineups[7].includes('p1'));
+    // A replacement that crosses the sporting protection threshold is
+    // blocked even when a reserve is still short of reward stars.
+    progress.p0.stars=6;
+    const unsafe=build(16,15,{rounds:rr,progress,rating:t=>({stars:t==='p0'?1.5:t==='p1'?1.8:3})});
+    assert.ok(unsafe.rounds[0].core.includes('p1'));
+    assert.ok(!unsafe.lineups[7].includes('p0'));
 });
 test('season progress counts only own earned stars, not open or missed attacks',()=>{
     const war=(state,attacks)=>({ours:true,state,clan:{tag:'own',members:[{tag:'p0',attacks}]}});
@@ -97,6 +103,17 @@ test('essential high-TH players stay in every available lineup even after reachi
         assert.ok(r.stars>=r.benchmarkStars-.5-1e-8);
     }
     assert.ok(result.deficits.length>0,'unrealistic quota must not override competitive strength');
+});
+test('all seven indispensable players are protected without a fixed core cap after eight stars',()=>{
+    const members=Array.from({length:30},(_,i)=>({tag:'p'+i,th:i<7?17:15,name:'Player '+i}));
+    const progress=Object.fromEntries(members.slice(0,7).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
+    const targets=[...Array(7).fill(17),...Array(8).fill(15)];
+    const rr=rounds().map(r=>({...r,targets}));
+    const result=build(30,15,{roster:members,rounds:rr,progress,rating:(_t,th,target)=>({stars:th>=target?3:1.6})});
+    for(const r of result.rounds){
+        assert.equal(r.core.length,7);
+        assert.ok(members.slice(0,7).every(m=>result.lineups[r.round].includes(m.tag)));
+    }
 });
 test('equally strong replacements rotate without losing projected team strength',()=>{
     const members=Array.from({length:20},(_,i)=>({tag:'p'+i,th:17,name:'Player '+i}));

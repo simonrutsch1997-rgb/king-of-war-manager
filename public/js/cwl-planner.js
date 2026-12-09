@@ -162,14 +162,16 @@ export function competitiveBaseline(players,round,teamSize,rating){
     const baseline=assignment.assignments.map(a=>a.tag);
     const byTag=new Map(players.map(m=>[m.tag,m]));
     const strongest=baseline.map(t=>byTag.get(t));
-    const reserves=players.filter(m=>!baseline.includes(m.tag));
-    // Keep an indispensable core, not arbitrary players from a tied roster.
-    // Assess against the harder enemy bases rather than easy 3-star targets.
-    const hard=targets.slice().sort((a,b)=>targetTh(b)-targetTh(a)).slice(0,Math.ceil(teamSize/3));
-    const impact=m=>sum(hard.map(t=>targetScore(rating,m,t)))/Math.max(1,hard.length)+DEFENSE_WEIGHT*m.th;
-    const reserveImpact=reserves.length?Math.max(...reserves.map(impact)):-Infinity;
-    const core=strongest.slice().sort((a,b)=>impact(b)-impact(a)||b.th-a.th||a.tag.localeCompare(b.tag))
-        .filter(m=>impact(m)>reserveImpact+.25).slice(0,Math.ceil(teamSize/3)).map(m=>m.tag);
+    // A player is indispensable if the best possible team without them
+    // loses more than 0.25 combined attack/TH strength. Reassign all targets
+    // rather than comparing isolated players against the same sample bases.
+    // No fixed cap: protect everyone who demonstrably has no adequate replacement.
+    const scoreDrop=m=>players.length<=teamSize?Infinity:
+        assignment.stars-bestTargets(players.filter(p=>p.tag!==m.tag),targets,strength).stars;
+    const core=strongest.map(m=>({m,drop:scoreDrop(m)}))
+        .filter(x=>x.drop>.25+1e-8)
+        .sort((a,b)=>b.drop-a.drop||b.m.th-a.m.th||a.m.tag.localeCompare(b.m.tag))
+        .map(x=>x.m.tag);
     const score=members=>({stars:bestTargets(members,targets,rating).stars,th:sum(members.map(m=>m.th))});
     const benchmark=score(strongest);
     return {baseline,core,benchmark,score,targets};
