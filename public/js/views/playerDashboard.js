@@ -1,7 +1,7 @@
 import {t as tr} from '../i18n.js';
 import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
 import {seg,bindToggle,kpi} from '../ui.js';
-import {chart,lineConfig,cssVar} from '../charts.js';
+import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {profileDashboard,dateMs} from '../player-dashboard.js';
 import {categoryLabels,rushBadge} from '../scouting.js';
 
@@ -71,7 +71,7 @@ export function mountPlayerDashboard(root,data){
         const c=el(id);
         c.parentElement.hidden=!has;el(id+'-empty').hidden=has;
         el(id+'-summary').innerHTML=summary||'';
-        if(has)chart(c,config);
+        if(has)chart(c,config);else clearChart(c);
     };
     const title=(rows)=>items=>dateTitle(rows[items[0].dataIndex].date);
     const draw=()=>{

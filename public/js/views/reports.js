@@ -8,7 +8,7 @@ import { esc, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMont
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { inRange, rangeOptions, rangeStartDay, addDays, daysBetween, memberWarStats, clanWarTotals, warHistory, record, recordByMonth, weekStart, donationGain } from '../stats.js';
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
-import { chart, lineConfig, cssVar } from '../charts.js';
+import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { playerRows } from './raids.js';
 import { scorecardHtml, mountScorecard } from './cwlScorecard.js';
@@ -134,7 +134,7 @@ const REPORTS = [
                     const config=lineConfig(chronological.map(r=>fmtDay(parseCoc(r.endTime))),chronological.map(r=>r.rate*100),{label:tr('Attack usage'),yMin:0,yMax:100,yFormat:v=>v+'%',tooltipTitle:items=>fmtDate(parseCoc(chronological[items[0].dataIndex].endTime))+' · '+(chronological[items[0].dataIndex].enemy.name||chronological[items[0].dataIndex].enemy.tag)});
                     config.options.plugins.tooltip.callbacks.label=ctx=>{const r=chronological[ctx.dataIndex];return pctCell(r.rate,1)+' · '+r.used+'/'+r.available;};
                     chart(canvas,config);
-                }
+                } else clearChart(canvas);
                 if(!table)table=mountTable(body.querySelector('#auTable'),{columns:cols,rows,sort:{key:'date',dir:'desc'},caption:tr('Attack usage per war'),limit:15,noun:'wars'});
                 else table.setRows(rows);
             };

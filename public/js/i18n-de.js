@@ -1,5 +1,7 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Chart could not load.": "Diagramm konnte nicht geladen werden.",
+    "Retry chart": "Diagramm erneut laden",
     "Current rule status and participation": "Aktueller Regelstatus und Beteiligung",
     "Action needed": "Handlungsbedarf",
     "Current reminders for clan leadership": "Aktuelle Hinweise für die Clanleitung",
