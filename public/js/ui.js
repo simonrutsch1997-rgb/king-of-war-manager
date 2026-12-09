@@ -239,7 +239,7 @@ export function mountPagedList(container, { className = '', pageSize = 10, noun 
  * columns: [{ key, label, num?, value(row), render?(row), sticky?, title? }]
  * Returns { setRows(rows), getSorted() } and renders into `container`.
  */
-export function mountTable(container, { columns, rows, sort, caption, rowClass, limit = 10, noun = 'rows' }) {
+export function mountTable(container, { columns, rows, sort, caption, rowClass, limit = 10, noun = 'rows', tableClass = '', wrapClass = '' }) {
     let state = { rows, sort: sort || null, page: 1, widths: null, minHeight: 0 };
 
     const sorted = () => {
@@ -255,7 +255,7 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
         });
     };
 
-    const tableHtml = (list, widths) => `<table class="table" ${widths ? `style="table-layout:fixed;width:max(100%, ${widths.reduce((a, b) => a + b, 0)}px)"` : ''}>
+    const tableHtml = (list, widths) => `<table class="table${tableClass ? ' ' + tableClass : ''}" ${widths ? `style="table-layout:fixed;width:max(100%, ${widths.reduce((a, b) => a + b, 0)}px)"` : ''}>
             ${widths ? `<colgroup>${widths.map(w => `<col style="width:${w}px">`).join('')}</colgroup>` : ''}
             ${caption ? `<caption class="sr-only">${esc(caption)}</caption>` : ''}
             <thead><tr>${columns.map(c => {
@@ -273,7 +273,7 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
     // shift between pages: lay the whole table out invisibly once and measure it.
     const measure = (all) => {
         const probe = document.createElement('div');
-        probe.className = 'table-wrap';
+        probe.className = 'table-wrap' + (wrapClass ? ' ' + wrapClass : '');
         probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:auto;overflow:visible';
         probe.innerHTML = tableHtml(all, null);
         container.appendChild(probe);
@@ -288,7 +288,7 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
         state.page = Math.min(state.page, Math.max(1, Math.ceil(all.length / limit)));
         const list = all.slice((state.page - 1) * limit, state.page * limit);
         if (paged && !state.widths) state.widths = measure(all);
-        container.innerHTML = `<div class="table-wrap">${tableHtml(list, paged ? state.widths : null)}</div>${pagerHtml(state.page, limit, all.length, noun, isNarrow(container))}`;
+        container.innerHTML = `<div class="table-wrap${wrapClass ? ' ' + wrapClass : ''}">${tableHtml(list, paged ? state.widths : null)}</div>${pagerHtml(state.page, limit, all.length, noun, isNarrow(container))}`;
         if (paged) holdHeight(container.querySelector('.table-wrap'), state);
     };
     // Widths depend on the viewport (name columns are narrower on phones).
@@ -313,7 +313,7 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
 
     render();
     return {
-        setRows(rows) { state.rows = rows; state.page = 1; state.widths = null; state.minHeight = 0; render(); },
+        setRows(rows, { preservePage = false } = {}) { state.rows = rows; if (!preservePage) { state.page = 1; state.minHeight = 0; } state.widths = null; render(); },
         getSorted: sorted
     };
 }
