@@ -39,7 +39,6 @@ const raidCell = r => r.raidCount == null ? '—' : r.raidEligible > 0
     ? `${r.raided}/${r.raidEligible}` : r.raidCount ? `${r.raidCount}/—` : '—';
 
 let filter = 'all';
-let query = '';
 
 export function render(root, { tab = 'activity', status } = {}) {
     if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
@@ -69,8 +68,7 @@ export function render(root, { tab = 'activity', status } = {}) {
         if (selectedTab === 'rules') showRules();
         else showOverview();
     };
-    const filtered = () => rows.filter(r=>(filter === 'all' || r.status === filter) &&
-        (!query || r.name.toLowerCase().includes(query.toLowerCase()) || r.tag.toLowerCase().includes(query.toLowerCase())));
+    const filtered = () => rows.filter(r=>filter === 'all' || r.status === filter);
     function showOverview() {
         const season=latestSeason();
         const count = status => rows.filter(r=>r.status===status).length;
@@ -88,7 +86,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                 <span class="badge ${enabled()?'prep':'draw'}">${tr("{0} enabled rules",enabled())}</span></div>
                 ${!enabled() ? `<p class="note">${tr("Enable clan rules in the settings to assess members.")}</p>` : ''}
                 <div class="controls">
-                    <label class="field" style="flex:1;min-width:160px"><span>${tr("Search")}</span><input id="activitySearch" class="input" type="search" autocomplete="off" placeholder="${tr("Player name or tag")}" value="${esc(query)}"></label>
+
                     ${select('activityStatus',tr("Status"),[{value:'all',label:tr("All")},...Object.keys(statuses).map(value=>({value,label:tr(statuses[value][1])}))],filter)}
                 </div>
                 <p class="note activity-hint">${tr("Only completed events count towards rules. Clan Games points are the latest recorded event; lifetime points include all clans. A dash means no reliable data, never zero.")}</p>
@@ -115,7 +113,6 @@ export function render(root, { tab = 'activity', status } = {}) {
             {key:'reasons',label:tr("Rule details"),value:r=>r.assessments.map(reason).filter(Boolean).join('; '),className:'wrap',render:r=>`<div class="activity-reasons">${r.assessments.map(reason).filter(Boolean).map(esc).join('<br>')}</div>`,sortable:false}
         ];
         const table=mountTable(content.querySelector('#activityTable'),{columns,rows:filtered(),rowClass:r=>`activity-status-${r.status}`,sort:{key:'status',dir:'desc'},caption:tr("Member activity"),noun:'members'});
-        content.querySelector('#activitySearch').addEventListener('input',e=>{query=e.target.value.trim();table.setRows(filtered());});
         bindSelect(content,'activityStatus',v=>{filter=v;table.setRows(filtered());});
     }
     function showRules() {

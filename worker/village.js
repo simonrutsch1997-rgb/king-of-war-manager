@@ -55,3 +55,12 @@ export async function villageHistory(db,tag){
     const {results}=await db.prepare('SELECT exported_at, imported_at, th, summary, data FROM village_snapshots WHERE tag=? ORDER BY exported_at DESC LIMIT 26').bind(tag).all();
     return {snapshots:results.map(r=>({exportedAt:r.exported_at,importedAt:r.imported_at,th:r.th,summary:JSON.parse(r.summary),progress:villageScore(JSON.parse(r.data),r.th)}))};
 }
+
+// Village snapshots are only written after a verified member sign-in.
+export async function memberSignins(db){
+    const {results}=await db.prepare(`SELECT m.tag FROM member_daily m
+        WHERE m.date=(SELECT MAX(date) FROM member_daily)
+        AND EXISTS(SELECT 1 FROM village_snapshots v WHERE v.tag=m.tag)
+        ORDER BY m.tag`).all();
+    return {tags:results.map(r=>r.tag)};
+}

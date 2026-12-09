@@ -3,7 +3,7 @@ import { t as tr, locale } from "../i18n.js";
  * War detail: scoreboard, prediction, both sides' attacks and the base-by-base matchup.
  */
 import { store } from '../store.js';
-import { esc, thImg, starsHtml, icons, warPhase, num, parseCoc, fmtDate, debounce } from '../util.js';
+import { esc, thImg, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, exportButtons, mountPagedList } from '../ui.js';
 import { warHero, fillPredictions, startCountdowns } from './warParts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -13,7 +13,7 @@ import { planCardHtml, mountPlanCard } from './warPlanCard.js';
 /** "Nov 11, 7:00 PM" in the viewer's time zone. */
 const fmtWhen = (d) => d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-const state = { side: 'us', filter: 'all', sort: 'pos', q: '' };
+const state = { side: 'us', filter: 'all', sort: 'pos' };
 
 function attackCell(a, targets, apm, attackerTh) {
     if (!a) return `<div class="atk atk-none">${tr("No attack")}</div>`;
@@ -61,7 +61,6 @@ export function render(root, { id }) {
     const phase = warPhase(war);
     const apm = war.attacksPerMember || 2;
     // Nothing to show per attack before battle day; open on the base matchups.
-    if (state.lastWar !== id) state.q = '';
     if (phase === 'preparation' && state.side !== 'matchup' && state.lastWar !== id) state.side = 'matchup';
     state.lastWar = id;
     const ourMap = new Map(war.clan.members.map(m => [m.tag, m]));
@@ -100,8 +99,7 @@ export function render(root, { id }) {
                 <div class="controls" style="margin:12px 0">
                     ${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}
                     ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
-                    <label class="field" style="flex:1;min-width:160px"><span class="sr-only">${tr("Search players")}</span>
-                        <input class="input" type="search" id="rosterSearch" placeholder="${tr("Search player")}" value="${esc(state.q)}" autocomplete="off"></label>
+
                 </div>
                 <div id="rosterHead"></div>
                 <div id="roster"></div>
@@ -110,13 +108,12 @@ export function render(root, { id }) {
 
     const roster = mountPagedList(root.querySelector('#roster'), { className: 'roster', pageSize: 10, noun: 'bases', emptyHtml: ("<p class=\"empty\">" + tr("No members match this filter.") + "</p>") });
     const head = root.querySelector('#rosterHead');
-    const matches = (m) => !state.q || (m?.name || '').toLowerCase().includes(state.q.toLowerCase());
     const draw = () => {
         if (state.side === 'matchup') {
             const n = war.teamSize;
             const byPos = (list) => new Map(list.map(m => [m.mapPosition, m]));
             const a = byPos(war.clan.members), b = byPos(war.opponent.members);
-            const positions = Array.from({ length: n }, (_, i) => i + 1).filter(p => !state.q || matches(a.get(p)) || matches(b.get(p)));
+            const positions = Array.from({ length: n }, (_, i) => i + 1);
             head.innerHTML = `<div class="row roster-matchup-head" style="justify-content:space-between;font-size:12px;color:var(--muted);padding:0 12px 8px"><span>${tr("Our base · stars they took")}</span><span>${tr("Stars we took · their base")}</span></div>`;
             roster.setItems(positions.map(p => matchupRow(a.get(p), b.get(p))));
             return;
@@ -126,7 +123,6 @@ export function render(root, { id }) {
         const targets = state.side === 'us' ? theirMap : ourMap;
         const stars = (m) => (m.attacks || []).reduce((s, x) => s + x.stars, 0);
         const rows = list
-            .filter(matches)
             .filter(m => state.filter === 'all'
                 || (state.filter === 'left' && (m.attacks || []).length < apm)
                 || (state.filter === 'noTriple' && !(m.attacks || []).some(x => x.stars === 3)))
@@ -138,7 +134,6 @@ export function render(root, { id }) {
     bindToggle(root, 'side', v => { state.side = v; draw(); });
     bindToggle(root, 'filter', v => { state.filter = v; draw(); });
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
-    root.querySelector('#rosterSearch').addEventListener('input', debounce(e => { state.q = e.target.value; draw(); }, 120));
     draw();
     mountPlanCard(root, war);
 

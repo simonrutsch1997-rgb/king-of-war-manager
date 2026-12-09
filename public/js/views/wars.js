@@ -4,12 +4,12 @@ import { t as tr } from "../i18n.js";
  * CWL wars live on the CWL tab only.
  */
 import { store, members } from '../store.js';
-import { esc, debounce } from '../util.js';
+import { esc } from '../util.js';
 import { seg, bindToggle, kpi, noDataMessage, mountPagedList, mountMultiSelect } from '../ui.js';
 import { warHistory, record } from '../stats.js';
 import { warHero, warRow, fillPredictions, startCountdowns, predictionRecord, recordAccuracy } from './warParts.js';
 
-const state = { result: 'all', q: '', members: [], match: 'any' };
+const state = { result: 'all', members: [], match: 'any' };
 
 /** Current members plus anyone who appears in a tracked war line-up. */
 function memberOptions() {
@@ -49,8 +49,7 @@ export function render(root) {
                 <p class="card-sub">${tr("Regular wars. Tracked wars open a full breakdown; older wars come from the war log. CWL is on the")} <a class="player-link" href="#/cwl">${tr("CWL tab")}</a>.</p></div></div>
                 <div class="controls" style="margin-bottom:12px">
                     ${seg('result', tr("Filter by result"), [{ value: 'all', label: tr("All") }, { value: 'win', label: tr("Wins") }, { value: 'loss', label: tr("Losses") }, { value: 'draw', label: tr("Draws") }], state.result)}
-                    <label class="field" style="flex:1;min-width:180px"><span class="sr-only">${tr("Search opponent clan")}</span>
-                        <input class="input" type="search" id="warSearch" placeholder="${tr("Search clan name or tag")}" value="${esc(state.q)}" autocomplete="off"></label>
+
                 </div>
                 <div class="controls" style="margin-bottom:12px">
                     <div id="memberFilter" style="flex:1;min-width:240px"></div>
@@ -62,10 +61,10 @@ export function render(root) {
 
     const warList = mountPagedList(root.querySelector('#warList'), { className: 'list', pageSize: 10, noun: 'wars', emptyHtml: ("<p class=\"empty\">" + tr("No wars match these filters.") + "</p>") });
     const draw = () => {
-        const q = state.q.trim().toLowerCase();
+
         const list = past
             .filter(e => state.result === 'all' || e.result === state.result)
-            .filter(e => !q || (e.opponent?.name || '').toLowerCase().includes(q) || (e.opponent?.tag || '').toLowerCase().includes(q))
+
             // Only tracked wars have line-ups, so a member filter shows tracked wars only.
             .filter(e => {
                 if (!state.members.length) return true;
@@ -88,7 +87,6 @@ export function render(root) {
         onChange: (tags) => { state.members = tags; drawMatch(); draw(); }
     });
     drawMatch();
-    root.querySelector('#warSearch').addEventListener('input', debounce(e => { state.q = e.target.value; draw(); }, 120));
     draw();
 
     fillPredictions(root);

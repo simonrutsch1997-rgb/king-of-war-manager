@@ -380,6 +380,7 @@ a.list-item:hover .li-title { color: var(--accent); }
 .league-trophies svg { width: 14px; height: 14px; color: var(--accent-solid); }
 .member-card-metrics { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
 .member-card-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.member-card-badges .member-signin-badge:nth-child(3) { grid-column: 1 / -1; }
 .member-card-badges .badge:only-child { grid-column: 1 / -1; }
 .member-card-badges .badge { justify-content: center; min-width: 0; padding: 0 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .member-offense-mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-width: 0; }
@@ -673,7 +674,8 @@ details.disclosure > div { padding-bottom: 14px; }
 .ms-chip button:focus-visible { outline: 2px solid var(--focus); }
 .ms-chip svg { width: 12px; height: 12px; }
 .ms-input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; height: 28px; font-size: 14px; }
-.ms-input::placeholder { color: var(--muted); }
+.ms-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; color: var(--muted); cursor: pointer; }
+.ms-trigger:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
 .ms-list {
     position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
     max-height: 300px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-strong);

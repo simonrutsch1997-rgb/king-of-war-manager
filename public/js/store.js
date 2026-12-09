@@ -164,6 +164,7 @@ export async function apiPost(path, body = {}) {
 
 export const fetchOverviewEvidence = () => getJSON('api/overview-evidence');
 export const fetchRaidParticipation = () => getJSON('api/raid-participation');
+export const fetchMemberSignins = () => getJSON('api/member-signins');
 export const fetchMembersOn = (date) => getJSON(`api/members?date=${encodeURIComponent(date)}`);
 export const fetchPlayer = (tag) => getJSON(`api/players/${encodeURIComponent(tag)}`);
 export const fetchDonations = (from) => getJSON(from ? `api/donations?from=${encodeURIComponent(from)}` : 'api/donations');

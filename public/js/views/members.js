@@ -1,9 +1,9 @@
 import { t as tr } from "../i18n.js";
 /**
- * Members: searchable, filterable roster for any snapshot date.
+ * Members: filterable roster for any snapshot date.
  */
-import { store, members, fetchMembersOn, canViewMemberValue } from '../store.js';
-import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, debounce, icons, leagueName } from '../util.js';
+import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue } from '../store.js';
+import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
 import { seg, bindToggle, select, bindSelect, noDataMessage } from '../ui.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 import { newMemberBadge } from '../member-new.js';
@@ -11,7 +11,7 @@ import { memberNav } from './member-nav.js';
 import { readValueSettings,currentValueContext,memberValue } from '../member-value-data.js';
 import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
-const state = { role: 'all', sort: 'league', q: '', date: null, list: null };
+const state = { role: 'all', sort: 'league', date: null, list: null };
 
 const SORTS = [
     { value: 'league', label: tr("League & trophies") },
@@ -28,7 +28,7 @@ const sorters = {
     name: (a, b) => a.name.localeCompare(b.name)
 };
 
-export function card(m, status, profile, showOffense, value, joined, now=Date.now(), showValue=canViewMemberValue()) {
+export function card(m, status, profile, showOffense, value, joined, now=Date.now(), showValue=canViewMemberValue(), signedIn=null) {
     const newBadge = showOffense ? newMemberBadge(joined,now) : '';
     const league = m.leagueTier || m.league;
     const statusLabel = status ? tr(statuses[status][1]) : null;
@@ -56,6 +56,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             <div class="member-card-badges">
                 ${showValue ? `<span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>` : ''}
                 ${rushBadge(profile,m.townHallLevel)}
+                <span class="badge member-signin-badge${signedIn===true?' win':''}" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">${tr(signedIn===true?'Tool: signed in':signedIn===false?'Tool: pending':'Tool: unknown')}</span>
             </div>
             <div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>
         </div>` : ''}
@@ -77,8 +78,7 @@ export function render(root) {
         <div class="stack">
             ${memberNav('roster')}
             <div class="controls">
-                <label class="field" style="flex:1;min-width:200px"><span>${tr("Search")}</span>
-                    <input class="input" type="search" id="memberSearch" placeholder="${tr("Player name or tag")}" value="${esc(state.q)}" autocomplete="off"></label>
+
                 ${select('sort', tr("Sort by"), SORTS.filter(s=>showValue||s.value!=='value'), state.sort)}
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>
@@ -89,19 +89,20 @@ export function render(root) {
     const grid = root.querySelector('#memberGrid');
     let alive = true;
     let statusByTag = new Map();
+    let signedInTags = null;
     const profiles = {};
     let rosterRequest = 0, valueCtx=null;
     const draw = () => {
-        const q = state.q.trim().toLowerCase();
+
         const all = roster();
         const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
         const values=showValue&&state.date===latest&&valueCtx?new Map(all.map(m=>[m.tag,memberValue(m,profiles[m.tag],valueCtx)])):new Map();
         const sorter=state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):sorters[state.sort];
         const list = all
             .filter(m => state.role === 'all' || m.role === state.role)
-            .filter(m => !q || m.name.toLowerCase().includes(q) || m.tag.toLowerCase().includes(q))
+
             .sort(sorter);
-        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 
@@ -115,8 +116,12 @@ export function render(root) {
         state.list = list;
         draw();
     });
-    root.querySelector('#memberSearch').addEventListener('input', debounce(e => { state.q = e.target.value; draw(); }, 120));
     draw();
+    fetchMemberSignins().then(({tags}) => {
+        if (!alive) return;
+        signedInTags = new Set(tags);
+        if (state.date === latest) draw();
+    }).catch(err => console.error('Could not load member sign-in status', err));
     // Always use the same live rule evaluation as Management. Historical
     // snapshots remain neutral, since today's status is not a historical rating.
     readRules().then(({settings}) => {

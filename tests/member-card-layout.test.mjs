@@ -50,3 +50,13 @@ test('guest member cards and navigation exclude clan value even when a score exi
         assert.match(memberNav('roster'),/#\/members\/activity/);
     }finally{store.session=previous;}
 });
+
+test('login indicator distinguishes confirmed, pending and unknown without revealing scores to guests',()=>{
+    for(const showValue of [true,false]){
+        const render=(signedIn,current=true)=>card(m,'active',profile,current,null,null,Date.now(),showValue,signedIn);
+        assert.match(render(true),/class="badge member-signin-badge win"[^>]*>Tool: angemeldet</);
+        assert.match(render(false),/class="badge member-signin-badge"[^>]*>Tool: ausstehend</);
+        assert.match(render(null),/class="badge member-signin-badge"[^>]*>Tool: —</);
+        assert.doesNotMatch(render(true,false),/member-signin-badge/);
+    }
+});

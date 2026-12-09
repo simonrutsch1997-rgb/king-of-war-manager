@@ -51,17 +51,17 @@ let msCount = 0;
  * click to toggle, Backspace removes the last pick, Escape closes.
  * options: [{ value, label, sub? }]; onChange(selectedValues).
  */
-export function mountMultiSelect(container, { label, placeholder = tr("Search…"), options, selected = [], onChange }) {
+export function mountMultiSelect(container, { label, placeholder = label, options, selected = [], onChange }) {
     const id = `ms${++msCount}`;
-    let picked = [...selected], query = '', open = false, active = 0;
+    let picked = [...selected], open = false, active = 0;
     const byValue = new Map(options.map(o => [o.value, o]));
 
     container.innerHTML = `<div class="ms">
         <label class="sr-only" for="${id}-input">${esc(label)}</label>
         <div class="ms-control">
             <span class="ms-chips"></span>
-            <input id="${id}-input" class="ms-input" type="text" autocomplete="off" placeholder="${esc(placeholder)}"
-                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list">
+            <button id="${id}-input" class="ms-input ms-trigger" type="button"
+                role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-list"><span>${esc(placeholder)}</span><span aria-hidden="true">▾</span></button>
         </div>
         <ul class="ms-list" id="${id}-list" role="listbox" aria-multiselectable="true" aria-label="${esc(label)}" hidden></ul>
     </div>`;
@@ -69,31 +69,32 @@ export function mountMultiSelect(container, { label, placeholder = tr("Search…
     const list = container.querySelector('.ms-list');
     const chipsEl = container.querySelector('.ms-chips');
 
-    const matches = () => {
-        const q = query.trim().toLowerCase();
-        return options.filter(o => !q || o.label.toLowerCase().includes(q) || (o.sub || '').toLowerCase().includes(q));
-    };
     const renderChips = () => {
         chipsEl.innerHTML = picked.map(v => `<span class="ms-chip">${esc(byValue.get(v)?.label ?? v)}
             <button type="button" data-remove="${esc(v)}" aria-label="Remove ${esc(byValue.get(v)?.label ?? v)}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></span>`).join('');
-        input.placeholder = picked.length ? '' : placeholder;
     };
     const renderList = () => {
-        const items = matches();
+        const items = options;
         active = Math.min(active, Math.max(0, items.length - 1));
         list.innerHTML = items.length ? items.map((o, i) => `<li id="${id}-opt-${i}" role="option" class="ms-option${i === active ? ' active' : ''}"
             aria-selected="${picked.includes(o.value)}" data-value="${esc(o.value)}">
             <span class="ms-check" aria-hidden="true"></span><span class="ms-label">${esc(o.label)}</span>${o.sub ? `<span class="ms-sub">${esc(o.sub)}</span>` : ''}</li>`).join('')
             : ("<li class=\"ms-empty\" role=\"presentation\">" + tr("No matches") + "</li>");
         input.setAttribute('aria-activedescendant', items.length ? `${id}-opt-${active}` : '');
-        list.querySelector('.ms-option.active')?.scrollIntoView({ block: 'nearest' });
+        const item = list.querySelector('.ms-option.active');
+        if (item) {
+            const itemRect = item.getBoundingClientRect(), listRect = list.getBoundingClientRect();
+            if (itemRect.bottom > listRect.bottom) list.scrollTop += itemRect.bottom - listRect.bottom;
+            else if (itemRect.top < listRect.top) list.scrollTop -= listRect.top - itemRect.top;
+        }
     };
     const setOpen = (v) => {
         open = v;
         list.hidden = !v;
         input.setAttribute('aria-expanded', String(v));
         if (v) renderList();
+        else input.removeAttribute('aria-activedescendant');
     };
     const toggle = (value) => {
         picked = picked.includes(value) ? picked.filter(v => v !== value) : [...picked, value];
@@ -102,15 +103,14 @@ export function mountMultiSelect(container, { label, placeholder = tr("Search…
         onChange(picked);
     };
 
-    input.addEventListener('focus', () => setOpen(true));
-    input.addEventListener('input', () => { query = input.value; active = 0; setOpen(true); });
+    input.addEventListener('click', () => setOpen(!open));
     input.addEventListener('keydown', (e) => {
-        const items = matches();
+        const items = options;
         if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.min(items.length - 1, active + 1); renderList(); } }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); renderList(); }
-        else if (e.key === 'Enter') { e.preventDefault(); if (open && items[active]) toggle(items[active].value); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.max(0, active - 1); renderList(); } }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!open) setOpen(true); else if (items[active]) toggle(items[active].value); }
         else if (e.key === 'Escape') { setOpen(false); }
-        else if (e.key === 'Backspace' && !input.value && picked.length) { toggle(picked[picked.length - 1]); }
+        else if (e.key === 'Backspace' && picked.length) { toggle(picked[picked.length - 1]); }
     });
     // Keep the list open while picking several members (mouse and touch):
     // pointerdown flags the pick so the input's blur doesn't close the list.
@@ -125,10 +125,10 @@ export function mountMultiSelect(container, { label, placeholder = tr("Search…
     });
     chipsEl.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-remove]');
-        if (btn) { toggle(btn.dataset.remove); input.focus(); }
+        if (btn) { toggle(btn.dataset.remove); input.focus({ preventScroll: true }); }
     });
     container.querySelector('.ms-control').addEventListener('mousedown', (e) => {
-        if (e.target === e.currentTarget || e.target === chipsEl) { e.preventDefault(); input.focus(); }
+        if (e.target === e.currentTarget || e.target === chipsEl) { e.preventDefault(); input.focus({ preventScroll: true }); setOpen(true); }
     });
     const outside = (e) => { if (!container.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', outside);

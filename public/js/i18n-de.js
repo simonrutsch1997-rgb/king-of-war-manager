@@ -1,5 +1,11 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Tool: signed in": "Tool: angemeldet",
+    "Tool: pending": "Tool: ausstehend",
+    "Tool: unknown": "Tool: —",
+    "Member has signed in at least once with a village export": "Member hat sich bereits mindestens einmal mit Dorf-Export angemeldet.",
+    "Member has not signed in with a village export yet": "Member hat sich noch nicht mit Dorf-Export angemeldet.",
+    "Member sign-in status unavailable": "Anmeldestatus nicht verfügbar.",
     "Overall": "Gesamt",
     "Completed levels relative to the previous TH. Merged defenses are taken into account. Equal category weighting. Reference data: Goblins Farm, build {0}.": "Abgeschlossener Ausbau im Vergleich zur vorherigen Rathausstufe. Fusionierte Verteidigungen werden berücksichtigt. Alle Kategorien zählen gleich. Referenzdaten: Goblins Farm, Build {0}.",
 
