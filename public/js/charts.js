@@ -55,7 +55,8 @@ export function chart(canvas, config) {
     const draw = () => {
         if (!canvas.isConnected) return;
         applyDefaults();
-        window.Chart.getChart(canvas)?.destroy();
+        const existing=window.Chart.getChart(canvas);
+        if(existing){live.delete(existing);existing.destroy();}
         live.add(new window.Chart(canvas, config));
     };
     if (window.Chart) return draw();

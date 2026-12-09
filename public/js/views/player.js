@@ -3,6 +3,8 @@ import { t as tr } from "../i18n.js";
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
 import { store, members, fetchPlayer } from '../store.js';
+import { mountPlayerDashboard } from './playerDashboard.js';
+import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 import { renderPlayerArchive } from './playerArchive.js';
 import {readValueSettings,currentValueContext,memberValue} from '../member-value-data.js';
 import {valueDetailsHtml} from './memberValue.js';
@@ -60,11 +62,13 @@ export function render(root, { tag }) {
                     <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
                     <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
-                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p></div>
+                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap"></div></div>
                 </div>
                 ${exportButtons()}
             </div>
             <div class="stack">
+                <div id="playerDashboard" class="stack"></div>
+                <h2 class="card-title player-section-title" id="playerTrackingDetails">${tr("Detailed tracking data")}</h2>
                 <div class="kpis">
                     ${kpi(tr("War attacks"), stats ? `${stats.used}<span class="muted" style="font-size:16px"> / ${stats.available}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) : tr("No tracked wars"), stats?.missed ? 'down' : '')}
                     ${kpi(tr("Avg stars"), stats?.avgStars != null ? num(stats.avgStars, 2) : '—', stats?.used ? tr("{0} three-stars", pct(stats.triples, stats.used)) : '')}
@@ -81,18 +85,27 @@ export function render(root, { tag }) {
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
             </div>`;
 
+        const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
+            tag,clan:store.clan?.tag,daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+        });
+        if(current)readRules().then(({settings})=>{
+            if(cancelled)return;
+            const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
+            if(status)root.querySelector('#plStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
+            dashboard.update({cgTarget:settings.rules.games.enabled?settings.rules.games.value:null});
+        }).catch(()=>{});
         let valueCtx=null, valueProfile=null;
-        const drawValue=()=>{if(!cancelled&&current&&valueCtx)root.querySelector('#playerValue').innerHTML=valueDetailsHtml(memberValue(current,valueProfile,valueCtx));};
+        const drawValue=()=>{if(!cancelled&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
         if(current)readValueSettings().then(({settings})=>{valueCtx=currentValueContext(settings);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
-            const p=data[tag];valueProfile=p;drawValue();
+            const p=data[tag];valueProfile=p;dashboard.update({profile:p});drawValue();
             root.querySelector('#playerOffense').innerHTML=offenseDetails(p);
             if(!current&&p?.name){
                 root.querySelector('#playerName').textContent=p.name;
                 root.querySelector('#playerIdentity').textContent=tag+' · TH'+(p.th??'?')+(p.clan?.name?' · '+p.clan.name:'');
             }
-        },()=>!cancelled).then(()=>{if(!cancelled)renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled);});
+        },()=>!cancelled).then(()=>{if(!cancelled)renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>dashboard.update({archive}));});
         const atkCols = [
             { key: 'date', label: tr("Date"), value: r => r.date.getTime(), render: r => `${fmtDay(r.date)}${r.kind === 'cwl' ? (" <span class=\"badge gold\">" + tr("CWL") + "</span>") : ''}`, exportValue: r => r.date.toISOString().slice(0, 10) },
             { key: 'opp', label: tr("Opponent"), value: r => r.opponent, render: r => `<a class="player-link" href="#/wars/${encodeURIComponent(r.war.id)}">${esc(r.opponent)}</a>` },

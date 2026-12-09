@@ -12,9 +12,10 @@ function note(source){
     if(source?.unavailable)return tr('Archive unavailable. Please try again later.');
     return [source?.stale||source?.failed?tr('Archive only partially refreshed.'):null,source?.truncated?tr('Archive retrieval limit reached; older records may be missing.'):null].filter(Boolean).join(' ');
 }
-export async function renderPlayerArchive(root,tag,alive=()=>true){
+export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{}){
     const res=await fetch('api/scouting/player-history/'+encodeURIComponent(tag),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);
     if(!alive())return;
+    onData(res);
     if(!res){root.innerHTML='<p class="note">'+tr('Archive unavailable. Please try again later.')+'</p>';return;}
     const {snapshots,attacks,clans,changes,demo,appearances=[],defenses=[],cwl={items:[]}}=res;
     const history=attacks.items, names=new Map(clans.map(c=>[c.tag,c.name]));

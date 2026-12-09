@@ -946,3 +946,16 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 #valueForm .activity-rule-row .input-num { width: 76px; }
 #playerValue .activity-rule-row > b { white-space: nowrap; }
 @media(max-width:480px) { #valueForm .activity-rule-row, #playerValue .activity-rule-row { flex-wrap:wrap; } #valueForm .activity-rule-row .atk-bar, #playerValue .activity-rule-row .atk-bar { order:3; flex-basis:100%; } }
+
+/* Member profile: use the same cards and theme tokens as reporting. */
+.player-dashboard-controls .controls { flex-wrap: wrap; }
+.player-dashboard-controls .note { margin-top: 12px; }
+.player-section-title { margin: 4px 0 -7px; }
+.player-dashboard-card .card-head { margin-bottom: 6px; }
+.player-chart-summary { min-height: 34px; margin-bottom: 8px; line-height: 1.4; }
+.player-dashboard-card [hidden] { display: none; }
+.player-dashboard-card .chart-box.sm { height: 210px; }
+.player-dashboard-bar { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(45px, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px; }
+.player-dashboard-bar > span { min-width: 0; overflow-wrap: anywhere; }
+.player-dashboard-bar b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) { .player-dashboard-controls .card-head { flex-wrap: wrap; } .player-dashboard-card .chart-box.sm { height: 185px; } }
