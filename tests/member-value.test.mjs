@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
-import {valueContext,memberValue} from '../public/js/member-value.js';
+import {valueContext,memberValue,blendMetric} from '../public/js/member-value.js';
 import {memberNav} from '../public/js/views/member-nav.js';
 import {store} from '../public/js/store.js';
 const now=Date.parse('2026-12-09T12:00:00Z'), own='#CLAN';
@@ -25,7 +25,7 @@ test('weight validation requires exactly 100 and permits excluding a criterion',
     assert.ok(validateValueSettings({...s,weights:{combat:100,reliability:0,participation:0,raids:0,games:0}}));
     assert.equal(validateValueSettings({...s,cgTarget:0}),null);
 });
-test('reliability, raids and CG use actual records, missing participation is neutral',()=>{
+test('reliability, raids and CG use actual records, historical participation is available',()=>{
     const c=valueContext(fixture,defaultValueSettings(),now);
     const a=memberValue(members[0],null,c),b=memberValue(members[1],null,c);
     const metric=(v,k)=>v.details.find(d=>d.key===k);
@@ -35,8 +35,8 @@ test('reliability, raids and CG use actual records, missing participation is neu
     assert.equal(metric(b,'raids').points,0);
     assert.equal(metric(a,'games').points,10);
     assert.equal(metric(b,'games').points,2.5);
-    assert.equal(metric(a,'participation').points,7.5);
-    assert.equal(metric(a,'participation').metric,null);
+    assert.equal(metric(a,'participation').points,3.75);
+    assert.equal(metric(a,'participation').metric.source,'historical');
     assert.ok(a.score>b.score);
     assert.ok(a.provisional);
 });
@@ -44,8 +44,15 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     const f={...fixture,history:{...fixture.history,joinedAt:{...fixture.history.joinedAt,'#B':{date:iso(1)}}}};
     const c=valueContext(f,defaultValueSettings(),now);
     const v=memberValue(members[1],null,c);
-    for(const k of ['reliability','raids','games','participation'])assert.equal(v.details.find(d=>d.key===k).metric,null,k);
+    for(const k of ['raids','games'])assert.equal(v.details.find(d=>d.key===k).metric,null,k);
     assert.ok(memberValue(members[0],null,c).details[0].points>v.details[0].points);
     store.session={shared:true};
     assert.match(memberNav('value'),/href="#\/members\/value" aria-current="page"/);
+});
+
+ test('five tracked values replace history, four blend it',()=>{
+    const own={value:.8},hist={value:.2};
+    assert.equal(blendMetric(null,hist,0).value,.2);
+    assert.ok(Math.abs(blendMetric(own,hist,4).value-.68)<1e-10);
+    assert.equal(blendMetric(own,hist,5).value,.8);
 });

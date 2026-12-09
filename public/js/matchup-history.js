@@ -78,7 +78,7 @@ export function completedAttackHistory(wars, before, {includeLive=false,archiveW
  */
 function timeWeight(row, context) {
     const age = Math.max(0, (parseCoc(context.startTime)-parseCoc(row.end))/86400000);
-    return 2**(-age/90) * (row.kind===kind(context)?1:0.35);
+    return 2**(-age/90) * (context.equalFormats||row.kind===kind(context)?1:0.35);
 }
 function weight(row, context, level) {
     const delta=Math.abs(row.th-level);

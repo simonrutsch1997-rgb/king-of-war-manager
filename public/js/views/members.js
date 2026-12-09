@@ -129,7 +129,7 @@ export function render(root) {
         statusByTag = new Map(currentActivityRows(settings).map(r => [r.tag, r.status]));
         if (state.date === latest) draw();
     }).catch(err => console.error('Could not load member activity status', err));
-    if(showValue)readValueSettings().then(({settings})=>{if(alive){valueCtx=currentValueContext(settings);if(state.date===latest)draw();}}).catch(()=>{});
+    if(showValue)readValueSettings().then(({settings,villageScores})=>{if(alive){valueCtx=currentValueContext(settings,villageScores);if(state.date===latest)draw();}}).catch(()=>{});
     loadOffense(members(), data=>{Object.assign(profiles,data);if(state.date===latest)draw();},()=>alive);
     return () => { alive = false; };
 }

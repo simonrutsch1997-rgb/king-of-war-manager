@@ -88,8 +88,8 @@ export function mountOverviewManagement(root,history){
     fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(async()=>{
         if(!alive)return;drawFeed();
         if(!showValue)return;
-        try{const settings=(await readValueSettings()).settings;if(!alive)return;
-            const ctx=currentValueContext(settings),known=roster.map(m=>memberValue(m,evidence?.scores?.[m.tag],ctx)).filter(v=>v.score!=null);
+        try{const {settings,villageScores}=await readValueSettings();if(!alive)return;
+            const ctx=currentValueContext(settings,villageScores),known=roster.map(m=>memberValue(m,evidence?.scores?.[m.tag],ctx)).filter(v=>v.score!=null);
             if(known.length)value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
             valueState='ready';
         }catch{valueState='error';}if(alive)drawActivity();

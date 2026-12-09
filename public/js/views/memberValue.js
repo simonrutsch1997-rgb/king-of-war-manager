@@ -12,7 +12,7 @@ export function valueDetailsHtml(v){
     if(!v)return '<p class="note">'+tr('No data')+'</p>';
     return `<div class="row-wrap"><strong>${scoreText(v)}</strong><span class="badge">${tr('Data coverage: {0}%',num(v.coverage,0))}</span>${v.provisional?`<span class="badge warn">${tr('Provisional rating')}</span>`:''}</div>
         <div class="activity-rule-list">${v.details.filter(d=>d.weight>0).map(d=>`<div class="activity-rule-row"><span>${tr(valueLabels[d.key])} ${d.metric===null?`<span class="note">(${tr('Missing data')})</span>`:d.metric.estimated?`<span class="note">(${tr('Provisional rating')})</span>`:''}</span><div class="atk-bar"><span style="width:${100*d.points/d.weight}%;background:var(--accent-solid)"></span></div><b>${num(d.points,1)} / ${d.weight}</b></div>`).join('')}</div>
-        <p class="note">${tr('Missing observations use a neutral 50% of their weight. The coverage indicator identifies preliminary scores.')}</p>`;
+        <p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p>`;
 }
 
 export function render(root){
@@ -29,7 +29,7 @@ export function render(root){
     function show(){
         if(!alive)return;
         const {settings,canEdit}=doc;
-        context=currentValueContext(settings);
+        context=currentValueContext(settings,doc.villageScores);
         content.innerHTML=`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
         <form class="stack" id="valueForm"><fieldset class="activity-fieldset" ${canEdit?'':'disabled'}>
             <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
@@ -41,7 +41,7 @@ export function render(root){
             <div class="row activity-rule-actions"><button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr('Save changes')}</button><button type="button" class="btn" id="valueReset" ${canEdit?'':'disabled'}>${tr('Restore defaults')}</button></div>
         </fieldset><p id="valueMessage" class="note" role="status"></p></form></section>
         <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value ranking')}</h2><p class="card-sub">${tr('Scores use the saved weights and current member data.')}</p></div></div><div id="valueTable"></div></section>
-        <section class="card"><h2 class="card-title">${tr('How clan value is calculated')}</h2><p class="note">${tr('Combat strength uses expected stars against typical opponents, recent verified TH matchups and current offense development. The same target pool is used for all members.')}</p><p class="note">${tr('Reliability counts used and required attacks in completed CW/CWL for our clan. Unneeded cleanup attacks are not penalized. Participation uses confirmed lineups and the scaled target; completed raid weekends and CG count only during observed membership.')}</p><p class="note">${tr('Missing observations use a neutral 50% of their weight. The coverage indicator identifies preliminary scores.')}</p></section>`;
+        <section class="card"><h2 class="card-title">${tr('How clan value is calculated')}</h2><p class="note">${tr('Combat strength uses 85% offensive expectation (stars, destruction, TH matchups) and 15% defensive development. CW and CWL have equal weight. Missing village data is neutral and provisional.')}</p><p class="note">${tr('War metrics use historical records until five own observations replace them, with a gradual transition. Three weeks without war participation, two weeks without raid data and one month without CG participation can reduce the respective metrics to zero.')}</p><p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p></section>`;
         const form=content.querySelector('#valueForm'), message=content.querySelector('#valueMessage'), submit=form.querySelector('[type=submit]');
         const getSettings=()=>({periodDays:+form.querySelector('[name=period]').value,cwTarget:+form.querySelector('[name=cw]').value,cgTarget:+form.querySelector('[name=cg]').value,
             weights:Object.fromEntries(VALUE_KEYS.map(k=>[k,+form.querySelector('[name='+k+']').value]))});
@@ -68,7 +68,7 @@ export function render(root){
                 const r=await fetch('api/member-value',{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({settings,expectedRevision:doc.revision})});
                 const body=await r.json();if(!alive)return;
                 if(!r.ok){message.textContent=tr(body.error||'Could not save member value settings.');return;}
-                doc=body;context=currentValueContext(doc.settings);drawRanking();message.textContent=tr('Member value settings saved for everyone.');
+                doc={...body,villageScores:doc.villageScores};context=currentValueContext(doc.settings,doc.villageScores);drawRanking();message.textContent=tr('Member value settings saved for everyone.');
             }catch{if(alive)message.textContent=tr('Could not save member value settings.');}
             finally{saving=false;if(alive)update();}
         });

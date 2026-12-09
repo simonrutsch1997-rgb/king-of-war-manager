@@ -64,3 +64,14 @@ export async function memberSignins(db){
         ORDER BY m.tag`).all();
     return {tags:results.map(r=>r.tag)};
 }
+
+export async function villageScores(db){
+    const {results}=await db.prepare(`SELECT v.tag,v.th,v.data FROM village_snapshots v
+        JOIN member_daily m ON m.tag=v.tag AND m.date=(SELECT MAX(date) FROM member_daily)
+        WHERE v.exported_at=(SELECT MAX(s.exported_at) FROM village_snapshots s WHERE s.tag=v.tag)`).all();
+    const out={};
+    for(const r of results){const p=villageScore(JSON.parse(r.data),r.th);if(!p)continue;
+        const scores=['defenses','walls','traps'].map(k=>p.categories[k]).filter(x=>x?.expected).map(x=>x.score);
+        if(scores.length&&scores.every(Number.isFinite))out[r.tag]={th:r.th,defense:scores.reduce((a,b)=>a+b,0)/scores.length};}
+    return out;
+}

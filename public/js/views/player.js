@@ -93,7 +93,7 @@ export function render(root, { tag }) {
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,showValue,clan:store.clan?.tag,daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
-        if(current)readRules().then(({settings})=>{
+        if(current)readRules().then(({settings,villageScores})=>{
             if(cancelled)return;
             const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
             if(status)root.querySelector('#plRuleStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
@@ -101,7 +101,7 @@ export function render(root, { tag }) {
         }).catch(()=>{});
         let valueCtx=null, valueProfile=null;
         const drawValue=()=>{if(!cancelled&&showValue&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
-        if(current&&showValue)readValueSettings().then(({settings})=>{valueCtx=currentValueContext(settings);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
+        if(current&&showValue)readValueSettings().then(({settings})=>{valueCtx=currentValueContext(settings,villageScores);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
             const p=data[tag];valueProfile=p;dashboard.update({profile:p});drawValue();
