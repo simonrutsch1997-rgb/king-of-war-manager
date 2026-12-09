@@ -226,7 +226,7 @@ test('member sessions may read rules and plans but cannot write, revoke others o
     assert.equal((await getSession(req(gc),env)).shared,false);
     assert.equal((await (await handleActivityRules(req(gc),env)).json()).canEdit,false);
     assert.equal((await handleActivityRules(req(gc,'PUT'),env)).status,403);
-    assert.equal((await requireRole(req(gc),env,['leader','guest'])).role,'guest');
+    assert.equal((await requireRole(req(gc),env,['leader','member','guest'])).role,'member');
     await assert.rejects(requireRole(req(gc,'PUT'),env,['leader','coLeader']),e=>e.status===403);
     assert.equal((await handleAuth(post('auth/logout-all',null,gc),env,'logout-all')).status,403);
     assert.equal((await getSession(req(ac),env)).shared,true);

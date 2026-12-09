@@ -75,6 +75,9 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     const session=await getSession(me(cookie),env,now);
     assert.equal(session.tag,tag);
     assert.equal(session.shared,false);
+    sqlite.prepare('INSERT INTO player_admins(tag,granted_at) VALUES (?,?)').run(tag,new Date(now).toISOString());
+    assert.equal((await getSession(me(cookie),env,now)).shared,true);
+    assert.equal((await handleAuth(request('logout-all',{},cookie),env,'logout-all',now)).status,403);
     assert.equal(await getSession(me(cookie),env,now+7*day),null);
     const stored=sqlite.prepare('SELECT data,summary FROM village_snapshots').get();
     assert.doesNotMatch(stored.data,/secret-player-token|not stored/);
@@ -96,6 +99,7 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     sqlite.prepare('UPDATE clan_daily SET updated_at=?').run(new Date(now+7*day+1000).toISOString());
     sqlite.prepare('DELETE FROM member_daily WHERE tag=?').run(tag);
     assert.equal(await getSession(me(nextCookie),env,now+7*day+2000),null);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM player_admins').get().n,0);
     await cleanupAuth(db,now+8*day);
     assert.equal(sqlite.prepare('SELECT count(*) n FROM member_sessions').get().n,0);
     assert.ok(calls.some(url=>url.includes('/verifytoken')));

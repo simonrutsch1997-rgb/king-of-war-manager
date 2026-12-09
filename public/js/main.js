@@ -294,9 +294,9 @@ async function boot() {
     // Start the timer even when a user signs in after boot.
     setInterval(async () => {
         if (!store.session || document.hidden) return;
-        if(!store.session.shared){
+        if(store.session.tag!=='shared-admin'){
             const res=await fetch('api/auth/me',{cache:'no-store'}).catch(()=>null);
-            if(res?.ok && !(await res.json()).user){location.reload();return;}
+            if(res?.ok){const {user}=await res.json();if(!user||user.shared!==store.session.shared||user.tag!==store.session.tag){location.reload();return;}}
         }
         updateFreshness();void refreshDashboard();
     }, 60000);

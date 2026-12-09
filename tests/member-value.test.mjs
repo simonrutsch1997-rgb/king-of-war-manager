@@ -66,3 +66,20 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     assert.equal(metric(30,'games').value,0);
     assert.equal(metric(30,'combat').value,0);
 });
+
+ test('destruction and defensive development influence combat without changing the common target pool',()=>{
+    const f={...fixture,archiveWars:[{...fixture.archiveWars[0],attacks:[{...fixture.archiveWars[0].attacks[0],stars:2,destruction:55}]}]};
+    const score=(data)=>memberValue(members[0],null,valueContext(data,defaultValueSettings(),now)).details[0].metric;
+    const better={...f,archiveWars:[{...f.archiveWars[0],attacks:[{...f.archiveWars[0].attacks[0],destruction:99}]}]};
+    assert.ok(score(better).value>score(f).value);
+    assert.ok(score({...f,villageScores:{'#A':{th:17,defense:100}}}).value>score(f).value);
+    assert.equal(score(f).estimated,true);
+});
+ test('21 days without a lineup in a confirmed war zeroes all three war criteria',()=>{
+    const side={tag:own,attacks:0,stars:0,members:[{tag:'#B',townhallLevel:14}]};
+    const enemy={tag:'#X',attacks:0,stars:0,members:[{tag:'#X1',townhallLevel:14}]};
+    const f={...fixture,archiveWars:[],wars:[{id:'war',state:'warEnded',kind:'regular',teamSize:1,startTime:coc(3),endTime:coc(2),clan:side,opponent:enemy}]};
+    const score=days=>memberValue(members[0],null,valueContext({...f,history:{...f.history,joinedAt:{'#A':{date:iso(days)}}}},defaultValueSettings(),now));
+    for(const key of ['combat','reliability','participation'])assert.equal(score(21).details.find(d=>d.key===key).metric.value,0);
+    assert.notEqual(score(20).details[0].metric.reason,'war-inactivity');
+});

@@ -6,12 +6,14 @@ import {render as renderValue} from '../public/js/views/memberValue.js';
 import {render as renderMembers} from '../public/js/views/members.js';
 import {mountPlayerDashboard} from '../public/js/views/playerDashboard.js';
 
-test('value access requires the shared administrator explicitly',()=>{
+test('value access requires a recognized authenticated session',()=>{
     for(const session of [null,{}, {shared:false,role:'guest'}, {role:'leader'}, {shared:'true'}])assert.equal(canViewMemberValue(session),false);
     assert.equal(canViewMemberValue({shared:true}),true);
+    assert.equal(canViewMemberValue({tag:'shared-guest',role:'guest',shared:false}),true);
+    assert.equal(canViewMemberValue({tag:'#TEST',role:'member',shared:false}),true);
 });
 
-test('guests cannot load value settings or open the value screen, and other dashboard controls remain',async()=>{
+test('unrecognized sessions cannot load score settings or open the score screen',async()=>{
     const prior=store.session, priorFetch=globalThis.fetch, priorClan=store.clan, priorDates=store.memberDates;
     let requests=[];
     const els=new Map();
@@ -25,17 +27,25 @@ test('guests cannot load value settings or open the value screen, and other dash
         await assert.rejects(readValueSettings(),/Forbidden/);
         assert.deepEqual(requests,[]);
         renderValue(root);
-        assert.doesNotMatch(root.innerHTML,/Mehrwert|members\/value/);
+        assert.doesNotMatch(root.innerHTML,/Score|members\/value/);
         store.clan={tag:'#CLAN',memberList:[]};store.memberDates=['2026-12-09'];
         const unmount=renderMembers(root);
-        assert.doesNotMatch(root.innerHTML,/Mehrwert|value="value"|members\/value/);
+        assert.doesNotMatch(root.innerHTML,/Score|value="value"|members\/value/);
         assert.match(root.innerHTML,/data-select="sort"/);
         unmount();
         mountPlayerDashboard(root,{tag:'#TEST',showValue:false,value:{score:99}});
-        assert.doesNotMatch(root.innerHTML,/Mehrwert|members\/value|pd-weighted/);
+        assert.doesNotMatch(root.innerHTML,/Score|members\/value|pd-weighted/);
         assert.match(root.innerHTML,/pd-stars/);
         mountPlayerDashboard(root,{tag:'#TEST',showValue:true});
-        assert.match(root.innerHTML,/Mehrwert|members\/value|pd-weighted/);
+        assert.match(root.innerHTML,/Score|members\/value|pd-weighted/);
         assert.ok(!requests.includes('api/member-value'));
     }finally{store.session=prior;store.clan=priorClan;store.memberDates=priorDates;globalThis.fetch=priorFetch;}
+});
+
+ test('external guest can fetch score settings without edit permission',async()=>{
+    const prior=store.session,oldFetch=globalThis.fetch;
+    try{store.session={tag:'shared-guest',role:'guest',shared:false};
+        globalThis.fetch=async path=>Response.json(path==='api/member-value'?{settings:{periodDays:30,cwTarget:4,cgTarget:4000,weights:{combat:35,reliability:25,participation:15,raids:15,games:10}},revision:0,canEdit:false}:{});
+        assert.equal((await readValueSettings()).canEdit,false);
+    }finally{store.session=prior;globalThis.fetch=oldFetch;}
 });
