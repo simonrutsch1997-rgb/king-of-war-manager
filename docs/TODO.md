@@ -62,7 +62,7 @@ Festgelegte Implementierungsdetails:
 - Automatischer Regressionstest-Workflow für den Preview-Branch ergänzt; keine Deployment-Aktion im Workflow.
 
 ### Noch abzunehmen
-- [ ] Letzten CI-Lauf prüfen.
+- [x] Letzten CI-Lauf prüfen: 150/150 Tests erfolgreich, GitHub Actions Run 48434144243.
 - [ ] Cloudflare-Preview-Build auslösen bzw. aktuellen ausgelieferten Stand prüfen.
 - [ ] Score-Ansichten, CWL-Verlauf und vier Rollen im Browser mit Demo-Daten prüfen.
 - [ ] Erst nach ausdrücklicher Freigabe auf `main` übernehmen.
