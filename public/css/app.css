@@ -899,3 +899,14 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .cwl-simulation-round { margin-block:12px; }
 .cwl-simulation-plot { margin-top:14px; }
 .cwl-simulation-plot svg { max-height:250px; display:block; }
+
+/* Side-by-side CWL lineups in the selected round. */
+.cwl-comparison-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:12px; margin-block:16px 8px; }
+.cwl-comparison-head .field { min-width:180px; }
+.cwl-lineup-comparison th:nth-child(2), .cwl-lineup-comparison th:nth-child(3) { min-width:165px; }
+.cwl-lineup-comparison .cwl-opponent-cell { border-left:1px solid var(--line); border-right:1px solid var(--line); background:var(--surface-2); }
+.cwl-lineup-player { display:flex; align-items:center; gap:9px; }
+.cwl-lineup-player img { width:32px; height:32px; object-fit:contain; flex:none; }
+.cwl-lineup-name { display:block; font-weight:600; overflow-wrap:anywhere; }
+.cwl-lineup-player .li-sub { display:block; }
+.cwl-lineup-player .badge { margin-top:3px; }
