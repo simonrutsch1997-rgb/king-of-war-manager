@@ -83,3 +83,10 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     for(const key of ['combat','reliability','participation'])assert.equal(score(21).details.find(d=>d.key===key).metric.value,0);
     assert.notEqual(score(20).details[0].metric.reason,'war-inactivity');
 });
+
+ test('older archive remains a fallback during the first days of clan membership',()=>{
+    const f={...fixture,archiveWars:[{...fixture.archiveWars[0],date:iso(80)}],history:{...fixture.history,joinedAt:{'#A':{date:iso(2)}}}};
+    const score=memberValue(members[0],null,valueContext(f,defaultValueSettings(),now));
+    assert.equal(score.details.find(d=>d.key==='reliability').metric.value,1);
+    assert.equal(score.details.find(d=>d.key==='participation').metric.source,'historical');
+});

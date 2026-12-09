@@ -88,6 +88,7 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     next.buildings[1].lvl=13;
     const later=await login({playerToken:payload.playerToken,village:next},now+7*day);
     assert.equal(later.status,200);
+    assert.equal((await later.clone().json()).user.shared,true);
     const history=await villageHistory(db,tag);
     assert.equal(history.snapshots.length,2);
     assert.equal(history.snapshots[0].summary.buildings.levels-history.snapshots[1].summary.buildings.levels,4);
@@ -103,4 +104,19 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     await cleanupAuth(db,now+8*day);
     assert.equal(sqlite.prepare('SELECT count(*) n FROM member_sessions').get().n,0);
     assert.ok(calls.some(url=>url.includes('/verifytoken')));
+});
+
+ test('authoritative roster removal revokes every player session and appointment before a rejoin',async()=>{
+    const {db,sqlite}=database();
+    const clan={tag:clanTag,name:'Test clan',memberList:[{tag,name:'Test member',role:'member',townHallLevel:15}]};
+    await storeClan(db,clan);
+    sqlite.prepare('INSERT INTO player_admins(tag,granted_at) VALUES (?,?)').run(tag,new Date(now).toISOString());
+    sqlite.prepare('INSERT INTO member_sessions(id_hash,tag,name,expires,verified_at) VALUES (?,?,?,?,?)').run('one',tag,'Test',now+day,new Date(now-day).toISOString());
+    await storeClan(db,{...clan,memberList:[]});
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM member_sessions').get().n,0);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM player_admins').get().n,0);
+    assert.equal(sqlite.prepare('SELECT action FROM player_admin_audit').get().action,'clan-exit');
+    await storeClan(db,clan);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM player_admins').get().n,0);
+    sqlite.close();
 });

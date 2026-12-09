@@ -31,7 +31,7 @@ export function valueContext(data,config,now=Date.now()){
 // Own observations gradually replace archive data; no historical rows remain
 // once the corresponding metric has five valid tracked observations.
 export function blendMetric(own,historical,n){
-    if(n>=5)return own;
+    if(n>=5)return own?{...own,source:'tracked'}:null;
     if(!own)return historical?{...historical,estimated:true,source:'historical'}:null;
     if(!historical)return {...own,estimated:true,source:'tracked'};
     const share=n/5;
@@ -87,7 +87,11 @@ function memberMetrics(m,profile,c){
     const allAppearances=evidence.appearances.filter(a=>a.tag===m.tag&&time(a.end)<=now);
     const ownAll=allAppearances.filter(a=>!a.external&&a.clan===clan&&(!exact||time(a.end)>=joinedAt));
     const appearances=ownAll.filter(a=>time(a.end)>=activeFrom);
-    const history=allAppearances.filter(a=>!ownAll.includes(a)&&time(a.end)>=from);
+    const historicalRows=allAppearances.filter(a=>!ownAll.includes(a));
+    const historicalEnd=Math.max(...historicalRows.map(a=>time(a.end)));
+    // Use the last observed historical period even for a returning player
+    // whose archive predates the current evaluation window.
+    const history=historicalRows.filter(a=>time(a.end)>=historicalEnd-settings.periodDays*DAY);
     const rate=rows=>{
         const used=rows.reduce((s,a)=>s+a.used,0),available=rows.reduce((s,a)=>s+a.available,0);
         return available?{value:clamp(used/available),used,available,n:rows.length}:null;
@@ -130,7 +134,7 @@ function memberMetrics(m,profile,c){
     if(observed&&has('wars')&&now-lastWar>=21*DAY&&complete.some(w=>time(w.endTime)>lastWar)){
         for(const key of ['combat','reliability','participation'])metrics[key]=zero('war-inactivity');
     }
-    const lastRaid=Math.max(since,...raidRows.map(r=>time(r.endTime)));
+    const lastRaid=Math.max(since,...raidRows.filter(r=>{const p=r.members.find(x=>x.tag===m.tag);if(!p)return true;const max=p.attackLimit+(p.bonusAttackLimit??0);return Number.isInteger(p.attacks)&&p.attacks>=0&&Number.isInteger(max)&&max>0&&p.attacks<=max;}).map(r=>time(r.endTime)));
     if(observed&&has('raids')&&now-lastRaid>=14*DAY)metrics.raids=zero('raid-no-data');
     const lastGame=Math.max(since,...(data.games?.seasons||[]).filter(s=>time(s.end)<=now&&s.players?.some(p=>p.tag===m.tag&&p.value>p.startValue)).map(s=>time(s.end)));
     if(observed&&has('games')&&now-lastGame>=30*DAY)metrics.games=zero('cg-inactivity');

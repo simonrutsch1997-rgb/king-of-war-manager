@@ -7,11 +7,13 @@ import {readValueSettings,currentValueContext,memberValue,valueLabels} from '../
 import {mountTable,noDataMessage} from '../ui.js';
 import {loadOffense} from '../scouting.js';
 
+const metricNotes={historical:'Historical data',mixed:'Historical and tracked data',model:'Model estimate', 'war-inactivity':'No war participation for 21 days','raid-no-data':'No raid data for 14 days','cg-inactivity':'No CG participation for 30 days','missing-after-grace':'No data after 30 days'};
+const metricNote=m=>m===null?'Missing data':metricNotes[m.reason]||metricNotes[m.source]||(m.estimated?'Provisional rating':null);
 export const scoreText=v=>v?.score==null?'—':num(v.score,0)+'/100';
 export function valueDetailsHtml(v){
     if(!v)return '<p class="note">'+tr('No data')+'</p>';
     return `<div class="row-wrap"><strong>${scoreText(v)}</strong><span class="badge">${tr('Data coverage: {0}%',num(v.coverage,0))}</span>${v.provisional?`<span class="badge warn">${tr('Provisional rating')}</span>`:''}</div>
-        <div class="activity-rule-list">${v.details.filter(d=>d.weight>0).map(d=>`<div class="activity-rule-row"><span>${tr(valueLabels[d.key])} ${d.metric===null?`<span class="note">(${tr('Missing data')})</span>`:d.metric.estimated?`<span class="note">(${tr('Provisional rating')})</span>`:''}</span><div class="atk-bar"><span style="width:${100*d.points/d.weight}%;background:var(--accent-solid)"></span></div><b>${num(d.points,1)} / ${d.weight}</b></div>`).join('')}</div>
+        <div class="activity-rule-list">${v.details.filter(d=>d.weight>0).map(d=>`<div class="activity-rule-row"><span>${tr(valueLabels[d.key])} ${metricNote(d.metric)?`<span class="note">(${tr(metricNote(d.metric))})</span>`:''}</span><div class="atk-bar"><span style="width:${100*d.points/d.weight}%;background:var(--accent-solid)"></span></div><b>${num(d.points,1)} / ${d.weight}</b></div>`).join('')}</div>
         <p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p>`;
 }
 
