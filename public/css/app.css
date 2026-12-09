@@ -433,22 +433,40 @@ a.list-item:hover .li-title { color: var(--accent); }
 @media (min-width: 700px) { .member-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .member-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .member-card {
-    display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius);
+    display: grid; align-content: start; gap: 12px; padding: 14px; border-radius: var(--radius);
     background: var(--surface); border: 1px solid var(--activity-status-color, var(--line)); text-decoration: none; min-width: 0;
 }
 .member-card:hover { border-color: var(--activity-status-color, var(--line-strong)); }
 .member-card:hover .li-title { color: var(--accent); }
-.member-stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 2px; }
-.member-stats b { color: var(--text-2); font-weight: 600; }
-.member-stats span { display: flex; flex-direction: column; line-height: 1.3; }
+.member-card-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 30%); align-items: start; gap: 12px; min-width: 0; }
+.member-identity { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 76px; }
+.member-identity .th-img { width: 44px; height: 44px; }
+.member-identity .li-title { font-size: 15px; line-height: 1.35; }
+.member-identity .li-sub { font-size: 12px; line-height: 1.4; }
+.member-identity .li-sub + .li-sub { margin-top: 2px; }
 .league {
-    display: grid; grid-template-rows: 32px auto auto; justify-items: center; align-content: center; gap: 2px;
-    flex: none; width: 104px; text-align: center; font-size: 12px; color: var(--muted);
+    display: grid; grid-template-rows: 30px 30px 18px; justify-items: center; align-content: start; align-items: center; gap: 2px;
+    min-width: 0; text-align: center; font-size: 11px; color: var(--muted);
 }
-.league img, .league-icon-gap { width: 32px; height: 32px; object-fit: contain; }
-.league-name { line-height: 1.25; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.league-trophies { font-weight: 700; color: var(--text); font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.league img, .league-icon-gap { width: 30px; height: 30px; object-fit: contain; }
+.league-name { line-height: 1.25; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.league-trophies { font-weight: 700; color: var(--text); font-size: 13px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .league-trophies svg { width: 14px; height: 14px; color: var(--accent-solid); }
+.member-card-metrics { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.member-card-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.member-card-badges .badge { justify-content: center; min-width: 0; padding: 0 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.member-offense-mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.member-offense-stat { display: grid; gap: 3px; justify-items: center; min-width: 0; padding: 6px 2px; border-radius: var(--radius-sm); background: var(--surface-2); text-align: center; }
+.member-offense-stat span { font-size: 10px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+.member-offense-stat strong { font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) {
+    .member-card { padding: 11px; }
+    .member-card-head { gap: 8px; }
+    .member-identity { gap: 7px; }
+    .member-identity .th-img { width: 36px; height: 36px; }
+    .member-card-badges { gap: 4px; }
+    .member-card-badges .badge { font-size: 10px; }
+}
 
 /* ---------- Wars ---------- */
 .war-hero { padding: 0; overflow: hidden; }
@@ -862,9 +880,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .offense-category { border:1px solid var(--line); border-radius:var(--radius-sm); padding:10px; min-width:0; }
 .offense-category-value { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; }
 .offense-category-value b { flex:none; font-size:15px; font-variant-numeric:tabular-nums; }
-.member-offense { margin-top:6px; }
-.member-offense .badge { white-space:normal; }
-.member-offense-mini { display:flex; flex-wrap:wrap; gap:3px 9px; font-size:11px; color:var(--muted); margin-top:4px; }
 
 /* Compact town hall summaries frame the CW scoreboard in Overview. */
 .th-summary-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }

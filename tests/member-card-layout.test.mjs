@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {card} from '../public/js/views/members.js';
+
+const m={tag:'#ABCD',name:'A very long member name',role:'leader',townHallLevel:17,expLevel:201,trophies:1000,leagueTier:{name:'Dragon 30'}};
+const profile={th:17,score:95,status:'healthy',categories:{heroes:{score:100},troops:{score:99},spells:{score:70},pets:{score:83}}};
+test('current member cards reserve matching metric slots before and after profile loading',()=>{
+    const loaded=card(m,'active',profile,true,{score:86,provisional:true});
+    const pending=card(m,'review',null,true,null);
+    for(const html of [loaded,pending]){
+        assert.match(html,/member-card-head[\s\S]*member-identity[\s\S]*class="league"[\s\S]*member-card-metrics[\s\S]*member-card-badges/);
+        assert.equal((html.match(/class="member-offense-stat"/g)||[]).length,4);
+        assert.match(html,/href="#\/members\/ABCD"/);
+    }
+    assert.match(loaded,/activity-status-active/);
+    assert.match(loaded,/Mehrwert 86\/100 ~/);
+    assert.match(loaded,/Rush 95 %/);
+    assert.match(pending,/Mehrwert —/);
+    assert.match(pending,/Rush —/);
+});
+test('historical snapshots have no current value, rush badges or status colors',()=>{
+    const html=card(m,null,profile,false,{score:86,provisional:false});
+    assert.doesNotMatch(html,/member-card-metrics|activity-status-|Mehrwert|Rush/);
+    assert.match(html,/member-card-head/);
+});

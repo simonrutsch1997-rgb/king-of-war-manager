@@ -27,23 +27,36 @@ const sorters = {
     name: (a, b) => a.name.localeCompare(b.name)
 };
 
-function card(m, status, profile, showOffense, value) {
+export function card(m, status, profile, showOffense, value) {
     const league = m.leagueTier || m.league;
     const statusLabel = status ? tr(statuses[status][1]) : null;
+    const categoryLabels = {heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets'};
+    const categories = profile?.th===m.townHallLevel ? profile?.categories : null;
+    const valueTitle = tr('Clan value')+(value?.provisional?' · '+tr('Provisional rating'):'');
     return `<a class="member-card${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
-        <img class="th-img" src="${thImg(m.townHallLevel)}" alt="${tr("Town Hall {0}", m.townHallLevel)}">
-        <div class="li-main">
-            <p class="li-title">${esc(m.name)}</p>
-            ${statusLabel ? `<span class="sr-only">${esc(tr("Status"))}: ${esc(statusLabel)}</span>` : ''}
-            <p class="li-sub">${roleNames[m.role] || ''} · TH${m.townHallLevel} · XP ${m.expLevel}</p>
-            ${value?.score!=null?`<span class="badge" title="${esc(tr('Clan value'))}">${tr('Clan value')}: ${num(value.score,0)}/100${value.provisional?' ~':''}</span>`:''}
-            ${showOffense ? `<div class="member-offense">${rushBadge(profile,m.townHallLevel)}</div>${profile?.categories && profile.th===m.townHallLevel ? `<div class="member-offense-mini">${['heroes','troops','spells','pets'].map(k=>'<span>'+tr({heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets'}[k])+' '+scoreText(profile.categories[k]?.score)+'</span>').join('')}</div>` : ''}` : ''}
+        <div class="member-card-head">
+            <div class="member-identity">
+                <img class="th-img" src="${thImg(m.townHallLevel)}" alt="${tr("Town Hall {0}", m.townHallLevel)}">
+                <div class="li-main">
+                    <p class="li-title" title="${esc(m.name)}">${esc(m.name)}</p>
+                    ${statusLabel ? `<span class="sr-only">${esc(tr("Status"))}: ${esc(statusLabel)}</span>` : ''}
+                    <p class="li-sub">${roleNames[m.role] || ''}</p>
+                    <p class="li-sub">TH${m.townHallLevel} · XP ${m.expLevel}</p>
+                </div>
+            </div>
+            <div class="league">
+                ${league?.iconUrls?.small ? `<img src="${esc(assetUrl(league.iconUrls.small))}" alt="">` : '<span class="league-icon-gap"></span>'}
+                <span class="league-name" title="${esc(leagueName(league?.name))}">${esc(leagueName(league?.name))}</span>
+                <span class="league-trophies" aria-label="${tr("{0} trophies", m.trophies)}">${icons.trophy}${num(m.trophies)}</span>
+            </div>
         </div>
-        <div class="league">
-            ${league?.iconUrls?.small ? `<img src="${esc(assetUrl(league.iconUrls.small))}" alt="">` : '<span class="league-icon-gap"></span>'}
-            <span class="league-name">${esc(leagueName(league?.name))}</span>
-            <span class="league-trophies" aria-label="${tr("{0} trophies", m.trophies)}">${icons.trophy}${num(m.trophies)}</span>
-        </div>
+        ${showOffense ? `<div class="member-card-metrics">
+            <div class="member-card-badges">
+                <span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>
+                ${rushBadge(profile,m.townHallLevel)}
+            </div>
+            <div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong>${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>
+        </div>` : ''}
     </a>`;
 }
 
