@@ -9,6 +9,7 @@ import {warEvidenceSignature} from '../public/js/views/cwlPlanner.js';
 import {store} from '../public/js/store.js';
 import {warHistory} from '../public/js/stats.js';
 import {clanFeed} from '../public/js/overview-management.js';
+import {warResult} from '../public/js/util.js';
 
 function setup(){
     const sqlite=new DatabaseSync(':memory:');
@@ -66,4 +67,21 @@ test('latest completed CWL round appears in feed and alters planner evidence sig
         assert.notEqual(warEvidenceSignature([round]),warEvidenceSignature([round,{...war,id:'regular',kind:'regular'}]));
         assert.equal(warEvidenceSignature([round,round]),warEvidenceSignature([round]));
     } finally {Object.assign(store,saved);}
+});
+
+test('CWL round with equal stars and lower destruction is a loss even when the anonymous log says win',()=>{
+    const saved={wars:store.wars,history:store.history};
+    const round={...war,id:'cwl_W60',kind:'cwl',round:7,ours:true,
+        clan:{...war.clan,stars:34,destructionPercentage:84.6},
+        opponent:{...war.opponent,stars:34,destructionPercentage:91.2}};
+    try{
+        store.wars=[round];store.history={warlog:[{endTime:'20261209T122141.000Z',teamSize:15,result:'win',clan:{stars:34},opponent:{}}]};
+        assert.equal(warHistory()[0].result,'loss');
+    } finally {Object.assign(store,saved);}
+});
+
+test('actual final CWL score 34–35 is a loss despite higher destruction',()=>{
+    const round={...war,clan:{...war.clan,stars:34,destructionPercentage:87.06666666666666},
+        opponent:{...war.opponent,stars:35,destructionPercentage:79.13333333333334}};
+    assert.equal(warResult(round),'loss');
 });

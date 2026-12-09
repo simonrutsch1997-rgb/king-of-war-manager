@@ -5,7 +5,7 @@ import { t as tr, language } from "../i18n.js";
  */
 import { store } from '../store.js';
 import { clanHref } from '../scouting.js';
-import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase } from '../util.js';
+import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase, warResult } from '../util.js';
 import { seg, bindToggle, select, bindSelect, exportButtons, noDataMessage, mountTable } from '../ui.js';
 import { cwlStandings, warHistory } from '../stats.js';
 import { bindExports, exportExcel, exportPdf } from '../export.js';
@@ -75,7 +75,9 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
                         const w = ourWars.find(x => x.round === i + 1);
                         if (!w) return `<div class="war-row"><span class="badge">R${i + 1}</span><div class="li-main"><p class="li-sub">${tr("Not started")}</p></div><span></span></div>`;
                         const phase = warPhase(w);
-                        const res = phase === 'ended' ? warHistory().find(e => e.id === w.id)?.result : null;
+                        // CWL's public war log can contain an anonymous season result.
+                        // The individual round is authoritative, just like league standings.
+                        const res = phase === 'ended' ? warResult(w) : null;
                         return `<a class="war-row" href="#/wars/${encodeURIComponent(w.id)}">
                             <span class="badge">R${w.round}</span>
                             <div class="li-main"><p class="li-title">${esc(w.opponent.name)}</p><p class="li-sub">${fmtDay(parseCoc(w.startTime))} · ${tr("{0}/{1} attacks used", w.clan.attacks || 0, w.teamSize)}</p></div>

@@ -47,3 +47,13 @@ test('responsive stylesheet isolates phone changes and uses local table overflow
     assert.match(mobile,/\.roster-matchup[^}]*grid-template-columns/);
     assert.match(mobile,/\.cwl-round-tabs[^}]*grid-template-columns/);
 });
+
+test('mobile shell anchors both bars without turning body into a separate scroll container',()=>{
+    const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8');
+    const mobile=css.slice(css.indexOf('/* ---------- Responsive phone UI ---------- */'));
+    assert.match(mobile,/html \{[^}]*overflow-x: clip[^}]*overscroll-behavior: none/);
+    assert.match(mobile,/body\.app-shell \{[^}]*padding-top: calc\(var\(--mobile-header-h\)/);
+    assert.match(mobile,/\.app-shell > \.app-header \{[^}]*position: fixed/);
+    assert.match(mobile,/\.bottomnav \{[^}]*position: fixed; inset: auto 0 0/);
+    assert.match(readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),/<body class="app-shell">/);
+});
