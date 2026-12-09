@@ -993,7 +993,10 @@ export default {
     "Invalid CWL lineup size.": "Ungültige Aufstellungsgröße.",
     "Unselected or unavailable CWL player.": "Spieler ist nicht ausgewählt oder nicht verfügbar."
 ,
-    "Plan for eight stars per selected player; after eight earned stars only performance matters.": "Ziel sind acht tatsächlich erzielte CWL-Sterne pro ausgewähltem Spieler. Danach entfällt die Einsatzpriorität; die stärkste verfügbare Aufstellung wird bevorzugt.",
+    "Competitive lineup first; rotate for eight stars where team strength permits.": "Kampfstärke geht vor. Wichtige Stammspieler bleiben auch nach acht Sternen gesetzt. Die Rotation für die maximale Belohnung erfolgt nur, soweit die Aufstellung konkurrenzfähig bleibt.",
+    "Protected core": "Stammspieler",
+    "Strongest lineup reference": "Stärkste Referenzaufstellung",
+    "The manual lineup is weaker than the protected competitive recommendation.": "Die manuell gewählte Aufstellung unterschreitet die geschützte Kampfstärke.",
     "Minimum opportunities until eight stars": "Mindesteinsätze bis 8 Sterne",
     "Reward target reached": "8 Sterne erreicht",
     "CWL stars": "CWL-Sterne",

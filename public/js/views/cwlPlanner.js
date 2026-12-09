@@ -2,7 +2,7 @@ import {t as tr} from '../i18n.js';
 import {store} from '../store.js';
 import {esc,fmtSeason,num,thImg} from '../util.js';
 import {kpi,seg,bindToggle,select,bindSelect,noDataMessage} from '../ui.js';
-import {nextSeason,seasonRoster,seasonRounds,makeCwlRating,optimizeCwl,bestTargets,seasonProgress,REWARD_STARS} from '../cwl-planner.js';
+import {nextSeason,seasonRoster,seasonRounds,makeCwlRating,optimizeCwl,bestTargets,seasonProgress,REWARD_STARS,competitiveBaseline} from '../cwl-planner.js';
 
 const rounds=[1,2,3,4,5,6,7];
 const planPath=s=>'api/cwl-plans/'+encodeURIComponent(s);
@@ -62,7 +62,10 @@ export function renderPlanner(root,seasonParam){
         const playerByTag=new Map(roster.map(m=>[m.tag,m]));
         const rm=lineups[active.round].map(t=>playerByTag.get(t)||{tag:t,name:active.war?.clan?.members?.find(m=>m.tag===t)?.name||t,th:active.war?.clan?.members?.find(m=>m.tag===t)?.townhallLevel});
         const expected=bestTargets(rm.filter(m=>m.th),active.targets,rating);
+        const protection=!active.fixed&&rm.length?competitiveBaseline(chosen.filter(m=>!(draft.unavailable[m.tag]||[]).includes(active.round)),active,draft.teamSize,rating):null;
+        const core=new Set(protection?.core||[]);
         const hints=[];
+        if(protection&&rm.length&&(protection.core.some(t=>!lineups[active.round].includes(t))||expected.stars<protection.benchmark.stars-draft.teamSize/30-1e-8||rm.reduce((n,m)=>n+(m.th||0),0)<protection.benchmark.th-4*draft.teamSize/15))hints.push(tr('The manual lineup is weaker than the protected competitive recommendation.'));
         if(need>slots||unavailable)hints.push(tr('The minimum cannot be met for everyone with these settings.'));
         if(chosen.length<draft.teamSize&&rr.some(r=>!r.fixed))hints.push(tr('Select at least the team size in players.'));
         if(planned&&deficits.length)hints.push(tr('{0} players may not get enough opportunities for eight stars.',deficits.length));
@@ -77,9 +80,9 @@ export function renderPlanner(root,seasonParam){
         const activeRows=rm.map(m=>{
             const a=expected.assignments.find(a=>a.tag===m.tag),member=active.war?.clan?.members?.find(x=>x.tag===m.tag);
             const attack=member?.attacks?.[0],stars=earned[m.tag]?.stars||0;
-            return `<tr><td>${esc(m.name)}</td><td>TH${m.th||'?'}</td><td><b class="${stars>=8?'up':''}">${stars}/8 ★</b></td><td>${active.fixed?attack?attack.stars+' ★':tr('No attack recorded'):a?(a.targetPosition?'#'+a.targetPosition+' · ':'')+'TH'+a.target:'—'}</td><td>${active.fixed?'—':a?num(a.stars,2):'—'}</td><td>${!active.fixed&&editable()&&offOptions.length?`<select class="select" data-swap="${esc(m.tag)}" aria-label="${esc(tr('Replace player'))}"><option value="">${tr('Replace player')}</option>${offOptions.map(x=>`<option value="${esc(x.tag)}">${esc(x.name)} · TH${x.th}</option>`).join('')}</select>`:''}</td></tr>`;
+            return `<tr><td>${esc(m.name)} ${core.has(m.tag)?'<span class="badge win">'+tr('Protected core')+'</span>':''}</td><td>TH${m.th||'?'}</td><td><b class="${stars>=8?'up':''}">${stars}/8 ★</b></td><td>${active.fixed?attack?attack.stars+' ★':tr('No attack recorded'):a?(a.targetPosition?'#'+a.targetPosition+' · ':'')+'TH'+a.target:'—'}</td><td>${active.fixed?'—':a?num(a.stars,2):'—'}</td><td>${!active.fixed&&editable()&&offOptions.length?`<select class="select" data-swap="${esc(m.tag)}" aria-label="${esc(tr('Replace player'))}"><option value="">${tr('Replace player')}</option>${offOptions.map(x=>`<option value="${esc(x.tag)}">${esc(x.name)} · TH${x.th}</option>`).join('')}</select>`:''}</td></tr>`;
         }).join('');
-        content.innerHTML=`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL planning settings')}</h2><p class="card-sub">${tr('Plan for eight stars per selected player; after eight earned stars only performance matters.')}</p></div><span class="badge ${editable()?'win':'draw'}">${tr(edit?'Editable':'Read only')}</span></div>
+        content.innerHTML=`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL planning settings')}</h2><p class="card-sub">${tr('Competitive lineup first; rotate for eight stars where team strength permits.')}</p></div><span class="badge ${editable()?'win':'draw'}">${tr(edit?'Editable':'Read only')}</span></div>
             <div class="controls" style="align-items:end"><label class="field"><span>${tr('Team size')}</span><select id="cwlTeamSize" class="input" ${!editable()||actualSize?'disabled':''}><option value="15" ${draft.teamSize===15?'selected':''}>15 vs 15</option><option value="30" ${draft.teamSize===30?'selected':''}>30 vs 30</option></select></label>
             <label class="field"><span>${tr('Minimum opportunities until eight stars')}</span><input id="cwlMinRounds" class="input" type="number" min="0" max="7" value="${draft.minRounds}" ${editable()?'':'disabled'}></label>
             <button type="button" class="btn btn-primary" id="cwlGenerate" ${editable()&&chosen.length?'':'disabled'}>${tr('Generate lineup')}</button>
@@ -95,6 +98,7 @@ export function renderPlanner(root,seasonParam){
         <div role="tabpanel">
         <h3 class="card-title">R${active.round} · ${esc(active.opponent||tr('Opponent not yet known'))}</h3>
         <p class="note">${active.fixed?tr('Real game lineup'):active.estimated?tr('Predicted opponent lineup'):tr('Known opponent TH distribution')}${!active.fixed&&rm.length?' · '+tr('Expected stars')+': '+num(expected.stars,1):''}</p>
+        ${!active.fixed&&protection&&rm.length?`<p class="note">${tr('Strongest lineup reference')}: ${num(protection.benchmark.stars,1)} ★ · ${tr('Protected core')}: ${core.size}</p>`:''}
         ${!active.fixed&&forecast.length?`<details class="cwl-opponent-forecast"><summary>${tr('Possible opponent lineups')} (${forecast.length})</summary>${forecast.map(c=>`<p><b>${esc(c.name||c.tag)}</b> · ${Object.entries(c.players.reduce((counts,m)=>(counts[m.th]=(counts[m.th]||0)+1,counts),{})).reverse().map(([th,n])=>n+'× TH'+th).join(' · ')}</p><p class="note">${c.players.map(m=>esc(m.name)+' (TH'+m.th+')').join(' · ')}</p>`).join('')}</details>`:''}
         <div class="table-wrap"><table class="data-table"><thead><tr><th>${tr('Player')}</th><th>TH</th><th>${tr('CWL stars')}</th><th>${active.fixed?tr('Attack result'):tr('Suggested target TH')}</th><th>${tr('Expected stars')}</th><th></th></tr></thead><tbody>${activeRows}</tbody></table></div>
         ${!active.fixed&&chosen.length?`<details id="cwlAvailability" ${availOpen?'open':''}><summary>${tr('Availability for this round')}</summary><div class="cwl-availability">${chosen.map(m=>{const off=(draft.unavailable[m.tag]||[]).includes(active.round);return `<label class="note"><input type="checkbox" data-availability="${esc(m.tag)}" data-round="${active.round}" ${off?'':'checked'} ${editable()?'':'disabled'}> ${esc(m.name)} · TH${m.th}</label>`;}).join('')}</div></details>`:''}</div>

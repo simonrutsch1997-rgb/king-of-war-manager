@@ -5,8 +5,9 @@ import {validateCwlPlan} from '../worker/cwl-plans.js';
 const roster=Array.from({length:50},(_,i)=>({tag:'p'+i,th:10+Math.floor(i/5),name:'Player '+i}));
 const rating=(tag,th,target)=>({stars:Math.min(3,Math.max(0,2.1+(th-target)*.25+Number(tag.slice(1))*.001))});
 const rounds=(size=15)=>Array.from({length:7},(_,i)=>({round:i+1,fixed:false,actual:[],targets:Array(size).fill(15),estimated:true}));
-const build=(n,size=15,more={})=>optimizeCwl({roster,selected:roster.slice(0,n).map(x=>x.tag),teamSize:size,minRounds:3,rounds:rounds(size),rating:()=>({stars:3}),...more});
-test('15x7 slots prioritize a minimum of 3 for all 35 selected, deterministic no duplicates',()=>{
+const equalRoster=roster.map(m=>({...m,th:15}));
+const build=(n,size=15,more={})=>optimizeCwl({roster:equalRoster,selected:roster.slice(0,n).map(x=>x.tag),teamSize:size,minRounds:3,rounds:rounds(size),rating:()=>({stars:3}),...more});
+test('15x7 slots allow all 35 equally strong selected players three attacks, deterministic no duplicates',()=>{
     const result=build(35);
     assert.deepEqual(result.deficits,[]);assert.equal(result.unfilled,0);
     for(const a of Object.values(result.lineups)){assert.equal(a.length,15);assert.equal(new Set(a).size,15);}
@@ -35,7 +36,7 @@ test('fixed rounds count actual opportunities; locks and opponent matchup assign
 });
 test('30v30 works and prioritizes stronger players after quotas are filled',()=>{
     const r=build(50,30,{rating:(tag)=>({stars:2.7+Number(tag.slice(1))*.006})});
-    assert.equal(r.unfilled,0);assert.equal(r.deficits.length,0);
+    assert.equal(r.unfilled,0);assert.ok(r.rounds.every(round=>round.stars>=round.benchmarkStars-1-1e-8));
     assert.ok(r.counts.p49>=r.counts.p0);
 });
 test('server strips actual round edits, rejects unavailable and repeated tags and uses registered league roster',()=>{
@@ -81,4 +82,51 @@ test('future opponents are forecast separately with observed selection and actua
     const known={round:2,ours:true,state:'preparation',clan:{tag:'own',members:[{tag:'p0'}]},opponent:{tag:'enemy',members:[{tag:'a',townhallLevel:17,mapPosition:1}]}};
     const actual=seasonRounds({...s,wars:[observed,known]},'own',1,roster)[1];
     assert.equal(actual.estimated,false);assert.equal(actual.fixed,true);assert.equal(actual.targets[0].tag,'a');
+});
+
+test('essential high-TH players stay in every available lineup even after reaching 8 stars',()=>{
+    const members=Array.from({length:30},(_,i)=>({tag:'p'+i,th:i<5?17:15,name:'Player '+i}));
+    const progress=Object.fromEntries(members.slice(0,5).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
+    const targets=[...Array(5).fill(17),...Array(10).fill(15)];
+    const rr=rounds().map(r=>({...r,targets}));
+    const result=build(30,15,{roster:members,rounds:rr,progress,rating:(_t,th,target)=>({stars:th>=target?3:1.6})});
+    assert.equal(result.unfilled,0);
+    for(const r of result.rounds){
+        for(const m of members.slice(0,5))assert.ok(result.lineups[r.round].includes(m.tag),m.tag+' dropped');
+        assert.equal(r.core.length,5);
+        assert.ok(r.stars>=r.benchmarkStars-.5-1e-8);
+    }
+    assert.ok(result.deficits.length>0,'unrealistic quota must not override competitive strength');
+});
+test('equally strong replacements rotate without losing projected team strength',()=>{
+    const members=Array.from({length:20},(_,i)=>({tag:'p'+i,th:17,name:'Player '+i}));
+    const progress=Object.fromEntries(members.slice(0,15).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
+    const rr=rounds().map((r,i)=>i<6?{...r,fixed:true,actual:[]}:r);
+    const result=build(20,15,{roster:members,rounds:rr,progress,rating:()=>({stars:3})});
+    assert.equal(result.rounds[0].core.length,0);
+    assert.ok(members.slice(15).every(m=>result.lineups[7].includes(m.tag)));
+    assert.equal(result.rounds[0].stars,45);
+});
+test('many small substitutions cannot collectively sacrifice the strongest lineup by over half a star',()=>{
+    const members=Array.from({length:30},(_,i)=>({tag:'p'+i,th:16,name:'Player '+i}));
+    const progress=Object.fromEntries(members.slice(0,15).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
+    const rr=rounds().map((r,i)=>i<6?{...r,fixed:true,actual:[]}:r);
+    const result=build(30,15,{roster:members,rounds:rr,progress,rating:tag=>({stars:Number(tag.slice(1))<15?3:2.85})});
+    const last=result.rounds[0];
+    assert.ok(last.stars>=last.benchmarkStars-.5-1e-8);
+    assert.ok(result.lineups[7].some(t=>Number(t.slice(1))>=15),'safe rotations remain possible');
+});
+test('unavailable essential players are never forced into a lineup',()=>{
+    const members=Array.from({length:16},(_,i)=>({tag:'p'+i,th:i===0?18:15,name:'Player '+i}));
+    const result=build(16,15,{roster:members,unavailable:{p0:[2]},rating:(_t,th)=>({stars:th===18?3:2})});
+    assert.ok(result.lineups[1].includes('p0'));
+    assert.ok(!result.lineups[2].includes('p0'));
+    assert.equal(result.lineups[2].length,15);
+});
+
+test('a high TH is defended as a roster strength advantage even with equal attack estimates',()=>{
+    const members=Array.from({length:20},(_,i)=>({tag:'p'+i,th:i<5?18:15,name:'Player '+i}));
+    const progress=Object.fromEntries(members.slice(0,5).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
+    const result=build(20,15,{roster:members,progress,rating:()=>({stars:3})});
+    assert.ok(result.rounds.every(r=>members.slice(0,5).every(m=>result.lineups[r.round].includes(m.tag))));
 });

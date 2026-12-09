@@ -1,5 +1,5 @@
 /** A CWL lineup plans opportunities, not performed attacks. All fixed rounds
- * are immutable; the optimizer minimizes quota deficits before point value. */
+ * are immutable; the optimizer protects competitive team strength before allocating reward opportunities. */
 import { completedAttackHistory, matchupEvidence, learnedDistribution, learnedUsage } from './matchup-history.js';
 import { matchupSkill, starDist } from './predict.js';
 
@@ -151,12 +151,35 @@ export function bestTargets(players,targets,rating){
     return {stars:sum(assignments.map(a=>a.stars)),assignments};
 }
 
+// A TH-weighted strength proxy incorporates defensive roster strength without
+// pretending to know opponent attack chances or each base's defense levels.
+const DEFENSE_WEIGHT=.12;
+const strengthRating=rating=>(tag,th,target)=>({stars:rating(tag,th,target).stars+DEFENSE_WEIGHT*th});
+export function competitiveBaseline(players,round,teamSize,rating){
+    const targets=Array.from({length:teamSize},(_,i)=>round.targets[i]??players[0]?.th??1);
+    const strength=strengthRating(rating);
+    const assignment=bestTargets(players,targets,strength);
+    const baseline=assignment.assignments.map(a=>a.tag);
+    const byTag=new Map(players.map(m=>[m.tag,m]));
+    const strongest=baseline.map(t=>byTag.get(t));
+    const reserves=players.filter(m=>!baseline.includes(m.tag));
+    // Keep an indispensable core, not arbitrary players from a tied roster.
+    // Assess against the harder enemy bases rather than easy 3-star targets.
+    const hard=targets.slice().sort((a,b)=>targetTh(b)-targetTh(a)).slice(0,Math.ceil(teamSize/3));
+    const impact=m=>sum(hard.map(t=>targetScore(rating,m,t)))/Math.max(1,hard.length)+DEFENSE_WEIGHT*m.th;
+    const reserveImpact=reserves.length?Math.max(...reserves.map(impact)):-Infinity;
+    const core=strongest.slice().sort((a,b)=>impact(b)-impact(a)||b.th-a.th||a.tag.localeCompare(b.tag))
+        .filter(m=>impact(m)>reserveImpact+.25).slice(0,Math.ceil(teamSize/3)).map(m=>m.tag);
+    const score=members=>({stars:bestTargets(members,targets,rating).stars,th:sum(members.map(m=>m.th))});
+    const benchmark=score(strongest);
+    return {baseline,core,benchmark,score,targets};
+}
 export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={}}){
     const players=roster.filter(m=>selected.includes(m.tag)).sort((a,b)=>a.tag.localeCompare(b.tag));
     const byTag=new Map(roster.map(m=>[m.tag,m]));
     const count=new Map(players.map(m=>[m.tag,rounds.filter(r=>r.fixed&&r.actual.includes(m.tag)).length]));
     const open=rounds.filter(r=>!r.fixed);
-    // Actual earned stars, never projected stars, remove the priority. Until
+    // Actual earned stars, never projected stars, remove only reward priority. Until
     // then plan roughly enough opportunities to bridge the gap (including
     // extra attacks after a disappointing first three). Pending attacks help
     // the forecast but are not credited to the player's actual total.
@@ -171,29 +194,59 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
         const need=Math.max(0,minRounds-actual,Math.ceil(Math.max(0,REWARD_STARS-(p.stars||0)-expected*(p.pending||0))/expected));
         return [m.tag,actual+Math.min(ROUND_COUNT-actual,need)];
     }));
-    // Exact min-cost flow across all future rounds: each player can occupy
-    // at most one unique target per round. Quotas (estimated reward chances)
-    // come first, then expected stars on the actual predicted matchups.
+    const protection=new Map(open.map(r=>[r.round,competitiveBaseline(players.filter(m=>!(unavailable[m.tag]||[]).includes(r.round)),r,teamSize,rating)]));
+    // Protect the opponent-specific core first, then optimize reward quotas
+    // and matchup strength across the remaining slots in all open rounds.
     const start=0,g=[[]],node=()=>{g.push([]);return g.length-1;};
     const sink=node(),plNodes=players.map(()=>node());
-    const slots=open.map(r=>Array.from({length:teamSize},(_,j)=>({node:node(),target:r.targets[j]})));
-    const links=[],quota=10000000;
+    const slots=open.map(r=>Array.from({length:teamSize},(_,j)=>({node:node(),target:protection.get(r.round).targets[j]})));
+    const links=[],quota=10000000,coreBonus=1e10;
     for(const slot of slots.flat())addEdge(g,slot.node,sink,1,0);
     players.forEach((m,i)=>{
         const pl=plNodes[i],need=Math.max(0,goals.get(m.tag)-count.get(m.tag));
-        for(let ix=0;ix<Math.min(need,open.length);ix++)addEdge(g,start,pl,1,-quota-(need-ix)*1000);
+        for(let ix=0;ix<Math.min(need,open.length);ix++)addEdge(g,start,pl,1,-quota-(need-ix)*10000);
         addEdge(g,start,pl,Math.max(0,open.length-need),0);
         open.forEach((r,j)=>{
             if((unavailable[m.tag]||[]).includes(r.round))return;
-            const pr=node(),edge=addEdge(g,pl,pr,1,0);
+            const pr=node(),edge=addEdge(g,pl,pr,1,protection.get(r.round).core.includes(m.tag)?-coreBonus:0);
             links.push({tag:m.tag,round:r.round,edge});
-            for(const slot of slots[j])addEdge(g,pr,slot.node,1,-targetScore(rating,m,slot.target)-.0001*m.th);
+            for(const slot of slots[j])addEdge(g,pr,slot.node,1,-Math.round(1000*(targetScore(rating,m,slot.target)+DEFENSE_WEIGHT*m.th)));
         });
     });
     flow(g,start,sink);
     const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?tags(r.actual):links.filter(x=>x.round===r.round&&!x.edge.cap).map(x=>x.tag)]));
     for(const r of open)for(const t of lineups[r.round])count.set(t,count.get(t)+1);
+    // A group of individually small rotations can still weaken a lineup.
+    // Limit modeled attack loss to 0.5 stars per 15 places and total TH loss
+    // to 4 per 15 places against its strongest feasible combined lineup.
+    // Repair by reinstating benchmark players. Never remove the core.
+    const maxStarLoss=teamSize/30,maxThLoss=4*teamSize/15;
+    for(const r of open){
+        const p=protection.get(r.round),lineup=lineups[r.round];
+        const toMembers=ts=>ts.map(t=>byTag.get(t)).filter(Boolean);
+        const loss=score=>Math.max(0,p.benchmark.stars-score.stars-maxStarLoss)+Math.max(0,p.benchmark.th-score.th-maxThLoss)*DEFENSE_WEIGHT;
+        let current=p.score(toMembers(lineup));
+        while(loss(current)>1e-8){
+            const incoming=p.baseline.filter(t=>!lineup.includes(t));
+            const outgoing=lineup.filter(t=>!p.baseline.includes(t)&&!p.core.includes(t));
+            if(!incoming.length||!outgoing.length)break;
+            let best=null;
+            for(const a of incoming)for(const b of outgoing){
+                const candidate=lineup.map(t=>t===b?a:t),score=p.score(toMembers(candidate));
+                const damage=loss(score);
+                const rewardCost=Number(count.get(b)<=goals.get(b))-Number(count.get(a)<goals.get(a));
+                // First reduce strength loss; prefer preserving reward slots
+                // for otherwise equivalent replacements.
+                if(!best||damage<best.damage-1e-8||Math.abs(damage-best.damage)<=1e-8&&rewardCost<best.rewardCost)
+                    best={a,b,score,damage,rewardCost};
+            }
+            if(!best)break;
+            lineup[lineup.indexOf(best.b)]=best.a;
+            count.set(best.a,count.get(best.a)+1);count.set(best.b,count.get(best.b)-1);
+            current=best.score;
+        }
+    }
     const evaluate=r=>bestTargets(lineups[r.round].map(t=>byTag.get(t)).filter(Boolean),r.targets,rating);
     const deficits=players.filter(m=>count.get(m.tag)<goals.get(m.tag)).map(m=>({tag:m.tag,missing:goals.get(m.tag)-count.get(m.tag)}));
-    return {lineups,deficits,goals:Object.fromEntries(goals),unfilled:open.reduce((n,r)=>n+Math.max(0,teamSize-lineups[r.round].length),0),counts:Object.fromEntries(count),rounds:open.map(r=>({round:r.round,...evaluate(r)}))};
+    return {lineups,deficits,goals:Object.fromEntries(goals),unfilled:open.reduce((n,r)=>n+Math.max(0,teamSize-lineups[r.round].length),0),counts:Object.fromEntries(count),rounds:open.map(r=>({round:r.round,...evaluate(r),core:protection.get(r.round).core,benchmarkStars:protection.get(r.round).benchmark.stars,benchmarkTh:protection.get(r.round).benchmark.th}))};
 }
