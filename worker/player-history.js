@@ -8,7 +8,7 @@ import { offenseScore, demoPlayer } from './offense.js';
 const ROOT='https://api.clashk.ing/v2/player/';
 const TTL=7*86400_000, RETRY=60*60_000, LIMIT=500, PAGES=8;
 export const WAR_SOURCE='war-stats-v2';
-const transportVersion=2;
+const transportVersion=3;
 const archiveFetch=(url,init)=>globalThis.fetch(url.toString(),init);
 const date = v => {
     if(typeof v!=='string')return null;
@@ -40,7 +40,7 @@ async function request(tag,path,params={},fetcher=archiveFetch) {
     // Use the runtime-portable AbortController, not AbortSignal.timeout().
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
     try {
-        const r=await fetcher(u,{headers:{Accept:'application/json','User-Agent':'King-of-War-Manager/1.0'},redirect:'error',signal:controller.signal});
+        const r=await fetcher(u,{headers:{Accept:'application/json','User-Agent':'King-of-War-Manager/1.0'},redirect:'manual',signal:controller.signal});
         if(!r.ok)throw Error('Archive HTTP '+r.status);
         const body=await r.json();
         if(!Array.isArray(body?.items))throw Error('Unexpected archive response');
