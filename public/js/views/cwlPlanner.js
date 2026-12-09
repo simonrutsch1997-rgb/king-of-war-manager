@@ -129,9 +129,11 @@ export function renderPlanner(root,seasonParam){
         const protection=!active.fixed&&rm.length?competitiveBaseline(automatic.filter(m=>!(draft.unavailable[m.tag]||[]).includes(active.round)),active,draft.teamSize,rating):null;
         const core=new Set(protection?.core||[]);
         const hints=[];
-        if(protection&&rm.length&&(protection.core.some(t=>!lineups[active.round].includes(t))||expected.stars<protection.benchmark.stars-draft.teamSize/30-1e-8||rm.reduce((n,m)=>n+(m.th||0),0)<protection.benchmark.th-4*draft.teamSize/15))hints.push(tr('The manual lineup is weaker than the protected competitive recommendation.'));
+        if(protection&&rm.length&&(protection.core.some(t=>!lineups[active.round].includes(t))||expected.stars<protection.benchmark.stars-protection.limits.stars-1e-8||rm.reduce((n,m)=>n+(m.th||0),0)<protection.benchmark.th-protection.limits.th-1e-8))hints.push(tr('The manual lineup is weaker than the protected competitive recommendation.'));
         if(need>slots||unavailable)hints.push(tr('The minimum cannot be met for everyone with these settings.'));
         if(automatic.length<draft.teamSize&&rr.some(r=>!r.fixed))hints.push(tr('Select at least the team size in players.'));
+        const belowMinimum=automatic.filter(m=>needsReward(m)&&count(m.tag)<draft.minRounds).length;
+        if(planned&&belowMinimum)hints.push(tr('{0} selected players are below the minimum.',belowMinimum));
         if(planned&&deficits.length)hints.push(tr('{0} players may not get enough opportunities for eight stars.',deficits.length));
         if(planned&&filled<slots)hints.push(tr('{0} lineup slots remain empty.',slots-filled));
         if(!league)hints.push(tr('No opponent group known yet; expected stars use our roster as a reference.'));
@@ -181,7 +183,7 @@ export function renderPlanner(root,seasonParam){
         <h3 class="card-title">R${active.round} · ${esc(active.opponent||tr('Opponent not yet known'))}</h3>
         <p class="note">${active.fixed?tr('Real game lineup'):active.estimated?tr('Predicted opponent lineup'):tr('Known opponent TH distribution')}${!active.fixed&&rm.length?' · '+tr('Expected stars')+': '+num(expected.stars,1):''}</p>
         <div id="cwlRoundSimulation"></div>
-        ${!active.fixed&&protection&&rm.length?`<p class="note">${tr('Strongest lineup reference')}: ${num(protection.benchmark.stars,1)} ★ · ${tr('Protected core')}: ${core.size}</p>`:''}
+        ${!active.fixed&&protection&&rm.length?`<p class="note">${tr('Strongest lineup reference')}: ${num(protection.benchmark.stars,1)} ★ · ${tr('Protected core')}: ${core.size} · ${tr('Rotation budget: up to {0} expected stars and {1} total TH levels below reference.',num(protection.limits.stars,1),num(protection.limits.th,0))}</p>`:''}
         <div class="cwl-comparison-head"><div><h3 class="card-title">${tr('Lineup comparison')}</h3><p class="note">${tr(comparison.mode==='actual'?'Confirmed opposing lineup':comparison.mode==='forecast'?'Estimated opposing lineup':'No opposing lineup available yet.')}${comparison.mode==='forecast'?' · '+tr('Order is estimated, not actual map positions.'):''}</p></div>
         ${comparison.candidates.length>1?`<label class="field"><span>${tr('Possible opponent')}</span><select class="input" id="cwlOpponentChoice">${comparison.candidates.map(c=>`<option value="${esc(c.tag)}" ${c.tag===comparison.scenario?.tag?'selected':''}>${esc(c.name||c.tag)}</option>`).join('')}</select></label>`:''}</div>
         ${summary}

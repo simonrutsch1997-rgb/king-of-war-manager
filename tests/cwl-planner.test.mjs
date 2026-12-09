@@ -36,7 +36,7 @@ test('fixed rounds count actual opportunities; locks and opponent matchup assign
 });
 test('30v30 works and prioritizes stronger players after quotas are filled',()=>{
     const r=build(50,30,{rating:(tag)=>({stars:2.7+Number(tag.slice(1))*.006})});
-    assert.equal(r.unfilled,0);assert.ok(r.rounds.every(round=>round.stars>=round.benchmarkStars-1-1e-8));
+    assert.equal(r.unfilled,0);assert.ok(r.rounds.every(round=>round.stars>=round.benchmarkStars-round.limits.stars-1e-8));
     assert.ok(r.counts.p49>=r.counts.p0);
 });
 test('server strips actual round edits, rejects unavailable and repeated tags and uses registered league roster',()=>{
@@ -68,7 +68,7 @@ test('eight actual stars release minimum priority, low results still receive opp
     // A replacement that crosses the sporting protection threshold is
     // blocked even when a reserve is still short of reward stars.
     progress.p0.stars=6;
-    const unsafe=build(16,15,{rounds:rr,progress,rating:t=>({stars:t==='p0'?1.5:t==='p1'?1.8:3})});
+    const unsafe=build(16,15,{rounds:rr,progress,rating:t=>({stars:t==='p0'?1.0:t==='p1'?1.8:3})});
     assert.ok(unsafe.rounds[0].core.includes('p1'));
     assert.ok(!unsafe.lineups[7].includes('p0'));
 });
@@ -124,13 +124,13 @@ test('equally strong replacements rotate without losing projected team strength'
     assert.ok(members.slice(15).every(m=>result.lineups[7].includes(m.tag)));
     assert.equal(result.rounds[0].stars,45);
 });
-test('many small substitutions cannot collectively sacrifice the strongest lineup by over half a star',()=>{
+test('many small substitutions cannot collectively exceed the round rotation budget',()=>{
     const members=Array.from({length:30},(_,i)=>({tag:'p'+i,th:16,name:'Player '+i}));
     const progress=Object.fromEntries(members.slice(0,15).map(m=>[m.tag,{stars:8,attacks:3,pending:0}]));
     const rr=rounds().map((r,i)=>i<6?{...r,fixed:true,actual:[]}:r);
     const result=build(30,15,{roster:members,rounds:rr,progress,rating:tag=>({stars:Number(tag.slice(1))<15?3:2.85})});
     const last=result.rounds[0];
-    assert.ok(last.stars>=last.benchmarkStars-.5-1e-8);
+    assert.ok(last.stars>=last.benchmarkStars-last.limits.stars-1e-8);
     assert.ok(result.lineups[7].some(t=>Number(t.slice(1))>=15),'safe rotations remain possible');
 });
 test('unavailable essential players are never forced into a lineup',()=>{
@@ -180,4 +180,24 @@ test('generated rosters use descending TH and alphabetical ties rather than tag 
         assert.deepEqual(a,sortLineup(a,roster));
         assert.ok(a.every((t,i)=>!i||th.get(t)<=th.get(a[i-1])));
     }
+});
+
+test('marginal replacements rotate across the season while irreplaceable high TH stays',()=>{
+    const members=Array.from({length:20},(_,i)=>({tag:'p'+i,th:i<3?17:i<12?15:14,name:'Player '+i}));
+    const rr=rounds().map(r=>({...r,source:'own',targets:[17,17,17,...Array(9).fill(15),...Array(3).fill(14)]}));
+    const result=build(20,15,{roster:members,rounds:rr,rating:(_t,th,target)=>({stars:Math.min(3,2.7+.17*(th-target))})});
+    assert.ok(Object.values(result.counts).every(n=>n>=3),JSON.stringify(result.counts));
+    for(const r of result.rounds){
+        assert.ok(members.slice(0,3).every(m=>result.lineups[r.round].includes(m.tag)));
+        assert.ok(r.stars>=r.benchmarkStars-r.limits.stars-1e-8);
+        assert.ok(result.lineups[r.round].reduce((n,t)=>n+members.find(m=>m.tag===t).th,0)>=r.benchmarkTh-r.limits.th);
+    }
+});
+test('rotation budget contracts against a known comparable or stronger opponent',()=>{
+    const members=Array.from({length:20},(_,i)=>({tag:'p'+i,th:15,name:'Player '+i}));
+    const rr=rounds().map((r,i)=>({...r,source:i===0?'group':'own',targets:Array(15).fill(i===0?16:15)}));
+    const result=build(20,15,{roster:members,rounds:rr,rating:t=>({stars:Number(t.slice(1))<15?3:2.7})});
+    assert.deepEqual(result.rounds[0].limits,{stars:1,th:4});
+    assert.deepEqual(result.rounds[1].limits,{stars:1.5,th:6});
+    assert.ok(result.rounds.every(r=>r.stars>=r.benchmarkStars-r.limits.stars-1e-8));
 });

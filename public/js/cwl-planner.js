@@ -190,19 +190,30 @@ export function competitiveBaseline(players,round,teamSize,rating){
     const baseline=assignment.assignments.map(a=>a.tag);
     const byTag=new Map(players.map(m=>[m.tag,m]));
     const strongest=baseline.map(t=>byTag.get(t));
-    // A player is indispensable if the best possible team without them
-    // loses more than 0.25 combined attack/TH strength. Reassign all targets
-    // rather than comparing isolated players against the same sample bases.
-    // No fixed cap: protect everyone who demonstrably has no adequate replacement.
-    const scoreDrop=m=>players.length<=teamSize?Infinity:
-        assignment.stars-bestTargets(players.filter(p=>p.tag!==m.tag),targets,strength).stars;
-    const core=strongest.map(m=>({m,drop:scoreDrop(m)}))
-        .filter(x=>x.drop>.25+1e-8)
+    // Protect only meaningful replacement gaps, not every player with a
+    // slightly better forecast. A unique high TH also matters defensively,
+    // even if the historical attack model predicts similar scores.
+    const scoreDrop=m=>{
+        if(players.length<=teamSize)return {drop:Infinity,thGap:Infinity};
+        const alternative=bestTargets(players.filter(p=>p.tag!==m.tag),targets,strength);
+        const replacements=alternative.assignments.filter(a=>!baseline.includes(a.tag)).map(a=>byTag.get(a.tag).th);
+        return {drop:assignment.stars-alternative.stars,thGap:m.th-Math.max(0,...replacements)};
+    };
+    const core=strongest.map(m=>({m,...scoreDrop(m)}))
+        .filter(x=>x.drop>.65+1e-8||x.thGap>=2)
         .sort((a,b)=>b.drop-a.drop||b.m.th-a.m.th||a.m.tag.localeCompare(b.m.tag))
         .map(x=>x.m.tag);
     const score=members=>({stars:bestTargets(members,targets,rating).stars,th:sum(members.map(m=>m.th))});
     const benchmark=score(strongest);
-    return {baseline,core,benchmark,score,targets};
+    // Unknown opponents are a planning estimate, not a reason to block
+    // almost all substitutions. Tighten the margin against comparable or
+    // higher-TH confirmed/forecast rosters, and scale for 30v30.
+    const enemyTH=targets.map(targetTh).filter(validTh);
+    const known=round.source==='group'||round.estimated===false;
+    const margin=benchmark.th/Math.max(1,strongest.length)-sum(enemyTH)/Math.max(1,enemyTH.length);
+    const tight=known&&margin<.75;
+    const limits={stars:(tight?1:1.5)*teamSize/15,th:(tight?4:6)*teamSize/15};
+    return {baseline,core,benchmark,score,targets,limits};
 }
 export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={}}){
     const players=roster.filter(m=>selected.includes(m.tag)&&!isAutoBlocked(m.tag,missedRounds,reinstatedMisses)).sort((a,b)=>a.tag.localeCompare(b.tag));
@@ -224,6 +235,14 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
         const need=Math.max(0,minRounds-actual,Math.ceil(Math.max(0,REWARD_STARS-(p.stars||0)-expected*(p.pending||0))/expected));
         return [m.tag,actual+Math.min(ROUND_COUNT-actual,need)];
     }));
+    // Give each still-eligible player the early opportunities first. Extra
+    // predicted attempts for eight stars come only after the configured
+    // minimum (and never outrank another player's first few opportunities).
+    const opportunityValue=(tag,n)=>{
+        if(n>goals.get(tag))return 0;
+        if(n<=minRounds)return 1000-100*n;
+        return Math.max(1,100-10*n);
+    };
     const protection=new Map(open.map(r=>[r.round,competitiveBaseline(players.filter(m=>!(unavailable[m.tag]||[]).includes(r.round)),r,teamSize,rating)]));
     // Protect the opponent-specific core first, then optimize reward quotas
     // and matchup strength across the remaining slots in all open rounds.
@@ -234,7 +253,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
     for(const slot of slots.flat())addEdge(g,slot.node,sink,1,0);
     players.forEach((m,i)=>{
         const pl=plNodes[i],need=Math.max(0,goals.get(m.tag)-count.get(m.tag));
-        for(let ix=0;ix<Math.min(need,open.length);ix++)addEdge(g,start,pl,1,-quota-(need-ix)*10000);
+        for(let ix=0;ix<Math.min(need,open.length);ix++)addEdge(g,start,pl,1,-quota/1000*opportunityValue(m.tag,count.get(m.tag)+ix+1));
         addEdge(g,start,pl,Math.max(0,open.length-need),0);
         open.forEach((r,j)=>{
             if((unavailable[m.tag]||[]).includes(r.round))return;
@@ -246,15 +265,12 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
     flow(g,start,sink);
     const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?tags(r.actual):links.filter(x=>x.round===r.round&&!x.edge.cap).map(x=>x.tag)]));
     for(const r of open)for(const t of lineups[r.round])count.set(t,count.get(t)+1);
-    // A group of individually small rotations can still weaken a lineup.
-    // Limit modeled attack loss to 0.5 stars per 15 places and total TH loss
-    // to 4 per 15 places against its strongest feasible combined lineup.
-    // Repair by reinstating benchmark players. Never remove the core.
-    const maxStarLoss=teamSize/30,maxThLoss=4*teamSize/15;
+    // Repair the flow if combined substitutions exceed a round's budget.
+    // The strongest reference remains a hard fallback; never remove a core player.
     for(const r of open){
         const p=protection.get(r.round),lineup=lineups[r.round];
         const toMembers=ts=>ts.map(t=>byTag.get(t)).filter(Boolean);
-        const loss=score=>Math.max(0,p.benchmark.stars-score.stars-maxStarLoss)+Math.max(0,p.benchmark.th-score.th-maxThLoss)*DEFENSE_WEIGHT;
+        const loss=score=>Math.max(0,p.benchmark.stars-score.stars-p.limits.stars)+Math.max(0,p.benchmark.th-score.th-p.limits.th)*DEFENSE_WEIGHT;
         let current=p.score(toMembers(lineup));
         while(loss(current)>1e-8){
             const incoming=p.baseline.filter(t=>!lineup.includes(t));
@@ -264,7 +280,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
             for(const a of incoming)for(const b of outgoing){
                 const candidate=lineup.map(t=>t===b?a:t),score=p.score(toMembers(candidate));
                 const damage=loss(score);
-                const rewardCost=Number(count.get(b)<=goals.get(b))-Number(count.get(a)<goals.get(a));
+                const rewardCost=opportunityValue(b,count.get(b))-opportunityValue(a,count.get(a)+1);
                 // First reduce strength loss; prefer preserving reward slots
                 // for otherwise equivalent replacements.
                 if(!best||damage<best.damage-1e-8||Math.abs(damage-best.damage)<=1e-8&&rewardCost<best.rewardCost)
@@ -276,8 +292,39 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
             current=best.score;
         }
     }
+    // Repair can undo quotas unevenly across otherwise identical days.
+    // Reinvest remaining safe capacity in players who still need opportunities.
+    // Every accepted swap strictly increases the season-wide opportunity value;
+    // a bounded scan avoids a costly full reoptimization in the browser.
+    for(let pass=0;pass<teamSize*open.length;pass++){
+        let best=null;
+        for(const r of open){
+            const p=protection.get(r.round),lineup=lineups[r.round];
+            const current=lineup.map(t=>byTag.get(t));
+            const totalTH=sum(current.map(m=>m.th));
+            for(const a of players){
+                if(lineup.includes(a.tag)||(unavailable[a.tag]||[]).includes(r.round))continue;
+                const benefit=opportunityValue(a.tag,count.get(a.tag)+1);
+                if(!benefit)continue;
+                for(const b of current){
+                    if(p.core.includes(b.tag))continue;
+                    const gain=benefit-opportunityValue(b.tag,count.get(b.tag));
+                    if(gain<=0||best&&gain<best.gain)continue;
+                    if(totalTH+a.th-b.th<p.benchmark.th-p.limits.th-1e-8)continue;
+                    const score=p.score(current.map(m=>m.tag===b.tag?a:m));
+                    if(score.stars<p.benchmark.stars-p.limits.stars-1e-8)continue;
+                    const cost=p.benchmark.stars-score.stars+DEFENSE_WEIGHT*(p.benchmark.th-score.th);
+                    if(!best||gain>best.gain||gain===best.gain&&cost<best.cost-1e-8)best={r,a:a.tag,b:b.tag,gain,cost};
+                }
+            }
+        }
+        if(!best)break;
+        const lineup=lineups[best.r.round];
+        lineup[lineup.indexOf(best.b)]=best.a;
+        count.set(best.a,count.get(best.a)+1);count.set(best.b,count.get(best.b)-1);
+    }
     for(const r of open)lineups[r.round]=sortLineup(lineups[r.round],roster);
     const evaluate=r=>bestTargets(lineups[r.round].map(t=>byTag.get(t)).filter(Boolean),r.targets,rating);
     const deficits=players.filter(m=>count.get(m.tag)<goals.get(m.tag)).map(m=>({tag:m.tag,missing:goals.get(m.tag)-count.get(m.tag)}));
-    return {lineups,deficits,goals:Object.fromEntries(goals),unfilled:open.reduce((n,r)=>n+Math.max(0,teamSize-lineups[r.round].length),0),counts:Object.fromEntries(count),rounds:open.map(r=>({round:r.round,...evaluate(r),core:protection.get(r.round).core,benchmarkStars:protection.get(r.round).benchmark.stars,benchmarkTh:protection.get(r.round).benchmark.th}))};
+    return {lineups,deficits,goals:Object.fromEntries(goals),unfilled:open.reduce((n,r)=>n+Math.max(0,teamSize-lineups[r.round].length),0),counts:Object.fromEntries(count),rounds:open.map(r=>({round:r.round,...evaluate(r),core:protection.get(r.round).core,benchmarkStars:protection.get(r.round).benchmark.stars,benchmarkTh:protection.get(r.round).benchmark.th,limits:protection.get(r.round).limits}))};
 }

@@ -1147,7 +1147,7 @@ export default {
     "Invalid CWL lineup size.": "Ungültige Aufstellungsgröße.",
     "Unselected or unavailable CWL player.": "Spieler ist nicht ausgewählt oder nicht verfügbar."
 ,
-    "Competitive lineup first; rotate for eight stars where team strength permits.": "Kampfstärke geht vor. Wichtige Stammspieler bleiben auch nach acht Sternen gesetzt. Die Rotation für die maximale Belohnung erfolgt nur, soweit die Aufstellung konkurrenzfähig bleibt.",
+    "Competitive lineup first; rotate for eight stars where team strength permits.": "Unverzichtbare Stammspieler bleiben gesetzt. Auf den übrigen Plätzen haben Spieler mit wenigen Einsätzen Vorrang, bis die Mindesteinsätze bzw. acht Sterne erreicht sind. Die Rotationsgrenze richtet sich nach der erwarteten Gegnerstärke.",
     "Protected core": "Stammspieler",
     "Planning status": "Planungsstatus",
     "Excluded · missed attack": "Gesperrt · Angriff verpasst",
@@ -1157,6 +1157,7 @@ export default {
     "{0} players excluded from automatic planning after missed CWL attacks.": "{0} Spieler wurden nach verpassten CWL-Angriffen von der automatischen Planung ausgeschlossen.",
     "Invalid CWL reinstatement.": "Ungültige manuelle CWL-Freigabe.",
     "Strongest lineup reference": "Stärkste Referenzaufstellung",
+    "Rotation budget: up to {0} expected stars and {1} total TH levels below reference.": "Rotation: maximal {0} erwartete Sterne und {1} TH-Stufen in Summe unter der Referenz.",
     "The manual lineup is weaker than the protected competitive recommendation.": "Die manuell gewählte Aufstellung unterschreitet die geschützte Kampfstärke.",
     "Minimum opportunities until eight stars": "Mindesteinsätze bis 8 Sterne",
     "Reward target reached": "8 Sterne erreicht",
