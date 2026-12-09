@@ -22,6 +22,27 @@ const request=async(s,body)=>{
     return data;
 };
 
+// Preserve a visible, identifiable control across full redraws and simulation
+// height changes. Restoring scrollY alone would still move the clicked row.
+export function preservePlannerViewport(content, update){
+    const selector='[data-player],[data-availability],[data-focus-round],[data-reinstate],[data-swap],#cwlTeamSize,#cwlMinRounds,#cwlGenerate,#cwlSave,#cwlSelectAll,#cwlClear,#cwlOpponentChoice,#cwlRosterTable,#cwlAvailability,#cwlRoundSimulation,#cwlLeagueSimulation';
+    const key=e=>e.id?'id:'+e.id:JSON.stringify([e.tagName,e.dataset.player,e.dataset.availability,e.dataset.round,e.dataset.focusRound,e.dataset.reinstate,e.dataset.swap]);
+    const controls=[...content.querySelectorAll(selector)];
+    const active=document.activeElement;
+    const focus=controls.includes(active)?key(active):null;
+    const visible=controls.map(e=>({e,key:key(e),rect:e.getBoundingClientRect()})).filter(({rect})=>rect.bottom>0&&rect.top<window.innerHeight);
+    // Prioritize the actual checkbox, even when a section above changes height.
+    const anchor=visible.find(a=>a.e===active)||visible.find(a=>a.e.matches('input,button,select')&&a.rect.top>=0)||visible[0];
+    const x=window.scrollX,y=window.scrollY;
+    update();
+    const next=[...content.querySelectorAll(selector)];
+    const focused=focus&&next.find(e=>key(e)===focus);
+    if(focused&&focused!==document.activeElement&&!focused.disabled)focused.focus({preventScroll:true});
+    const restored=anchor&&next.find(e=>key(e)===anchor.key);
+    const targetY=restored?window.scrollY+restored.getBoundingClientRect().top-anchor.rect.top:y;
+    if(window.scrollX!==x||Math.abs(window.scrollY-targetY)>0.5)window.scrollTo({left:x,top:targetY,behavior:'instant'});
+}
+
 export function renderPlanner(root,seasonParam){
     if(!store.clan){root.innerHTML=noDataMessage();return;}
     const existing=store.cwl.map(s=>s.season);
@@ -56,8 +77,8 @@ export function renderPlanner(root,seasonParam){
         drawSimulation();
         try{
             const job=simWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
-            job.onmessage=({data})=>{if(!alive||simWorker!==job)return;simResult=data.result||{reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;drawSimulation();};
-            job.onerror=()=>{if(!alive||simWorker!==job)return;simResult={reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;drawSimulation();};
+            job.onmessage=({data})=>{if(!alive||simWorker!==job)return;simResult=data.result||{reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
+            job.onerror=()=>{if(!alive||simWorker!==job)return;simResult={reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
             job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,historyWars:simulationHistory,now:Date.now(),sims:1200});
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
@@ -79,6 +100,9 @@ export function renderPlanner(root,seasonParam){
     const mark=()=>{dirty=true;solution=null;generated=false;draft.lineups={};draw();};
     function draw(){
         if(!alive)return;
+        preservePlannerViewport(content,drawContent);
+    }
+    function drawContent(){
         const oldRoster=content.querySelector('#cwlRosterTable');
         const scroll=oldRoster?.querySelector('.cwl-planner-scroll')?.scrollLeft||0;
         const availOpen=content.querySelector('#cwlAvailability')?.open||false;
@@ -170,7 +194,7 @@ export function renderPlanner(root,seasonParam){
         updateSimulation(lineups);
     }
     content.addEventListener('change',e=>{
-        if(e.target.id==='cwlOpponentChoice'){opponentChoice[focusedRound]=e.target.value;draw();content.querySelector('#cwlOpponentChoice')?.focus();return;}
+        if(e.target.id==='cwlOpponentChoice'){opponentChoice[focusedRound]=e.target.value;draw();return;}
         if(!editable())return;
         if(e.target.matches('[data-player]')){
             const t=e.target.dataset.player;
