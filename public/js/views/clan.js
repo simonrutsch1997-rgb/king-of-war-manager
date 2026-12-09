@@ -1,6 +1,7 @@
 import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
-import { esc, assetUrl, thImg, icons, num } from '../util.js';
+import { esc, assetUrl, thImg, icons, num, warResult } from '../util.js';
+import { chart, lineConfig } from '../charts.js';
 import { kpi, seg, bindToggle, mountTable } from '../ui.js';
 import { fetchClanProfile, loadOffense, rushBadge, offenseDetails, trackedPerformance } from '../scouting.js';
 
@@ -22,7 +23,7 @@ export function render(root,{tag,context}){
     const side=war&&(war.clan?.tag===tag?war.clan:war.opponent);
     const registered=season?.group?.clans?.find(c=>c.tag===tag);
     const fallback=side||registered||allWars.flatMap(w=>[w.clan,w.opponent]).find(c=>c?.tag===tag)||{tag,name:tag};
-    let clan={...fallback,memberList:[]}, liveRoster=[], loaded=new Set();
+    let clan={...fallback,memberList:[]}, liveRoster=[], loaded=new Set(), resultKey=null;
     const warRoster=(side?.members||[]).map(normalize);
     const observedCwl=season ? [...new Map((season.wars||[]).slice().sort((a,b)=>(a.round||0)-(b.round||0)).flatMap(w=>{
         const s=w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
@@ -37,7 +38,7 @@ export function render(root,{tag,context}){
         <div class="page-head"><div class="row"><img id="scoutBadge" class="th-img" alt=""><div><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
         <div class="stack">
             <div id="scoutKpis" class="kpis"></div>
-            <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Recent CW results')}</h2><p class="card-sub" id="scoutLogNote"></p></div></div><div class="row-wrap" id="scoutResults"></div></section>
+            <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Recent CW results')}</h2><p class="card-sub" id="scoutLogNote"></p></div></div><div id="scoutResults"></div></section>
             <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Roster')}</h2><p class="card-sub">${tr('Live offense levels; historical war lineups are shown separately.')}</p><p class="card-sub">${season?tr('Player statistics: selected CWL season {0}',esc(season.season)):tr('Player statistics: all recorded CW and CWL')}</p></div></div>
                 ${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:tr('War lineup')}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}
                 <div id="scoutDistribution" class="scout-ths"></div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutTable"></div><div id="scoutDetails"></div>
@@ -70,8 +71,30 @@ export function render(root,{tag,context}){
             kpi(tr('Avg Town Hall'),avgTh(rows),tr('{0} members',rows.length)),
             kpi(tr('Rush indicators'),rated.length?`${rushed}/${rated.length}`:'—',tr('{0} of {1} evaluated',rated.length,rows.length))
         ].join('');
-        el('scoutLogNote').textContent=recent?tr('Last {0} available CW',recent.wars):tr('No public CW log available.');
-        el('scoutResults').innerHTML=(clan.results||[]).slice(0,10).map(r=>`<span class="badge ${r==='win'?'win':r==='lose'?'loss':'draw'}">${tr(r==='win'?'Win':r==='lose'?'Loss':'Draw')}</span>`).join('');
+        const trackedResults=allWars.filter(w=>w.kind==='regular'&&w.state==='warEnded'&&w.endTime&&(w.clan?.tag===tag||w.opponent?.tag===tag)).sort((a,b)=>b.endTime.localeCompare(a.endTime)).map(w=>{
+            const result=warResult(w);
+            return result==='draw'?'tie':(result==='win')===(w.clan.tag===tag)?'win':'lose';
+        });
+        const publicResults=(clan.results||[]).filter(r=>['win','lose','tie'].includes(r));
+        const latest=(publicResults.length?publicResults:trackedResults).slice(0,10).reverse();
+        const key=latest.join(',');
+        el('scoutLogNote').textContent=latest.length?tr('Last {0} available CW',latest.length)+' · '+tr('Oldest to newest'):tr('No public CW log available.');
+        if(key!==resultKey){
+            resultKey=key;
+            el('scoutResults').innerHTML=latest.length?`<div class="chart-box sm"><canvas id="scoutResultChart" aria-label="${tr('Recent CW results')}"></canvas></div>`:`<p class="note">${tr('No data')}</p>`;
+            if(latest.length){
+                const labels=latest.map((_,i)=>String(i+1));
+                const values=latest.map(r=>r==='win'?1:r==='lose'?-1:0);
+                const label=v=>v===1?tr('Win'):v===-1?tr('Loss'):tr('Draw');
+                const config=lineConfig(labels,values,{label:tr('Result'),yMin:-1,yMax:1,yFormat:label});
+                config.data.datasets[0].fill=false;
+                config.data.datasets[0].tension=0;
+                config.options.scales.y.ticks.stepSize=1;
+                config.options.scales.x.ticks.maxTicksLimit=10;
+                config.options.plugins.tooltip.callbacks.label=ctx=>label(ctx.raw);
+                chart(el('scoutResultChart'),config);
+            }
+        }
         el('scoutDistribution').innerHTML=distribution(rows);
         el('scoutProgress').textContent=(status==='error'?tr('Live clan profile unavailable. Recorded lineups are still available.')+' ':clan.stale?tr('Outdated')+' · ':'')+(rows.length?tr('{0} of {1} profiles loaded',rows.filter(m=>loaded.has(m.tag)).length,rows.length):status==='loading'?tr('Loading…'):tr('No roster available.'));
         const tableRows=rows.map(m=>({...m,stats:perf.get(m.tag)}));

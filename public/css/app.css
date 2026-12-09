@@ -871,6 +871,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .th-summary-clan { min-width:0; gap:10px; align-items:center; }
 .th-summary-clan .card-title { overflow-wrap:anywhere; }
 .th-summary-badge { width:42px; height:42px; object-fit:contain; flex:none; }
+.th-summary-metrics { display:flex; align-items:flex-start; gap:20px; flex:none; }
 .th-summary-avg { display:flex; flex-direction:column; align-items:flex-end; flex:none; text-align:right; }
 .th-summary-avg strong { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.15; }
 .th-summary-options { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
@@ -921,3 +922,5 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .cwl-summary-levels .th-summary-level img { width:32px; height:32px; }
 .cwl-summary-levels .th-summary-level strong { font-size:16px; }
 .cwl-summary-block .note { margin-top:8px; }
+
+@media(max-width:600px) { .th-summary-head { flex-wrap:wrap; } .th-summary-metrics { gap:16px; flex:1 1 100%; justify-content:flex-start; } .th-summary-avg { align-items:flex-start; text-align:left; } }

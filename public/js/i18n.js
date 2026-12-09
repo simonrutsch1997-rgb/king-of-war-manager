@@ -15,7 +15,7 @@ export const locale = language === 'de' ? 'de-DE' : 'en-GB';
 const singularDe = {
     "{0} attacks": "{0} Angriff",
     "{0} attacks in tracked wars": "{0} Angriff in erfassten Kriegen",
-    "{0} members": "{0} Mitglied",
+    "{0} members": "{0} Member",
     "{0} raid weekends": "{0} Überfallwochenende",
     "{0} raiders": "{0} Überfallteilnehmer",
     "{0} raids completed": "{0} Überfall abgeschlossen",
@@ -27,7 +27,7 @@ const singularDe = {
     "{0} three-stars": "{0} Dreisterneangriff",
     "{0} triples": "{0} Dreisterneangriff",
     "{0} trophies": "{0} Trophäe",
-    "{0} Clan Games, {1} – {2} · {3}": "{0} Clanspielrunde, {1} – {2} · {3}"
+    "{0} Clan Games, {1} – {2} · {3}": "{0} CG-Runde, {1} – {2} · {3}"
 };
 
 /** English source message with indexed placeholders; unknown messages fall back to English. */

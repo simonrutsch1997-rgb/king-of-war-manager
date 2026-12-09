@@ -7,6 +7,7 @@ import { store, members, fetchMembersOn, fetchDonations } from '../store.js';
 import { esc, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, prefs, timeAgo, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { inRange, rangeOptions, rangeStartDay, addDays, daysBetween, memberWarStats, clanWarTotals, warHistory, record, recordByMonth, weekStart, donationGain } from '../stats.js';
+import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { playerRows } from './raids.js';
@@ -90,6 +91,60 @@ const REPORTS = [
             return {
                 xlsx: () => exportExcel(tr("Member war performance"), [{ name: tr("Members"), ...tableData(allColumns, table.getSorted()) }], { subtitle: sub() }),
                 pdf: () => exportPdf(tr("Member war performance"), sub(), [tableData(visibleColumns, table.getSorted())])
+            };
+        }
+    },
+    {
+        id: 'attack-usage', icon: icons.activity, title: tr("Attack usage per war"),
+        desc: tr("Average attack usage and actual attacks per completed CW or CWL."),
+        render(body, s) {
+            s.kind ??= 'all'; s.range ??= 'all';
+            body.innerHTML = `<div class="controls">
+                ${seg('range', tr("Time range"), rangeOptions, s.range)}
+                ${chips('kind',tr("War type"),warKinds,s.kind)}
+                </div><div class="kpis" id="auKpis"></div>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Attack usage per war")}</h2><p class="card-sub">${tr("Actual attacks divided by available attacks. Only confirmed final totals; each war has equal weight in the average.")}</p></div></div>
+                <div class="chart-box"><canvas id="auChart" aria-label="${tr('Attack usage per war')}"></canvas></div><p id="auEmpty" class="note" hidden>${tr("No data")}</p></section>
+                <section class="card"><div class="card-head"><h2 class="card-title">${tr("All wars")}</h2></div><div id="auTable"></div></section>`;
+            const cols=[
+                {key:'date',label:tr('Date'),value:r=>r.endTime,render:r=>fmtDate(parseCoc(r.endTime)),exportValue:r=>cocDay(r.endTime)},
+                {key:'opponent',label:tr('Opponent'),value:r=>r.enemy.name||r.enemy.tag,render:r=>r.id?`<a class="player-link" href="#/wars/${encodeURIComponent(r.id)}">${esc(r.enemy.name||r.enemy.tag)}</a>`:esc(r.enemy.name||r.enemy.tag)},
+                {key:'kind',label:tr('Type'),value:r=>r.kind==='cwl'?'CWL':'CW'},
+                {key:'size',label:tr('Size'),num:true,value:r=>r.teamSize,render:r=>`${r.teamSize}v${r.teamSize}`},
+                {key:'used',label:tr('Attacks'),num:true,value:r=>r.used,render:r=>`${r.used}/${r.available}`},
+                {key:'available',label:tr('Available'),num:true,value:r=>r.available},
+                {key:'rate',label:tr('Attack usage'),num:true,value:r=>r.rate,render:r=>pctCell(r.rate,1),exportValue:r=>+(r.rate*100).toFixed(1)}
+            ];
+            let table;
+            const draw=()=>{
+                const from=rangeStartDay(s.range);
+                const rows=attackUsageRows(store.wars,store.history?.warlog||[],store.clan.tag).filter(r=>(s.kind==='all'||r.kind===s.kind)&&(!from||cocDay(r.endTime)>=from));
+                const avg=averageAttackUsage(rows);
+                body.querySelector('#auKpis').innerHTML=[
+                    kpi(tr('Avg attack usage'),pctCell(avg.rate,1),tr('{0} wars',avg.count)),
+                    kpi(tr('Attacks'),num(rows.reduce((n,r)=>n+r.used,0))),
+                    kpi(tr('Available'),num(rows.reduce((n,r)=>n+r.available,0))),
+                    kpi(tr('Wars'),num(rows.length),rangeLabel(s.range))
+                ].join('');
+                const chronological=[...rows].reverse();
+                const canvas=body.querySelector('#auChart');
+                canvas.parentElement.hidden=!rows.length;
+                body.querySelector('#auEmpty').hidden=!!rows.length;
+                if(rows.length){
+                    const config=lineConfig(chronological.map(r=>fmtDay(parseCoc(r.endTime))),chronological.map(r=>r.rate*100),{label:tr('Attack usage'),yMin:0,yMax:100,yFormat:v=>v+'%',tooltipTitle:items=>fmtDate(parseCoc(chronological[items[0].dataIndex].endTime))+' · '+(chronological[items[0].dataIndex].enemy.name||chronological[items[0].dataIndex].enemy.tag)});
+                    config.options.plugins.tooltip.callbacks.label=ctx=>{const r=chronological[ctx.dataIndex];return pctCell(r.rate,1)+' · '+r.used+'/'+r.available;};
+                    chart(canvas,config);
+                }
+                if(!table)table=mountTable(body.querySelector('#auTable'),{columns:cols,rows,sort:{key:'date',dir:'desc'},caption:tr('Attack usage per war'),limit:15,noun:'wars'});
+                else table.setRows(rows);
+            };
+            bindToggle(body,'range',v=>{s.range=v;draw();});
+            bindToggle(body,'kind',v=>{s.kind=v;draw();});
+            draw();
+            const sub=()=>rangeLabel(s.range)+' · '+kindLabel(s.kind);
+            return {
+                xlsx:()=>exportExcel(tr('Attack usage per war'),[{name:tr('Attack usage'),...tableData(cols,table.getSorted())}],{subtitle:sub()}),
+                pdf:()=>exportPdf(tr('Attack usage per war'),sub(),[tableData(cols,table.getSorted())],{charts:body.querySelector('#auChart').parentElement.hidden?[]:[body.querySelector('#auChart')]})
             };
         }
     },

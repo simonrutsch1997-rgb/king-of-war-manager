@@ -9,6 +9,7 @@ import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js';
 import { mountTownHallSummary } from './townHallSummary.js';
+import { recentCWUsage } from '../attack-usage.js';
 import { clanHref } from '../scouting.js';
 
 export function render(root) {
@@ -93,12 +94,14 @@ export function render(root) {
     });
     const cleanups = [mountTownHallSummary(root.querySelector('#overviewOwnTH'),{
         clan:c,roster:members(),href:clanHref(c.tag,'overview'),
+        usage:recentCWUsage(store.wars,store.history?.warlog||[],c.tag),
         warOptions:active.filter(w=>w.clan?.members?.length).map((w,i)=>warOption(w,'clan',i,active.length>1))
     })];
     active.forEach((w,i)=>{
         if(!w.opponent?.tag)return;
         cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{
             clan:w.opponent,roster:[],href:clanHref(w.opponent.tag,w.id),remote:true,
+            usage:recentCWUsage(store.wars,store.history?.warlog||[],w.opponent.tag),
             warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]
         }));
     });
