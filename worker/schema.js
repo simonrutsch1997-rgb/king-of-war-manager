@@ -17,6 +17,7 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS offense_history (tag TEXT NOT NULL, date TEXT NOT NULL, data TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY(tag,date))`,
     `CREATE TABLE IF NOT EXISTS player_archive (tag TEXT NOT NULL, source TEXT NOT NULL, data TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY(tag,source))`,
     `CREATE TABLE IF NOT EXISTS scouting_clans (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS member_value_settings (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS clan_rules (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     // War plans, keyed by war id (data: { strategy, optedOut, assignments, rules, updatedAt }).
     // Clan Games (worker/games.js): each member's Games Champion achievement per season (YYYY-MM, the month it

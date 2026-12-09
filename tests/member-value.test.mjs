@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
+import {valueContext,memberValue} from '../public/js/member-value.js';
+import {memberNav} from '../public/js/views/member-nav.js';
+const now=Date.parse('2026-12-09T12:00:00Z'), own='#CLAN';
+const iso=d=>new Date(now-d*86400000).toISOString();
+const coc=d=>iso(d).replace(/[-:]/g,'');
+const members=[{tag:'#A',townHallLevel:17},{tag:'#B',townHallLevel:14}];
+const fixture={
+    clan:{tag:own},members,memberDates:Array.from({length:31},(_,i)=>iso(i).slice(0,10)),
+    history:{trackingSince:iso(60).slice(0,10),joinedAt:{'#A':{date:iso(60)},'#B':{date:iso(60)}}},
+    wars:[],archiveWars:[
+        {tag:'#A',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:2,available:2,attacks:[{th:17,target:17,stars:3,destruction:100,order:1,defender:'#X1'}]},
+        {tag:'#B',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:0,available:2,attacks:[]}
+    ],
+    raids:[{state:'ended',startTime:coc(8),endTime:coc(5),members:[{tag:'#A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}],
+    games:{seasons:[{start:iso(17),end:iso(10),players:[{tag:'#A',startAt:iso(18),valueAt:iso(9),startValue:10000,value:14000},{tag:'#B',startAt:iso(18),valueAt:iso(9),startValue:0,value:1000}]}]}
+};
+test('weight validation requires exactly 100 and permits excluding a criterion',()=>{
+    const s=defaultValueSettings();
+    assert.deepEqual(validateValueSettings(s),s);
+    assert.equal(validateValueSettings({...s,weights:{...s.weights,combat:0}}),null);
+    assert.ok(validateValueSettings({...s,weights:{combat:100,reliability:0,participation:0,raids:0,games:0}}));
+    assert.equal(validateValueSettings({...s,cgTarget:0}),null);
+});
+test('reliability, raids and CG use actual records, missing participation is neutral',()=>{
+    const c=valueContext(fixture,defaultValueSettings(),now);
+    const a=memberValue(members[0],null,c),b=memberValue(members[1],null,c);
+    const metric=(v,k)=>v.details.find(d=>d.key===k);
+    assert.equal(metric(a,'reliability').points,25);
+    assert.equal(metric(b,'reliability').points,0);
+    assert.equal(metric(a,'raids').points,15);
+    assert.equal(metric(b,'raids').points,0);
+    assert.equal(metric(a,'games').points,10);
+    assert.equal(metric(b,'games').points,2.5);
+    assert.equal(metric(a,'participation').points,7.5);
+    assert.equal(metric(a,'participation').metric,null);
+    assert.ok(a.score>b.score);
+    assert.ok(a.provisional);
+});
+test('new member not penalized for prior clan activities, rank uses the same TH pool',()=>{
+    const f={...fixture,history:{...fixture.history,joinedAt:{...fixture.history.joinedAt,'#B':{date:iso(1)}}}};
+    const c=valueContext(f,defaultValueSettings(),now);
+    const v=memberValue(members[1],null,c);
+    for(const k of ['reliability','raids','games','participation'])assert.equal(v.details.find(d=>d.key===k).metric,null,k);
+    assert.ok(memberValue(members[0],null,c).details[0].points>v.details[0].points);
+    assert.match(memberNav('value'),/href="#\/members\/value" aria-current="page"/);
+});

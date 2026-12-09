@@ -16,6 +16,7 @@ import * as raids from './views/raids.js';
 import * as games from './views/games.js';
 import * as reports from './views/reports.js';
 import * as account from './views/account.js';
+import * as memberValue from './views/memberValue.js';
 import * as activity from './views/activity.js';
 import * as clan from './views/clan.js';
 
@@ -34,6 +35,7 @@ function route() {
     const [section = '', a, b] = parts;
     switch (section) {
         case 'members':
+            if (a === 'value') return { view: memberValue, section };
             if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a } };
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };
         // CWL war pages belong to the CWL tab in the navigation.

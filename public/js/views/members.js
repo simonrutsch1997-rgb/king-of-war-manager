@@ -7,6 +7,7 @@ import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, debounce, ic
 import { seg, bindToggle, select, bindSelect, noDataMessage } from '../ui.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 import { memberNav } from './member-nav.js';
+import { readValueSettings,currentValueContext,memberValue } from '../member-value-data.js';
 import { loadOffense, rushBadge, scoreText } from '../scouting.js';
 
 const state = { role: 'all', sort: 'league', q: '', date: null, list: null };
@@ -15,7 +16,8 @@ const SORTS = [
     { value: 'league', label: tr("League & trophies") },
     { value: 'th', label: tr("Town Hall") },
     { value: 'role', label: tr("Role") },
-    { value: 'name', label: 'Name' }
+    { value: 'name', label: 'Name' },
+    { value: 'value', label: tr('Clan value') }
 ];
 
 const sorters = {
@@ -25,7 +27,7 @@ const sorters = {
     name: (a, b) => a.name.localeCompare(b.name)
 };
 
-function card(m, status, profile, showOffense) {
+function card(m, status, profile, showOffense, value) {
     const league = m.leagueTier || m.league;
     const statusLabel = status ? tr(statuses[status][1]) : null;
     return `<a class="member-card${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
@@ -34,6 +36,7 @@ function card(m, status, profile, showOffense) {
             <p class="li-title">${esc(m.name)}</p>
             ${statusLabel ? `<span class="sr-only">${esc(tr("Status"))}: ${esc(statusLabel)}</span>` : ''}
             <p class="li-sub">${roleNames[m.role] || ''} · TH${m.townHallLevel} · XP ${m.expLevel}</p>
+            ${value?.score!=null?`<span class="badge" title="${esc(tr('Clan value'))}">${tr('Clan value')}: ${num(value.score,0)}/100${value.provisional?' ~':''}</span>`:''}
             ${showOffense ? `<div class="member-offense">${rushBadge(profile,m.townHallLevel)}</div>${profile?.categories && profile.th===m.townHallLevel ? `<div class="member-offense-mini">${['heroes','troops','spells','pets'].map(k=>'<span>'+tr({heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets'}[k])+' '+scoreText(profile.categories[k]?.score)+'</span>').join('')}</div>` : ''}` : ''}
         </div>
         <div class="league">
@@ -63,22 +66,25 @@ export function render(root) {
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>
             ${seg('role', tr("Filter by role"), [{ value: 'all', label: tr("All") }, { value: 'leader', label: tr("Leader") }, { value: 'coLeader', label: tr("Co-leaders") }, { value: 'admin', label: tr("Elders") }, { value: 'member', label: tr("Members") }], state.role)}
-            <div id="memberGrid"></div>
+            <p id="memberValueHint" class="note" hidden>${tr("Clan value is available for the current roster only.")}</p><div id="memberGrid"></div>
         </div>`;
 
     const grid = root.querySelector('#memberGrid');
     let alive = true;
     let statusByTag = new Map();
     const profiles = {};
-    let rosterRequest = 0;
+    let rosterRequest = 0, valueCtx=null;
     const draw = () => {
         const q = state.q.trim().toLowerCase();
         const all = roster();
+        const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
+        const values=state.date===latest&&valueCtx?new Map(all.map(m=>[m.tag,memberValue(m,profiles[m.tag],valueCtx)])):new Map();
+        const sorter=state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):sorters[state.sort];
         const list = all
             .filter(m => state.role === 'all' || m.role === state.role)
             .filter(m => !q || m.name.toLowerCase().includes(q) || m.tag.toLowerCase().includes(q))
-            .sort(sorters[state.sort]);
-        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+            .sort(sorter);
+        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest, values.get(m.tag))).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 
@@ -101,6 +107,7 @@ export function render(root) {
         statusByTag = new Map(currentActivityRows(settings).map(r => [r.tag, r.status]));
         if (state.date === latest) draw();
     }).catch(err => console.error('Could not load member activity status', err));
+    readValueSettings().then(({settings})=>{if(alive){valueCtx=currentValueContext(settings);if(state.date===latest)draw();}}).catch(()=>{});
     loadOffense(members(), data=>{Object.assign(profiles,data);if(state.date===latest)draw();},()=>alive);
     return () => { alive = false; };
 }

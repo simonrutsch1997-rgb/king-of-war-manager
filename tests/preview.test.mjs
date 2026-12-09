@@ -35,7 +35,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     await ensurePreviewDemo(production);
     assert.equal(sqlite.prepare('SELECT count(*) AS n FROM clan_daily').get().n, 0);
     const ctx = { waitUntil() { throw new Error('No background collection expected in preview'); } };
-    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
+    for(const path of ['clan','wars','raids','history','status','clan-games','clan-rules','member-value','war-plans','blacklist','clan-badge','players/%23AAAA','scouting/clans/%23PQL','scouting/players?tags=%23PQL','scouting/player-history/%23PQL']){
         const forbidden=await worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:'__Host-session=legacy'}}),preview,ctx);
         assert.equal(forbidden.status,401,path);
         assert.match(forbidden.headers.get('Cache-Control'),/no-store/);
@@ -63,6 +63,14 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const rules=await (await request('clan-rules')).json();
     assert.equal(rules.canEdit,true);
     assert.equal((await request('clan-rules','PUT',{settings:rules.settings,expectedRevision:rules.revision})).status,200);
+    const value=await (await request('member-value')).json();
+    assert.equal(value.canEdit,true);
+    assert.equal(value.settings.weights.combat,35);
+    const changed={...value.settings,weights:{combat:40,reliability:20,participation:15,raids:15,games:10}};
+    assert.equal((await request('member-value','PUT',{settings:changed,expectedRevision:value.revision})).status,200);
+    assert.deepEqual((await (await request('member-value')).json()).settings,changed);
+    assert.equal((await request('member-value','PUT',{settings:changed,expectedRevision:value.revision})).status,409);
+    assert.equal((await request('member-value','PUT',{settings:{...changed,weights:{...changed.weights,combat:50}},expectedRevision:1})).status,400);
     assert.equal((await request('blacklist')).status,404);
     assert.equal((await request('blacklist/lookup/%23AAAA')).status,404);
     assert.equal((await request('blacklist/%23AAAA','PUT',{reason:'retired'})).status,404);
@@ -97,6 +105,8 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const g=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:gc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
     assert.equal((await (await g('clan-rules')).json()).canEdit,false);
     assert.equal((await g('clan-rules','PUT')).status,403);
+    assert.equal((await (await g('member-value')).json()).canEdit,false);
+    assert.equal((await g('member-value','PUT')).status,403);
     assert.equal((await g('war-plans/'+war.id)).status,200);
     assert.equal((await g('war-plans/'+war.id,'PUT')).status,403);
     assert.equal((await (await g('cwl-plans/2099-01')).json()).canEdit,false);

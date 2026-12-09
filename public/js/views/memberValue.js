@@ -1,0 +1,85 @@
+import {t as tr} from '../i18n.js';
+import {esc,num} from '../util.js';
+import {store,members} from '../store.js';
+import {memberNav} from './member-nav.js';
+import {VALUE_KEYS,VALUE_PERIODS,defaultValueSettings,validateValueSettings} from '../member-value-settings.js';
+import {readValueSettings,currentValueContext,memberValue,valueLabels} from '../member-value-data.js';
+import {mountTable,noDataMessage} from '../ui.js';
+import {loadOffense} from '../scouting.js';
+
+export const scoreText=v=>v?.score==null?'—':num(v.score,0)+'/100';
+export function valueDetailsHtml(v){
+    if(!v)return '<p class="note">'+tr('No data')+'</p>';
+    return `<div class="row-wrap"><strong>${scoreText(v)}</strong><span class="badge">${tr('Data coverage: {0}%',num(v.coverage,0))}</span>${v.provisional?`<span class="badge warn">${tr('Provisional rating')}</span>`:''}</div>
+        <div class="activity-rule-list">${v.details.filter(d=>d.weight>0).map(d=>`<div class="activity-rule-row"><span>${tr(valueLabels[d.key])} ${d.metric===null?`<span class="note">(${tr('Missing data')})</span>`:d.metric.estimated?`<span class="note">(${tr('Provisional rating')})</span>`:''}</span><div class="atk-bar"><span style="width:${100*d.points/d.weight}%;background:var(--accent-solid)"></span></div><b>${num(d.points,1)} / ${d.weight}</b></div>`).join('')}</div>
+        <p class="note">${tr('Missing observations use a neutral 50% of their weight. The coverage indicator identifies preliminary scores.')}</p>`;
+}
+
+export function render(root){
+    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Members')}</h1><p class="page-sub">${tr('Clan value')}</p></div></div><div class="stack">${memberNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
+    if(!store.clan)return;
+    const content=root.querySelector('#memberValueContent');
+    let alive=true,doc=null,saving=false,loading=false,context=null,table=null;
+    const profiles={};
+    const drawRanking=()=>{
+        if(!alive||!context||!table)return;
+        table.setRows(members().map(m=>({...m,...memberValue(m,profiles[m.tag],context)})));
+    };
+    function show(){
+        if(!alive)return;
+        const {settings,canEdit}=doc;
+        context=currentValueContext(settings);
+        content.innerHTML=`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
+        <form class="stack" id="valueForm"><fieldset class="activity-fieldset" ${canEdit?'':'disabled'}>
+            <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
+            <label class="field"><span>${tr('CW/CWL participation target per 30 days')}</span><input name="cw" class="input input-num" type="number" min="1" max="30" value="${settings.cwTarget}" required></label>
+            <label class="field"><span>${tr('CG points target')}</span><input name="cg" class="input input-num" type="number" min="1" max="10000" value="${settings.cgTarget}" required></label></div>
+            <div class="activity-rule-list">${VALUE_KEYS.map(k=>`<div class="activity-rule-row"><label for="weight-${k}">${tr(valueLabels[k])}</label><div class="atk-bar"><span id="bar-${k}" style="width:${settings.weights[k]}%;background:var(--accent-solid)"></span></div><label class="row"><input id="weight-${k}" name="${k}" type="number" class="input input-num" min="0" max="100" step="1" required value="${settings.weights[k]}"> %</label></div>`).join('')}</div>
+            <p class="note" id="valueTotal" role="status">${tr('Total weight: {0} / 100%',100)}</p>
+            <p class="note">${tr('A weight of 0 excludes that criterion. Weights must add up to 100%. Settings do not change clan rules.')}</p>
+            <div class="row activity-rule-actions"><button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr('Save changes')}</button><button type="button" class="btn" id="valueReset" ${canEdit?'':'disabled'}>${tr('Restore defaults')}</button></div>
+        </fieldset><p id="valueMessage" class="note" role="status"></p></form></section>
+        <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value ranking')}</h2><p class="card-sub">${tr('Scores use the saved weights and current member data.')}</p></div></div><div id="valueTable"></div></section>
+        <section class="card"><h2 class="card-title">${tr('How clan value is calculated')}</h2><p class="note">${tr('Combat strength uses expected stars against typical opponents, recent verified TH matchups and current offense development. The same target pool is used for all members.')}</p><p class="note">${tr('Reliability counts used and required attacks in completed CW/CWL for our clan. Unneeded cleanup attacks are not penalized. Participation uses confirmed lineups and the scaled target; completed raid weekends and CG count only during observed membership.')}</p><p class="note">${tr('Missing observations use a neutral 50% of their weight. The coverage indicator identifies preliminary scores.')}</p></section>`;
+        const form=content.querySelector('#valueForm'), message=content.querySelector('#valueMessage'), submit=form.querySelector('[type=submit]');
+        const getSettings=()=>({periodDays:+form.querySelector('[name=period]').value,cwTarget:+form.querySelector('[name=cw]').value,cgTarget:+form.querySelector('[name=cg]').value,
+            weights:Object.fromEntries(VALUE_KEYS.map(k=>[k,+form.querySelector('[name='+k+']').value]))});
+        const update=()=>{
+            const draft=getSettings(),total=Object.values(draft.weights).reduce((a,b)=>a+b,0);
+            content.querySelector('#valueTotal').textContent=tr('Total weight: {0} / 100%',total);
+            for(const k of VALUE_KEYS)content.querySelector('#bar-'+k).style.width=Math.max(0,Math.min(100,draft.weights[k]||0))+'%';
+            submit.disabled=!doc.canEdit||saving||!validateValueSettings(draft);
+        };
+        form.addEventListener('input',update);
+        content.querySelector('#valueReset').addEventListener('click',()=>{
+            if(!doc.canEdit)return;
+            const d=defaultValueSettings();
+            for(const k of VALUE_KEYS)form.querySelector('[name='+k+']').value=d.weights[k];
+            form.querySelector('[name=period]').value=d.periodDays;form.querySelector('[name=cw]').value=d.cwTarget;form.querySelector('[name=cg]').value=d.cgTarget;
+            update();
+        });
+        form.addEventListener('submit',async e=>{
+            e.preventDefault();if(!doc.canEdit||saving)return;
+            const settings=validateValueSettings(getSettings());
+            if(!settings){message.textContent=tr('Invalid member value settings.');return;}
+            saving=true;update();message.textContent=tr('Saving…');
+            try{
+                const r=await fetch('api/member-value',{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({settings,expectedRevision:doc.revision})});
+                const body=await r.json();if(!alive)return;
+                if(!r.ok){message.textContent=tr(body.error||'Could not save member value settings.');return;}
+                doc=body;context=currentValueContext(doc.settings);drawRanking();message.textContent=tr('Member value settings saved for everyone.');
+            }catch{if(alive)message.textContent=tr('Could not save member value settings.');}
+            finally{saving=false;if(alive)update();}
+        });
+        table=mountTable(content.querySelector('#valueTable'),{columns:[
+            {key:'name',label:tr('Player'),sticky:true,value:r=>r.name,render:r=>`<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a>`},
+            {key:'score',label:tr('Clan value'),num:true,value:r=>r.score,render:r=>scoreText(r)+(r.provisional?' <span class="badge warn">~</span>':'')},
+            {key:'coverage',label:tr('Data coverage'),num:true,value:r=>r.coverage,render:r=>num(r.coverage,0)+'%'},
+            ...VALUE_KEYS.map(k=>({key:k,label:tr(valueLabels[k]),num:true,value:r=>r.details.find(d=>d.key===k)?.metric?.value,render:r=>{const d=r.details.find(d=>d.key===k);return d.weight===0||!d.metric?'—':num(d.points,1)+' / '+d.weight;}}))
+        ],rows:[],sort:{key:'score',dir:'desc'},caption:tr('Clan value ranking'),limit:15,noun:'members'});
+        drawRanking();
+        loadOffense(members(),data=>{Object.assign(profiles,data);drawRanking();},()=>alive);
+    }
+    const load=async()=>{if(loading)return;loading=true;try{doc=await readValueSettings();if(alive)show();}catch{if(alive)content.innerHTML='<p class="note">'+tr('Could not load member value settings.')+'</p>';}finally{loading=false;}};
+    load();return ()=>{alive=false;};
+}

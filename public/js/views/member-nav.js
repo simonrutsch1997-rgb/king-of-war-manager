@@ -6,7 +6,8 @@ export function memberNav(current) {
     const tabs = [
         ['roster', '#/members', tr("Roster")],
         ['activity', '#/members/activity', tr("Activity")],
-        ['rules', '#/members/rules', tr("Clan rules")]
+        ['rules', '#/members/rules', tr("Clan rules")],
+        ['value', '#/members/value', tr("Clan value")]
     ];
     return `<nav class="seg submenu member-subnav" aria-label="${esc(tr("Members"))}">${tabs.map(([id, href, label]) =>
         `<a href="${href}"${id === current ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>`;

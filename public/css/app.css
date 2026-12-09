@@ -924,3 +924,10 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .cwl-summary-block .note { margin-top:8px; }
 
 @media(max-width:600px) { .th-summary-head { flex-wrap:wrap; } .th-summary-metrics { gap:16px; flex:1 1 100%; justify-content:flex-start; } .th-summary-avg { align-items:flex-start; text-align:left; } }
+
+/* Value weights and player score breakdown share the activity settings style. */
+#valueForm .activity-rule-row > label:first-child, #playerValue .activity-rule-row > span:first-child { flex: 1 1 170px; min-width: 0; }
+#valueForm .activity-rule-row .atk-bar, #playerValue .activity-rule-row .atk-bar { flex: 1 1 100px; min-width: 40px; }
+#valueForm .activity-rule-row .input-num { width: 76px; }
+#playerValue .activity-rule-row > b { white-space: nowrap; }
+@media(max-width:480px) { #valueForm .activity-rule-row, #playerValue .activity-rule-row { flex-wrap:wrap; } #valueForm .activity-rule-row .atk-bar, #playerValue .activity-rule-row .atk-bar { order:3; flex-basis:100%; } }

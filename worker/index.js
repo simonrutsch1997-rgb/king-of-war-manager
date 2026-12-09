@@ -8,6 +8,7 @@ import { collect, warDeadlineSoon } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo } from './preview.js';
 import { handleCwlPlan } from './cwl-plans.js';
+import { handleMemberValue } from './member-value.js';
 import { handleActivityRules } from './activity.js';
 import { setMeta, tryLease } from './store.js';
 import * as api from './api.js';
@@ -245,6 +246,7 @@ export default {
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
+                if (url.pathname === '/api/member-value') return withSecurityHeaders(await handleMemberValue(req, env));
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);
                 if (!isDemoPreview(env)) await bootstrap(env, ctx, meta);

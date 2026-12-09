@@ -1,0 +1,17 @@
+import {store,members} from './store.js';
+import {validateValueSettings} from './member-value-settings.js';
+import {valueContext,memberValue} from './member-value.js';
+
+export const valueLabels={combat:'Combat strength',reliability:'Attack reliability',participation:'CW and CWL participation',raids:'Raid weekends',games:'Clan Games'};
+export async function readValueSettings(){
+    const res=await fetch('api/member-value',{cache:'no-store',credentials:'same-origin'});
+    if(!res.ok)throw Error('Could not load member value settings.');
+    const data=await res.json();
+    if(!validateValueSettings(data.settings)||!Number.isSafeInteger(data.revision))throw Error('Invalid member value settings.');
+    return data;
+}
+export function currentValueContext(settings){
+    return valueContext({clan:store.clan,members:members(),wars:store.wars,foreignWars:store.cwl.flatMap(s=>s.wars||[]),archiveWars:store.archiveWars,
+        history:store.history,memberDates:store.memberDates,raids:store.raids,games:store.games,available:store.dataAvailability},settings);
+}
+export {memberValue};
