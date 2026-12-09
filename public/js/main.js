@@ -6,6 +6,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
 import { store, loadAll, loadSession, collectError, canViewMemberValue } from './store.js';
 import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
+import { navigationLink, renderBottomNav } from './mobile-nav.js';
 import * as overview from './views/overview.js';
 import * as members from './views/members.js';
 import * as player from './views/player.js';
@@ -55,11 +56,10 @@ function route() {
 }
 
 function renderNav(section) {
-    if (!store.session) { document.querySelector('.siderail').innerHTML=''; document.querySelector('.bottomnav').innerHTML=''; return; }
-    // Desktop: the side rail; phones: the bottom bar. Same links, icon over label.
-    const links = NAV.map(n => `<a href="#/${n.path}" ${n.path === section ? 'aria-current="page"' : ''}>${n.icon}<span>${n.label}</span></a>`).join('');
-    document.querySelector('.siderail').innerHTML = links;
-    document.querySelector('.bottomnav').innerHTML = links;
+    const rail = document.querySelector('.siderail'), bottom = document.querySelector('.bottomnav');
+    if (!store.session) { rail.innerHTML=''; bottom.innerHTML=''; return; }
+    rail.innerHTML = NAV.map(n => navigationLink(n, section)).join('');
+    renderBottomNav(bottom, NAV, section);
 }
 
 let cleanup = null;
@@ -189,6 +189,11 @@ async function boot() {
     document.documentElement.classList.add('shared-signed-out');
     renderNav(route().section);
     document.addEventListener('click', (e) => {
+        const more = document.getElementById('navMorePanel');
+        if (more && !more.hidden && !e.target.closest('.bottomnav')) {
+            more.hidden = true;
+            document.getElementById('navMore')?.setAttribute('aria-expanded', 'false');
+        }
         const menu = document.getElementById('accountMenu');
         if (menu && !menu.hidden && !e.target.closest('#account')) {
             menu.hidden = true;

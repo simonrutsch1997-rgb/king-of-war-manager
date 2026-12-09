@@ -26,7 +26,7 @@ function bar(labels,datasets,{max,format,stacked=false,horizontal=false,tooltipT
     },plugins:{legend:{display:datasets.length>1,position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{title:tooltipTitle}}}}};
 }
 function doughnut(counts,colors){
-    return {type:'doughnut',data:{labels:[0,1,2,3].map(n=>n+' ★'),datasets:[{data:counts,backgroundColor:colors,borderWidth:0}]},options:{cutout:'68%',plugins:{legend:{display:true,position:'right',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>c.label+': '+num(c.raw)+' · '+share(c.raw,counts.reduce((a,b)=>a+b,0))}}}}};
+    return {type:'doughnut',data:{labels:[0,1,2,3].map(n=>n+' ★'),datasets:[{data:counts,backgroundColor:colors,borderWidth:0}]},options:{cutout:'68%',plugins:{legend:{display:true,position:typeof window!=='undefined'&&window.matchMedia?.('(max-width:599px)').matches?'bottom':'right',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>c.label+': '+num(c.raw)+' · '+share(c.raw,counts.reduce((a,b)=>a+b,0))}}}}};
 }
 const rangeOptions=[30,90,180,'all'].map(n=>({value:String(n),label:n==='all'?tr('All time'):tr('{0} days',n)}));
 const kindOptions=[{value:'all',label:tr('All wars')},{value:'CW',label:'CW'},{value:'CWL',label:'CWL'}];

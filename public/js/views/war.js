@@ -43,7 +43,7 @@ function matchupRow(ours, theirs) {
     const cell = (m, side) => m ? `<div class="row min-w-0" style="${side === 'r' ? 'flex-direction:row-reverse;text-align:right' : ''}">
         <img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
         <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : tr("not attacked")}</p></div></div>` : '<div></div>';
-    return `<div class="roster-row" style="grid-template-columns:34px minmax(0,1fr) auto auto minmax(0,1fr)">
+    return `<div class="roster-row roster-matchup" style="grid-template-columns:34px minmax(0,1fr) auto auto minmax(0,1fr)">
         <span class="pos">#${(ours || theirs).mapPosition}</span>
         ${cell(ours, 'l')}
         <span title="${tr("Stars the opponent took on our base")}">${starsHtml(ours?.bestOpponentAttack?.stars ?? 0)}</span>
@@ -117,7 +117,7 @@ export function render(root, { id }) {
             const byPos = (list) => new Map(list.map(m => [m.mapPosition, m]));
             const a = byPos(war.clan.members), b = byPos(war.opponent.members);
             const positions = Array.from({ length: n }, (_, i) => i + 1).filter(p => !state.q || matches(a.get(p)) || matches(b.get(p)));
-            head.innerHTML = `<div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted);padding:0 12px 8px"><span>Our base · stars they took</span><span>Stars we took · their base</span></div>`;
+            head.innerHTML = `<div class="row roster-matchup-head" style="justify-content:space-between;font-size:12px;color:var(--muted);padding:0 12px 8px"><span>${tr("Our base · stars they took")}</span><span>${tr("Stars we took · their base")}</span></div>`;
             roster.setItems(positions.map(p => matchupRow(a.get(p), b.get(p))));
             return;
         }

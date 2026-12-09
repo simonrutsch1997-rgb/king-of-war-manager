@@ -42,7 +42,7 @@ test('roster card border classes match current management evaluations and disapp
 test('report and CWL scorecards start with score and end with R1–R7', () => {
     globalThis.window={addEventListener(){}};
     const season={season:'2026-12',wars:Array.from({length:7},(_,i)=>({round:i+1,ours:true,state:'warEnded',clan:{members:[{tag:'#A',name:'A',townhallLevel:16,mapPosition:1,attacks:[{defenderTag:'#B',stars:3,destructionPercentage:100}]}]},opponent:{name:'Opp',members:[{tag:'#B',townhallLevel:16,mapPosition:1}]}}))};
-    const table={innerHTML:'',addEventListener(){},clientWidth:1000};
+    const table={innerHTML:'',addEventListener(){},clientWidth:1000,querySelector(){return null;}};
     const root={querySelector:key=>key==='#cwlScoreTable'?table:null,querySelectorAll:()=>[]};
     mountScorecard(root,season,{summaryFirst:true});
     const keys=()=>[...table.innerHTML.matchAll(/data-sort="([^"]+)"/g)].map(m=>m[1]);

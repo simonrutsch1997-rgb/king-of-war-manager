@@ -283,13 +283,20 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
     };
 
     const render = () => {
+        const left = container.querySelector('.table-wrap')?.scrollLeft || 0;
         const all = sorted();
         const paged = all.length > limit;
         state.page = Math.min(state.page, Math.max(1, Math.ceil(all.length / limit)));
         const list = all.slice((state.page - 1) * limit, state.page * limit);
         if (paged && !state.widths) state.widths = measure(all);
-        container.innerHTML = `<div class="table-wrap${wrapClass ? ' ' + wrapClass : ''}">${tableHtml(list, paged ? state.widths : null)}</div>${pagerHtml(state.page, limit, all.length, noun, isNarrow(container))}`;
-        if (paged) holdHeight(container.querySelector('.table-wrap'), state);
+        container.innerHTML = `<div class="table-wrap${wrapClass ? ' ' + wrapClass : ''}" tabindex="0"${caption ? ` role="region" aria-label="${esc(caption)}"` : ''}>${tableHtml(list, paged ? state.widths : null)}</div><p class="table-scroll-hint" hidden>${tr('Swipe sideways for more columns')}</p>${pagerHtml(state.page, limit, all.length, noun, isNarrow(container))}`;
+        const wrap = container.querySelector('.table-wrap');
+        if (wrap) {
+            wrap.scrollLeft = left;
+            const hint = container.querySelector('.table-scroll-hint');
+            if (hint) hint.hidden = wrap.scrollWidth <= wrap.clientWidth + 1;
+        }
+        if (paged) holdHeight(wrap, state);
     };
     // Widths depend on the viewport (name columns are narrower on phones).
     let resizeTimer;
@@ -308,7 +315,7 @@ export function mountTable(container, { columns, rows, sort, caption, rowClass, 
             : { key, dir: firstDir };
         state.page = 1;
         render();
-        container.querySelector(`[data-sort="${key}"]`)?.focus();
+        container.querySelector(`[data-sort="${key}"]`)?.focus({preventScroll:true});
     });
 
     render();
