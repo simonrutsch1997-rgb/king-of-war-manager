@@ -131,10 +131,13 @@ function memberMetrics(m,profile,c){
         for(const key of ['combat','reliability','participation'])metrics[key]=zero('war-inactivity');
     }
     const lastRaid=Math.max(since,...raidRows.map(r=>time(r.endTime)));
-    if(!metrics.raids&&observed&&has('raids')&&now-lastRaid>=14*DAY)metrics.raids=zero('raid-no-data');
+    if(observed&&has('raids')&&now-lastRaid>=14*DAY)metrics.raids=zero('raid-no-data');
     const lastGame=Math.max(since,...(data.games?.seasons||[]).filter(s=>time(s.end)<=now&&s.players?.some(p=>p.tag===m.tag&&p.value>p.startValue)).map(s=>time(s.end)));
     if(observed&&has('games')&&now-lastGame>=30*DAY)metrics.games=zero('cg-inactivity');
-    if(observed&&now-since>=30*DAY)for(const key of VALUE_KEYS)if(!metrics[key])metrics[key]=zero('missing-after-grace');
+    if(observed&&now-since>=30*DAY)for(const key of VALUE_KEYS){
+        const source=key==='raids'?'raids':key==='games'?'games':'wars';
+        if(has(source)&&(!metrics[key]||(key==='combat'&&metrics[key].source==='model')))metrics[key]=zero('missing-after-grace');
+    }
     return metrics;
 }
 export function memberValue(m,profile,c){
@@ -142,7 +145,7 @@ export function memberValue(m,profile,c){
     let points=0,coverage=0,knownWeight=0;
     const details=VALUE_KEYS.map(key=>{
         const metric=metrics[key],weight=c.settings.weights[key];
-        // Missing observations have a neutral prior; they cannot be 0 or 100.
+        // Missing observations are neutral only during the applicable grace period.
         const score=(metric?.value??.5)*weight;
         points+=score;
         if(metric){knownWeight+=weight;coverage+=weight*(metric.estimated ? .5 : 1);}

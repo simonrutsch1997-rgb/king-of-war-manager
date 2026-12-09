@@ -56,3 +56,13 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     assert.ok(Math.abs(blendMetric(own,hist,4).value-.68)<1e-10);
     assert.equal(blendMetric(own,hist,5).value,.8);
 });
+
+ test('missing observations expire at the raid and general grace boundaries',()=>{
+    const f={...fixture,archiveWars:[],raids:[],games:{seasons:[]}};
+    const metric=(days,key)=>memberValue(members[0],null,valueContext({...f,history:{...f.history,joinedAt:{'#A':{date:iso(days)}}}},defaultValueSettings(),now)).details.find(d=>d.key===key).metric;
+    assert.equal(metric(13,'raids'),null);
+    assert.equal(metric(14,'raids').value,0);
+    assert.equal(metric(29,'games'),null);
+    assert.equal(metric(30,'games').value,0);
+    assert.equal(metric(30,'combat').value,0);
+});
