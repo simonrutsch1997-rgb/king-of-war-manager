@@ -29,3 +29,14 @@ Nullsetzungen betreffen die Score-Berechnung, nicht das Löschen historischer Ro
 - [ ] Im Übersicht-Dashboard unter „Leistungsverlauf“ die CWL-Angriffsquote zusätzlich zur bestehenden CW-Angriffsquote anzeigen. CW und CWL getrennt ausweisen und die bestehende Definition der Angriffsquote verwenden.
 
 Alle Änderungen zuerst im Preview testen; keine Live-Veröffentlichung ohne Freigabe.
+
+
+## Administratoren: Anmeldestatus und personenbezogene Rollen (offen, 10.12.2026)
+
+- [ ] Den Tool-Anmeldestatus („angemeldet“, „ausstehend“, „Keine Daten“) ausschließlich Administratoren anzeigen. Für reguläre Member und Gäste vollständig ausblenden; die zugrunde liegenden Statusdaten auch serverseitig nur für Administratoren freigeben.
+- [ ] Im Administrator-Modus in jedem Spielerprofil eine Aktion „Zum Administrator ernennen“ bereitstellen, die ausschließlich berechtigte Administratoren ausführen können.
+- [ ] Die Administratorrolle dauerhaft mit dem verifizierten Spieler-Tag verknüpfen. Wenn der ernannte Spieler sich regulär mit seiner Dorf-JSON und seinem eigenen gültigen Spieler-API-Token anmeldet, erhält er automatisch dieselben Administratorrechte wie im bestehenden Administrator-Modus, ohne ein separates Admin-Passwort zu benötigen.
+- [ ] Rollen serverseitig prüfen und speichern; weder eine selbst eingereichte JSON noch ein clientseitiger Rollenwert darf allein Administratorrechte verleihen. Berechtigungen bei Login und geschützten API-Aufrufen anhand der verifizierten Spieleridentität prüfen.
+
+### Ergänzende Umsetzungsvorschläge
+Eine Aktion zum Entziehen der Administratorrechte vorsehen, Rollenänderungen protokollieren und den bestehenden Hauptadministrator vor versehentlicher Aussperrung schützen. Umgang mit bereits aktiven Sessions und Clan-Austritten vor Umsetzung abstimmen. Tests für Admin, reguläre Member, Gäste, manipulierte Anmeldedaten sowie Ernennung und Rechteentzug ergänzen. Zuerst im Preview testen, keine Live-Veröffentlichung ohne Freigabe.
