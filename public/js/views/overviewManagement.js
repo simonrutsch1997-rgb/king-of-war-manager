@@ -1,5 +1,5 @@
 import {t as tr} from '../i18n.js';
-import {store,members,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
+import {store,members,canViewMemberValue,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
 import {readRules,currentActivityRows,statuses} from '../activity-data.js';
 import {readValueSettings,currentValueContext,memberValue} from '../member-value-data.js';
 import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
@@ -17,6 +17,7 @@ const icon=(name,tone)=>`<span class="overview-list-icon tone-${tone}">${icons[n
 const card=(title,sub,id,link,label)=>`<section class="card overview-management-card"><div class="card-head"><div><h2 class="card-title">${tr(title)}</h2><p class="card-sub">${tr(sub)}</p></div>${link?`<a class="btn" href="${link}">${tr(label)}</a>`:''}</div><div id="${id}">${loading()}</div></section>`;
 
 export function mountOverviewManagement(root,history){
+    const showValue=canViewMemberValue();
     let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
     const now=Date.now(),roster=members(),joinedAt=store.history?.joinedAt||{},tag=store.clan.tag;
     root.innerHTML=`<div class="grid-2">
@@ -39,7 +40,7 @@ export function mountOverviewManagement(root,history){
             ${tile(tr('Avg CW attack usage'),pct(rates.cw.rate),cwNote,'#/reports/attack-usage')}
             ${tile(tr('Avg raid participation'),pct(rates.raid.rate),raidNote,'#/raids')}
             ${tile(tr('CG participation (recorded members)'),pct(cg?.rate),cgNote,'#/games')}
-            ${tile(tr('Avg clan value'),value?num(value.score,1)+' / 100':'—',vNote,'#/members/value')}
+            ${showValue?tile(tr('Avg clan value'),value?num(value.score,1)+' / 100':'—',vNote,'#/members/value'):''}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
     function drawActions(){
@@ -84,6 +85,7 @@ export function mountOverviewManagement(root,history){
     fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();}});
     fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(async()=>{
         if(!alive)return;drawFeed();
+        if(!showValue)return;
         try{const settings=(await readValueSettings()).settings;if(!alive)return;
             const ctx=currentValueContext(settings),known=roster.map(m=>memberValue(m,evidence?.scores?.[m.tag],ctx)).filter(v=>v.score!=null);
             if(known.length)value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};

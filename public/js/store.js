@@ -30,6 +30,8 @@ export const store = {
     loaded: false
 };
 
+export const canViewMemberValue = (session = store.session) => session?.shared === true;
+
 const emptyPlans = () => ({ defaults: null, plans: {} });
 
 /** Forgets loaded war plans (sign-out, or a different user signed in). */

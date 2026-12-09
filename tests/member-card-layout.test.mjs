@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {card} from '../public/js/views/members.js';
+import {store} from '../public/js/store.js';
+import {memberNav} from '../public/js/views/member-nav.js';
+store.session={shared:true};
 
 const m={tag:'#ABCD',name:'A very long member name',role:'leader',townHallLevel:17,expLevel:201,trophies:1000,leagueTier:{name:'Dragon 30'}};
 const profile={th:17,score:95,status:'healthy',categories:{heroes:{score:100},troops:{score:99},spells:{score:70},pets:{score:83}}};
@@ -33,4 +36,17 @@ test('all four individual offense scores use the Rush bands, and unknown or outd
     assert.match(html,/Begleiter<\/span><strong style="color:var\(--muted\)">—/);
     const outdated=card(m,'active',{...mixed,th:16},true,null);
     assert.equal((outdated.match(/color:var\(--muted\)/g)||[]).length,4);
+});
+
+test('guest member cards and navigation exclude clan value even when a score exists',()=>{
+    const previous=store.session;
+    try{
+        store.session={shared:false,role:'guest'};
+        const html=card(m,'active',profile,true,{score:86,provisional:true});
+        assert.doesNotMatch(html,/Mehrwert|86\/100/);
+        assert.match(html,/Rush 95 %/);
+        assert.equal((html.match(/class="member-offense-stat"/g)||[]).length,4);
+        assert.doesNotMatch(memberNav('roster'),/Mehrwert|#\/members\/value/);
+        assert.match(memberNav('roster'),/#\/members\/activity/);
+    }finally{store.session=previous;}
 });

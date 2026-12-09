@@ -2,7 +2,7 @@ import { t as tr } from "../i18n.js";
 /**
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
-import { store, members, fetchPlayer } from '../store.js';
+import { store, members, fetchPlayer, canViewMemberValue } from '../store.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
@@ -18,6 +18,7 @@ import { chart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 export function render(root, { tag }) {
+    const showValue = canViewMemberValue();
     const current = members().find(m => m.tag === tag);
     root.innerHTML = `<a class="back-link" href="#/members">${icons.back}${tr("Members")}</a><p class="empty">${tr("Loading player…")}</p>`;
     let cancelled = false;
@@ -76,7 +77,7 @@ export function render(root, { tag }) {
                     ${kpi(tr("Capital gold"), num(raidGold), tr("{0} raid weekends", raids.length))}
                     ${kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received)))}
                 </div>
-                ${current?`<section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan value")}</h2><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a></div><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></section>`: ''}
+                ${current&&showValue?`<section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan value")}</h2><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a></div><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></section>`: ''}
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
                 ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
@@ -87,7 +88,7 @@ export function render(root, { tag }) {
             </div>`;
 
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,clan:store.clan?.tag,daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,showValue,clan:store.clan?.tag,daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
         if(current)readRules().then(({settings})=>{
             if(cancelled)return;
@@ -96,8 +97,8 @@ export function render(root, { tag }) {
             dashboard.update({cgTarget:settings.rules.games.enabled?settings.rules.games.value:null});
         }).catch(()=>{});
         let valueCtx=null, valueProfile=null;
-        const drawValue=()=>{if(!cancelled&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
-        if(current)readValueSettings().then(({settings})=>{valueCtx=currentValueContext(settings);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
+        const drawValue=()=>{if(!cancelled&&showValue&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
+        if(current&&showValue)readValueSettings().then(({settings})=>{valueCtx=currentValueContext(settings);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
             const p=data[tag];valueProfile=p;dashboard.update({profile:p});drawValue();

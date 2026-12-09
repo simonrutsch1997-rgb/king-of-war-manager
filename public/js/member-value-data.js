@@ -1,9 +1,10 @@
-import {store,members} from './store.js';
+import {store,members,canViewMemberValue} from './store.js';
 import {validateValueSettings} from './member-value-settings.js';
 import {valueContext,memberValue} from './member-value.js';
 
 export const valueLabels={combat:'Combat strength',reliability:'Attack reliability',participation:'CW and CWL participation',raids:'Raid weekends',games:'Clan Games'};
 export async function readValueSettings(){
+    if(!canViewMemberValue())throw Error("Forbidden");
     const res=await fetch('api/member-value',{cache:'no-store',credentials:'same-origin'});
     if(!res.ok)throw Error('Could not load member value settings.');
     const data=await res.json();

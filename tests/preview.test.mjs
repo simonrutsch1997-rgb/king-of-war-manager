@@ -117,7 +117,10 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const g=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:gc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
     assert.equal((await (await g('clan-rules')).json()).canEdit,false);
     assert.equal((await g('clan-rules','PUT')).status,403);
-    assert.equal((await (await g('member-value')).json()).canEdit,false);
+    const guestValue=await g('member-value');
+    assert.equal(guestValue.status,403);
+    assert.match(guestValue.headers.get('Cache-Control'),/no-store/);
+    assert.equal((await guestValue.json()).settings,undefined);
     assert.equal((await g('member-value','PUT')).status,403);
     assert.equal((await g('raid-participation')).status,200);
     assert.equal((await g('war-plans/'+war.id)).status,200);

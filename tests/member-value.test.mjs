@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
 import {valueContext,memberValue} from '../public/js/member-value.js';
 import {memberNav} from '../public/js/views/member-nav.js';
+import {store} from '../public/js/store.js';
 const now=Date.parse('2026-12-09T12:00:00Z'), own='#CLAN';
 const iso=d=>new Date(now-d*86400000).toISOString();
 const coc=d=>iso(d).replace(/[-:]/g,'');
@@ -45,5 +46,6 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     const v=memberValue(members[1],null,c);
     for(const k of ['reliability','raids','games','participation'])assert.equal(v.details.find(d=>d.key===k).metric,null,k);
     assert.ok(memberValue(members[0],null,c).details[0].points>v.details[0].points);
+    store.session={shared:true};
     assert.match(memberNav('value'),/href="#\/members\/value" aria-current="page"/);
 });

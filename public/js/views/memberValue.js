@@ -1,6 +1,6 @@
 import {t as tr} from '../i18n.js';
 import {esc,num} from '../util.js';
-import {store,members} from '../store.js';
+import {store,members,canViewMemberValue} from '../store.js';
 import {memberNav} from './member-nav.js';
 import {VALUE_KEYS,VALUE_PERIODS,defaultValueSettings,validateValueSettings} from '../member-value-settings.js';
 import {readValueSettings,currentValueContext,memberValue,valueLabels} from '../member-value-data.js';
@@ -16,6 +16,7 @@ export function valueDetailsHtml(v){
 }
 
 export function render(root){
+    if(!canViewMemberValue()){root.innerHTML=`<a class="btn" href="#/members">${tr("Members")}</a>`;return;}
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Members')}</h1><p class="page-sub">${tr('Clan value')}</p></div></div><div class="stack">${memberNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
     if(!store.clan)return;
     const content=root.querySelector('#memberValueContent');

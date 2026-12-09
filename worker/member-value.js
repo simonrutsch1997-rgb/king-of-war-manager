@@ -6,14 +6,14 @@ export async function handleMemberValue(req,env){
     if(!['GET','PUT'].includes(req.method))return response({error:'Method not allowed'},405);
     const user=await getSession(req,env);
     if(!user)return response({error:'Sign in first.'},401);
-    const canEdit=user.shared===true;
+    if(user.shared!==true)return response({error:'Forbidden'},403);
+    const canEdit=true;
     if(req.method==='GET'){
         const row=await env.DB.prepare('SELECT data,revision,updated_at FROM member_value_settings WHERE id=1').first();
         const settings=row?validateValueSettings(JSON.parse(row.data)):defaultValueSettings();
         if(!settings)throw Error('Invalid member value settings');
         return response({settings,revision:row?.revision??0,updatedAt:row?.updated_at??null,canEdit});
     }
-    if(!canEdit)return response({error:'Read-only access.'},403);
     checkCsrf(req);
     const body=await readJson(req), settings=validateValueSettings(body.settings), rev=body.expectedRevision;
     if(!settings||!Number.isSafeInteger(rev)||rev<0||rev>=Number.MAX_SAFE_INTEGER)return response({error:'Invalid member value settings.'},400);

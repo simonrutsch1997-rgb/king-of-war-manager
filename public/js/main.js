@@ -3,7 +3,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
  * App shell: navigation, routing and data freshness.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
-import { store, loadAll, loadSession, collectError } from './store.js';
+import { store, loadAll, loadSession, collectError, canViewMemberValue } from './store.js';
 import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import * as overview from './views/overview.js';
@@ -35,7 +35,7 @@ function route() {
     const [section = '', a, b] = parts;
     switch (section) {
         case 'members':
-            if (a === 'value') return { view: memberValue, section };
+            if (a === 'value') return { view: canViewMemberValue() ? memberValue : members, section };
             if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a, status: b } };
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };
         // CWL war pages belong to the CWL tab in the navigation.
@@ -207,7 +207,7 @@ async function boot() {
     window.addEventListener('hashchange', () => render());
     if (!store.session) return;
     setInterval(updateFreshness, 60000);
-    document.addEventListener('visibilitychange', async () => { if (!document.hidden && !await loadSession()) location.reload(); });
+    document.addEventListener('visibilitychange', async () => { if (!document.hidden) { const session = await loadSession(); if (!session || session.shared !== store.session?.shared) location.reload(); } });
 
     // A brand-new deployment collects its first data in the background; re-check until it lands.
     const poll = async () => {
