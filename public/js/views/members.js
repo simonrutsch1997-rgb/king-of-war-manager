@@ -2,7 +2,7 @@ import { t as tr } from "../i18n.js";
 /**
  * Members: filterable roster for any snapshot date.
  */
-import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue } from '../store.js';
+import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue, canSeeSignins } from '../store.js';
 import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
 import { seg, bindToggle, select, bindSelect, noDataMessage } from '../ui.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
@@ -28,7 +28,7 @@ const sorters = {
     name: (a, b) => a.name.localeCompare(b.name)
 };
 
-export function card(m, status, profile, showOffense, value, joined, now=Date.now(), showValue=canViewMemberValue(), signedIn=null) {
+export function card(m, status, profile, showOffense, value, joined, now=Date.now(), showValue=canViewMemberValue(), signedIn=null, showSignins=canSeeSignins()) {
     const newBadge = showOffense ? newMemberBadge(joined,now) : '';
     const league = m.leagueTier || m.league;
     const statusLabel = status ? tr(statuses[status][1]) : null;
@@ -56,7 +56,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             <div class="member-card-badges">
                 ${showValue ? `<span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>` : ''}
                 ${rushBadge(profile,m.townHallLevel)}
-                <span class="badge member-signin-badge${signedIn===true?' win':''}" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">${tr(signedIn===true?'Tool: signed in':signedIn===false?'Tool: pending':'Tool: unknown')}</span>
+                ${showSignins?`<span class="badge member-signin-badge${signedIn===true?' win':''}" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">${tr(signedIn===true?'Tool: signed in':signedIn===false?'Tool: pending':'Tool: unknown')}</span>`:''}
             </div>
             <div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>
         </div>` : ''}
@@ -117,7 +117,7 @@ export function render(root) {
         draw();
     });
     draw();
-    fetchMemberSignins().then(({tags}) => {
+    if(canSeeSignins())fetchMemberSignins().then(({tags}) => {
         if (!alive) return;
         signedInTags = new Set(tags);
         if (state.date === latest) draw();

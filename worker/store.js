@@ -27,6 +27,14 @@ export async function storeClan(db, clan, date = isoDay()) {
             date, m.tag, m.name, m.role, m.townHallLevel ?? null, m.expLevel ?? null, m.trophies ?? null,
             m.donations ?? null, m.donationsReceived ?? null, JSON.stringify(slim)));
     }
+    // Only the newest authoritative roster may revoke access. Do it in the
+    // same transaction as the roster replacement.
+    stmts.push(
+        db.prepare(`INSERT INTO player_admin_audit(tag,action,at) SELECT tag,'clan-exit',? FROM player_admins
+            WHERE ?=(SELECT MAX(date) FROM clan_daily) AND tag NOT IN (SELECT tag FROM member_daily WHERE date=?)`).bind(now(),date,date),
+        db.prepare(`DELETE FROM player_admins WHERE ?=(SELECT MAX(date) FROM clan_daily) AND tag NOT IN (SELECT tag FROM member_daily WHERE date=?)`).bind(date,date),
+        db.prepare(`DELETE FROM member_sessions WHERE ?=(SELECT MAX(date) FROM clan_daily) AND verified_at<=? AND tag NOT IN (SELECT tag FROM member_daily WHERE date=?)`).bind(date,now(),date)
+    );
     await db.batch(stmts);
 }
 

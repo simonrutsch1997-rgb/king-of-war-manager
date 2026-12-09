@@ -34,6 +34,8 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS shared_sessions (id_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS shared_sessions_expires ON shared_sessions (expires)`,
     `CREATE TABLE IF NOT EXISTS member_sessions (id_hash TEXT PRIMARY KEY, tag TEXT NOT NULL, name TEXT NOT NULL, expires INTEGER NOT NULL, verified_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS player_admins (tag TEXT PRIMARY KEY, granted_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS player_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT NOT NULL, action TEXT NOT NULL, at TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS member_sessions_expires ON member_sessions (expires)`,
     `CREATE TABLE IF NOT EXISTS village_snapshots (tag TEXT NOT NULL, exported_at TEXT NOT NULL, imported_at TEXT NOT NULL, th INTEGER, data TEXT NOT NULL, summary TEXT NOT NULL, PRIMARY KEY(tag,exported_at))`,
     `CREATE TABLE IF NOT EXISTS auth_limits (scope TEXT NOT NULL, key TEXT NOT NULL, win INTEGER NOT NULL, sub TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (scope, key, win, sub)) WITHOUT ROWID`

@@ -21,7 +21,8 @@ import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-h
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
-import { requireRole, getSession, handleAuth, cleanupAuth, checkCsrf, readJson } from './auth.js';
+import {handlePlayerAdmin} from './player-admin.js';
+import { requireRole, getSession, handleAuth, cleanupAuth, checkCsrf, readJson, canSeeSignins } from './auth.js';
 
 /** Protected data: never stored in browser or intermediary caches. */
 const PUBLIC_CACHE = 'private, no-store';
@@ -257,6 +258,8 @@ export default {
                 if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname === '/api/member-signins' && !canSeeSignins(user)) return withSecurityHeaders(privateJson({error:'Forbidden'},403));
+                if (url.pathname.startsWith('/api/player-admin/')) return withSecurityHeaders(await handlePlayerAdmin(req,env,user,url.pathname.slice('/api/player-admin/'.length)));
                 if (url.pathname === '/api/refresh-members' || url.pathname === '/api/refresh-members/profiles') {
                     if (req.method !== 'POST') return withSecurityHeaders(privateJson({error:'Method not allowed.'},405));
                     checkCsrf(req);

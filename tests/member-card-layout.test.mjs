@@ -16,14 +16,14 @@ test('current member cards reserve matching metric slots before and after profil
         assert.match(html,/href="#\/members\/ABCD"/);
     }
     assert.match(loaded,/activity-status-active/);
-    assert.match(loaded,/Mehrwert 86\/100 ~/);
+    assert.match(loaded,/Score 86\/100 ~/);
     assert.match(loaded,/Rush 95 %/);
-    assert.match(pending,/Mehrwert —/);
+    assert.match(pending,/Score —/);
     assert.match(pending,/Rush —/);
 });
 test('historical snapshots have no current value, rush badges or status colors',()=>{
     const html=card(m,null,profile,false,{score:86,provisional:false});
-    assert.doesNotMatch(html,/member-card-metrics|activity-status-|Mehrwert|Rush/);
+    assert.doesNotMatch(html,/member-card-metrics|activity-status-|Score|Rush/);
     assert.match(html,/member-card-head/);
 });
 
@@ -38,15 +38,17 @@ test('all four individual offense scores use the Rush bands, and unknown or outd
     assert.equal((outdated.match(/color:var\(--muted\)/g)||[]).length,4);
 });
 
-test('guest member cards and navigation exclude clan value even when a score exists',()=>{
+test('external guests can read scores and ordinary members cannot see sign-in status',()=>{
     const previous=store.session;
     try{
-        store.session={shared:false,role:'guest'};
+        store.session={shared:false,role:'guest',tag:'shared-guest'};
         const html=card(m,'active',profile,true,{score:86,provisional:true});
-        assert.doesNotMatch(html,/Mehrwert|86\/100/);
+        assert.match(html,/Score 86\/100/);
         assert.match(html,/Rush 95 %/);
         assert.equal((html.match(/class="member-offense-stat"/g)||[]).length,4);
-        assert.doesNotMatch(memberNav('roster'),/Mehrwert|#\/members\/value/);
+        assert.match(memberNav('roster'),/#\/members\/value/);
+        store.session={shared:false,role:'member',tag:'#ABCD'};
+        assert.doesNotMatch(card(m,'active',profile,true,{score:86}),/member-signin-badge/);
         assert.match(memberNav('roster'),/#\/members\/activity/);
     }finally{store.session=previous;}
 });

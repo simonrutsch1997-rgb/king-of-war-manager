@@ -2,7 +2,7 @@ import { t as tr } from "../i18n.js";
 /**
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
-import { store, members, fetchPlayer, canViewMemberValue } from '../store.js';
+import { store, members, fetchPlayer, canViewMemberValue, isPrimaryAdmin } from '../store.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
@@ -70,6 +70,7 @@ export function render(root, { tag }) {
                 ${exportButtons()}
             </div>
             <div class="stack">
+                ${current&&isPrimaryAdmin()?`<section class="card"><h2 class="card-title">${tr("Administrator role")}</h2><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></section>`:""}
                 <div id="playerDashboard" class="stack"></div>
                 <h2 class="card-title player-section-title" id="playerTrackingDetails">${tr("Detailed tracking data")}</h2>
                 <div class="kpis">
@@ -89,11 +90,29 @@ export function render(root, { tag }) {
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
             </div>`;
 
+        const roleBox=root.querySelector('#playerAdminRole');
+        if(roleBox){
+            const url='api/player-admin/'+encodeURIComponent(tag);
+            const loadRole=async()=>{
+                try{
+                    const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();
+                    const {admin}=await r.json();if(cancelled)return;
+                    roleBox.innerHTML=`<div class="row-wrap"><span class="badge">${tr(admin?'Administrator':'Member')}</span><button type="button" class="btn">${tr(admin?'Revoke administrator rights':'Appoint administrator')}</button></div><p class="note" role="status"></p>`;
+                    const btn=roleBox.querySelector('button');
+                    btn.addEventListener('click',async()=>{
+                        if(!confirm(tr(admin?'Revoke administrator rights?':'Appoint administrator?')))return;
+                        btn.disabled=true;
+                        try{const r=await fetch(url,{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({admin:!admin})});if(!r.ok)throw Error();await loadRole();}
+                        catch{if(!cancelled){btn.disabled=false;roleBox.querySelector('[role=status]').textContent=tr('Could not update administrator role.');}}
+                    });
+                }catch{if(!cancelled)roleBox.textContent=tr('Could not load administrator role.');}
+            };void loadRole();
+        }
         void renderVillageHistory(root.querySelector('#playerVillageHistory'),tag,()=>!cancelled);
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,showValue,clan:store.clan?.tag,daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
-        if(current)readRules().then(({settings,villageScores})=>{
+        if(current)readRules().then(({settings})=>{
             if(cancelled)return;
             const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
             if(status)root.querySelector('#plRuleStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
@@ -101,7 +120,7 @@ export function render(root, { tag }) {
         }).catch(()=>{});
         let valueCtx=null, valueProfile=null;
         const drawValue=()=>{if(!cancelled&&showValue&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
-        if(current&&showValue)readValueSettings().then(({settings})=>{valueCtx=currentValueContext(settings,villageScores);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
+        if(current&&showValue)readValueSettings().then(({settings,villageScores})=>{valueCtx=currentValueContext(settings,villageScores);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
             const p=data[tag];valueProfile=p;dashboard.update({profile:p});drawValue();

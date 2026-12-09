@@ -18,6 +18,12 @@ const guestSecret = env => {
 };
 const guest = {tag:'shared-guest',name:'Guest',role:'guest',shared:false};
 const administrator = {tag:'shared-admin',name:'Admin',role:'leader',shared:true};
+export const isPrimaryAdmin=user=>user?.shared===true&&user.tag==='shared-admin';
+export const canSeeSignins=user=>user?.shared===true||user?.tag==='shared-guest';
+async function memberUser(db,tag,name,expires){
+    const admin=await db.prepare('SELECT tag FROM player_admins WHERE tag=?').bind(tag).first();
+    return {tag,name,role:admin?'leader':'member',shared:!!admin,expiresAt:new Date(expires).toISOString()};
+}
 const cookie = (value,age) => COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
 const token = req => {
     const value = (req.headers.get('Cookie') || '').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);
@@ -75,12 +81,16 @@ export async function getSession(req,env,now=Date.now()) {
     if(latest && latest.updated_at>=m.verified_at){
         const current=await env.DB.prepare('SELECT name FROM member_daily WHERE date=? AND tag=?').bind(latest.date,m.tag).first();
         if(!current){
-            await env.DB.prepare('DELETE FROM member_sessions WHERE id_hash=?').bind(memberId).run();
+            await env.DB.batch([
+                env.DB.prepare("INSERT INTO player_admin_audit(tag,action,at) SELECT tag,'clan-exit',? FROM player_admins WHERE tag=?").bind(new Date(now).toISOString(),m.tag),
+                env.DB.prepare('DELETE FROM player_admins WHERE tag=?').bind(m.tag),
+                env.DB.prepare('DELETE FROM member_sessions WHERE tag=?').bind(m.tag)
+            ]);
             return null;
         }
-        return {tag:m.tag,name:current.name||m.name,role:'guest',shared:false,expiresAt:new Date(m.expires).toISOString()};
+        return memberUser(env.DB,m.tag,current.name||m.name,m.expires);
     }
-    return {tag:m.tag,name:m.name,role:'guest',shared:false,expiresAt:new Date(m.expires).toISOString()};
+    return memberUser(env.DB,m.tag,m.name,m.expires);
 }
 export async function requireRole(req,env,roles) {
     checkCsrf(req);
@@ -162,13 +172,13 @@ export async function handleAuth(req,env,name,now=Date.now()) {
                 env.DB.prepare('INSERT INTO member_sessions (id_hash,tag,name,expires,verified_at) VALUES (?,?,?,?,?)')
                     .bind(await mac(pass,'member-session:'+fresh),village.tag,player.name||village.tag,now+TTL,verifiedAt)
             ]);
-            const user={tag:village.tag,name:player.name||village.tag,role:'guest',shared:false,expiresAt:new Date(now+TTL).toISOString()};
+            const user=await memberUser(env.DB,village.tag,player.name||village.tag,now+TTL);
             return response({user,signIn:true},200,cookie(fresh,TTL/1000));
         }
         if(name==='logout-all'){
             const user=await getSession(req,env,now);
             if(!user)throw new HttpError(401,'Sign in first.');
-            if(!user.shared)throw new HttpError(403,'Read-only access.');
+            if(!isPrimaryAdmin(user))throw new HttpError(403,'Read-only access.');
             await env.DB.batch([env.DB.prepare('DELETE FROM shared_sessions'),env.DB.prepare('DELETE FROM member_sessions')]);
         }else if(pass&&token(req))await clearSession(env,token(req));
         return response({user:null},200,cookie('',0));

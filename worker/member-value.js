@@ -6,8 +6,8 @@ export async function handleMemberValue(req,env){
     if(!['GET','PUT'].includes(req.method))return response({error:'Method not allowed'},405);
     const user=await getSession(req,env);
     if(!user)return response({error:'Sign in first.'},401);
-    if(user.shared!==true)return response({error:'Forbidden'},403);
-    const canEdit=true;
+    const canEdit=user.shared===true;
+    if(req.method==='PUT'&&!canEdit)return response({error:'Forbidden'},403);
     if(req.method==='GET'){
         const row=await env.DB.prepare('SELECT data,revision,updated_at FROM member_value_settings WHERE id=1').first();
         const settings=row?validateValueSettings(JSON.parse(row.data)):defaultValueSettings();

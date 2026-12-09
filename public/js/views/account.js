@@ -15,9 +15,9 @@ export function render(root) {
         root.innerHTML=`<h1 class="page-title">${tr("Your account")}</h1>
             <section class="card shared-login-card"><h2 class="card-title">${tr(store.session.shared ? "Administrator access" : isGuest ? "Guest access" : "Member access")}</h2>
             <p class="note">${tr(store.session.shared ? "You are signed in with full management access." : "You have read-only access to the shared dashboard.")}</p>
-            ${!store.session.shared&&!isGuest?`<p class="note">${esc(store.session.name)} · ${esc(store.session.tag)} · ${tr("Session expires {0}",new Date(store.session.expiresAt).toLocaleString())}</p><p><a class="btn" href="#/members/${encodeURIComponent(store.session.tag.slice(1))}">${tr("My player profile")}</a></p>`:''}
+            ${store.session.tag!=='shared-admin'&&!isGuest?`<p class="note">${esc(store.session.name)} · ${esc(store.session.tag)} · ${tr("Session expires {0}",new Date(store.session.expiresAt).toLocaleString())}</p><p><a class="btn" href="#/members/${encodeURIComponent(store.session.tag.slice(1))}">${tr("My player profile")}</a></p>`:''}
             <div class="row"><button id="sharedLogout" type="button" class="btn">${tr("Sign out")}</button>
-            ${store.session.shared ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>`;
+            ${store.session.tag==='shared-admin' ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>`;
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
         root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});
         return;

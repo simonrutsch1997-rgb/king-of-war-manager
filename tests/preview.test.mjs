@@ -128,7 +128,8 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const pgc=passwordGuest.headers.get('Set-Cookie').split(';')[0];
     const pg=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:pgc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
     assert.equal((await pg('clan')).status,200);
-    assert.equal((await pg('member-value')).status,403);
+    assert.equal((await pg('member-value')).status,200);
+    assert.equal((await pg('player-admin/'+encodeURIComponent(m.tag))).status,403);
     assert.equal((await pg('clan-rules','PUT')).status,403);
     const beforeSignin=await pg('member-signins');
     assert.equal(beforeSignin.status,200);
@@ -143,21 +144,30 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const villageHistory=await g('village-history/'+encodeURIComponent(m.tag));
     assert.equal(villageHistory.status,200);
     assert.equal((await villageHistory.json()).snapshots.length,1);
-    for(const get of [g,pg,request]){
+    assert.equal((await g('member-signins')).status,403);
+    for(const get of [pg,request]){
         const res=await get('member-signins');
         assert.equal(res.status,200);
         assert.deepEqual(await res.json(),{tags:[m.tag]});
     }
     assert.equal((await g('member-signins','POST')).status,403);
+    const rolePath='player-admin/'+encodeURIComponent(m.tag);
+    assert.equal((await g(rolePath)).status,403);
+    assert.equal((await request(rolePath,'PUT',{admin:true})).status,200);
+    assert.equal((await g('member-signins')).status,200);
+    assert.equal((await g(rolePath)).status,403);
+    assert.equal((await g(rolePath,'PUT')).status,403);
+    assert.equal((await request(rolePath,'PUT',{admin:false})).status,200);
+    assert.equal((await g('member-signins')).status,403);
     sqlite.prepare('INSERT INTO village_snapshots (tag,exported_at,imported_at,th,data,summary) VALUES (?,?,?,?,?,?)').run('#DEPARTED','2000-01-01','2000-01-01',15,'{}','{}');
     assert.deepEqual(await (await request('member-signins')).json(),{tags:[m.tag]});
     assert.equal((await g('village-history/'+encodeURIComponent(m.tag),'POST')).status,403);
     assert.equal((await (await g('clan-rules')).json()).canEdit,false);
     assert.equal((await g('clan-rules','PUT')).status,403);
     const guestValue=await g('member-value');
-    assert.equal(guestValue.status,403);
+    assert.equal(guestValue.status,200);
     assert.match(guestValue.headers.get('Cache-Control'),/no-store/);
-    assert.equal((await guestValue.json()).settings,undefined);
+    assert.equal((await guestValue.json()).canEdit,false);
     assert.equal((await g('member-value','PUT')).status,403);
     assert.equal((await g('raid-participation')).status,200);
     assert.equal((await g('war-plans/'+war.id)).status,200);
