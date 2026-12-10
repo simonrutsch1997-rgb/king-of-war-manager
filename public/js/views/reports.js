@@ -65,12 +65,12 @@ const REPORTS = [
             let table;
             const data = () => {
                 const wars = inRange(store.wars, s.range).filter(w => s.kind === 'all' || w.kind === s.kind);
-                const rows = memberWarStats(wars).filter(r => s.current === 'everyone' || r.current);
+                const rows = memberWarStats(wars,store.archiveWars).filter(r => s.current === 'everyone' || r.current);
                 return { wars, rows };
             };
             const draw = () => {
                 const { wars, rows } = data();
-                const t = clanWarTotals(wars);
+                const t = clanWarTotals(wars,store.archiveWars);
                 body.querySelector('#mpKpis').innerHTML = [
                     kpi(tr("Wars"), t.wars, rangeLabel(s.range)),
                     kpi(tr("Avg stars"), fix(t.avgStars), tr("{0} attacks", num(t.attacks))),
@@ -179,7 +179,7 @@ const REPORTS = [
                 const list = entries();
                 const rec = record(list);
                 const tracked = store.wars.filter(w => s.kind === 'all' || w.kind === s.kind);
-                const t = clanWarTotals(tracked);
+                const t = clanWarTotals(tracked,store.archiveWars);
                 body.querySelector('#wsKpis').innerHTML = [
                     kpi(tr("Record"), `${rec.win}–${rec.loss}–${rec.draw}`, tr("{0} wars (W–L–D)", rec.total)),
                     kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—'),
