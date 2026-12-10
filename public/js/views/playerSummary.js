@@ -2,7 +2,7 @@ import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,leagueName,assetUrl,BLANK_IMG} from '../util.js';
 import {seg,bindToggle} from '../ui.js';
 import {categoryLabels,clanHref} from '../scouting.js';
-import {distributionForTH,rankedTier,comparisonTier} from '../league-reference.js';
+import {distributionForTH,rankedTier,comparisonTier,visibleLeagueRows} from '../league-reference.js';
 import {leagueAssets} from '../league-assets.js';
 const DAY=86400000;
 const metric=(n,unit='',digits=1)=>Number.isFinite(n)?num(n,digits)+unit:'—';
@@ -55,34 +55,38 @@ export function topShareLabel(d){
     return pct(Math.min(100,Math.ceil((d.top-1e-10)*10)/10));
 }
 function distributionSvg(d,id,catalog){
-    const W=720,L=46,R=12,T=16,B=150,plot=W-L-R,step=plot/d.rows.length;
-    const maxShare=Math.max(...d.rows.map(r=>r.n/d.total*100),.01);
+    const rows=visibleLeagueRows(d.rows);
+    if(!rows.length)return '';
+    const W=720,L=46,R=12,T=16,B=150,plot=W-L-R,step=plot/rows.length;
+    const maxShare=Math.max(...rows.map(r=>r.n/d.total*100),.01);
     const scale=Math.pow(10,Math.floor(Math.log10(maxShare))),ceiling=Math.min(100,Math.ceil(maxShare/scale)*scale);
     const x=i=>L+(i+.5)*step,y=p=>B-p/ceiling*(B-T);
     const groups=[];
-    d.rows.forEach((r,i)=>{
+    rows.forEach((r,i)=>{
         const key=Math.floor((r.id-105000001)/3),last=groups.at(-1);
         if(last?.key===key)last.items.push({r,i});else groups.push({key,items:[{r,i}]});
     });
     const grid=[0,.5,1].map(f=>{const p=ceiling*f,yy=y(p);return `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="ps-league-gridline"/><text x="${L-8}" y="${yy+4}" text-anchor="end" class="ps-league-axis">${num(p,p%1?1:0)}%</text>`;}).join('');
-    const bars=d.rows.map((r,i)=>{
+    const bars=rows.map((r,i)=>{
         const yy=y(r.n/d.total*100),cx=x(i),w=Math.max(2,step*.76),current=r.id===id,median=r.id===d.median;
         return `<g><title>${esc(leagueLabel(r.id,r.name,catalog))}: ${num(r.n)} · ${pct(r.n/d.total*100)}</title><rect x="${cx-w/2}" y="${yy}" width="${w}" height="${Math.max(0,B-yy)}" rx="1.5" class="ps-league-bar${current?' is-current':median?' is-median':''}"/>${median?`<line x1="${cx}" x2="${cx}" y1="${T}" y2="${B}" class="ps-league-median-line"/>`:''}${current?`<path d="M${cx-5} ${Math.max(T,yy-9)}h10l-5 6z" fill="${good}"/>`:''}</g>`;
     }).join('');
     const axis=groups.map(({items})=>{
         const first=items[0],last=items.at(-1),middle=items[Math.floor(items.length/2)],cx=(x(first.i)+x(last.i))/2,icon=leagueIcon(middle.r.id,catalog);
-        const label=first.r.id>=105000034?'Legend':first.r.id===last.r.id?String(first.r.id-105000000):(first.r.id-105000000)+'–'+(last.r.id-105000000);
+        const roman=['III','II','I'];
+        const label=first.r.id>=105000034?(first.r.id===last.r.id?roman[first.r.id-105000034]:roman[first.r.id-105000034]+'–'+roman[last.r.id-105000034]):first.r.id===last.r.id?String(first.r.id-105000000):(first.r.id-105000000)+'–'+(last.r.id-105000000);
         return `<g><title>${esc(items.map(({r})=>leagueLabel(r.id,r.name,catalog)).join(' / '))}</title>${icon?`<image href="${esc(icon)}" x="${cx-15}" y="159" width="30" height="30"/>`:''}<text x="${cx}" y="204" text-anchor="middle" class="ps-league-axis">${esc(label)}</text></g>`;
     }).join('');
     return `<svg viewBox="0 0 ${W} 214" role="img" aria-label="${title('League distribution')}" class="ps-league-distribution">${grid}${bars}${axis}</svg>`;
 }
 function leagueDetails(d,id,catalog){
-    return `<details class="ps-league-details"><summary>${tr('All {0} league tiers',d.rows.length)}</summary><div class="ps-league-tier-list">${d.rows.map(r=>`<div class="ps-league-tier${r.id===id?' is-current':''}${r.id===d.median?' is-median':''}">${leagueMark(r.id,r.name,catalog)}<b>${pct(r.n/d.total*100)}</b></div>`).join('')}</div></details>`;
+    const rows=visibleLeagueRows(d.rows);
+    return `<details class="ps-league-details"><summary>${tr('{0} displayed league tiers',rows.length)}</summary><div class="ps-league-tier-list">${rows.map(r=>`<div class="ps-league-tier${r.id===id?' is-current':''}${r.id===d.median?' is-median':''}">${leagueMark(r.id,r.name,catalog)}<b>${pct(r.n/d.total*100)}</b></div>`).join('')}</div></details>`;
 }
 function leagueComparisonHtml(reference,d,id,name,th,catalog,isCurrent){
     if(!d)return note(reference===undefined?tr('Loading…'):!isCurrent||!comparisonTier(id)?tr('Ranked comparison not available for this league.'):tr('League distribution incomplete or unavailable.'));
     const medianName=d.rows.find(r=>r.id===d.median)?.name,sourceDate=Date.parse(reference.importedAt||reference.fetchedAt);
-    return `<div class="ps-league-chart"><div class="ps-league-chart-head"><h3 class="ps-subtitle">${tr('League distribution')}</h3><span class="note">${tr('Share of TH {0}',esc(th))}</span></div>${distributionSvg(d,id,catalog)}<div class="ps-league-key"><div><span class="ps-league-key-dot is-current"></span><span class="note">${tr('Player')}</span>${leagueMark(id,name,catalog)}</div><div><span class="ps-league-key-dot is-median"></span><span class="note">${tr('Median')}</span>${leagueMark(d.median,medianName,catalog)}</div></div><p class="note">${esc(tr('Top share includes players in the same or higher league.'))}</p>${leagueDetails(d,id,catalog)}</div>${reference.source==='clashspot'&&Number.isFinite(sourceDate)?note(tr(reference.manual?'Last HTML import: {0}':'Last successful retrieval: {0}',date(sourceDate))):reference.demo||reference.source==='clashspot'?'':Number.isFinite(Number(reference.season))?note(tr('Reference tournament: {0}',date(Number(reference.season)*1000))):''}`;
+    return `<div class="ps-league-chart"><div class="ps-league-chart-head"><h3 class="ps-subtitle">${tr('League distribution')}</h3><span class="note">${tr('Share of TH {0}',esc(th))}</span></div>${distributionSvg(d,id,catalog)}<div class="ps-league-key"><div><span class="ps-league-key-dot is-current"></span><span class="note">${tr('Player')}</span>${leagueMark(id,name,catalog)}</div><div><span class="ps-league-key-dot is-median"></span><span class="note">${tr('Median')}</span>${leagueMark(d.median,medianName,catalog)}</div></div><p class="note">${esc(tr('Top share includes players in the same or higher league.'))}</p>${!visibleLeagueRows(d.rows).some(r=>r.id===id)?note(tr('Current league is outside the observed range for this TH.')):''}${leagueDetails(d,id,catalog)}</div>${reference.source==='clashspot'&&Number.isFinite(sourceDate)?note(tr(reference.manual?'Last HTML import: {0}':'Last successful retrieval: {0}',date(sourceDate))):reference.demo||reference.source==='clashspot'?'':Number.isFinite(Number(reference.season))?note(tr('Reference tournament: {0}',date(Number(reference.season)*1000))):''}`;
 }
 function leagueHeroHtml(d,id,name,th,catalog,isCurrent){
     const top=topShareLabel(d);

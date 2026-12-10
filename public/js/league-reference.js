@@ -25,3 +25,12 @@ export function leagueCatalog(roster=[],daily=[],current){
     add(current?.id,current?.name,current?.iconUrls?.small||current?.iconUrls?.medium);
     return map;
 }
+
+/** Trim only empty outer tiers; internal zero-count tiers retain their positions. */
+export function visibleLeagueRows(rows){
+    const first=rows.findIndex(r=>r.n>0);
+    if(first<0)return [];
+    let last=rows.length-1;
+    while(last>first&&rows[last].n<=0)last--;
+    return rows.slice(first,last+1);
+}

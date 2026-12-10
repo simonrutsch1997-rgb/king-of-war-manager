@@ -1403,4 +1403,6 @@ export default {
     ,"Share of TH {0}": "Anteil auf RH {0}"
     ,"Top share includes players in the same or higher league.": "Top-Anteil umfasst Spieler in derselben oder einer höheren Liga."
     ,"All {0} league tiers": "Alle {0} Ligastufen"
+    ,"{0} displayed league tiers": "{0} angezeigte Ligastufen"
+    ,"Current league is outside the observed range for this TH.": "Die aktuelle Liga liegt außerhalb des erfassten Bereichs dieser Rathausstufe."
 };
