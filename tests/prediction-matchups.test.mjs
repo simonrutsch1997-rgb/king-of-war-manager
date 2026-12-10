@@ -10,7 +10,8 @@ const makeWar=(id,start,end,{stars=2,th=16,target=18,kind='cwl',state='warEnded'
     opponent:{tag:opp,stars:0,attacks:0,destructionPercentage:0,members:[{tag:opponent,townhallLevel:target,mapPosition:1,bestOpponentAttack:{stars,destructionPercentage:dest}}]}
 });
 const current=()=>warAt(makeWar('next','20261208T000000.000Z','20261209T000000.000Z'),0);
-const previous=(n,opts)=>Array.from({length:n},(_,i)=>makeWar('past'+i,'20261120T000000.000Z','20261121T000000.000Z',opts));
+const coc=t=>new Date(t).toISOString().replace(/[-:]/g,'');
+const previous=(n,opts)=>Array.from({length:n},(_,i)=>makeWar('past'+i,coc(Date.UTC(2026,10,20-i)),coc(Date.UTC(2026,10,21-i)),opts));
 const prior=starDist(matchupSkill(2.2,-2));
 const mu=p=>p.reduce((s,v,i)=>s+i*v,0);
 
@@ -93,4 +94,15 @@ test('forecast explanation translates all dynamic paragraphs, calibration cases 
     const other=explainHtml({...p,calibration:{wars:6,us:0.42,themWars:2,them:-0.23}},w);
     assert.match(other,/−0,23/);
     assert.match(other,/2 Kriege mit derselben Datenquelle/);
+});
+
+test('forecast merges corrected local attacks and archive evidence once and rejects future archive data',()=>{
+ const w=previous(1)[0], cutoff=current().startTime;
+ const row={tag:'#A',clan:'#OUR',enemy:'#OTHER',kind:'CWL',date:'2026-11-21T00:00:00Z',used:1,available:1,attacks:[{th:16,target:18,stars:1,destruction:60,order:1,defender:'#B'}]};
+ const h=completedAttackHistory([w,{...w,id:'duplicate'}],cutoff,{archiveWars:[row,{...row,date:'2026-12-09T00:00:00Z'}]});
+ assert.equal(h.attacks.length,1);
+ assert.equal(h.attacks[0].stars,2);
+ assert.equal(h.attacks[0].dest,85);
+ assert.equal(h.attacks[0].external,undefined);
+ assert.equal(h.appearances.filter(a=>a.tag==='#A').length,1);
 });
