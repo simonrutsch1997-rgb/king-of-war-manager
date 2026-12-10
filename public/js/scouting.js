@@ -1,3 +1,4 @@
+import {combatStatistics,validCombatAttack} from './combat-statistics.js';
 import { t as tr } from './i18n.js';
 import { esc, num } from './util.js';
 
@@ -53,7 +54,7 @@ export async function loadOffense(roster, onBatch, alive=()=>true) {
 }
 
 export function trackedPerformance(wars, tag, season=null){
-    const map=new Map(), seen=new Set();
+    const rows=new Map(), seen=new Set();
     for(const w of wars){
         if(!w.id||seen.has(w.id)||w.state!=='warEnded'||(season&&w.season!==season))continue;
         const side=w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
@@ -62,27 +63,18 @@ export function trackedPerformance(wars, tag, season=null){
         seen.add(w.id);
         const targets=new Map((other?.members||[]).map(m=>[m.tag,m.townhallLevel??m.townHallLevel]));
         const apm=w.attacksPerMember||(w.kind==='cwl'?1:2);
-        const valid=a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&Number.isFinite(a.destructionPercentage)&&a.destructionPercentage>=0&&a.destructionPercentage<=100&&(a.stars!==3||a.destructionPercentage===100);
-        const complete=!w.finalizedFromWarLog&&side.members.length===w.teamSize&&Number.isFinite(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(valid));
+        const convert=(m,a)=>({stars:a.stars,destruction:a.destructionPercentage,th:m.townhallLevel??m.townHallLevel,target:targets.get(a.defenderTag)});
+        const complete=!w.finalizedFromWarLog&&side.members.length===w.teamSize&&Number.isFinite(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack(convert(m,a))));
         for(const m of side.members){
             if(!m.tag)continue;
-            const attacks=(m.attacks||[]).filter(valid);
+            const attacks=(m.attacks||[]).map(a=>convert(m,a)).filter(validCombatAttack);
             if(!complete&&!attacks.length)continue;
-            const r=map.get(m.tag)||{wars:0,available:0,knownUsed:0,used:0,stars:0,destruction:0,triples:0,matchups:{higher:{n:0,stars:0},same:{n:0,stars:0},lower:{n:0,stars:0}}};
-            r.wars++;
-            if(complete){r.available+=apm;r.knownUsed+=attacks.length;}
-            for(const a of attacks){
-                r.used++;r.stars+=a.stars;r.destruction+=a.destructionPercentage;r.triples+=Number(a.stars===3);
-                const target=targets.get(a.defenderTag),th=m.townhallLevel??m.townHallLevel;
-                if(Number.isFinite(target)&&Number.isFinite(th)){
-                    const bucket=r.matchups[target>th?'higher':target<th?'lower':'same'];
-                    bucket.n++;bucket.stars+=a.stars;
-                }
-            }
-            map.set(m.tag,r);
+            const list=rows.get(m.tag)||[];
+            list.push({attacks,used:complete?attacks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===w.teamSize*3?Math.max(attacks.length,1):null});
+            rows.set(m.tag,list);
         }
     }
-    return map;
+    return new Map([...rows].map(([tag,rows])=>[tag,combatStatistics(rows)]));
 }
 
 // Current war is deliberately separate from completed-war averages.
