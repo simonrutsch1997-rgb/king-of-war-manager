@@ -1655,3 +1655,75 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 #playerQuickAssessment>p {margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 #playerQuickAssessment>.btn {align-self:flex-start}
 @media(max-width:480px){#playerManagementAssessment {gap:12px}#playerManagementAssessment .management-rule-row {gap:4px;padding:8px 2px}#playerManagementAssessment .profile-management-rules {padding-top:12px}}
+
+/* Shared profile rhythm, scoped to player profiles (all tabs, both roles). */
+.player-profile-sections {
+    --profile-gap:16px;
+    --profile-inner-gap:12px;
+    --profile-row-gap:8px;
+    gap:var(--profile-gap);
+}
+.player-profile-sections :is(.stack,.grid-2,.profile-development-grid) {gap:var(--profile-gap)}
+.player-profile-sections :is(section.card,.player-dashboard-controls,#pd-prediction):not([hidden]) {
+    display:flex;flex-direction:column;gap:var(--profile-inner-gap);min-width:0;
+}
+.player-profile-sections :is(.card-title,.card-sub,.note,.ps-subtitle,.player-section-title) {
+    margin:0;min-width:0;overflow-wrap:anywhere;line-height:1.45;
+}
+.player-profile-sections .card-head {margin:0;gap:var(--profile-row-gap);align-items:flex-start}
+.player-profile-sections .card-head>div {flex:1 1 160px}
+.player-profile-sections .card-head>.row-wrap {flex:0 1 auto;min-width:0}
+.player-profile-sections .card-head .badge {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.player-profile-sections .card-sub {margin-top:4px}
+.player-profile-sections .card > .kpis {margin:0}
+.player-profile-sections .kpis {gap:var(--profile-row-gap)}
+.player-profile-sections .kpi {display:flex;flex-direction:column;gap:5px;min-width:0}
+.player-profile-sections :is(.kpi-label,.kpi-value,.kpi-sub) {margin:0;overflow-wrap:anywhere}
+.player-profile-sections .player-chart-summary {min-height:0;margin:0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:5px 12px}
+.player-profile-sections .player-chart-summary:empty {display:none}
+.player-profile-sections .chart-box {min-width:0;width:100%;margin:0}
+.player-profile-sections .player-dashboard-card {padding-bottom:var(--profile-inner-gap)}
+.player-profile-sections .player-section-title {margin:0;padding:0 2px}
+.player-profile-sections :is(.ps-pair,.ps-activity-grid,.ps-category-group,.ps-league-chart,.ps-league-hero,.ps-key) {min-width:0;gap:var(--profile-inner-gap)}
+.player-profile-sections :is(.ps-category-group,.ps-league-chart,.ps-card>.ps-subtitle,.ps-card>.ps-pair:not(:first-child),.ps-card>.ps-key,.ps-activity-grid) {
+    border-top:1px solid var(--line);padding-top:var(--profile-inner-gap);
+}
+.player-profile-sections :is(.ps-metric,.player-dashboard-bar,.ps-category,.activity-rule-row) {margin:0;padding:8px 0;min-width:0}
+.player-profile-sections :is(.ps-metric,.player-dashboard-bar,.ps-category,.activity-rule-row)+:is(.ps-metric,.player-dashboard-bar,.ps-category,.activity-rule-row) {border-top:1px solid var(--line)}
+.player-profile-sections :is(.ps-metric,.ps-category,.ps-meta,.ps-clan,.ps-league-key,.ps-league-tier,.player-dashboard-bar,.activity-rule-row)>* {min-width:0;overflow-wrap:anywhere}
+.player-profile-sections .ps-bar-row {grid-template-columns:minmax(0,1fr) minmax(52px,auto)}
+.player-profile-sections .ps-league-chart-head {display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;justify-content:space-between}
+.player-profile-sections :is(.ps-league-hero,.ps-league-key,.ps-league-tier-list) {max-width:100%}
+.player-profile-sections .ps-league-mark {max-width:100%;overflow-wrap:anywhere}
+.player-profile-sections .ps-local-leagues>div {min-width:0;max-width:100%}
+.player-profile-sections .ps-subtitle {font-weight:600}
+.player-profile-sections details.card>summary {cursor:pointer;line-height:1.45;overflow-wrap:anywhere}
+.player-profile-sections details.card[open]>summary {padding-bottom:var(--profile-inner-gap);margin-bottom:var(--profile-inner-gap);border-bottom:1px solid var(--line)}
+.player-profile-sections details.card[open]>:not(summary) {min-width:0;max-width:100%}
+.player-profile-sections details.card[open]>:not(summary)+:not(summary) {margin-top:var(--profile-inner-gap)}
+.player-profile-sections :is(#playerValue,#playerOffense,#playerVillageHistory,#playerAdminRole) {display:flex;flex-direction:column;gap:var(--profile-inner-gap);min-width:0}
+.player-profile-sections .offense-categories {gap:var(--profile-row-gap)}
+.player-profile-sections .offense-category-value {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px}
+.player-profile-sections .offense-category-value>span {min-width:0;overflow-wrap:anywhere}
+.player-profile-sections .table-wrap {border-top:1px solid var(--line);padding-top:var(--profile-row-gap)}
+.player-profile-sections .row-wrap {min-width:0;gap:var(--profile-row-gap)}
+.player-profile-sections .row-wrap>.note {min-width:0;overflow-wrap:anywhere}
+.player-profile-sections #playerLeagueRank {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.player-profile-sections #playerLeagueRank>div {min-width:0;max-width:100%}
+.player-profile-sections #playerQuickAssessment {gap:10px}
+.player-profile-sections #playerManagementAssessment .profile-management-rules {padding-top:var(--profile-inner-gap)}
+@media(max-width:600px){
+    .player-profile-sections {--profile-gap:12px;--profile-inner-gap:10px;--profile-row-gap:8px}
+    .player-profile-sections .card {padding:12px}
+    .player-profile-sections .card-head>div {flex-basis:100%}
+    .player-profile-sections .card-head>.row-wrap {width:100%}
+    .player-profile-sections .player-dashboard-card .chart-box.sm {height:210px}
+    .player-profile-sections .ps-category {grid-template-columns:minmax(0,1.3fr) minmax(24px,1fr) minmax(35px,auto);gap:6px}
+    .player-profile-sections .ps-activity-grid {grid-template-columns:minmax(0,1fr)}
+    .player-profile-sections .player-dashboard-bar {grid-template-columns:minmax(0,1fr) minmax(30px,.8fr) auto;gap:6px}
+    .player-profile-sections .ps-league-key {flex-wrap:wrap}
+    .player-profile-sections .ps-pair {gap:10px}
+    .player-profile-sections .ps-number {font-size:clamp(18px,5vw,25px)}
+    .player-profile-sections .ps-card .seg {max-width:100%;flex-wrap:wrap;overflow:visible}
+    .player-profile-sections .ps-card .seg button {height:auto;min-height:34px;white-space:normal;padding:5px 8px}
+}
