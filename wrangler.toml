@@ -23,6 +23,9 @@ database_name = "coc-stats"
 [vars]
 # Clan tag including the '#'.
 CLAN_TAG = "#280RQCV22"
+# Public verification key only; private signing key is never deployed.
+# Remove this binding from the configuration and dashboard to revoke diagnostics.
+DIAGNOSTICS_PUBLIC_KEY = "MCowBQYDK2VwAyEAi9WrmlreOEfk7Cd1292ezy2E1Kuk8BBq7Lv+DtCKr5k="
 # RoyaleAPI proxy lets the CoC API key work from Cloudflare's changing IPs.
 # Whitelist 45.79.218.79 on your key at developer.clashofclans.com.
 COC_API_BASE = "https://cocproxy.royaleapi.dev/v1"
