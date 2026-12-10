@@ -39,3 +39,20 @@ export function raidHitStatistics(raid,member){
     const stars=hits.reduce((n,a)=>n+a.stars,0),damage=hits.reduce((n,a)=>n+a.destructionPercent,0);
     return {stars,damage,avgStars:hits.length?stars/hits.length:null};
 }
+
+export const GAME_BONUS_POINTS=4000;
+export const GAME_MAX_POINTS=10000;
+export const GAME_TIERS=[3000,7500,12000,18000,30000,50000];
+// Achievement deltas are observed points, not an official clan score.
+export function gameTotals(season){
+    const rows=season?.players;
+    if(!Array.isArray(rows))return {points:null,participants:null,bonus:null,maxed:null,known:0,recorded:0};
+    const observations=rows.map(p=>gameObservation(p,season));
+    const known=observations.filter(p=>p.points!==null);
+    const allKnown=known.length===rows.length;
+    return {points:allKnown?known.reduce((n,p)=>n+p.points,0):null,
+        participants:allKnown?known.filter(p=>p.points>0).length:null,
+        bonus:allKnown?known.filter(p=>p.points>=GAME_BONUS_POINTS).length:null,
+        maxed:allKnown?known.filter(p=>p.points>=GAME_MAX_POINTS).length:null,
+        known:known.length,recorded:rows.length};
+}
