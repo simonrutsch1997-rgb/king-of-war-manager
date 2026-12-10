@@ -51,3 +51,13 @@ test('duplicate attack order is corrected even within a single archive row; unkn
  const unknown={...a,order:null};
  assert.equal(mergeAppearances([{...row,attacks:[unknown,unknown]}])[0].attacks.length,2);
 });
+
+test('overlapping sources preserve multiplicity when attack order is missing',()=>{
+ const row={tag,clan,enemy,date,kind:'CW',used:2,available:2};
+ const unknown={...a,order:null};
+ const [merged]=mergeAppearances([{...row,attacks:[unknown]}],[{...row,attacks:[unknown,unknown]}]);
+ assert.equal(merged.attacks.length,2);
+ const [ordered]=mergeAppearances([{...row,attacks:[unknown,unknown]}],[{...row,attacks:[{...a,order:1},{...a,order:2}]}]);
+ assert.deepEqual(ordered.attacks.map(a=>a.order),[1,2]);
+ assert.equal(combatStatistics([ordered]).participation,1);
+});
