@@ -1,3 +1,4 @@
+import {raidPlayerEvidence,gameObservation} from './event-evidence.js';
 import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack} from './combat-statistics.js';
 /** Pure profile aggregates. Observations, not projected skill or inferred absences. */
 import {parseCoc} from './util.js';
@@ -55,18 +56,17 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     }
     const matchups=[...byGap].sort((a,b)=>a[0]-b[0]).map(([gap,a])=>({gap,n:a.length,stars:average(a,'stars'),destruction:average(a,'destruction')}));
     const rosterDays=new Set(daily.map(d=>d.date)), snapshotDays=new Set(memberDates);
-    const raidRows=raids.filter(r=>r.state==='ended'&&inRange(r.endTime)&&Array.isArray(r.members)&&count(r.totalAttacks)&&r.members.every(m=>count(m.attacks))&&r.members.reduce((n,m)=>n+m.attacks,0)===r.totalAttacks).map(r=>{
-        const m=r.members.find(m=>m.tag===tag), participated=!!m&&m.attacks>0;
+    const raidRows=raids.filter(r=>r.state==='ended'&&inRange(r.endTime)).flatMap(r=>{
         const d=day(r.startTime), eligible=rosterDays.has(d)&&snapshotDays.has(d);
-        const max=m&&count(m.attackLimit)&&count(m.bonusAttackLimit)?m.attackLimit+m.bonusAttackLimit:null;
-        return {date:r.startTime,eligible,participated,used:m?.attacks??(eligible?0:null),available:max>0&&m.attacks<=max?max:null,gold:m?.capitalResourcesLooted??(eligible?0:null)};
+        const evidence=raidPlayerEvidence(r,tag,eligible);
+        return evidence?[{date:r.startTime,...evidence}]:[];
     }).filter(r=>r.eligible||r.participated).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const eligible=raidRows.filter(r=>r.eligible), raided=eligible.filter(r=>r.participated).length;
     const cg=(games?.seasons||[]).filter(s=>inRange(s.end)).map(s=>{
         const p=s.players?.find(x=>x.tag===tag);
         const start=day(s.start), eligible=rosterDays.has(start)&&snapshotDays.has(start);
-        const full=eligible&&p&&valid(p.value)&&valid(p.startValue)&&dateMs(p.startAt)<dateMs(s.start)&&dateMs(p.valueAt)>=dateMs(s.end);
-        return {date:s.end,eligible,points:full?Math.max(0,p.value-p.startValue):null};
+        const observation=gameObservation(p,s);
+        return {date:s.end,eligible,points:eligible&&observation.complete?observation.points:null};
     }).filter(s=>s.eligible).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const benchmark=local.filter(matches); // only verified local wars are suitable for like-for-like comparison
     const peers=[], sameTh=[];
