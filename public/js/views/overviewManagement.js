@@ -1,3 +1,4 @@
+import {developmentPeriods} from '../clan-development.js';
 import {t as tr} from '../i18n.js';
 import {store,members,canViewMemberValue,canViewMemberSettings,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
 import {readManagementAssessment} from '../management-data.js';
@@ -26,12 +27,28 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         ${card('Action needed','Current reminders for clan leadership','ovActions','#/members','Squad')}
         ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
-    const historyHtml=`<div class="overview-development-grid">
-        ${card('Performance trend','Weekly averages · last 12 weeks','ovTrend')}
+    let period=30,gameHistory=[];
+    const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===30}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
+        ${card('Performance trend','Weekly averages','ovTrend')}
         ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/members/history','Details')}
     </div>`;
     if(historyRoot)historyRoot.innerHTML=historyHtml;else root.insertAdjacentHTML('beforeend',historyHtml);
     const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id);
+    function drawComparison(){
+        const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
+        const daily=store.history?.clanDaily||[],extra=new Map((evidence?.development||[]).map(r=>[r.date,r]));
+        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,daily:daily.map(r=>({...r,...extra.get(r.date)})),events:store.history?.events,trackingSince:store.history?.trackingSince});
+        const fields=[['cw','CW attack usage','#/wars/history','pct'],['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid','Raid participation','#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct'],['members','Members','#/members/history','number'],['th','Avg Town Hall','#/members/history','decimal'],['league','War league','#/cwl','text'],['joins','Join','#/members/history','number'],['leaves','Leave','#/members/history','number'],['growth','Net roster growth','#/members/history','number'],['score','Clan score','#/members','decimal'],['rush','Rush suspicion','#/members','pct']];
+        const format=(row,type)=>row.value==null?'—':type==='pct'?pct(row.value):type==='text'?esc(row.value):num(row.value,type==='decimal'?1:0);
+        const dateRange=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
+        const coverage=(row,key)=>key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
+        el('ovComparison').innerHTML=`<div class="development-window"><span>${tr('Current period')}: <strong>${dateRange(current)}</strong> · ${current.snapshots}/${period} ${tr('Days')}</span><span>${tr('Previous period')}: <strong>${dateRange(previous)}</strong> · ${previous.snapshots}/${period} ${tr('Days')}</span></div><div class="development-metrics">${fields.map(([key,label,href,type])=>{
+            const a=current[key],b=previous[key],delta=typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
+            return `<a class="development-metric" href="${href}"><span class="development-label">${tr(label)}</span><div class="development-values"><div><span class="note">${tr('Current period')}</span><strong>${format(a,type)}</strong><small>${coverage(a,key)}</small></div><div><span class="note">${tr('Previous period')}</span><strong>${format(b,type)}</strong><small>${coverage(b,key)}</small></div></div><span class="development-delta">${delta==null?'—':(delta>0?'+':'')+num(delta,type==='number'?0:1)+(type==='pct'?' pp':'')}</span></a>`;
+        }).join('')}</div><p class="note">${tr('Missing records are excluded, not counted as zero.')} ${tr('Roster changes require complete daily snapshots. Historical score is not reconstructed from current values. Rush shows the share below 85% offense completion among rated members.')}</p>`;
+    }
+    const section=el('ovComparison').closest('section');
+    section.querySelectorAll('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{period=Number(btn.dataset.period);section.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));drawComparison();drawTrend();}));
     function drawActivity(){
         const a=activitySummary(activity),rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const status=a?.total?`<div class="overview-status-track" role="img" aria-label="${esc(statusKeys.map(k=>tr(k==='active'?'Rules met':statuses[k][1])+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<span style="width:${100*a.counts[k]/a.total}%;background:var(--${colors[k]})"></span>`).join('')}</div>
@@ -60,7 +77,9 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     }
     function drawTrend(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
-        const rows=weeklyPerformance(rates.cwRows,rates.raidRows,now,12,rates.cwlRows);
+        const cutoff=Math.floor(now/86400000)*86400000-(period-1)*86400000;
+        const recent=(rows,key)=>rows.filter(r=>time(r[key])>=cutoff);
+        const rows=weeklyPerformance(recent(rates.cwRows,'endTime'),recent(rates.raidRows,'startTime'),now,Math.ceil(period/7)+1,recent(rates.cwlRows,'endTime')).filter(r=>time(r.date)+7*86400000>cutoff);
         const hasData=rows.some(r=>r.cw!=null||r.cwl!=null||r.raid!=null);
         const wrap=el('ovTrend');
         if(!wrap.querySelector('canvas')){
@@ -89,7 +108,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
             return `<a class="list-item overview-list-row" href="${href}">${icon(war?'wars':e.type==='upgrade'?'trend':'members',tone)}<div class="li-main"><div class="li-title">${title}</div><div class="li-sub">${war?(e.kind==='cwl'?'CWL':'CW')+(score?' · '+score:''):e.type==='upgrade'?tr('Observed Town Hall upgrade'):tr(e.type==='join'?'Join':'Leave')}</div></div><span class="note overview-event-date">${fmtDay(new Date(e.at))}</span></a>`;
         }).join('')}</div>`:empty('No recorded events in the last 30 days'))+(evidenceState==='error'?empty('Town Hall history unavailable'):'');
     }
-    drawActivity();drawActions();drawTrend();drawFeed();
+    drawActivity();drawActions();drawTrend();drawFeed();drawComparison();
     readManagementAssessment().then(result=>{
         if(!alive)return;
         activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
@@ -97,20 +116,21 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         if(known.length)value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
         valueState=result.valueDoc?'ready':'error';
     }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';}).finally(()=>{if(alive){drawActivity();drawActions();onScore(value,valueState);}});
-    fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();}});
-    fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(()=>{if(alive)drawFeed();});
+    fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();drawComparison();}});
+    fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(()=>{if(alive){drawFeed();drawComparison();}});
     (async()=>{
         try{
-            const season=(store.games?.seasons||[]).filter(s=>time(s.end)<=now).sort((a,b)=>time(b.end)-time(a.end))[0];
-            if(season){
+            const seasons=(store.games?.seasons||[]).filter(s=>time(s.end)<=now&&time(s.end)>=now-360*86400000).sort((a,b)=>time(b.end)-time(a.end));
+            const records=await Promise.allSettled(seasons.map(async season=>{
                 const date=new Date(time(season.start)).toISOString().slice(0,10);
-                if(store.memberDates.includes(date)){
-                    const data=await fetchMembersOn(date),record=store.history?.clanDaily?.find(d=>d.date===date);
-                    if(Array.isArray(data.members)&&record?.member_count===data.members.length)cg=cgParticipation(season,data.members);
-                }
-            }
+                if(!store.memberDates.includes(date))return null;
+                const data=await fetchMembersOn(date),record=store.history?.clanDaily?.find(d=>d.date===date);
+                return Array.isArray(data.members)&&record?.member_count===data.members.length?{end:season.end,participation:cgParticipation(season,data.members)}:null;
+            }));
+            gameHistory=records.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]);
+            cg=gameHistory.find(r=>r.end===seasons[0]?.end)?.participation||null;
             cgState='ready';
-        }catch{cgState='error';}if(alive)drawActivity();
+        }catch{cgState='error';}if(alive){drawActivity();drawComparison();}
     })();
     return ()=>{alive=false;};
 }

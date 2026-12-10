@@ -1567,4 +1567,13 @@ export default {
     ,"Clan score": "Clan-Score"
     ,"CW win rate": "CW-Siegquote"
     ,"{0} recorded CWs": "{0} erfasste CW"
+    ,"Period comparison": "Zeitraumvergleich"
+    ,"Current period vs previous equal period": "Aktueller Zeitraum im Vergleich zur gleich langen Vorperiode"
+    ,"Current period": "Aktuell"
+    ,"Previous period": "Vorperiode"
+    ,"Net roster growth": "Netto-Kaderwachstum"
+    ,"{0} recorded events": "{0} erfasste Events"
+    ,"No historical snapshots": "Keine historischen Messwerte"
+    ,"Roster changes require complete daily snapshots. Historical score is not reconstructed from current values. Rush shows the share below 85% offense completion among rated members.": "Kaderänderungen erfordern vollständige tägliche Aufzeichnungen. Historische Scores werden nicht aus heutigen Werten rekonstruiert. Rush zeigt den Anteil unter 85 % Offensiv-Ausbau unter bewerteten Membern."
+    ,"Weekly averages": "Wochendurchschnitt"
 };
