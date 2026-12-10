@@ -17,8 +17,8 @@ Progress: opponent requests now use batches of at most two players, sharing one 
 
 ## Deferred production-data validation (owner at PC)
 - [ ] With Simon, obtain authorized read-only access to production D1 (coc-stats) and Workers usage metrics.
-- [ ] Export only required statistical tables into a separate private, disposable validation database; exclude session/auth tables, login events, private notes, village exports and secrets. Review nested JSON for sensitive fields. Never commit production data or upload it as a CI artifact.
-- [ ] Verify distinct database binding and restricted access before import; do not overwrite the existing demo database. Disable cron, external collection and production credentials in the validation environment.
+- [ ] Export only required statistical tables into the isolated preview database (coc-stats-preview), replacing synthetic demo data after backing up or confirming it can be regenerated; exclude session/auth tables, login events, private notes, village exports and secrets. Review nested JSON for sensitive fields. Never commit production data or upload it as a CI artifact.
+- [ ] Verify distinct database binding and restricted access before import; explicitly confirm the target is coc-stats-preview, never coc-stats. Disable demo seeding and use the real clan tag. Disable cron, external collection and production credentials in the validation environment.
 - [ ] Run identical filter comparisons across API, reports, player profiles, management, forecasts and raid/games views against independent calculations on the fixed snapshot. Record coverage and discrepancies, not raw private records.
-- [ ] Inspect actual D1/Workers usage and estimate incremental resource costs; delete disposable snapshot after verification.
+- [ ] Inspect actual D1/Workers usage and estimate incremental resource costs; refresh or remove the preview snapshot as needed; retain synthetic fixtures in automated tests only.
 - [ ] Production release only after successful verification and explicit owner approval. Continue synthetic tests and code review meanwhile.
