@@ -50,7 +50,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack">${warHero(w,{title:tr("Current war")})}<details class="card overview-context"><summary>${tr('Opponent roster')}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack overview-war-group">${warHero(w,{title:tr("Current war")})}${personal?memberTargetsHtml(personal,now,w.id):''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
 
     };
     root.innerHTML = `
@@ -59,7 +59,6 @@ export function render(root) {
         </header>
         <div class="stack overview-dashboard">
             ${personal?memberTasksHtml(personal,now):blocks.roster}
-            ${personal?memberTargetsHtml(personal,now):''}
             ${personal?priority.filter(key=>['wars','liveEvents'].includes(key)).map(key=>blocks[key]).join('')+memberPerformanceHtml(personal,now):''}
             <div class="kpis dashboard-kpis${showScore?'':' dashboard-kpis-three'}">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}

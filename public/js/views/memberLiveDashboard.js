@@ -40,15 +40,13 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
     return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';
 }
 const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};
-export function memberTargetsHtml(member,now=Date.now()){
+export function memberTargetsHtml(member,now=Date.now(),warId=null){
     if(!member)return '';
     const tasks=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,plans:store.warPlans.plans,plansState:store.warPlansState,now});
-    return dashboardTargetsHtml(tasks,store.wars,member.tag,oddsFor);
+    return dashboardTargetsHtml(warId==null?tasks:tasks.filter(t=>t.id===warId),store.wars,member.tag,oddsFor);
 }
 export function mountMemberTargets(root){
-    const box=root.querySelector('.member-dashboard-targets');
-    if(!box)return;
-    box.addEventListener('click',event=>{
+    for(const box of root.querySelectorAll('.member-dashboard-targets'))box.addEventListener('click',event=>{
         const b=event.target.closest('[data-live-opponent]');
         if(!b)return;
         const war=store.wars.find(w=>w.id===b.closest('[data-target-war]')?.dataset.targetWar);

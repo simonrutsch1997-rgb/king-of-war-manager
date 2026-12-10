@@ -1893,3 +1893,5 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-cwl-forecast .note{font-size:13px}
 .member-cwl-round details{border-top:1px solid var(--line);padding-top:8px}
 .member-cwl-round summary{cursor:pointer;color:var(--muted);font-size:13px}
+.overview-war-group{padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);min-width:0}
+.overview-war-group+.overview-war-group{margin-top:4px}
