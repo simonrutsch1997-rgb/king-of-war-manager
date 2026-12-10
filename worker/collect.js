@@ -11,7 +11,7 @@
 import { CocApi, encodeTag, parseCocDate, isoDay } from './coc.js';
 import { storeClan, storeWar, storeRaid, setMeta, getMeta, tryLease, trimCwlWar, trimCwlGroup } from './store.js';
 import { clanWarProfile } from './opponent.js';
-import { rebuildHistory, publicReason } from './api.js';
+import { rebuildHistory, publicReason, recordedCwlLeague } from './api.js';
 import { freezeEndedWars } from './plans.js';
 
 /** A run that was killed (never released its lease) blocks others for at most this long. */
@@ -192,6 +192,11 @@ export async function collectCwl(api, db, clanTag, tag) {
             .bind(new Date(Date.now() - 48 * 3600000).toISOString()).first();
         if (!row) return 'no active CWL';
         group = JSON.parse(row.data);
+    }
+    if(liveGroup){
+        const previous=await db.prepare('SELECT data FROM cwl_groups WHERE season=?').bind(group.season).first();
+        const saved=previous&&JSON.parse(previous.data).warLeague;
+        group.warLeague=saved||group.warLeague||await recordedCwlLeague(db,group.season);
     }
     if (liveGroup) await db.prepare('INSERT OR REPLACE INTO cwl_groups (season, state, data, updated_at) VALUES (?, ?, ?, ?)')
         .bind(group.season, group.state, JSON.stringify(trimCwlGroup(group)), new Date().toISOString()).run();

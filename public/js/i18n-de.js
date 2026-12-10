@@ -50,6 +50,13 @@ export default {
 
     "War archive": "Kriegshistorie",
     "War analysis": "Kriegsanalyse",
+    "CWL results by season": "Ergebnisse und Ligazugehörigkeit je Saison",
+    "Historical league not recorded": "Liga nicht erfasst",
+    "Season league": "Saisonliga",
+    "Recorded rank": "Erfasster Platz",
+    "Final rank": "Endplatzierung",
+    "Open season": "Saison öffnen",
+    "Completed rounds": "Abgeschlossene Runden",
     "Season history": "Saisonhistorie",
     "No active regular war with a plan.": "Kein aktiver Clankrieg mit Kriegsplan.",
     "No active regular war.": "Kein aktiver Clankrieg.",

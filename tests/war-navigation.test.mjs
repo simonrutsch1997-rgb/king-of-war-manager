@@ -22,12 +22,15 @@ test('CW navigation and analysis honor management role, retain legacy report acc
     assert.match(root.innerHTML,/href="#\/wars\/plan" aria-current="page"/);
 });
 test('CWL history keeps captured seasons and anonymous older logs without invented rankings',()=>{
-    store.clan={tag:'#PQL'};store.wars=[];store.session={shared:false};
-    store.cwl=[{season:'2026-12',state:'ended',group:{clans:[{tag:'#PQL'}]},wars:[]}];
+    store.clan={tag:'#PQL',warLeague:{name:'Champion League I'}};store.wars=[];store.session={shared:false};
+    store.cwl=[{season:'2026-12',state:'ended',group:{warLeague:{name:'Crystal League I'},clans:[{tag:'#PQL'}]},wars:[]}];
     store.history={warlog:[{endTime:'20261101T120000.000Z',clan:{stars:21},opponent:{stars:20}}]};
     const root={innerHTML:''};renderCwl(root,{season:'history'});
     assert.match(root.innerHTML,/href="#\/cwl\/2026-12"/);
     assert.match(root.innerHTML,/21 – 20/);
+    assert.match(root.innerHTML,/assets\/capital-leagues\/crystal.webp/);
+    assert.doesNotMatch(root.innerHTML,/assets\/capital-leagues\/champion.webp/);
+    assert.match(root.innerHTML,/cwl-history-card/);
     assert.doesNotMatch(root.innerHTML,/href="#\/cwl\/planner/);
     store.session={shared:true};
     assert.match(cwlNav('planner','2026-12'),/href="#\/cwl\/planner\/2026-12" aria-current="page"/);

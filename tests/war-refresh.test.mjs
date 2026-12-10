@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
 import {collectCwl,warDeadlineSoon} from '../worker/collect.js';
 import {storeWar,setMeta} from '../worker/store.js';
-import {getStatus} from '../worker/api.js';
+import {getStatus,getCwl,recordedCwlLeague} from '../worker/api.js';
 import {warEvidenceSignature} from '../public/js/views/cwlPlanner.js';
 import {store} from '../public/js/store.js';
 import {warHistory} from '../public/js/stats.js';
@@ -84,4 +84,16 @@ test('actual final CWL score 34–35 is a loss despite higher destruction',()=>{
     const round={...war,clan:{...war.clan,stars:34,destructionPercentage:87.06666666666666},
         opponent:{...war.opponent,stars:35,destructionPercentage:79.13333333333334}};
     assert.equal(warResult(round),'loss');
+});
+
+test('historical CWL league uses same-month early snapshot and never current league',async()=>{
+    const {db,sqlite}=setup();
+    const insert=sqlite.prepare('INSERT INTO clan_daily(date,data,updated_at) VALUES (?,?,?)');
+    insert.run('2026-10-02',JSON.stringify({warLeague:{name:'Gold League I'}}),'2026-10-02');
+    insert.run('2026-12-02',JSON.stringify({warLeague:{name:'Crystal League I'}}),'2026-12-02');
+    assert.equal((await recordedCwlLeague(db,'2026-10')).name,'Gold League I');
+    assert.equal(await recordedCwlLeague(db,'2026-11'),null);
+    const group={season:'2026-10',state:'ended',clans:[],rounds:[]};
+    sqlite.prepare('INSERT INTO cwl_groups VALUES (?,?,?,?)').run(group.season,group.state,JSON.stringify(group),'2026-10-08');
+    assert.equal(JSON.parse((await getCwl(db)).text)[0].group.warLeague.name,'Gold League I');
 });

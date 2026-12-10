@@ -261,7 +261,9 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
         assert.ok(side.members.every(m=>!m.attacks?.length));
     }
     assert.ok(prep[0].clan.members.every(m=>clan.memberList.some(p=>p.tag===m.tag)));
-    assert.ok((await (await getRegular('cwl')).json()).every(s=>s.state==='ended'));
+    const archived=await (await getRegular('cwl')).json();
+    assert.ok(archived.every(s=>s.state==='ended'));
+    assert.equal(archived.find(s=>s.season==='2026-10').group.warLeague.name,'Champion League II');
     assert.equal(sqlite.prepare("SELECT state FROM cwl_groups WHERE season=?").get(season.season).state,'inWar');
     assert.equal((await (await getRegular('war-plans/'+prep[0].id)).json()).plan,null);
     assert.ok((await (await request('cwl')).json()).some(s=>s.state==='inWar'));

@@ -30,12 +30,20 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     if (seasonParam==='scorecard') { seasonParam=undefined; tab='scorecard'; }
     if (seasonParam==='history') {
         const logged=warHistory().filter(e=>e.kind==='cwl'&&!e.war);
-        root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr('Season history')}</h1></div>${cwlNav('history',seasons[0]?.season)}
-            <section class="card"><div class="list">${seasons.map(s=>{
-                const table=cwlStandings(s),rank=table.findIndex(r=>r.tag===store.clan.tag)+1;
-                return `<a class="war-row" href="#/cwl/${esc(s.season)}"><div class="li-main"><p class="li-title">${fmtSeason(s.season)}</p><p class="li-sub">${s.state==='ended'?tr('Finished'):tr('In progress')}</p></div><b>${rank?ordinal(rank)+' / '+table.length:'—'}</b></a>`;
-            }).join('')||`<p class="empty">${tr('No CWL season recorded yet')}</p>`}</div></section>
-            ${logged.length?`<section class="card"><h2 class="card-title">${tr('Archived CWL log entries')}</h2><p class="note">${tr('No complete season data for these entries.')}</p><div class="list">${logged.map(e=>`<div class="war-row"><span>${fmtDay(parseCoc(e.endTime))}</span><span>${e.clanStars??'—'} – ${e.oppStars??'—'}</span></div>`).join('')}</div></section>`:''}`;
+        root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Season history')}</h1><p class="page-sub">${tr('CWL results by season')}</p></div></div>${cwlNav('history',seasons[0]?.season)}
+            <div class="cwl-history-grid">${seasons.map(s=>{
+                const table=cwlStandings(s),rank=table.findIndex(r=>r.tag===store.clan.tag)+1,row=table[rank-1];
+                const completed=s.wars.filter(w=>w.ours&&warPhase(w)==='ended').length,total=s.group.rounds?.length||7;
+                const final=s.state==='ended'&&completed===total&&s.wars.filter(w=>warPhase(w)==='ended').length===table.length*total/2;
+                const rankLabel=final?tr('Final rank'):tr('Recorded rank');
+                const hasResults=s.wars.some(w=>w.ours&&['ended','inWar'].includes(warPhase(w)));
+                return `<a class="card cwl-history-card" href="#/cwl/${esc(s.season)}">
+                    <div class="cwl-history-head"><div><h2 class="card-title">${fmtSeason(s.season)}</h2><p class="page-sub">${s.group.warLeague?.name?leagueDisplay(s.group.warLeague,'cwl',40):tr('Historical league not recorded')}</p></div><span class="badge ${s.state==='ended'?'':'live'}">${s.state==='ended'?tr('Finished'):tr('In progress')}</span></div>
+                    <div class="cwl-history-metrics"><div><span class="note">${rankLabel}</span><b>${rank&&hasResults?ordinal(rank)+' / '+table.length:'—'}</b></div><div><span class="note">${tr('League stars incl. win bonus')}</span><b>${row&&hasResults?num(row.stars):'—'}</b></div><div><span class="note">${tr('W-L-D')}</span><b>${row&&hasResults?row.win+' – '+row.loss+' – '+row.draw:'—'}</b></div></div>
+                    <div class="cwl-history-foot"><span class="note">${tr('Completed rounds')}: ${completed}/${total}</span><span class="note">${tr('Open season')} →</span></div>
+                </a>`;
+            }).join('')||`<section class="card"><p class="empty">${tr('No CWL season recorded yet')}</p></section>`}</div>
+            ${logged.length?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Archived CWL log entries')}</h2><p class="card-sub">${tr('No complete season data for these entries.')}</p></div></div><div class="list">${logged.map(e=>`<div class="cwl-history-log"><div class="li-main"><p class="li-title">${fmtDay(parseCoc(e.endTime))}</p><p class="note">${tr('Historical league not recorded')}</p></div><b>${e.clanStars??'—'} – ${e.oppStars??'—'}</b></div>`).join('')}</div></section>`:''}`;
         return;
     }
     if (!seasons.length) {
@@ -64,7 +72,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Clan War League")}</h1>
-            <p class="page-sub">${fmtSeason(season.season)} · ${esc(stateLabel)}${rank ? tr(" · {0} of {1}", ordinal(rank), table.length) : ''}</p>${store.clan.warLeague?`<p class="page-sub league-context">${tr("Current CWL league")}: ${leagueDisplay(store.clan.warLeague,"cwl",32)}</p>`:''}</div>
+            <p class="page-sub">${fmtSeason(season.season)} · ${esc(stateLabel)}${rank ? tr(" · {0} of {1}", ordinal(rank), table.length) : ''}</p>${season.group.warLeague?.name?`<p class="page-sub league-context">${tr("Season league")}: ${leagueDisplay(season.group.warLeague,"cwl",32)}</p>`:''}</div>
             <div class="controls">
                 ${select('season', tr("Season"), seasons.map(s => ({ value: s.season, label: fmtSeason(s.season) })), season.season, { hideLabel: true })}
                 ${exportButtons()}

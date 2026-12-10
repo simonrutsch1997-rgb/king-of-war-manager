@@ -87,7 +87,7 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
         }
         return {...c,members};
     });
-    const scenario={...group,clans,schedule,season,state:'inWar',rounds,previewScenario:true,previewUntil:start3+DAY};
+    const scenario={...group,warLeague:prior?.warLeague||JSON.parse((await db.prepare('SELECT data FROM clan_daily ORDER BY date DESC LIMIT 1').first()).data).warLeague,clans,schedule,season,state:'inWar',rounds,previewScenario:true,previewUntil:start3+DAY};
     batch.push(db.prepare("INSERT INTO cwl_groups(season,state,data,updated_at) VALUES (?,'inWar',?,?) ON CONFLICT(season) DO UPDATE SET state=excluded.state,data=excluded.data,updated_at=excluded.updated_at").bind(season,JSON.stringify(scenario),iso(now)));
     batch.push(db.prepare("INSERT INTO meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("data_version",JSON.stringify("demo-cwl-"+now)));
     await db.batch(batch);
@@ -133,6 +133,8 @@ export async function ensurePreviewDemo(env) {
             const db = env.DB;
             const existing = await db.prepare("SELECT 1 FROM clan_daily LIMIT 1").first();
             if (!existing) await db.batch(statements.map(sql => db.prepare(sql)));
+            // Explicit fictional historical league for the synthetic October season.
+            await db.prepare("UPDATE cwl_groups SET data=json_set(data,'$.warLeague',json(?)) WHERE season='2026-10' AND json_extract(data,'$.warLeague.name') IS NULL").bind(JSON.stringify({name:'Champion League II'})).run();
             if(scenario==='cwl')await ensurePreviewCwl(db);
             await ensurePreviewRoster(db);
             if(scenario==='cwl')await expandPreviewCwlRoster(db);

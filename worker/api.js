@@ -75,6 +75,13 @@ export async function getRaids(db) {
  * and compact player attacks for the standings and scouting). Our own CWL wars are in /api/wars (kind 'cwl', with the
  * same season); the dashboard joins them.
  */
+// A historic league must come from the season itself, never today's clan.
+export async function recordedCwlLeague(db,season){
+    const month=String(season).slice(0,7);
+    if(!/^\d{4}-\d{2}$/.test(month))return null;
+    const row=await db.prepare("SELECT json_extract(data,'$.warLeague') AS league FROM clan_daily WHERE date BETWEEN ? AND ? AND json_extract(data,'$.warLeague.name') IS NOT NULL ORDER BY date LIMIT 1").bind(month+'-01',month+'-07').first();
+    return row?.league?JSON.parse(row.league):null;
+}
 export async function getCwl(db, scenario=null) {
     const groups = (await db.prepare('SELECT season, state, data FROM cwl_groups ORDER BY season DESC').all()).results;
     if (!groups.length) return new RawJson('[]');
@@ -86,7 +93,13 @@ export async function getCwl(db, scenario=null) {
         list.push(withFields(w.data, { id: w.id, filename: w.id, kind: 'cwl', ours: false, season: w.season, round: w.round }));
         bySeason.set(w.season, list);
     }
-    const seasons = groups.filter(g=>scenario!=='regular'||!JSON.parse(g.data).previewScenario).map(g => `{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(g.state)},"group":${g.data},"wars":[${(bySeason.get(g.season) || []).join(',')}]}`);
+    const seasons=[];
+    for(const g of groups){
+        const group=JSON.parse(g.data);
+        if(scenario==='regular'&&group.previewScenario)continue;
+        if(!group.warLeague)group.warLeague=await recordedCwlLeague(db,g.season);
+        seasons.push(`{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(g.state)},"group":${JSON.stringify(group)},"wars":[${(bySeason.get(g.season)||[]).join(',')}]}`);
+    }
     return new RawJson(`[${seasons.join(',')}]`);
 }
 
