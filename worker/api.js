@@ -54,12 +54,13 @@ export async function getMembers(db, date) {
     return { date: d, members: d ? await membersOn(db, d) : [] };
 }
 
-export async function getWars(db, now = new Date()) {
+export async function getWars(db, now = new Date(), scenario=null) {
     const { results } = await db.prepare(
         'SELECT id, kind, season, round, state, end_time, data FROM wars WHERE ours = 1 ORDER BY start_time').all();
     const items = results
         // A preparation snapshot whose end has passed was a cancelled/re-matched search.
         .filter(r => !(r.state === 'preparation' && parseCocDate(r.end_time) < now))
+        .filter(r=>scenario==='regular'?(!r.id.startsWith('cwl_demo_')&&(r.state==='warEnded'||r.id==='war_demo_preparation')):scenario==='cwl'?r.id!=='war_demo_preparation':true)
         .map(r => withFields(r.data, { id: r.id, filename: r.id, kind: r.kind, season: r.season, round: r.round }));
     return new RawJson(`[${items.join(',')}]`);
 }
@@ -74,7 +75,7 @@ export async function getRaids(db) {
  * and compact player attacks for the standings and scouting). Our own CWL wars are in /api/wars (kind 'cwl', with the
  * same season); the dashboard joins them.
  */
-export async function getCwl(db) {
+export async function getCwl(db, scenario=null) {
     const groups = (await db.prepare('SELECT season, state, data FROM cwl_groups ORDER BY season DESC').all()).results;
     if (!groups.length) return new RawJson('[]');
     const wars = (await db.prepare(
@@ -85,7 +86,7 @@ export async function getCwl(db) {
         list.push(withFields(w.data, { id: w.id, filename: w.id, kind: 'cwl', ours: false, season: w.season, round: w.round }));
         bySeason.set(w.season, list);
     }
-    const seasons = groups.map(g => `{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(g.state)},"group":${g.data},"wars":[${(bySeason.get(g.season) || []).join(',')}]}`);
+    const seasons = groups.filter(g=>scenario!=='regular'||!JSON.parse(g.data).previewScenario).map(g => `{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(g.state)},"group":${g.data},"wars":[${(bySeason.get(g.season) || []).join(',')}]}`);
     return new RawJson(`[${seasons.join(',')}]`);
 }
 

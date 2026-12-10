@@ -42,6 +42,7 @@ invocation_logs = true
 [previews.vars]
 CLAN_TAG = "#2PYQ8LUV0"
 PREVIEW_DEMO = "1"
+PREVIEW_SCENARIO = "regular"
 
 [[previews.d1_databases]]
 binding = "DB"

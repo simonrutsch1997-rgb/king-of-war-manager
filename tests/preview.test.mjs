@@ -27,7 +27,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
         }
     };
     const production = { DB: db, CLAN_TAG: '#280RQCV22' };
-    const preview = { DB: db, CLAN_TAG: '#2PYQ8LUV0', PREVIEW_DEMO: '1' };
+    const preview = { DB: db, CLAN_TAG: '#2PYQ8LUV0', PREVIEW_DEMO: '1', PREVIEW_SCENARIO:'cwl' };
     assert.equal(isDemoPreview(production), false);
     assert.equal(isDemoPreview({ ...production, PREVIEW_DEMO: '1' }), false);
     assert.equal(isDemoPreview(preview), true);
@@ -244,5 +244,27 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(archive.demo,true);
     assert.ok(archive.snapshots.length>0);
     assert.ok(Array.isArray(archive.attacks.items));
+    // Switching the demo keeps the CWL snapshot and plans intact, but exposes
+    // only a regular preparation war to the UI.
+    const regular={...preview,PREVIEW_SCENARIO:'regular'};
+    const getRegular=path=>worker.fetch(new Request('https://preview.example/api/'+path,{headers:{Cookie:cookie}}),regular,ctx);
+    const regularWars=await (await getRegular('wars')).json();
+    const prep=regularWars.filter(w=>w.state==='preparation'||w.state==='inWar');
+    assert.equal(prep.length,1);
+    assert.equal(prep[0].kind,'regular');
+    assert.equal(prep[0].state,'preparation');
+    assert.equal(prep[0].attacksPerMember,2);
+    assert.equal(prep[0].clan.members.length,prep[0].teamSize);
+    assert.equal(prep[0].opponent.members.length,prep[0].teamSize);
+    for(const side of [prep[0].clan,prep[0].opponent]){
+        assert.equal(side.stars,0);assert.equal(side.attacks,0);
+        assert.ok(side.members.every(m=>!m.attacks?.length));
+    }
+    assert.ok(prep[0].clan.members.every(m=>clan.memberList.some(p=>p.tag===m.tag)));
+    assert.ok((await (await getRegular('cwl')).json()).every(s=>s.state==='ended'));
+    assert.equal(sqlite.prepare("SELECT state FROM cwl_groups WHERE season=?").get(season.season).state,'inWar');
+    assert.equal((await (await getRegular('war-plans/'+prep[0].id)).json()).plan,null);
+    assert.ok((await (await request('cwl')).json()).some(s=>s.state==='inWar'));
+    assert.ok((await (await request('wars')).json()).every(w=>w.id!==prep[0].id));
     await worker.scheduled({ scheduledTime: Date.now() }, preview, ctx);
 });

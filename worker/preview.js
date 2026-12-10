@@ -93,18 +93,50 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
     await db.batch(batch);
 }
 
-let ready, checkedUntil=0;
+// A stable, independently saved preview war; changing scenarios never deletes
+// the previous CWL or its saved plans.
+export const previewScenario=env=>isDemoPreview(env)?(env.PREVIEW_SCENARIO==='cwl'?'cwl':'regular'):null;
+export async function ensurePreviewRegularWar(db,now=Date.now()){
+    const id='war_demo_preparation';
+    const existing=await db.prepare('SELECT data FROM wars WHERE id=?').bind(id).first();
+    let w=existing&&JSON.parse(existing.data);
+    if(w&&w.previewUntil>now)return;
+    if(!w){
+        const source=await db.prepare("SELECT data FROM wars WHERE kind='regular' AND ours=1 AND state='warEnded' ORDER BY start_time DESC LIMIT 1").first();
+        if(!source)return;
+        w=JSON.parse(source.data);
+        const {results}=await db.prepare("SELECT tag,name,town_hall FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY town_hall DESC,tag").all();
+        if(results.length<w.teamSize||w.opponent.members?.length!==w.teamSize)return;
+        w.clan.members=results.slice(0,w.teamSize).map((m,i)=>({tag:m.tag,name:m.name,townhallLevel:m.town_hall,mapPosition:i+1}));
+        for(const side of [w.clan,w.opponent]){
+            side.attacks=0;side.stars=0;side.destructionPercentage=0;
+            for(const m of side.members){delete m.attacks;delete m.bestOpponentAttack;m.opponentAttacks=0;}
+        }
+        w.timeline=[];
+        delete w.id;delete w.filename;delete w.season;delete w.round;
+    }
+    const start=now+16*3600000,end=start+DAY;
+    Object.assign(w,{state:'preparation',attacksPerMember:2,preparationStartTime:coc(start-DAY),startTime:coc(start),endTime:coc(end),previewUntil:start});
+    await db.batch([
+        db.prepare("INSERT INTO wars(id,kind,ours,season,round,state,start_time,end_time,data,updated_at) VALUES (?,'regular',1,NULL,NULL,'preparation',?,?,?,?) ON CONFLICT(id) DO UPDATE SET start_time=excluded.start_time,end_time=excluded.end_time,state=excluded.state,data=excluded.data,updated_at=excluded.updated_at").bind(id,w.startTime,w.endTime,JSON.stringify(w),iso(now)),
+        db.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES ('data_version',?)").bind(JSON.stringify('demo-regular-'+now))
+    ]);
+}
+
+let ready, checkedUntil=0, readyScenario;
 export async function ensurePreviewDemo(env) {
     if (!isDemoPreview(env)) return;
-    if (!ready || Date.now()>=checkedUntil) {
-        checkedUntil=Date.now()+60000;
+    const scenario=previewScenario(env);
+    if (!ready || readyScenario!==scenario || Date.now()>=checkedUntil) {
+        checkedUntil=Date.now()+60000;readyScenario=scenario;
         ready = (async () => {
             const db = env.DB;
             const existing = await db.prepare("SELECT 1 FROM clan_daily LIMIT 1").first();
             if (!existing) await db.batch(statements.map(sql => db.prepare(sql)));
-            await ensurePreviewCwl(db);
+            if(scenario==='cwl')await ensurePreviewCwl(db);
             await ensurePreviewRoster(db);
-            await expandPreviewCwlRoster(db);
+            if(scenario==='cwl')await expandPreviewCwlRoster(db);
+            else await ensurePreviewRegularWar(db);
         })().catch(error => { ready = undefined; checkedUntil=0; throw error; });
     }
     await ready;
