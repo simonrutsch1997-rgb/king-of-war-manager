@@ -1,4 +1,4 @@
-import {raidTotals,gameObservation} from './event-evidence.js';
+import {raidTotals,gameTotals} from './event-evidence.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
 
@@ -26,11 +26,8 @@ export function overviewGames(seasons,now=Date.now()){
     const live=valid.find(s=>!s.end);
     const season=live||valid.filter(s=>Number.isFinite(time(s.end))&&time(s.end)<=now).sort((a,b)=>time(b.start)-time(a.start))[0];
     if(!season)return null;
-    const players=season.players;
-    const observations=Array.isArray(players)?players.map(p=>gameObservation(p,season)):null;
-    const known=observations!==null&&observations.every(p=>p.points!==null);
-    const points=known?observations.reduce((n,p)=>n+p.points,0):null;
-    return {season,live:!!live,points,participants:known?observations.filter(p=>p.points>0).length:null};
+    const {points,participants}=gameTotals(season);
+    return {season,live:!!live,points,participants};
 }
 
 
