@@ -61,3 +61,12 @@ test('overlapping sources preserve multiplicity when attack order is missing',()
  assert.deepEqual(ordered.attacks.map(a=>a.order),[1,2]);
  assert.equal(combatStatistics([ordered]).participation,1);
 });
+
+test('complete correction replaces old perfect-war allowance atomically; partial evidence cannot overwrite it',()=>{
+ const row={tag,clan,enemy,date,kind:'CW',used:1,available:2,usageAvailable:1,attacks:[a]};
+ const corrected={...row,usageAvailable:undefined,attacks:[{...a,stars:2,destruction:80}]};
+ const [merged]=mergeAppearances([row],[corrected]);
+ assert.equal(combatStatistics([merged]).missed,1);
+ const [partial]=mergeAppearances([row],[{...corrected,used:null,available:null}]);
+ assert.equal(combatStatistics([partial]).missed,0);
+});
