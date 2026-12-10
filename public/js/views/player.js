@@ -3,6 +3,7 @@ import { t as tr } from "../i18n.js";
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
 import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
+import {readMemberActivity,activityState,activityBadge} from '../member-activity.js';
 import { leagueHistory } from '../player-history-summary.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
@@ -66,7 +67,7 @@ export function render(root, { tag }) {
                     <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
                     <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
-                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span></div></div>
+                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current?`<span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
                 ${exportButtons()}
             </div>
@@ -117,6 +118,7 @@ export function render(root, { tag }) {
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
+        if(current)readMemberActivity().then(data=>{if(!cancelled)root.querySelector('#plActivityStatus').innerHTML=activityBadge(activityState(tag,data[tag],{wars:[...warMap.values()],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status}),true);}).catch(()=>{});
         if(current)readRules().then(({settings})=>{
             if(cancelled)return;
             const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];

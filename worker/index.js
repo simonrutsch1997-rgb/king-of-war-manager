@@ -1,3 +1,4 @@
+import {memberActivity} from './member-activity.js';
 import { overviewEvidence } from './overview.js';
 import { getRaidParticipation } from './raid-participation.js';
 /**
@@ -157,6 +158,7 @@ async function handleApi(req, env, url, ctx, meta) {
     }
     if(path==='scouting/archive-evidence')return privateJson(await archiveEvidence(env));
     if (path === 'village-scores') return privateJson(await villageScores(db));
+    if (path === 'member-activity-evidence') return privateJson(await memberActivity(db));
     if (path === 'member-signins') return privateJson(await memberSignins(db));
     if (path.startsWith('village-history/')) {
         const tag=normalizeTag(decodeParam(path.slice('village-history/'.length)));

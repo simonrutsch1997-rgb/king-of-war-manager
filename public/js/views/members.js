@@ -6,6 +6,7 @@ import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue,
 import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
 import { select, bindSelect, noDataMessage } from '../ui.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
+import {readMemberActivity,activityState,activityBadge} from '../member-activity.js';
 import { newMemberBadge, compareJoinDates } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { readValueSettings,currentValueContext,memberValue } from '../member-value-data.js';
@@ -37,7 +38,7 @@ const sorters = {
     name: (a, b) => a.name.localeCompare(b.name)
 };
 
-export function card(m, status, profile, showOffense, value, joined, now=Date.now(), showValue=canViewMemberValue(), signedIn=null, showSignins=canSeeSignins()) {
+export function card(m, status, profile, showOffense, value, joined, now=Date.now(), showValue=canViewMemberValue(), signedIn=null, showSignins=canSeeSignins(), activity=null) {
     const newBadge = showOffense ? newMemberBadge(joined,now) : '';
     const league = m.leagueTier || m.league;
     const statusLabel = status ? tr(statuses[status][1]) : null;
@@ -65,6 +66,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             <div class="member-card-badges">
                 ${showValue ? `<span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>` : ''}
                 ${rushBadge(profile,m.townHallLevel)}
+                ${activityBadge(activity)}
                 ${showSignins?`<span class="badge member-signin-badge${signedIn===true?' win':''}" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">${tr(signedIn===true?'Tool: signed in':signedIn===false?'Tool: pending':'Tool: unknown')}</span>`:''}
             </div>
             <div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>
@@ -99,7 +101,8 @@ export function render(root) {
     const grid = root.querySelector('#memberGrid');
     let alive = true;
     let statusByTag = new Map();
-    let signedInTags = null;
+    let signedInTags = null, activityEvidence=null;
+    const activityData=()=>({wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status});
     const profiles = {};
     let rosterRequest = 0, valueCtx=null;
     const draw = () => {
@@ -114,7 +117,7 @@ export function render(root) {
         if(state.date!==latest&&state.sort==='new'){state.sort='league';if(sortSelect)sortSelect.value='league';}
         const sorter=state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
         const list = all.filter(m=>role==='all'||m.role===role).sort(sorter);
-        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+        grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),activityEvidence?activityState(m.tag,activityEvidence[m.tag],activityData()):null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 
@@ -128,6 +131,7 @@ export function render(root) {
         draw();
     });
     draw();
+    readMemberActivity().then(data=>{if(alive){activityEvidence=data;if(state.date===latest)draw();}}).catch(()=>{});
     if(canSeeSignins())fetchMemberSignins().then(({tags}) => {
         if (!alive) return;
         signedInTags = new Set(tags);
