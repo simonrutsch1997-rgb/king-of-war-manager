@@ -18,7 +18,8 @@
  * The API gives attacks an order but no time, so timing comes from the war's hourly
  * timeline ({ at, order }); without one, time-dependent cases are reported as unknown.
  */
-import { parseCoc } from './util.js';
+import { parseCoc, warResult } from './util.js';
+import {confirmedWarSide} from './combat-statistics.js';
 
 export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true };
 
@@ -276,6 +277,26 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         };
     });
     return { owners, targets, rows, members, hasTimeline, ended };
+}
+
+/** Management penalty only for a provable breach of a saved plan in a verified loss.
+ * The last saved plan must predate the attack; a frozen default is not evidence.
+ * One penalty per war, separate from actual attacks and stars. */
+export function lossPlanPenalties(war,stored){
+    const penalties=new Map();
+    if(!stored||stored.frozen||!planApplies(war)||war.state!=='warEnded'||war.finalizedFromWarLog||
+        !confirmedWarSide(war,war.clan)||!confirmedWarSide(war,war.opponent)||
+        ![war.clan.stars,war.opponent.stars,war.clan.destructionPercentage,war.opponent.destructionPercentage].every(Number.isFinite)||
+        warResult(war)!=='loss')return penalties;
+    const saved=Date.parse(stored.updatedAt),start=+parseCoc(war.startTime);
+    if(!Number.isFinite(saved)||!Number.isFinite(start))return penalties;
+    for(const row of classifyWar(war,effectivePlan(stored)).rows){
+        if(row.verdict!=='violation'||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
+        const window=attackWindow(war,row.attack.order);
+        if(saved>start&&(!window||!Number.isFinite(window.from)||saved>window.from))continue;
+        penalties.set(row.attacker.tag,1);
+    }
+    return penalties;
 }
 
 /** "a", "a and b", "a, b, and c". */

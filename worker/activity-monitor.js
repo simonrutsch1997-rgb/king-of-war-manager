@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import {getWarPlans} from './plans.js';
 import {getClanGames} from './games.js';
 import {memberActivity} from './member-activity.js';
 import {archiveEvidence} from './player-history.js';
@@ -15,17 +16,17 @@ const response=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Con
 export async function saveMonitorSnapshot(env,now=Date.now()){
     const db=env.DB, date=new Date(now).toISOString().slice(0,10);
     if(await db.prepare('SELECT date FROM activity_monitor_daily WHERE date=?').bind(date).first())return;
-    const [clan,wars,raids,games,history,memberDates,status,evidence,cwl,archiveWars,villages,rulesDoc,valueDoc,profiles]=await Promise.all([
+    const [clan,wars,raids,games,history,memberDates,status,evidence,cwl,archiveWars,villages,rulesDoc,valueDoc,profiles,warPlans]=await Promise.all([
         api.getClan(db),api.getWars(db),api.getRaids(db),getClanGames(db),api.getHistory(db),api.getMemberDates(db),api.getStatus(db),memberActivity(db,now),api.getCwl(db),archiveEvidence(env),villageScores(db),
         db.prepare('SELECT data,revision FROM clan_rules WHERE id=1').first(),db.prepare('SELECT data,revision FROM member_value_settings WHERE id=1').first(),
-        overviewScores(db)
+        overviewScores(db),getWarPlans(db)
     ]);
     if(!clan?.memberList?.length||clan.snapshotDate!==date||!status.lastSuccess||now-Date.parse(status.lastSuccess)>3*3600000)return;
     const rules=rulesDoc?validateRules(JSON.parse(rulesDoc.data)):defaultRules();
     const settings=valueDoc?validateValueSettings(JSON.parse(valueDoc.data)):defaultValueSettings();
     if(!rules||!settings)return;
     const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');
-    const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
+    const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
     if(!data.available.clan)return;
     const profileMap=profiles;
     const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));

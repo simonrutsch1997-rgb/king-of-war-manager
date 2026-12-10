@@ -14,7 +14,7 @@ export async function readMonitor(){
 export function managementData(villageScores={}){
     const wars=new Map();
     for(const w of [...store.cwl.flatMap(s=>s.wars||[]),...store.wars])if(w.id)wars.set(w.id,w);
-    return {clan:store.clan,members:members(),wars:store.wars,activityWars:[...wars.values()],foreignWars:store.cwl.flatMap(s=>s.wars||[]),archiveWars:store.archiveWars,villageScores,
+    return {clan:store.clan,members:members(),wars:store.wars,activityWars:[...wars.values()],foreignWars:store.cwl.flatMap(s=>s.wars||[]),archiveWars:store.archiveWars,warPlans:store.warPlans,villageScores,
         history:store.history,memberDates:store.memberDates,raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status};
 }
 export async function readManagementAssessment(){

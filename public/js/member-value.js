@@ -25,7 +25,7 @@ export function valueContext(data,config,now=Date.now()){
     const targetCounts=new Map();
     for(const level of targets.length?targets:fallback)targetCounts.set(level,(targetCounts.get(level)||0)+1);
     const context={startTime:new Date(now).toISOString().replace(/[-:]/g,''),kind:'regular',equalFormats:true};
-    const evidence=forecastAttackHistory([...wars,...(data.foreignWars||[])],context.startTime,{archiveWars:has('archiveWars')?data.archiveWars||[]:[]});
+    const evidence=forecastAttackHistory([...wars,...(data.foreignWars||[])],context.startTime,{archiveWars:has('archiveWars')?data.archiveWars||[]:[],warPlans:data.warPlans});
     return {data,settings,now,from,clan,has,complete,targetCounts,context,evidence};
 }
 

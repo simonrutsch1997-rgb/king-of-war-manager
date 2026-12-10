@@ -525,7 +525,7 @@ const EMPTY_LOG=[];
 const remember = (key, fn) => { if (!memo.has(key)) { if(memo.size>=4000)memo.delete(memo.keys().next().value);memo.set(key, fn()); } return memo.get(key); };
 const identities = new WeakMap();let nextIdentity=0;
 const identity = x => {if(!identities.has(x))identities.set(x,++nextIdentity);return identities.get(x);};
-const dataKey = (allWars, warlog) => `${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}`;
+const dataKey = (allWars, warlog) => `${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}:${Object.entries(store.warPlans?.plans||{}).map(([id,p])=>id+":"+p.updatedAt).join(",")}`;
 
 /** Uncalibrated pre-war prediction for a past war (what calibration is learned from). */
 function basePrewar(war, allWars, warlog, model, foreignWars) {

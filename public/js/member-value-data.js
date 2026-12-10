@@ -13,7 +13,7 @@ export async function readValueSettings(){
     return data;
 }
 export function currentValueContext(settings,villageScores={}){
-    return valueContext({clan:store.clan,members:members(),wars:store.wars,foreignWars:store.cwl.flatMap(s=>s.wars||[]),archiveWars:store.archiveWars,
+    return valueContext({clan:store.clan,members:members(),wars:store.wars,foreignWars:store.cwl.flatMap(s=>s.wars||[]),archiveWars:store.archiveWars,warPlans:store.warPlans,
         villageScores,history:store.history,memberDates:store.memberDates,raids:store.raids,games:store.games,available:store.dataAvailability},settings);
 }
 export {memberValue};
