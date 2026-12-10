@@ -13,3 +13,12 @@ test('mirror comparison renders odds in both directions and opens opponent profi
  assert.equal((html.match(/20% 3★/g)||[]).length,2);
  assert.match(html,/data-enemy-profile="#X"/);
 });
+import {mirrorOwners,moveSelected,mirrorSelected,planFromOwners,baseOwners} from '../public/js/warPlan.js';
+test('selected movement swaps occupied bases and mirror reset reverses it',()=>{
+ const start=mirrorOwners(war);
+ const moved=moveSelected(war,start,new Set(['#A']),[], -1);
+ assert.deepEqual([...moved.owners],[['#X','#B'],['#Y','#A']]);
+ assert.deepEqual([...baseOwners(war,{...planFromOwners(war,[],moved.owners),optedOut:[]})],[...moved.owners]);
+ const reset=mirrorSelected(war,moved.owners,new Set(['#A']),[]);
+ assert.deepEqual([...reset.owners],[...start]);
+});

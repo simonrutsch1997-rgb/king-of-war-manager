@@ -151,6 +151,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     // Bulk edits: the selected members, the last checkbox clicked (for Shift-click ranges)
     // and the move controls' values.
     const selected = new Set();
+    let rangeFrom=ours[0]?.mapPosition,rangeTo=ours.at(-1)?.mapPosition;
     let lastPicked = null, moveDir = 'up', moveBy = 1;
 
     const setStatus = (text, tone = '') => {
@@ -187,9 +188,9 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             <div class="plan-bulk-row">
                 <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> ausgewählt` : tr("Tick members to change them together")}</span>
                 <span class="plan-bulk-range">
-                    <label><span class="sr-only">${tr("Select from position")}</span><select class="select" data-range="from">${posOptions(ours[0]?.mapPosition)}</select></label>
+                    <label><span class="sr-only">${tr("Select from position")}</span><select class="select" data-range="from">${posOptions(rangeFrom)}</select></label>
                     <span class="muted">bis</span>
-                    <label><span class="sr-only">${tr("Select to position")}</span><select class="select" data-range="to">${posOptions(ours.at(-1)?.mapPosition)}</select></label>
+                    <label><span class="sr-only">${tr("Select to position")}</span><select class="select" data-range="to">${posOptions(rangeTo)}</select></label>
                     <button type="button" class="btn btn-sm" data-plan-act="range" aria-label="${tr("Select members in this range")}">${tr("Select")}</button>
                 </span>
             </div>
@@ -433,6 +434,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                 if (mirror && !owners.get(mirror.tag)) owners.set(mirror.tag, tag);
             }
             commit(`[data-opt="${tag}"]`);
+        } else if(t.dataset.range==='from'){rangeFrom=Number(t.value);
+        } else if(t.dataset.range==='to'){rangeTo=Number(t.value);
         } else if (t.dataset.move === 'dir') {
             moveDir = t.value === 'down' ? 'down' : 'up';
         } else if (t.dataset.move === 'by') {
@@ -485,7 +488,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             const { owners: next, missed } = fn();
             owners = next;
             commit(`[data-plan-act="${act}"]`);
-            setStatus(missed.length ? `${label}. Keine freie Basis für ${nameList(missed)}. Bitte Ziel hinzufügen. Noch nicht gespeichert.` : `${label}. Noch nicht gespeichert.`, missed.length ? 'down' : '');
+            setStatus(missed.length ? `${label}. Grenzposition bei ${nameList(missed)}; Ziel soweit möglich beibehalten. Noch nicht gespeichert.` : `${label}. Noch nicht gespeichert.`, missed.length ? 'down' : '');
         };
         if(act==='optimize'){const next=optimizeWarTargets(war,draft.optedOut,odds);if(next){owners=next;commit();setStatus('Optimierter Vorschlag – noch nicht gespeichert.');}return;}
         if (act === 'copy') {

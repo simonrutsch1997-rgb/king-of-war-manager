@@ -69,8 +69,9 @@ export function render(root, { id, current=false }) {
     let odds=null;try{odds=memberOdds(war);}catch{}
     const apm = war.attacksPerMember || 2;
     // Nothing to show per attack before battle day; open on the base matchups.
-    if ((current||phase === 'preparation') && state.lastWar !== id) state.side = 'matchup';
+    if ((current||phase === 'preparation') && (state.lastWar !== id || state.lastCurrent!==current)) state.side = 'matchup';
     state.lastWar = id;
+    state.lastCurrent=current;
     const ourMap = new Map(war.clan.members.map(m => [m.tag, m]));
     const theirMap = new Map(war.opponent.members.map(m => [m.tag, m]));
 
@@ -102,10 +103,10 @@ export function render(root, { id, current=false }) {
                 ${kpi(phase === 'ended' ? tr("Missed attacks") : tr("Attacks left"), left(war.clan.members), tr("opponent {0}", left(war.opponent.members)), phase === 'ended' && left(war.clan.members) ? 'down' : '')}
                 ${kpi(tr("Bases to clean up"), cleanup, tr("{0} not attacked yet", untouched))}
             </div>` : ''}
-            ${planApplies(war) ? planCardHtml(war) : ''}
+            ${!current&&planApplies(war) ? planCardHtml(war) : ''}
             <section class="card" aria-labelledby="roster-h">
-                <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
-                ${seg('side', tr("View"), [{ value: 'us', label: tr("Our attacks") }, { value: 'them', label: tr("Their attacks") }, { value: 'matchup', label: tr("Base matchups") }], state.side, { submenu: true })}
+                <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2>${current&&planApplies(war)?`<a class="btn" href="#/wars/plan">${tr("War plan")}</a>`:''}</div>
+                ${seg('side', tr("View"), [{ value: 'matchup', label: tr("Base matchups") }, { value: 'us', label: tr("Our attacks") }, { value: 'them', label: tr("Their attacks") }], state.side, { submenu: true })}
                 <div class="controls" style="margin:12px 0">
                     ${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}
                     ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
@@ -146,7 +147,7 @@ export function render(root, { id, current=false }) {
     bindToggle(root, 'filter', v => { state.filter = v; draw(); });
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
     draw();
-    mountPlanCard(root, war,{readOnly:true});
+    if(!current)mountPlanCard(root, war,{readOnly:true});
     root.querySelector('#roster').addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);

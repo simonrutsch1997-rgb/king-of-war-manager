@@ -110,34 +110,37 @@ function freeSelected(war, owners, selected, optedOut) {
 }
 
 /** Each selected member's targets move `by` bases: up toward #1 when positive, down when negative. */
-export function moveSelected(war, owners, selected, optedOut, by) {
-    const { picked, next, before } = freeSelected(war, owners, selected, optedOut);
-    const pos = new Map(war.opponent.members.map(e => [e.tag, e.mapPosition]));
-    const at = new Map(war.opponent.members.map(e => [e.mapPosition, e.tag]));
-    const missed = [];
-    for (const m of picked) {
-        // A member without a target moves from their mirror position.
-        const from = before.get(m.tag).length ? before.get(m.tag) : [at.get(m.mapPosition)].filter(Boolean);
-        let got = 0;
-        for (const b of from) {
-            const to = at.get(pos.get(b) - by);
-            if (to && !next.get(to)) { next.set(to, m.tag); got++; }
-        }
-        if (!got) missed.push(m.tag);
+// Reserve requested destinations first, then relocate displaced owners to the
+// vacated targets. Out-of-range moves retain the old target when possible.
+function bulkReassign(war,owners,selected,optedOut,destinations){
+    const {picked,next,before}=freeSelected(war,owners,selected,optedOut);
+    const valid=new Set(war.opponent.members.map(e=>e.tag));
+    const requested=new Map(), missed=[], displaced=[];
+    for(const m of picked){
+        const targets=destinations(m,before.get(m.tag)).filter(t=>valid.has(t)&&!requested.has(t)).slice(0,MAX_TARGETS);
+        for(const t of targets)requested.set(t,m.tag);
+        if(!targets.length)missed.push(m.tag);
     }
-    return { owners: next, missed };
+    for(const [t,m] of requested){
+        const previous=next.get(t);
+        if(previous&&previous!==m)displaced.push(previous);
+        next.set(t,m);
+    }
+    const free=()=>[...next].filter(([t,m])=>!m&&valid.has(t)).map(([t])=>t);
+    // Keep unselected members assigned by swapping into a vacated base.
+    for(const m of displaced){const t=free().find(t=>before.size&&[...before.values()].some(list=>list.includes(t)))||free()[0];if(t)next.set(t,m);}
+    // Preserve a target on boundary moves where there is still a free base.
+    for(const m of missed){const t=before.get(m).find(t=>!next.get(t))||free()[0];if(t)next.set(t,m);}
+    return {owners:next,missed};
 }
-
-/** The selected members go back to their mirror base (if nobody else has it). */
-export function mirrorSelected(war, owners, selected, optedOut) {
-    const { picked, next } = freeSelected(war, owners, selected, optedOut);
-    const at = new Map(war.opponent.members.map(e => [e.mapPosition, e.tag]));
-    const missed = [];
-    for (const m of picked) {
-        const b = at.get(m.mapPosition);
-        if (b && !next.get(b)) next.set(b, m.tag); else missed.push(m.tag);
-    }
-    return { owners: next, missed };
+export function moveSelected(war,owners,selected,optedOut,by){
+    const pos=new Map(war.opponent.members.map(e=>[e.tag,e.mapPosition]));
+    const at=new Map(war.opponent.members.map(e=>[e.mapPosition,e.tag]));
+    return bulkReassign(war,owners,selected,optedOut,(m,previous)=>(previous.length?previous:[at.get(m.mapPosition)]).map(t=>at.get(pos.get(t)-by)));
+}
+export function mirrorSelected(war,owners,selected,optedOut){
+    const at=new Map(war.opponent.members.map(e=>[e.mapPosition,e.tag]));
+    return bulkReassign(war,owners,selected,optedOut,m=>[at.get(m.mapPosition)]);
 }
 
 /**
