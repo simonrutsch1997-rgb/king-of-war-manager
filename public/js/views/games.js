@@ -1,4 +1,4 @@
-import {gameObservation} from '../event-evidence.js';
+import {gameObservation,gameTotals,GAME_MAX_POINTS,GAME_BONUS_POINTS,GAME_TIERS} from '../event-evidence.js';
 import {gamesTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {eventNav} from './event-nav.js';
@@ -15,11 +15,11 @@ import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMe
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 /** Most points one player can earn in a Clan Games (past BONUS_POINTS they only add to the clan total). */
-export const MAX_POINTS = 10000;
+export const MAX_POINTS = GAME_MAX_POINTS;
 /** Points that earn a player the bonus reward. */
-export const BONUS_POINTS = 4000;
+export const BONUS_POINTS = GAME_BONUS_POINTS;
 /** Clan points needed to unlock each reward tier. */
-export const TIERS = [3000, 7500, 12000, 18000, 30000, 50000];
+export const TIERS = GAME_TIERS;
 
 const fmtTime = (iso) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -28,7 +28,7 @@ export const isLive = (season) => !season.end;
 /** One table row per player read in `season`. */
 export function playerRows(season) {
     const start = Date.parse(season.start);
-    return season.players.map(p => ({
+    return (season.players||[]).map(p => ({
         ...p,
         ...gameObservation(p,season),
         // No reading from before the games started: points from before the first one aren't counted.
@@ -82,10 +82,7 @@ export function render(root, { season: wanted }) {
     const season = data.seasons.find(s => s.season === wanted) || data.seasons[0];
     const live = isLive(season);
     const rows = playerRows(season);
-    const total = rows.every(r=>r.points!==null)?rows.reduce((s, r) => s + r.points, 0):null;
-    const scored = rows.filter(r => r.points > 0);
-    const maxed = rows.filter(r => r.points >= MAX_POINTS).length;
-    const bonus = rows.filter(r => r.points >= BONUS_POINTS).length;
+    const {points:total,participants:scored,bonus,maxed}=gameTotals(season);
     const late = rows.filter(r => r.late).length;
     const sub = live ? `<span class="badge live">Live</span>${tr(" first points {0} · latest {1}", esc(fmtTime(season.start)), esc(timeAgo(season.lastChange)))}`
         : `${esc(fmtTime(season.start))} – ${esc(fmtTime(season.end))}`;
@@ -103,9 +100,9 @@ export function render(root, { season: wanted }) {
             ${taskCard(gamesTasks(season,members(),BONUS_POINTS),{title:"Clan Games tasks",metric:"Points to top tier",unit:"points",description:"Individual target: 4,000 bonus points",admin:store.session?.shared===true,unobserved:true})}
             <div class="kpis">
                 ${kpi(tr("Clan points"), total==null?'—':num(total), total==null?'—':tr("{0} of {1} tiers", TIERS.filter(t => total >= t).length, TIERS.length))}
-                ${kpi(tr("Participants"), `${scored.length}<span class="muted" style="font-size:16px;font-weight:600"> / ${rows.length}</span>`, tr("members with points"))}
-                ${kpi(tr("Bonus earned"), num(bonus), tr("{0}+ points{1}", num(BONUS_POINTS), maxed ? tr(" · {0} maxed at {1}", num(maxed), num(MAX_POINTS)) : ''))}
-                ${kpi(tr("Average"), total!=null&&scored.length ? num(total / scored.length) : '—', tr("per participant"))}
+                ${kpi(tr("Participants"), `${scored??"—"}<span class="muted" style="font-size:16px;font-weight:600"> / ${rows.length}</span>`, tr("members with points"))}
+                ${kpi(tr("Bonus earned"), bonus==null?'—':num(bonus), tr("{0}+ points{1}", num(BONUS_POINTS), maxed ? tr(" · {0} maxed at {1}", num(maxed), num(MAX_POINTS)) : ''))}
+                ${kpi(tr("Average"), total!=null&&scored ? num(total / scored) : '—', tr("per participant"))}
             </div>
             ${total==null?'':tiersHtml(total)}
             <section class="card" aria-labelledby="players-h">
@@ -128,8 +125,8 @@ export function render(root, { season: wanted }) {
     bindSelect(root, 'season', v => { location.hash = `#/games/${v}`; });
 
     const title = tr("Clan Games {0}", season.season);
-    const sheet = () => ({ name: tr("Players"), ...tableData(columns, [...rows].sort((a, b) => b.points - a.points)) });
-    const summary = tr("{0} clan points · {1} participants · {2} earned the bonus · {3} maxed", num(total), scored.length, bonus, maxed);
+    const sheet = () => ({ name: tr("Players"), ...tableData(columns, [...rows].sort((a, b) => (b.points??-1) - (a.points??-1))) });
+    const summary = tr("{0} clan points · {1} participants · {2} earned the bonus · {3} maxed", total==null?'—':num(total), scored??'—', bonus??'—', maxed??'—');
     bindExports(root, {
         xlsx: () => exportExcel(title, [sheet()], { subtitle: summary }),
         pdf: () => { const s = sheet(); return exportPdf(title, summary, [{ title: s.name, header: s.header, body: s.body }]); }
