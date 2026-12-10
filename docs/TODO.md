@@ -66,3 +66,11 @@ Festgelegte Implementierungsdetails:
 - [ ] Cloudflare-Preview-Build auslösen bzw. aktuellen ausgelieferten Stand prüfen.
 - [ ] Score-Ansichten, CWL-Verlauf und vier Rollen im Browser mit Demo-Daten prüfen.
 - [ ] Erst nach ausdrücklicher Freigabe auf `main` übernehmen.
+
+## Profil und Mitgliederübersicht – weitere Anforderungen (10.12.2026)
+- [ ] Profil unterhalb des statistischen Dashboards vereinfachen: historische Kriegsauswertung (CW/CWL getrennt, Angriffsquote, verpasste Angriffe, tatsächliche TH-Abstände, Sterne, Zerstörung, Triplequote und Stichprobengröße), Accountqualität, Clanhistorie und CWL-Saisons priorisieren; doppelte Anzeigen entfernen, Rohdaten einklappbar erhalten. Bei neuen Mitgliedern historische Daten aller erfassten Clans standardmäßig anzeigen.
+- [ ] Spielaktivität anhand nachweisbarer API-Veränderungen erfassen; ab sieben Tagen ohne nachweisbare Aktivität bei ausreichender Beobachtung flaggen. Keine Online-Zeit vortäuschen, Ausfälle und fehlende Beobachtung berücksichtigen. Anzeige im Profil und in der Mitgliederübersicht, automatische Aufhebung bei erneuter Aktivität. Regelkonfiguration und Score-Auswirkung separat abstimmen.
+- [ ] Globalen Ligavergleich nach Rathausstufe prüfen und bei geeigneter Datenquelle umsetzen (Median, Verteilung/Perzentil, Stichprobe, Aktualität). Historische Ligaentwicklung und globaler CW/CWL-Vergleich als mögliche Ergänzungen prüfen; externe Datenzugänglichkeit vor Umsetzung verifizieren.
+- [ ] Mitgliederbereich: Einstellungsoberflächen für Clanregeln und Score-Gewichtung nur für Tool-Admins; Score-Rangliste und Auswertungen bleiben für alle lesbar. UI umgesetzt, Gast-Einstellungsansicht gemäß neuer Vorgabe ebenfalls ausgeblendet; bestehende lesende API-Daten für clientseitige Berechnungen bleiben verfügbar. Falls Einstellungen vertraulich sein sollen, Berechnung serverseitig verlagern.
+- [ ] Rollenfilter in Sortier-Dropdown verschieben und „Neue Spieler zuerst“ ergänzen. Neueste bekannte Beitrittsdaten zuerst, unbekannte am Ende; nur aktueller Kader. UI umgesetzt, Browser-Abnahme offen.
+Stand der beiden letzten Punkte: Preview-Commit `ba23da0023b4c95d542461d89392b19a923237a3`; kein Live-Deployment.
