@@ -1,3 +1,4 @@
+import {gameObservation,confirmedRaidMembers} from './event-evidence.js';
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
 import {parseCoc,warPhase} from './util.js';
 import {attackUsageRows,averageAttackUsage} from './attack-usage.js';
@@ -38,9 +39,8 @@ export function cgParticipation(season,roster){
     const byTag=new Map((season.players||[]).map(p=>[p.tag,p]));
     let known=0,participated=0;
     for(const m of roster){
-        const p=byTag.get(m.tag);if(!p||!Number.isFinite(p.value)||!Number.isFinite(p.startValue)||p.value<p.startValue)continue;
-        if(p.value>p.startValue){known++;participated++;}
-        else if(time(p.startAt)<time(season.start)&&time(p.valueAt)>=time(season.end))known++;
+        const observed=gameObservation(byTag.get(m.tag),season);
+        if(observed.participated!==null){known++;if(observed.participated)participated++;}
     }
     return {rate:known?participated/known:null,participated,known,total:roster.length};
 }
@@ -67,7 +67,7 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
         if(rows.length)alerts.push({type:status,count:rows.length,names:rows.map(r=>r.name),href:'#/members/activity/'+status,tone:status==='violation'?'danger':'warning'});
     }
     const raid=raids.find(r=>r.state==='ongoing'&&time(r.startTime)<=now&&time(r.endTime)>now);
-    if(raid&&Array.isArray(raid.members)&&valid(raid.totalAttacks)&&raid.members.every(m=>valid(m.attacks))&&raid.members.reduce((n,m)=>n+m.attacks,0)===raid.totalAttacks){
+    if(raid&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
         const active=new Set(raid.members.filter(m=>m.attacks>0).map(m=>m.tag)), missing=members.filter(m=>!active.has(m.tag));
         if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:'warning'});
     }
