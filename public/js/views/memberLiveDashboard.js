@@ -25,7 +25,7 @@ export function memberTasksHtml(member,now=Date.now(),{compact=false}={}){
 }
 export function memberPerformanceHtml(member,now=Date.now()){
     if(!member)return '';
-    const periods=memberCombatPeriods({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,archiveWars:store.archiveWars,now});
+    const periods=memberCombatPeriods({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,archiveWars:store.session?.tag===member.tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,now});
     const trend=(a,b)=>a.stars!=null&&b.stars!=null?(a.stars-b.stars>=0?'+':'')+num(a.stars-b.stars,2)+' ★ zur Vorperiode':'Kein vergleichbarer Vorzeitraum';
     return `<section class="card"><div class="card-head"><div><h2 class="card-title">Meine Kampfleistung</h2><p class="card-sub">${esc(store.clan.name)} · letzte 90 Tage und vorherige 90 Tage</p></div><a class="btn" href="${profile(member.tag)}">Statistiken</a></div><div class="member-live-performance">${periods.map(({kind,current:a,previous:b})=>`<div class="card"><h3 class="card-title">${kind.toUpperCase()}</h3><div class="kpis">${kpi('Angriffe',a.attacks===0?'—':value(a.attacks))}${kpi('Ø Sterne',value(a.stars,2,' ★'),trend(a,b))}${kpi('Ø Zerstörung',value(a.dest,1,'%'))}${kpi('3-Sterne-Quote',value(a.triples,1,'%'))}</div></div>`).join('')}</div><p class="note">Nur bestätigte Angriffe aus gespeicherten Kriegen und Spielerarchiv. Fehlende Daten werden nicht als schlechte Leistung bewertet.</p></section>`;
 }
