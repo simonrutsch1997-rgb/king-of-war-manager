@@ -16,7 +16,7 @@ import { mountOverviewManagement } from './overviewManagement.js';
 import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames,overviewPriority} from '../overview-events.js';
 import {TIERS} from './games.js';
 import {mountClanBenchmark} from './clanBenchmark.js';
-import {time} from '../overview-management.js';
+import {time,summaryRates} from '../overview-management.js';
 
 export function render(root) {
     const c = store.clan;
@@ -30,6 +30,7 @@ export function render(root) {
     const management=store.session?.shared===true;
     const cwRecent=history.filter(e=>e.kind==='regular'&&e.result&&e.phase==='ended').slice(0,30);
     const form = record(cwRecent);
+    const rates=summaryRates(store.wars,store.history?.warlog,c.tag,[],now);
     const md = membershipDelta(30);
     const showScore=canViewMemberValue();
     const priority=overviewPriority({hasWar:active.length>0,management,raidLive:raidInfo?.live,gamesLive:gamesInfo?.live});
@@ -43,7 +44,7 @@ export function render(root) {
         management:'<div id="overviewManagement"></div>',
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
-        development:'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section>'+ (management?'<div id="overviewManagementHistory"></div>':''),
+        development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
         wars:`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2><div class="row-wrap"><a class="btn" href="#/wars">CW</a><a class="btn" href="#/cwl">CWL</a></div></section>
         ${active.map((w,i) => `<div class="stack"><div class="overview-war-label"><h3 class="card-title">${w.kind==='cwl'?tr('CWL · Round {0}',w.round??'—'):tr('Current war')} · ${esc(w.opponent?.name||'—')}</h3></div>${warHero(w,{title:tr("Current war")})}<div class="card overview-war-attacks"><div><span class="note">${tr('Our open attacks')}</span><strong>${num(openWarAttacks(w))}</strong></div><div><span class="note">${tr('Opponent open attacks')}</span><strong>${num(openWarAttacks(w,'opponent'))}</strong></div></div><div id="overviewEnemyTH${i}"></div></div>`).join('')||`<p class="note">${tr(store.dataAvailability?.wars===false?"Data unavailable":"No active CW or CWL recorded.")}</p>`}`
     };
@@ -54,16 +55,16 @@ export function render(root) {
         <div class="stack overview-dashboard">
             <div class="kpis dashboard-kpis">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '')}
-                ${kpi(tr("War league"),leagueDisplay(c.warLeague,'cwl',32),tr('Current CWL league'))}
+                ${kpi(tr('Avg CW attack usage'),rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',tr('{0} recorded wars · 30 days',rates.cw.count))}
                 ${showScore?`<div class="kpi" id="overviewScore"><p class="kpi-label">${tr('Clan score')}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></div>`:kpi(tr('Avg Town Hall'),num(townHallStats(members()).average,1))}
                 ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?tr('{0} recorded CWs',form.total):tr('No data'))}
             </div>
-            ${priority.map(key=>blocks[key]).join('')}
+            ${priority.filter(key=>!['roster','benchmark','pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="recent-h">
                     <div class="card-head"><div><h2 class="card-title" id="recent-h">${tr("Recent wars")}</h2><p class="card-sub">${tr("Results include the clan's public war log.")}</p></div>
                     <a class="btn" href="#/wars/history">${tr("All wars")}</a></div>
-                    <div class="list">${history.filter(e => e.phase === 'ended' || e.phase === 'unconfirmed').slice(0, 6).map(warRow).join('') || ("<p class=\"empty\">" + tr("No wars recorded yet.") + "</p>")}</div>
+                    <div class="list">${history.filter(e => e.kind==='regular' && (e.phase === 'ended' || e.phase === 'unconfirmed')).slice(0, 6).map(warRow).join('') || ("<p class=\"empty\">" + tr("No wars recorded yet.") + "</p>")}</div>
                 </section>
                 <section class="card" aria-labelledby="members-h">
                     <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day")}</p></div>
@@ -72,6 +73,7 @@ export function render(root) {
                 </section>
             </div>
 
+            ${priority.filter(key=>['roster','benchmark','pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="about-h">
                     <h2 class="card-title" id="about-h" style="margin-bottom:10px">${tr("About {0}", esc(c.name))}</h2>

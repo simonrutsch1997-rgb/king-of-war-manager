@@ -18,7 +18,6 @@ const icon=(name,tone)=>`<span class="overview-list-icon tone-${tone}">${icons[n
 const card=(title,sub,id,link,label)=>`<section class="card overview-management-card"><div class="card-head"><div><h2 class="card-title">${tr(title)}</h2><p class="card-sub">${tr(sub)}</p></div>${link?`<a class="btn" href="${link}">${tr(label)}</a>`:''}</div><div id="${id}">${loading()}</div></section>`;
 
 export function mountOverviewManagement(root,history,{historyRoot=null,onScore=()=>{}}={}){
-    const showValue=canViewMemberValue();
     const showInactivity=canViewMemberSettings();
     let inactivityState=showInactivity?'loading':'hidden';
     let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
@@ -38,15 +37,11 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const status=a?.total?`<div class="overview-status-track" role="img" aria-label="${esc(statusKeys.map(k=>tr(statuses[k][1])+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<span style="width:${100*a.counts[k]/a.total}%;background:var(--${colors[k]})"></span>`).join('')}</div>
             <div class="overview-status-legend">${statusKeys.map(k=>`<a href="${statusLink(k)}"><i style="background:var(--${colors[k]})"></i><span>${tr(statuses[k][1])}</span><strong>${a.counts[k]}</strong></a>`).join('')}</div>`:
             empty(rulesState==='loading'?'Loading…':rulesState==='error'?'Clan rules unavailable':'No data');
-        const cwNote=rates.cw.count?tr('{0} recorded wars · 30 days',rates.cw.count):tr('No data');
         const raidNote=raidState==='loading'?tr('Loading…'):raidState==='error'?tr('Data unavailable'):tr('{0} recorded weekends · 30 days',rates.raid.count);
         const cgNote=cgState==='loading'?tr('Loading…'):cgState==='error'?tr('Data unavailable'):cg?.known?tr('{0}/{1} members verified · latest CG',cg.known,cg.total):tr('No verified CG roster');
-        const vNote=valueState==='loading'?tr('Loading…'):valueState==='error'?tr('Data unavailable'):value?tr('{0}/{1} members · {2}% coverage',value.count,roster.length,num(value.coverage,0)):tr('No data');
         el('ovActivity').innerHTML=status+`<div class="overview-mini-grid">
-            ${tile(tr('Avg CW attack usage'),pct(rates.cw.rate),cwNote,'#/wars/analysis/attack-usage')}
             ${tile(tr('Avg raid participation'),pct(rates.raid.rate),raidNote,'#/raids/history')}
             ${tile(tr('CG participation (recorded members)'),pct(cg?.rate),cgNote,'#/games')}
-            ${showValue?tile(tr('Avg clan value'),value?num(value.score,1)+' / 100':'—',vNote,'#/members/value'):''}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
     function drawActions(){
@@ -84,7 +79,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         el('ovTrendNote').textContent=(!hasData?tr('No data')+' · ':'')+tr('Only completed events with confirmed totals; each recorded event has equal weight. Gaps indicate missing data.')+(raidState==='error'?' '+tr('Raid participation unavailable'):'');
     }
     function drawFeed(){
-        const events=clanFeed(store.history?.events,evidence?.upgrades,history,now);
+        const events=clanFeed(store.history?.events,evidence?.upgrades,[],now);
         el('ovFeed').innerHTML=(events.length?`<div class="list">${events.map(e=>{
             const war=e.type==='war',tone=war?({win:'success',loss:'danger',draw:'neutral'}[e.result]):e.type==='join'?'success':e.type==='leave'?'neutral':'info';
             const title=war?tr('{0} against {1}',tr({win:'Win',loss:'Loss',draw:'Draw'}[e.result]),esc(e.opponent?.name||'CWL')):e.type==='upgrade'?tr('{0}: TH{1} → TH{2}',esc(e.name),e.from,e.to):tr(e.type==='join'?'{0} joined':'{0} left',esc(e.name));

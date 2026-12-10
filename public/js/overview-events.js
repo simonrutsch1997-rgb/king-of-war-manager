@@ -39,13 +39,12 @@ export function overviewPriority({hasWar=false,management=false,raidLive=false,g
     const liveEvents=[...(raidLive?['raid']:[]),...(gamesLive?['games']:[])];
     const pastEvents=[...(!raidLive?['raid']:[]),...(!gamesLive?['games']:[])];
     return [
-        ...(hasWar?['wars','roster']:[]),
         ...(management?['management']:[]),
+        'wars',
         ...(liveEvents.length?['liveEvents']:[]),
-        ...(!hasWar?['roster']:[]),
-        'benchmark',
+        'development',
+        'roster',
         ...(pastEvents.length?['pastEvents']:[]),
-        ...(!hasWar?['wars']:[]),
-        'development'
+        'benchmark'
     ];
 }

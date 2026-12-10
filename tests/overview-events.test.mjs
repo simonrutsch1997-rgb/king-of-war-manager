@@ -41,9 +41,9 @@ test('event menu spacing matches desktop and mobile stack and overview renders m
 });
 
 test('dashboard priority places active wars first, then actionable management and live events',()=>{
- assert.deepEqual(overviewPriority({hasWar:true,management:true,raidLive:true}),['wars','roster','management','liveEvents','benchmark','pastEvents','development']);
- assert.deepEqual(overviewPriority({management:true,gamesLive:true}),['management','liveEvents','roster','benchmark','pastEvents','wars','development']);
- assert.deepEqual(overviewPriority({management:true}),['management','roster','benchmark','pastEvents','wars','development']);
+ assert.deepEqual(overviewPriority({hasWar:true,management:true,raidLive:true}),['management','wars','liveEvents','development','roster','pastEvents','benchmark']);
+ assert.deepEqual(overviewPriority({management:true,gamesLive:true}),['management','wars','liveEvents','development','roster','pastEvents','benchmark']);
+ assert.deepEqual(overviewPriority({management:true}),['management','wars','development','roster','pastEvents','benchmark']);
  assert.ok(!overviewPriority({hasWar:true}).includes('management'));
  assert.ok(!overviewPriority({raidLive:true,gamesLive:true}).includes('pastEvents'));
 });

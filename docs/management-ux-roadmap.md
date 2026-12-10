@@ -1,0 +1,49 @@
+# Rollenbasierter UX-Fahrplan (2026-12-10)
+
+Die Hauptnavigation bleibt Dashboard, Mitglieder, CW, CWL, Clanstadt, Clanspiele.
+Eine Kennzahl hat eine fachliche Quelle; verdichtete Kennzahlen verlinken auf die
+zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfernen.
+
+## Admin
+- [x] 7 Reporting in Fachbereiche integrieren (siehe reporting-consolidation.md).
+- [ ] 8 Management-Cockpit: Handlungsbedarf vor laufenden Events, Entwicklung,
+  Ergebnissen und Kontext. Direkte Links, Datenstand und Teilnahmeprobleme.
+- [ ] 9 Mitgliederbewertung als Standard: Status, Score, Zuverlässigkeit,
+  Kampfleistung, Trend; Kacheln als Alternative; Filter und Details.
+- [ ] 10 Entwicklung: 30/90/180 Tage, Vergleichszeitraum, CW/CWL, Raids,
+  Clanspiele, Kader, Ein-/Austritte, RH, Liga, Rush und Score. Historische
+  Snapshots nur bei realer Datenbasis; Datenabdeckung und Lücken kennzeichnen.
+- [ ] 11 Doppelungen konsolidieren (Score, Matchups, Feed, Rankings, Spenden,
+  Kaderzusammensetzung); eindeutige Zeiträume und Links.
+- [ ] 12 Einheitliche UI: Titel, Tabs, KPI, Status, Icons, Filter, Tabellen,
+  mobile Darstellung, Nullwerte und fehlende Daten.
+- [ ] 13 Spielerprofil: Managementbewertung, Kampf, Teilnahme, Entwicklung,
+  Accountqualität, weitere Daten; einzigartige Charts erhalten.
+- [ ] 14 Kader-Matrix: Kampfleistung getrennt von Zuverlässigkeit.
+- [ ] 15 Operative Tools: aktuelle CW-Angriffsplanung und CWL-Spieltag zuerst,
+  Soll/Ist und Prognose trennen, Raids/CG Teilnahme vor Archiv.
+- [ ] 16 Rollen-, Navigations-, Datenkonsistenz- und responsive Tests.
+
+## Member (keine Managementrolle)
+- [ ] M1 Persönliches Dashboard: eigener Account, aktuelle eigene Aufgaben,
+  Fristen, eigene offene Angriffe, zugewiesene Ziele und Eventfortschritt.
+  Ohne zugeordneten Account neutrale Clanübersicht, keine falsche Zuordnung.
+- [ ] M2 Clanübersicht: laufende Events, Ergebnisse, öffentliche Clanentwicklung,
+  kompakte Kaderübersicht; keine Admin-Warnlisten oder Empfehlungen.
+- [ ] M3 Mitglieder: sportliches Verzeichnis mit RH, Liga, Rolle und öffentlich
+  freigegebener Kampfleistung; kein Managementranking, keine Regelverstöße,
+  Inaktivitätsbewertung, Admin-Score oder Login-Information anderer.
+- [ ] M4 Mein Konto / Spielerprofil: eigene Leistung, Teilnahme, Entwicklung,
+  Accountqualität und persönliche Aufgaben; private Bewertungsdaten anderer
+  nicht anzeigen. Bestehende Authentifizierungsgrenzen beibehalten.
+- [ ] M5 CW/CWL: lesbare freigegebene Aufstellungen und eigene Zuweisungen,
+  aktuelle Ergebnisse, Gegneranalyse soweit freigegeben; keine administrative
+  Planbearbeitung oder Freigabe.
+- [ ] M6 Raids/CG: eigener Fortschritt, offene Aufgaben und Clanfortschritt,
+  Ergebnisse und Historie; keine administrative Nichtteilnehmerliste.
+- [ ] M7 Einheitliche UI für beide Rollen, Rollenwechsel und direkte URLs/API
+  testen; Admin-Endpunkte bleiben serverseitig geschützt, nicht nur versteckt.
+
+## Reihenfolge
+Zuerst 8/M2 (Rollenpriorisierung), anschließend 9/M3, 10, 11/13/M4,
+12, 14, 15/M1/M5/M6 und 16/M7. Preview vor Produktionsfreigabe.
