@@ -138,7 +138,14 @@ export function render(root,{tag,context}){
             try{
                 const res=await fetch('api/scouting/opponent-performance/'+encodeURIComponent(m.tag)+'?'+new URLSearchParams({war:war.id}),{cache:'no-store'});
                 if(!res.ok)throw Error('Archive '+res.status);
-                external.set(m.tag,await res.json());
+                const result=await res.json();
+                external.set(m.tag,result);
+                // Replace this player's evidence atomically so forecast memoization
+                // sees a new array identity. Keep other players' cached history.
+                if(Array.isArray(result.evidence)&&result.evidence.length){
+                    const key=w=>[w.tag,w.date,w.clan,w.enemy,w.kind].join('|');
+                    store.archiveWars=[...new Map([...(store.archiveWars||[]),...result.evidence.filter(w=>w.tag===m.tag)].map(w=>[key(w),w])).values()];
+                }
             }catch{external.set(m.tag,{unavailable:true});}
             if(alive)draw();
         }
