@@ -121,3 +121,18 @@ test('shared evidence prefers local corrections, fills missing details and retai
     assert.equal(stats.stars,5);
     assert.equal(stats.available,1);
 });
+
+import {archiveEvidence} from '../worker/player-history.js';
+test('forecast feed reuses only cached current roster and active opponent archives',async()=>{
+    const now=new Date(),date=new Date(+now-86400000).toISOString();
+    const row={...archiveWar(warRecord,tag),date};
+    const enemy='#YYY',enemyRow={...row,tag:enemy};
+    const db={prepare(sql){let args=[];return {bind(...a){args=a;return this;},async all(){
+        if(sql.includes('JOIN member_daily'))return {results:[{tag,data:JSON.stringify({items:[row]})}]};
+        if(sql.includes('FROM wars'))return {results:[{data:JSON.stringify({clan:{tag:'#PQL'},opponent:{members:[{tag:enemy}]},endTime:new Date(+now+86400000).toISOString()})}]};
+        assert.deepEqual(args,['war-stats-v2',enemy]);
+        return {results:[{tag:enemy,data:JSON.stringify({items:[enemyRow]})}]};
+    }}}};
+    const result=await archiveEvidence({DB:db,CLAN_TAG:'#PQL'});
+    assert.deepEqual(result.map(w=>w.tag),[tag,enemy]);
+});
