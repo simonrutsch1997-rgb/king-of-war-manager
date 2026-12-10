@@ -1,3 +1,4 @@
+import {gameObservation} from '../event-evidence.js';
 import {gamesTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {eventNav} from './event-nav.js';
@@ -29,7 +30,7 @@ export function playerRows(season) {
     const start = Date.parse(season.start);
     return season.players.map(p => ({
         ...p,
-        points: Math.max(0, p.value - p.startValue),
+        ...gameObservation(p,season),
         // No reading from before the games started: points from before the first one aren't counted.
         late: Date.parse(p.startAt) >= start
     }));
@@ -39,14 +40,14 @@ function statusBadges(r, live) {
     const out = [];
     if (r.points >= BONUS_POINTS) out.push(`<span class="badge gold" title="${tr("{0}+ points: earned the bonus reward", num(BONUS_POINTS))}">${tr("Bonus earned")}</span>`);
     if (r.points >= MAX_POINTS) out.push(`<span class="badge draw" title="${tr("Reached the {0}-point cap", num(MAX_POINTS))}">${tr("Maxed")}</span>`);
-    else if (r.points === 0) out.push(live ? ("<span class=\"badge draw\">" + tr("Not started") + "</span>") : ("<span class=\"badge loss\">" + tr("No points") + "</span>"));
+    else if (r.points === 0 && (live||r.complete)) out.push(live ? ("<span class=\"badge draw\">" + tr("Not started") + "</span>") : ("<span class=\"badge loss\">" + tr("No points") + "</span>"));
     if (r.late) out.push(("<span class=\"badge warn\" title=\"" + tr("First read after the games started: points earned before then are not counted") + "\">" + tr("Joined late") + "</span>"));
     if (!r.inClan) out.push(("<span class=\"badge draw\">" + tr("Left clan") + "</span>"));
     return out.join(' ');
 }
 
 const statusText = (r, live) => [
-    r.points >= MAX_POINTS ? tr("Bonus earned, maxed") : r.points >= BONUS_POINTS ? tr("Bonus earned") : r.points === 0 ? (live ? tr("Not started") : tr("No points")) : '',
+    r.points >= MAX_POINTS ? tr("Bonus earned, maxed") : r.points >= BONUS_POINTS ? tr("Bonus earned") : r.points === 0 && (live||r.complete) ? (live ? tr("Not started") : tr("No points")) : '',
     r.late ? tr("Joined late") : '', !r.inClan ? tr("Left clan") : ''
 ].filter(Boolean).join(', ');
 
@@ -81,7 +82,7 @@ export function render(root, { season: wanted }) {
     const season = data.seasons.find(s => s.season === wanted) || data.seasons[0];
     const live = isLive(season);
     const rows = playerRows(season);
-    const total = rows.reduce((s, r) => s + r.points, 0);
+    const total = rows.every(r=>r.points!==null)?rows.reduce((s, r) => s + r.points, 0):null;
     const scored = rows.filter(r => r.points > 0);
     const maxed = rows.filter(r => r.points >= MAX_POINTS).length;
     const bonus = rows.filter(r => r.points >= BONUS_POINTS).length;
@@ -101,12 +102,12 @@ export function render(root, { season: wanted }) {
         <div class="stack">
             ${taskCard(gamesTasks(season,members(),BONUS_POINTS),{title:"Clan Games tasks",metric:"Points to top tier",unit:"points",description:"Individual target: 4,000 bonus points",admin:store.session?.shared===true,unobserved:true})}
             <div class="kpis">
-                ${kpi(tr("Clan points"), num(total), tr("{0} of {1} tiers", TIERS.filter(t => total >= t).length, TIERS.length))}
+                ${kpi(tr("Clan points"), total==null?'—':num(total), total==null?'—':tr("{0} of {1} tiers", TIERS.filter(t => total >= t).length, TIERS.length))}
                 ${kpi(tr("Participants"), `${scored.length}<span class="muted" style="font-size:16px;font-weight:600"> / ${rows.length}</span>`, tr("members with points"))}
                 ${kpi(tr("Bonus earned"), num(bonus), tr("{0}+ points{1}", num(BONUS_POINTS), maxed ? tr(" · {0} maxed at {1}", num(maxed), num(MAX_POINTS)) : ''))}
-                ${kpi(tr("Average"), scored.length ? num(total / scored.length) : '—', tr("per participant"))}
+                ${kpi(tr("Average"), total!=null&&scored.length ? num(total / scored.length) : '—', tr("per participant"))}
             </div>
-            ${tiersHtml(total)}
+            ${total==null?'':tiersHtml(total)}
             <section class="card" aria-labelledby="players-h">
                 <div class="card-head"><div><h2 class="card-title" id="players-h">${tr("Players")}</h2>
                     <p class="card-sub">${tr("{0} points earn the bonus reward (marked on each bar); points past that only add to the clan total, up to {1}", num(BONUS_POINTS), num(MAX_POINTS))}</p></div></div>
@@ -119,7 +120,7 @@ export function render(root, { season: wanted }) {
 
     const columns = [
         { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player">${r.townHall ? `<img src="${thImg(r.townHall)}" alt="TH${r.townHall}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
-        { key: 'points', label: tr("Points"), num: true, value: r => r.points, render: r => `<div class="games-pts"><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${Math.min(1, r.points / MAX_POINTS) * 100}%"></div></div><b>${num(r.points)}</b></div>` },
+        { key: 'points', label: tr("Points"), num: true, value: r => r.points, render: r => r.points==null?'—':`<div class="games-pts"><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${Math.min(1, r.points / MAX_POINTS) * 100}%"></div></div><b>${num(r.points)}</b></div>` },
         { key: 'status', label: 'Status', value: r => statusText(r, live), render: r => statusBadges(r, live) || '<span class="muted">—</span>' },
         { key: 'read', label: tr("Last read"), value: r => r.valueAt, render: r => `<span title="${esc(fmtTime(r.valueAt))}">${esc(timeAgo(r.valueAt))}</span>`, exportValue: r => fmtTime(r.valueAt) }
     ];
