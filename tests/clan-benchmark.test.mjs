@@ -65,3 +65,9 @@ test('league display uses distinct player and CWL crests and official capital fa
  assert.match(leagueDisplay(live,'capital'),/capital-leagues\/crystal\.webp/);
  assert.doesNotMatch(leagueDisplay({...c,iconUrls:{small:'https://example.com/evil.png'}},'capital'),/example\.com/);
 });
+test('combat comparison includes archived own clan attacks without double counting snapshots',()=>{
+ const war={id:'w',state:'warEnded',kind:'regular',endTime:'20261201T120000.000Z',clan:{tag:'#A',members:[{tag:'#P',attacks:[{defenderTag:'#D',stars:2,destructionPercentage:80}]}]},opponent:{tag:'#B'}};
+ const a={tag:'#P',clan:'#A',enemy:'#B',kind:'CW',date:'2026-12-01T12:00:00Z',attacks:[{order:1,defender:'#D',stars:2,destruction:80},{order:2,defender:'#E',stars:3,destruction:100}]};
+ const older={...a,date:'2026-11-01T12:00:00Z',attacks:[{order:1,defender:'#D',stars:1,destruction:60}]};
+ assert.deepEqual(recordedCombat([war,war],'#A','cw',[a,older,{...older,clan:'#OTHER'}],now),{attacks:3,stars:2,dest:80,triples:100/3});
+});
