@@ -1952,3 +1952,13 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-profile-levels{padding:10px;min-width:0}
 .live-opponent-dialog .card-head>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:599px){.cw-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cw-profile-attack{flex-wrap:wrap}.cw-profile-section{gap:10px}}
+.scout-result-strip{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.scout-result-strip .badge{min-width:30px;text-align:center;padding:6px}
+.scout-compare-distributions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}
+.scout-compare-distributions>div{min-width:0}
+.scout-compare-distributions .card-title{overflow-wrap:anywhere;margin-bottom:8px}
+.scout-compare th,.scout-compare td{white-space:normal;overflow-wrap:anywhere}
+.cw-matchup-bar{display:grid;gap:5px}
+.cw-matchup-bar .row{justify-content:space-between}
+.cw-matchup-bar .atk-bar>span{background:var(--accent-solid)}
+@media(max-width:599px){.scout-compare-distributions{grid-template-columns:1fr}}

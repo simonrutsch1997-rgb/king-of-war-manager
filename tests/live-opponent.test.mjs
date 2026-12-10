@@ -9,7 +9,7 @@ test('live opponent only reads known war opponent and never writes profiles',asy
  const fetcher=async t=>{fetches++;return {tag:t,name:'<Enemy>',townHallLevel:15,heroes:[{name:'King',level:80,maxLevel:100},{name:'Builder',village:'builderBase',level:10}]}};
  assert.equal(await liveOpponent(env,'war','#QQQ',fetcher),null);
  const p=await liveOpponent(env,'war',tag,fetcher);
- assert.equal(reads,2);assert.equal(fetches,1);assert.equal(p.heroes.length,1);
+ assert.equal(reads,3);assert.equal(fetches,1);assert.equal(p.heroes.length,1);
  assert.match(opponentProfileHtml(p),/&lt;Enemy&gt;/);assert.match(opponentProfileHtml(p),/80 \/ 100/);
 });
 test('dashboard target cards appear only for assigned open targets',async()=>{

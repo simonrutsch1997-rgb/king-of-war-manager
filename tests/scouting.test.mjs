@@ -81,15 +81,15 @@ test('opponent profile renders the lineup, switches to the current roster, and o
         return nodes.get(key);
     };
     const root={innerHTML:'',querySelector:getNode};
-    const cleanup=render(root,{tag:'#YYY',context:'war_test'});
+    let opened;
+    const cleanup=render(root,{tag:'#YYY',context:'war_test',openProfile:(...args)=>{opened=args;}});
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(getNode('#scoutTable').innerHTML,/Opponent One/);
-    assert.match(getNode('#scoutTable').innerHTML,/Rush 100 %/);
+    assert.match(getNode('#scoutTable').innerHTML,/Ausbau 100 %/);
     for(const fn of getNode('#scoutTable').events.click)fn({target:{closest:selector=>selector==='[data-player]'?{dataset:{player:player.tag}}:null}});
-    assert.match(getNode('#scoutDetails').innerHTML,/Opponent One/);
-    assert.match(getNode('#scoutDetails').innerHTML,/L.A.S.S.I/);
-    assert.match(getNode('#scoutDetails').innerHTML,/Helden/);
-    assert.doesNotMatch(getNode('#scoutDetails').innerHTML,/<details|<summary|Barbarian King|<select/);
+    assert.equal(opened[1],player.tag);
+    assert.equal(opened[3].player.name,'Opponent One');
+    assert.equal(opened[3].profile.score,100);
     getNode('[data-seg="scoutScope"], [data-chips="scoutScope"]').events.click[0]({target:{closest:()=>({dataset:{value:'clan'}})}});
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(getNode('#scoutTable').innerHTML,/Current member/);
@@ -118,4 +118,15 @@ test('historical opponent attacks survive incomplete snapshots without inventing
  const w={id:'partial-enemy',state:'warEnded',kind:'regular',teamSize:15,clan:{tag:'#A',members:[{tag:'#P',townHallLevel:16}]},opponent:{tag:'#B',attacks:4,members:[{tag:'#Q',townHallLevel:15,attacks:[{defenderTag:'#P',stars:2,destructionPercentage:80}]}]}};
  const p=trackedPerformance([w,w],'#B').get('#Q');
  assert.equal(p.used,1);assert.equal(p.stars,2);assert.equal(p.destruction,80);assert.equal(p.available,0);assert.equal(p.knownUsed,0);assert.equal(p.matchups.higher.n,1);
+});
+test('clan destruction remains a percent, and unknown usage is not counted as used',async()=>{
+ const {destructionPercent}=await import('../public/js/views/clan.js');
+ const {summarizeWarLog}=await import('../worker/opponent.js');
+ const result=summarizeWarLog([{result:'win',teamSize:5,clan:{stars:12,destructionPercentage:50.522,attacks:4},opponent:{stars:5}},{result:'lose',teamSize:5,clan:{stars:4},opponent:{stars:6}}]);
+ assert.equal(result.attackUsage,0.4);
+ assert.equal(result.attackUsageWars,1);
+ assert.equal(result.destructionWars,1);
+ assert.equal(result.destruction,50.522);
+ assert.match(destructionPercent(result.destruction),/50[,.]5%/);
+ assert.equal(destructionPercent(5052),'—');
 });
