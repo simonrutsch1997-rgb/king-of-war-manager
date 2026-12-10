@@ -1849,3 +1849,5 @@ main .table-scroll-hint[hidden] {display:none;}
 .recruitment-policy-grid .kpi-value{font-size:clamp(17px,2.1vw,24px)}
 .recruitment-policy-grid .league-display{max-width:100%;white-space:normal}
 .recruitment-policy .card-head{flex-wrap:wrap}
+.overview-recruitment-alert{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:transparent;border:0}
+#overviewRecruitment{scroll-margin-top:90px}

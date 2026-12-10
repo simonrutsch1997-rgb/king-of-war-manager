@@ -32,3 +32,13 @@ test('recruitment follows stronger half and never reduces existing league requir
  assert.equal(recruitmentPolicy(clan,r).targetTier,105000019);
  assert.equal(recruitmentPolicy({...clan,requiredLeagueTier:{id:105000020}},r).targetTier,105000020);
 });
+
+test('dashboard notification distinguishes an increase from unknown league settings',async()=>{
+ const {recruitmentUpgradeNotice}=await import('../public/js/recruitment-policy.js');
+ const c={tag:'#280RQCV22',members:30,requiredTownhallLevel:14};
+ const r=roster.slice(0,30).map(m=>({...m,leagueTier:{id:105000014}}));
+ assert.deepEqual(recruitmentUpgradeNotice(recruitmentPolicy(c,r)),{th:null,league:105000016,verifyLeague:true});
+ assert.deepEqual(recruitmentUpgradeNotice(recruitmentPolicy({...c,requiredLeagueTier:{id:105000014}},r)),{th:null,league:105000016,verifyLeague:false});
+ assert.equal(recruitmentUpgradeNotice(recruitmentPolicy({...c,requiredLeagueTier:{id:105000016}},r)),null);
+ assert.deepEqual(recruitmentUpgradeNotice(recruitmentPolicy({...clan,requiredLeagueTier:{id:105000028}},roster)),{th:15,league:null,verifyLeague:false});
+});

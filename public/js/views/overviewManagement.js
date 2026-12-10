@@ -1,3 +1,5 @@
+import {recruitmentPolicy,recruitmentUpgradeNotice} from '../recruitment-policy.js';
+import {leagueAssets} from '../league-assets.js';
 import {confirmedCwlHistory} from '../cwl-confirmed-history.js';
 import {leagueDisplay} from '../league-display.js';
 import {developmentPeriods,developmentDaily} from '../clan-development.js';
@@ -75,9 +77,17 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const names=a=>a.names.length?esc(a.names.slice(0,3).join(', '))+(a.names.length>3?' '+tr('+{0} more',a.names.length-3):''):'';
         const titles={recruitKick:a=>tr(recommendationLabels.recruitKick)+' · '+a.count,kickReview:a=>tr(recommendationLabels.kickReview)+' · '+a.count,warn:a=>tr(recommendationLabels.warn)+' · '+a.count,watch:a=>tr(recommendationLabels.watch)+' · '+a.count,inactive:a=>tr('No activity observed: {0}d',a.days),war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),violation:a=>tr('{0} members with rule violations',a.count),review:a=>tr('{0} members need review',a.count),raid:a=>tr('{0} current members have not raided yet',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>tr('{0} new members in the last 7 days',a.count)};
         const iconsByType={recruitKick:'bell',kickReview:'bell',warn:'activity',watch:'activity',inactive:'bell',war:'wars',violation:'activity',review:'activity',raid:'raids',games:'activity',new:'members'};
+        const recruiting=recruitmentUpgradeNotice(recruitmentPolicy(store.clan,roster,store.history?.clanDaily||[],null,now));
+        const recruitmentDetails=recruiting?[recruiting.th!=null?'RH '+recruiting.th:null,recruiting.league!=null?(recruiting.verifyLeague?'Mindestliga prüfen: ':'Mindestliga: ')+(recruiting.league===105000016?'Hexe 16':leagueAssets.get(recruiting.league)?.name||'—'):null].filter(Boolean).join(' · '):'';
+        const recruitmentRow=recruiting?`<button type="button" class="list-item overview-list-row overview-recruitment-alert" data-recruitment-jump>${icon('trend','info')}<div class="li-main"><div class="li-title">Eintrittsvoraussetzungen ${recruiting.verifyLeague&&recruiting.th==null?'prüfen':'anheben'}</div><div class="li-sub">${esc(recruitmentDetails)}</div></div></button>`:'';
         const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone));
-        el('ovActions').innerHTML=(sorted.length?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
+        el('ovActions').innerHTML=(sorted.length||recruiting?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}${recruitmentRow}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
     }
+    root.addEventListener('click',event=>{
+        if(!event.target.closest('[data-recruitment-jump]'))return;
+        const target=document.getElementById('overviewRecruitment');
+        if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
+    });
     function drawTrend(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const cutoff=Math.floor(now/86400000)*86400000-(period-1)*86400000;

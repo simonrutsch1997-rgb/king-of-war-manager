@@ -30,3 +30,12 @@ export function recruitmentPolicy(clan,roster,daily=[],reference=null,now=Date.n
         currentTier,
         nextLeague:next?.name??null,nextLeagueTH:Number.isFinite(next?.meanTH)?next.meanTH:null};
 }
+
+// A missing API setting is a request to verify, never proof it is too low.
+export function recruitmentUpgradeNotice(p){
+    const th=p.ready?p.nextTH:null;
+    const league=p.ready?p.targetTier:p.floor;
+    const leagueCheck=league!=null&&(p.currentTier==null||p.currentTier<league);
+    if(th==null&&!leagueCheck)return null;
+    return {th,league:leagueCheck?league:null,verifyLeague:leagueCheck&&p.currentTier==null};
+}
