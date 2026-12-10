@@ -21,33 +21,33 @@ export function townHallStats(roster = []) {
 }
 
 /** Shared compact card. No dropdown; select the whole clan or an actual CW lineup. */
-export function townHallSummaryHtml({clan, href, options, selected, status='', roster=[], sample=false, usage=null}) {
+export function townHallSummaryHtml({clan, href, options, selected, status='', roster=[], sample=false, usage=null, dashboard=false}) {
     const stats=townHallStats(roster);
-    return `<section class="card overview-th-summary">
+    return `<section class="card overview-th-summary${dashboard?' dashboard-roster':''}">
         <div class="th-summary-head">
-            <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr('Open clan profile'))}">
-                <img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt="">
-                <div class="min-w-0"><h2 class="card-title">${esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?tr('{0} members',stats.total):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
+            <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr(dashboard?'Squad':'Open clan profile'))}">
+                ${dashboard?'':`<img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt="">`}
+                <div class="min-w-0"><h2 class="card-title">${dashboard?tr('Roster composition'):esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?tr('{0} members',stats.total):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
             </a>
             <div class="th-summary-metrics"><div class="th-summary-avg"><span class="card-sub">${tr('Avg Town Hall')}</span><strong>${stats.average==null?'—':num(stats.average,1)}</strong></div>
-            <div class="th-summary-avg" title="${esc(tr('Average usage across up to 30 completed CW with known attack totals.'))}"><span class="card-sub">${tr('Avg attack usage')}</span><strong>${usage?.rate==null?'—':num(usage.rate*100,1)+' %'}</strong><span class="card-sub">${usage?.count?tr('{0} CW',usage.count):tr('No data')}</span></div></div>
+            ${dashboard?'':`<div class="th-summary-avg" title="${esc(tr('Average usage across up to 30 completed CW with known attack totals.'))}"><span class="card-sub">${tr('Avg attack usage')}</span><strong>${usage?.rate==null?'—':num(usage.rate*100,1)+' %'}</strong><span class="card-sub">${usage?.count?tr('{0} CW',usage.count):tr('No data')}</span></div>`}</div>
         </div>
         ${options.length>1?`<div class="th-summary-options" role="group" aria-label="${tr('Roster')}">${options.map(o=>`<button class="chip" type="button" data-th-scope="${esc(o.value)}" aria-pressed="${selected===o.value}">${esc(o.label)}</button>`).join('')}</div>`:''}
-        ${stats.levels.length?`<div class="th-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong></div>`).join('')}</div>`:'<p class="note">'+tr(status==='loading'?'Loading…':'No roster available.')+'</p>'}
+        ${stats.levels.length?`<div class="th-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong>${dashboard?`<div class="overview-meter" aria-hidden="true"><i style="width:${100*count/stats.total}%"></i></div>`:''}</div>`).join('')}</div>`:'<p class="note">'+tr(status==='loading'?'Loading…':'No roster available.')+'</p>'}
         ${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}
         ${status==='error'?'<p class="note">'+tr('Live clan profile unavailable. Recorded lineups are still available.')+'</p>':''}
         ${status==='stale'?'<p class="note">'+tr('Outdated')+'</p>':''}
     </section>`;
 }
 
-export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,remote=false,usage=null},request=fetchClanProfile){
+export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,remote=false,usage=null,dashboard=false},request=fetchClanProfile){
     if(!container)return ()=>{};
     const options=[{value:'clan',label:tr('Clan members'),roster},...warOptions];
     let alive=true, selected='clan', status=remote?'loading':'', sample=false;
     const draw=()=>{
         if(!alive)return;
         const option=options.find(o=>o.value===selected)||options[0];
-        container.innerHTML=townHallSummaryHtml({clan,href,options,selected,status:selected==='clan'?status:status==='error'?'error':'',roster:option.roster||[],sample:selected==='clan'&&sample,usage});
+        container.innerHTML=townHallSummaryHtml({clan,href,options,selected,status:selected==='clan'?status:status==='error'?'error':'',roster:option.roster||[],sample:selected==='clan'&&sample,usage,dashboard});
     };
     const onClick=e=>{
         const button=e.target.closest('button[data-th-scope]');

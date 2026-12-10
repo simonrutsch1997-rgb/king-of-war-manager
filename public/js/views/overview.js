@@ -40,7 +40,7 @@ export function render(root) {
     ];
     const events=(live)=>`<section class="overview-section-head"><h2 class="card-title">${tr(live?'Active clan events':'Recent clan events')}</h2></section><div class="overview-event-grid">${eventCards.filter(e=>e.live===live).map(e=>e.html).join('')}</div>`;
     const blocks={
-        roster:'<details class="card overview-context"><summary>'+tr('Roster composition')+'</summary><div id="overviewOwnTH"></div></details>',
+        roster:'<div id="overviewOwnTH"></div>',
         management:'<div id="overviewManagement"></div>',
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
@@ -53,6 +53,7 @@ export function render(root) {
             <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span><span class="dashboard-hero-league">${leagueDisplay(c.warLeague,'cwl',24)}</span></div></div></div>
         </header>
         <div class="stack overview-dashboard">
+            ${blocks.roster}
             <div class="kpis dashboard-kpis">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}
                 ${kpi(tr('Avg CW attack usage'),rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',tr('{0} recorded wars · 30 days',rates.cw.count))}
@@ -75,7 +76,6 @@ export function render(root) {
 
             ${priority.filter(key=>['pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
             ${blocks.benchmark}
-            ${blocks.roster}
             <details class="card overview-context"><summary>${tr("Clan details")}</summary><div class="grid-3">
                 <section class="card span-2" aria-labelledby="about-h">
                     <h2 class="card-title" id="about-h" style="margin-bottom:10px">${tr("About {0}", esc(c.name))}</h2>
@@ -116,7 +116,7 @@ export function render(root) {
         roster:Array.isArray(w[side]?.members)?w[side].members:[]
     });
     const cleanups = [mountTownHallSummary(root.querySelector('#overviewOwnTH'),{
-        clan:c,roster:members(),href:clanHref(c.tag,'overview'),
+        clan:c,roster:members(),href:'#/members/roster',dashboard:true,
         usage:recentCWUsage(store.wars,store.history?.warlog||[],c.tag),
         warOptions:active.filter(w=>w.clan?.members?.length).map((w,i)=>warOption(w,'clan',i,active.length>1))
     })];

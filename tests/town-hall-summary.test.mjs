@@ -51,8 +51,15 @@ test('unavailable opponent roster falls back to known CW lineup, not a fictional
     stop();
 });
 
-test('overview keeps roster context collapsible and opponent details below the active scoreboard',()=>{
+test('overview shows roster immediately under header and opponent details below active scoreboard',()=>{
     const source=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
-    assert.match(source,/roster:'<details class="card overview-context"/);
+    assert.match(source,/roster:'<div id="overviewOwnTH"><\/div>'/);
+    assert.match(source,/<div class="stack overview-dashboard">\s*\$\{blocks.roster\}\s*<div class="kpis dashboard-kpis">/);
     assert.ok(source.indexOf('warHero(w,')<source.indexOf('id="overviewEnemyTH'));
+});
+
+test('dashboard roster has its own heading, no duplicate clan badge or CW metric, and distribution meters',()=>{
+    const html=townHallSummaryHtml({clan,href:'#/members/roster',options:[{value:'clan',label:'Clan'}],selected:'clan',roster:own,dashboard:true});
+    assert.match(html,/dashboard-roster/);assert.match(html,/overview-meter/);
+    assert.doesNotMatch(html,/th-summary-badge|Average usage across/);
 });

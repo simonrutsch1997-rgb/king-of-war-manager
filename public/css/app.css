@@ -1527,3 +1527,15 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .benchmark-combat-line strong { text-align:right; }
 .benchmark-combat-header { color:var(--muted); font-size:12px; }
 @media(max-width:599px){.overview-dashboard{gap:14px}.dashboard-kpis .kpi{padding:12px}.overview-mini-grid{grid-template-columns:1fr}.overview-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.overview-stat .overview-meter,.overview-stat .note{grid-column:1/-1}.overview-result{grid-template-columns:24px minmax(0,1fr) max-content max-content;gap:6px}.overview-result-score{font-size:13px}.overview-result-status .badge{font-size:10px}.overview-dashboard .benchmark-insight{grid-template-columns:1fr}.overview-trend-chart,.overview-member-chart{height:215px}}
+
+/* Permanent dashboard roster: compact distribution, without repeating clan identity. */
+.dashboard-roster .th-summary-head { align-items:center; }
+.dashboard-roster .th-summary-clan .card-title { font-size:16px; }
+.dashboard-roster .th-summary-avg strong { font-size:25px; font-weight:720; }
+.dashboard-roster .th-summary-levels { grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:8px; border-top:0; padding-top:0; margin-top:14px; }
+.dashboard-roster .th-summary-level { padding:10px 8px; background:var(--surface-2); border-radius:9px; gap:4px; min-width:0; }
+.dashboard-roster .th-summary-level img { width:42px; height:42px; }
+.dashboard-roster .th-summary-level strong { font-size:22px; font-weight:720; }
+.dashboard-roster .overview-meter { width:100%; margin-top:4px; }
+.dashboard-roster .th-summary-options .chip { font-weight:600; }
+@media(max-width:600px){.dashboard-roster .th-summary-head{flex-wrap:nowrap}.dashboard-roster .th-summary-metrics{display:flex;width:auto;flex:none}.dashboard-roster .th-summary-avg{align-items:flex-end;text-align:right}.dashboard-roster .th-summary-levels{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}.dashboard-roster .th-summary-level img{width:34px;height:34px}.dashboard-roster .th-summary-level strong{font-size:19px}}
