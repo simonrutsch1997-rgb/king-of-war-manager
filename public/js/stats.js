@@ -1,5 +1,5 @@
 import {normalizedDate,mergeAppearances,warKey} from './combat-evidence.js';
-import {validCombatAttack,combatStatistics} from './combat-statistics.js';
+import {validCombatAttack,combatStatistics,confirmedWarSide} from './combat-statistics.js';
 import { t as tr } from "./i18n.js";
 /**
  * Aggregations shared by views and reports.
@@ -96,7 +96,7 @@ export function memberWarStats(wars, archiveWars=[]) {
         if(identity)seen.add(identity);
         const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
         const side=war.clan;
-        const complete=phase==='ended'&&!war.finalizedFromWarLog&&side.members?.length===war.teamSize&&Number.isInteger(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
+        const complete=confirmedWarSide(war,side);
         const oppTh = new Map((war.opponent.members || []).map(m => [m.tag, m.townhallLevel]));
         for (const m of war.clan.members || []) {
             const p = map.get(m.tag) || {

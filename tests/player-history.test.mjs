@@ -175,3 +175,12 @@ test('opponent batch reuses fresh archive row without a second cache query or ne
     assert.equal(result[tag].unavailable,false);
     assert.equal(result[tag].stats.used,row.attacks.length);
 });
+
+test('compact archive preserves both nominal and perfect-war adjusted attack allowance',async()=>{
+    const {compactCombatEvidence}=await import('../worker/player-history.js');
+    const row={...archiveWar(warRecord,tag),kind:'CW',used:1,available:2,usageAvailable:1};
+    const [compact]=compactCombatEvidence([row],Date.parse('2026-12-10T00:00:00Z'));
+    assert.equal(compact.available,2);
+    assert.equal(compact.usageAvailable,1);
+    assert.equal(compact.used,1);
+});

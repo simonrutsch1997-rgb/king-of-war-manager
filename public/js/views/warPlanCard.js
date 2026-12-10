@@ -1,3 +1,4 @@
+import {warAttackSlots} from '../combat-statistics.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {openAttackMessage} from '../operational.js';
 import { t as tr } from "../i18n.js";
@@ -68,7 +69,7 @@ export function targetSummaryHtml(war,own,ids,odds=null){
         const th=m.townhallLevel,gap=Number.isFinite(th)&&Number.isFinite(own.townhallLevel)?th-own.townhallLevel:null;
         const best=m.bestOpponentAttack;
         const fit=targetDifficulty(own,m,odds);
-        const complete=Array.isArray(war.clan.members)&&war.clan.members.length===war.teamSize&&war.clan.members.reduce((n,x)=>n+(x.attacks?.length||0),0)===war.clan.attacks;
+        const complete=warAttackSlots(war,war.clan).players!==null;
         const already=own.attacks?.some(a=>a.defenderTag===id);
         const metric=(label,value)=>`<div><span class="note">${label}</span><strong>${value}</strong></div>`;
         return `<article class="card member-target-card"><div class="row"><img class="th-img" src="${thImg(th)}" alt=""><div class="li-main"><h4 class="card-title">#${m.mapPosition} · ${esc(m.name)}</h4><p class="note">${esc(war.opponent.name||'Gegner')} · RH ${th??'—'}</p></div><button type="button" class="btn" data-live-opponent="${esc(m.tag)}" data-attacker="${esc(own.tag)}">Profil</button></div><div class="member-performance-metrics">${metric('Schwierigkeit',`<span class="badge ${fit.tone}">${esc(fit.label)}</span>${fit.odds?' · '+esc(fit.odds):''}`)}${metric('Rathausvergleich',gap==null?'—':gap===0?'Gleiches RH':(gap>0?'+':'')+gap+' RH')}${metric('Beste Zerstörung',best?num(best.destructionPercentage,0)+'%':complete?'Noch nicht angegriffen':'—')}${metric('Erzielte Sterne',best?num(best.stars)+' / 3':complete?'0 / 3':'—')}${metric('Eigener Angriff',already?'Erledigt':'Nicht erfasst')}</div></article>`;

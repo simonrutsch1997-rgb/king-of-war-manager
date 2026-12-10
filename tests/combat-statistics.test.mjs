@@ -70,3 +70,13 @@ test('complete correction replaces old perfect-war allowance atomically; partial
  const [partial]=mergeAppearances([row],[{...corrected,used:null,available:null}]);
  assert.equal(combatStatistics([partial]).missed,0);
 });
+
+test('complete side evidence rejects invalid attack values and duplicate members',async()=>{
+    const {confirmedWarSide}=await import('../public/js/combat-statistics.js');
+    const side={attacks:1,members:[{tag:'#A',attacks:[{stars:3,destructionPercentage:100}]},{tag:'#B'}]};
+    const w={state:'warEnded',kind:'regular',teamSize:2};
+    assert.equal(confirmedWarSide(w,side),true);
+    assert.equal(confirmedWarSide({...w,state:'inWar'},side),false);
+    assert.equal(confirmedWarSide(w,{...side,members:[side.members[0],{tag:'#A'}]}),false);
+    assert.equal(confirmedWarSide(w,{...side,members:[{tag:'#A',attacks:[{stars:3,destructionPercentage:80}]},side.members[1]]}),false);
+});

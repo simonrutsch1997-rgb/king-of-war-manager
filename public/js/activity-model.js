@@ -1,7 +1,7 @@
 /** Shared rule definitions and pure, conservative activity calculations.
  * A missing record is never treated as a missed attack or zero points. */
 import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
-import {validCombatAttack, knownParticipation, attackStatistics} from './combat-statistics.js';
+import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
 import {confirmedRaidMembers, raidPlayerEvidence, gameObservation} from './event-evidence.js';
 
@@ -66,10 +66,7 @@ export function activityRows(data, settings, now = Date.now()) {
         const local=ownWars.filter(({w})=>!w.finalizedFromWarLog).map(({w,m})=>{
             const attacks=(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
             const apm=w.attacksPerMember??(w.kind==='cwl'?1:2);
-            const complete=Number.isInteger(w.teamSize)&&w.clan.members.length===w.teamSize&&
-                new Set(w.clan.members.map(p=>p.tag)).size===w.teamSize&&Number.isInteger(w.clan.attacks)&&
-                w.clan.members.reduce((n,p)=>n+(p.attacks||[]).length,0)===w.clan.attacks&&
-                w.clan.members.every(p=>(p.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
+            const complete=confirmedWarSide(w,w.clan);
             return {tag,clan:w.clan.tag??data.clan?.tag,enemy:w.opponent?.tag??w.id,kind:w.kind==='cwl'?'CWL':'CW',date:w.endTime,
                 attacks,used:complete?attacks.length:null,available:complete?apm:null,start:w.startTime,id:w.id,opponent:w.opponent?.name};
         });

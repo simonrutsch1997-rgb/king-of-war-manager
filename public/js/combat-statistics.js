@@ -39,3 +39,10 @@ export function warAttackSlots(w,side,{preparation=false}={}){
         (preparation||(remaining!==null&&roster.reduce((n,m)=>n+(m.attacks?.length||0),0)===used));
     return {remaining,limit:validLimit?limit:null,players:known?roster.map(m=>({...m,remaining:limit-(m.attacks?.length||0)})):null};
 }
+
+// Completed side evidence uses the same slot validation plus attack values.
+// Full two-sided matchup validation remains stricter for forecasts.
+export function confirmedWarSide(w,side){
+    return w.state==='warEnded'&&warAttackSlots(w,side).players!==null&&
+        side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
+}

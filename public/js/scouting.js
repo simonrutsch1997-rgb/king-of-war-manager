@@ -1,4 +1,4 @@
-import {combatStatistics,validCombatAttack,warAttackSlots} from './combat-statistics.js';
+import {combatStatistics,validCombatAttack,warAttackSlots,confirmedWarSide} from './combat-statistics.js';
 import { t as tr } from './i18n.js';
 import { esc, num } from './util.js';
 
@@ -64,7 +64,7 @@ export function trackedPerformance(wars, tag, season=null){
         const targets=new Map((other?.members||[]).map(m=>[m.tag,m.townhallLevel??m.townHallLevel]));
         const apm=w.attacksPerMember||(w.kind==='cwl'?1:2);
         const convert=(m,a)=>({stars:a.stars,destruction:a.destructionPercentage,th:m.townhallLevel??m.townHallLevel,target:targets.get(a.defenderTag)});
-        const complete=!w.finalizedFromWarLog&&side.members.length===w.teamSize&&Number.isFinite(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack(convert(m,a))));
+        const complete=confirmedWarSide(w,side);
         for(const m of side.members){
             if(!m.tag)continue;
             const attacks=(m.attacks||[]).map(a=>convert(m,a)).filter(validCombatAttack);

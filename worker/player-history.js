@@ -3,7 +3,7 @@ export {mergeAppearances,combineCombatEvidence};
 /** Public third-party archive, separate from official war snapshots.
  * No Supercell credentials are sent to ClashKing. No calls in demo previews.
  */
-import { combatStatistics } from '../public/js/combat-statistics.js';
+import { combatStatistics, confirmedWarSide } from '../public/js/combat-statistics.js';
 import { normalizeTag } from './coc.js';
 import { isDemoPreview } from './preview.js';
 import { offenseScore, demoPlayer } from './offense.js';
@@ -13,12 +13,7 @@ const TTL=7*86400_000, RETRY=60*60_000, LIMIT=500, PAGES=8;
 export const WAR_SOURCE='war-stats-v2';
 const transportVersion=3;
 const archiveFetch=(url,init)=>globalThis.fetch(url.toString(),init);
-const date = v => {
-    if(typeof v!=='string')return null;
-    const iso=v.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6');
-    const t=Date.parse(iso);
-    return Number.isFinite(t)?new Date(t).toISOString():null;
-};
+const date = normalizedDate;
 const string = v => typeof v==='string'?v.slice(0,100):null;
 const number = (v,min,max) => typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:null;
 export function archiveAttack(a,tag) {
@@ -146,7 +141,7 @@ export function localAppearances(wars,tag){
             if(!m||!other?.members)continue;
             const attacks=(m.attacks||[]).map(a=>({...a,player:other.members.find(x=>x.tag===a.defenderTag)}));
             const defenses=other.members.flatMap(x=>(x.attacks||[]).filter(a=>a.defenderTag===tag).map(a=>({...a,player:x})));
-            const full=[side,other].every(s=>s.members?.length===w.teamSize&&s.members.reduce((n,x)=>n+(x.attacks||[]).length,0)===s.attacks);
+            const full=[side,other].every(s=>confirmedWarSide(w,s));
             const row=archiveWar({endTime:w.endTime,type:w.kind,teamSize:w.teamSize,attacksPerMember:w.attacksPerMember,
                 clan:side,opponent:other,player:m,attacks,defenses},tag);
             if(row){if(!full){row.available=null;row.used=null;row.usageAvailable=null;}rows.push(row);}
@@ -180,7 +175,7 @@ export async function refreshRosterArchive(env,at=new Date()){
 export function compactCombatEvidence(rows,now=Date.now()){
     const cutoff=new Date(now-730*86400_000).toISOString();
     return mergeAppearances(rows).filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
-        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used??null,available:w.usageAvailable??w.available??null,
+        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used??null,available:w.available??null,usageAvailable:w.usageAvailable??w.available??null,
         attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
     }));
 }
