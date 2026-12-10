@@ -52,3 +52,8 @@ test('header sizing is confined to the actual clan badge',()=>{
  assert.match(css,/\.dashboard-hero-identity > \.dashboard-clan-badge/);
  assert.doesNotMatch(css,/\.dashboard-hero-identity img/);
 });
+test('overview header no longer renders a redundant strip of result symbols',()=>{
+ const src=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
+ assert.doesNotMatch(src,/dashboard-form-dots|dashboard-hero-form/);
+ assert.match(src,/dashboard-hero-league/);
+});

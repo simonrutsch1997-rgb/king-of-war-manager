@@ -28,7 +28,6 @@ export function render(root) {
     const active=activeOverviewWars(store.wars,now);
     const raidInfo=overviewRaid(store.raids,now),gamesInfo=overviewGames(store.games?.seasons,now);
     const management=store.session?.shared===true;
-    const recent = history.filter(e => e.result).slice(0, 10);
     const cwRecent=history.filter(e=>e.kind==='regular'&&e.result&&e.phase==='ended').slice(0,30);
     const form = record(cwRecent);
     const md = membershipDelta(30);
@@ -50,8 +49,7 @@ export function render(root) {
     };
     root.innerHTML = `
         <header class="page-head dashboard-hero">
-            <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span></div></div></div>
-            <div class="dashboard-hero-form"><span class="note">${tr("Recent form")}</span><div class="dashboard-form-dots">${recent.map(w=>`<span class="form-${esc(w.result)}" title="${esc(tr(w.result))}">${w.result==='win'?'✓':w.result==='loss'?'×':'–'}</span>`).join('')||'—'}</div></div>
+            <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span><span class="dashboard-hero-league">${leagueDisplay(c.warLeague,'cwl',24)}</span></div></div></div>
         </header>
         <div class="stack overview-dashboard">
             <div class="kpis dashboard-kpis">

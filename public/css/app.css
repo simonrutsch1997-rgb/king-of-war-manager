@@ -1367,10 +1367,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .dashboard-hero-identity > .dashboard-clan-badge { width:76px; height:76px; object-fit:contain; }
 .dashboard-hero .page-title { font-size:clamp(25px,3vw,36px); letter-spacing:-.04em; }
 .dashboard-eyebrow,.benchmark-eyebrow { font-size:11px; letter-spacing:.09em; text-transform:uppercase; }
-.dashboard-hero-form { display:grid; gap:8px; }
-.dashboard-form-dots { display:flex; flex-wrap:wrap; gap:4px; }
-.dashboard-form-dots span { display:grid; place-items:center; border-radius:6px; width:24px; height:24px; font-size:11px; font-weight:700; background:var(--surface-3); }
-.dashboard-form-dots .form-win { color:var(--good); }.dashboard-form-dots .form-loss { color:var(--bad); }
 .dashboard-kpis .kpi { padding:16px; border-radius:12px; }
 .overview-dashboard { gap:20px; }
 .clan-benchmark-card { padding:20px; }
@@ -1443,14 +1439,15 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .kpi-value .league-display { font-size:clamp(16px,2vw,24px); }
 
 /* Header: separate image sizing, stable alignment, and wrap on narrow screens. */
-.dashboard-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:20px; }
+.dashboard-hero { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:20px; }
 .dashboard-hero-identity { align-items:center; }
 .dashboard-clan-badge { flex:0 0 76px; }
 .dashboard-hero-copy { min-width:0; display:grid; gap:4px; }
 .dashboard-hero-copy .page-title { margin:0; line-height:1.15; overflow-wrap:anywhere; }
 .dashboard-hero-copy .dashboard-eyebrow { margin:0; }
 .dashboard-hero-meta { display:flex; flex-wrap:wrap; gap:6px 12px; color:var(--muted); font-size:12px; }
-.dashboard-hero-form { justify-items:end; }
-.dashboard-form-dots { justify-content:flex-end; }
 #overviewManagementHistory .grid-2 { align-items:start; }
-@media(max-width:599px){.dashboard-hero{grid-template-columns:1fr;gap:14px}.dashboard-clan-badge{flex-basis:54px}.dashboard-hero-form{justify-items:start;border-top:1px solid var(--line);padding-top:12px}.dashboard-form-dots{justify-content:flex-start}}
+@media(max-width:599px){.dashboard-hero{grid-template-columns:1fr;gap:14px}.dashboard-clan-badge{flex-basis:54px}}
+
+.dashboard-hero-meta { align-items:center; }
+.dashboard-hero-league { display:inline-flex; align-items:center; }

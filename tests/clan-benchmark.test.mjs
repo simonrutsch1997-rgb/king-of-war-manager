@@ -38,12 +38,12 @@ test('season detail Chart.js parser distinguishes groups from clans and derives 
  assert.equal(benchmarkComparison(r,'Crystal League III',[{townHallLevel:16}]).top,100*13/22);
 });
 
-test('all imported CWL league rows use distinct classic league crests',async()=>{
+test('all imported CWL league rows use the eight shared official family crests',async()=>{
  const {cwlLeagueIcon}=await import('../public/js/cwl-league-assets.js');
  const {default:seed}=await import('../worker/clan-benchmark-seed.js');
  const urls=seed.leagues.map(r=>cwlLeagueIcon(r.name));
- assert.equal(urls.length,22);assert.equal(new Set(urls).size,22);
- assert.ok(urls.every(u=>u.startsWith('https://api-assets.clashofclans.com/leagues/72/')));
+ assert.equal(urls.length,22);assert.equal(new Set(urls).size,8);
+ assert.ok(urls.every(u=>u.startsWith('assets/capital-leagues/')));
  assert.equal(cwlLeagueIcon('not a league'),'');
  const {benchmarkHtml}=await import('../public/js/views/clanBenchmark.js');
  const html=benchmarkHtml(seed,{tag:'#A',warLeague:{name:'Crystal League III'}},[{townHallLevel:16}],null,'clan',[]);
@@ -58,10 +58,10 @@ test('league display uses distinct player and CWL crests and official capital fa
  assert.equal(leagueIconUrl(c,'capital'),'assets/capital-leagues/crystal.webp');
  assert.match(leagueDisplay(c,'capital'),/capital-leagues\/crystal\.webp/);
  assert.match(leagueDisplay(c,'capital'),/Crystal III/);
- assert.match(leagueDisplay(c,'cwl'),/api-assets\.clashofclans\.com\/leagues/);
+ assert.equal(leagueIconUrl(c,'cwl'),leagueIconUrl(c,'capital'));
  assert.match(leagueDisplay({id:105000001,name:'Skeleton 1'},'player'),/leaguetiers/);
  assert.equal(leagueDisplay(null,'capital'),'—');
  const live={...c,iconUrls:{small:'https://api-assets.clashofclans.com/badges/70/example.png'}};
- assert.match(leagueDisplay(live,'capital'),/example\.png/);
+ assert.match(leagueDisplay(live,'capital'),/capital-leagues\/crystal\.webp/);
  assert.doesNotMatch(leagueDisplay({...c,iconUrls:{small:'https://example.com/evil.png'}},'capital'),/example\.com/);
 });
