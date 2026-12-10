@@ -1,3 +1,5 @@
+import {warTasks} from '../operational.js';
+import {taskCard} from './operational.js';
 import {warNav} from './war-nav.js';
 import {planCardHtml,mountPlanCard} from './warPlanCard.js';
 import {planApplies} from '../warPlan.js';
@@ -37,7 +39,7 @@ export function render(root, {tab = 'current'} = {}) {
         root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr(tab==='plan'?'War plan':'Current war')}</h1></div>
             ${warNav(tab)}<div class="stack">${tab==='plan'
             ? (planned.length?planCardHtml(planned[0].war):`<p class="card empty">${tr('No active regular war with a plan.')}</p>`)
-            : (active.length?active.map(e=>warHero(e.war,{title:tr('Current war')})).join(''):`<p class="card empty">${tr('No active regular war.')}</p>`)}</div>`;
+            : (active.length?active.map(e=>taskCard(warTasks(e.war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:planApplies(e.war)?'#/wars/plan':null,label:'War plan'})+(planApplies(e.war)&&e.phase==='preparation'?'<a class="btn btn-primary" href="#/wars/plan">'+tr('War plan')+'</a>':'')+warHero(e.war,{title:tr('Current war')})).join(''):`<p class="card empty">${tr('No active regular war.')}</p>`)}</div>`;
         if(tab==='plan'&&planned.length) mountPlanCard(root,planned[0].war);
         fillPredictions(root);
         return startCountdowns(root);

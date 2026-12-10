@@ -1,3 +1,5 @@
+import {warTasks} from '../operational.js';
+import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
 import {cwlNav} from './war-nav.js';
 import { t as tr, language } from "../i18n.js";
@@ -78,7 +80,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
         exporters = mountScorecard(body, season, { summaryFirst: true });
     } else {
         body.innerHTML = `
-            ${live.length ? `<div class="stack">${live.map(w => warHero(w, { title: tr("Round {0}", w.round) })).join('')}</div>` : ''}
+            ${live.length ? `<div class="stack">${live.map(w => taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?'#/cwl/planner/'+encodeURIComponent(season.season):null,label:'CWL lineup planner'})+warHero(w, { title: tr("Round {0}", w.round) })).join('')}</div>` : ''}
             <div class="grid-3" style="margin-top:${live.length ? '16px' : '0'}">
                 <section class="card span-2" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2>
                     <p class="card-sub">${tr("Stars include the +10 bonus for each war won; ties break on total destruction.")}</p></div></div><div id="standings"></div></section>

@@ -1793,3 +1793,13 @@ main .table-scroll-hint[hidden] {display:none;}
 @media (max-width:360px) {
     main .seg.submenu:not(.profile-tabs) > :is(a,button) {flex-basis:calc(50% - 4px);}
 }
+
+.operational-card {display:grid;gap:12px}
+.operational-card .card-head {margin:0}
+.operational-card .kpis {grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.operational-card details {border-top:1px solid var(--line);padding-top:10px}
+.operational-card summary {cursor:pointer;font-weight:600}
+.operational-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:6px;margin-top:8px}
+.operational-person {display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm);text-decoration:none;font-size:13px}
+.operational-person span {min-width:0;overflow-wrap:anywhere}
+.operational-person b {color:var(--warn);flex:none}

@@ -1,3 +1,5 @@
+import {gamesTasks} from '../operational.js';
+import {taskCard} from './operational.js';
 import {eventNav} from './event-nav.js';
 import { t as tr, locale } from "../i18n.js";
 /**
@@ -6,7 +8,7 @@ import { t as tr, locale } from "../i18n.js";
  * value rises and ends after 36 h without a change (see worker/games.js).
  * Route: #/games or #/games/<YYYY-MM>
  */
-import { store } from '../store.js';
+import { store, members } from '../store.js';
 import { esc, num, thImg, fmtSeason, timeAgo } from '../util.js';
 import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -97,6 +99,7 @@ export function render(root, { season: wanted }) {
         </div>
         ${eventNav('games','current')}
         <div class="stack">
+            ${taskCard(gamesTasks(season,members(),BONUS_POINTS),{title:"Clan Games tasks",metric:"Points to top tier",unit:"points",description:"Individual target: 4,000 bonus points",admin:store.session?.shared===true,unobserved:true})}
             <div class="kpis">
                 ${kpi(tr("Clan points"), num(total), tr("{0} of {1} tiers", TIERS.filter(t => total >= t).length, TIERS.length))}
                 ${kpi(tr("Participants"), `${scored.length}<span class="muted" style="font-size:16px;font-weight:600"> / ${rows.length}</span>`, tr("members with points"))}

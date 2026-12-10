@@ -21,7 +21,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
   Accountqualität, weitere Daten; einzigartige Charts erhalten.
 - [ ] 14 Kader-Matrix: Kampfleistung getrennt von Zuverlässigkeit, gemeinsame CWL-Prognosebasis umgesetzt; visuelle Abnahme offen.
 - [ ] 15 Operative Tools: aktuelle CW-Angriffsplanung und CWL-Spieltag zuerst,
-  Soll/Ist und Prognose trennen, Raids/CG Teilnahme vor Archiv.
+  Soll/Ist und Prognose trennen, Raids/CG Teilnahme vor Archiv. Laufende CW/CWL mit offenen Angriffen und direkten Planlinks, CWL-Spieltag vor Simulation/Kader, aktive Raids/CG mit Aufgabenübersicht und getrennten fehlenden Beobachtungen umgesetzt. Visuelle Abnahme offen.
 - [ ] 16 Rollen-, Navigations-, Datenkonsistenz- und responsive Tests.
 
 ## Profil- und Matrix-Überarbeitung
