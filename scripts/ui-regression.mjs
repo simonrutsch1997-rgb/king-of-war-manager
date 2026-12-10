@@ -2,10 +2,12 @@
 // Run with Node 24, playwright and its Chromium browser installed.
 import {chromium} from 'playwright';
 import {DatabaseSync} from 'node:sqlite';
-import {createServer} from 'node:http';
-import {readFile,mkdir} from 'node:fs/promises';
+import {createServer} from 'node:https';
+import {readFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
 import worker from '../worker/index.js';
 import {STATEMENTS} from '../worker/schema.js';
 
@@ -18,9 +20,11 @@ const db={
 const env={DB:db,CLAN_TAG:'#2PYQ8LUV0',PREVIEW_DEMO:'1',PREVIEW_SCENARIO:'cwl'};
 const publicDir=resolve('public');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
-const server=createServer(async(req,res)=>{
+const tmp=await mkdtemp(resolve(tmpdir(),'kow-ui-'));
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',resolve(tmp,'key.pem'),'-out',resolve(tmp,'cert.pem'),'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
+const server=createServer({key:await readFile(resolve(tmp,'key.pem')),cert:await readFile(resolve(tmp,'cert.pem'))},async(req,res)=>{
  try{
-  const url=new URL(req.url,'http://'+req.headers.host);
+  const url=new URL(req.url,'https://'+req.headers.host);
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const c of req)chunks.push(c);
    const response=await worker.fetch(new Request(url,{method:req.method,headers:req.headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),env,{waitUntil(p){void p;}});
@@ -32,20 +36,22 @@ const server=createServer(async(req,res)=>{
  }catch(e){res.writeHead(404);res.end();console.warn('server',req.url,e.message);}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const base='http://127.0.0.1:'+server.address().port;
+const base='https://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true});
 const errors=[];
 const checks=[];
 await mkdir('ui-artifacts',{recursive:true});
 try{
  for(const role of ['admin','member']){
-  const context=await browser.newContext({viewport:{width:1440,height:900}});
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
   const headers={Origin:base,'X-Requested-With':'fetch'};
   const demo=await (await context.request.get(base+'/api/auth/me')).json();
   const response=await context.request.post(base+'/api/auth/'+(role==='admin'?'login':'member-login'),{headers,data:role==='admin'?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(response.status(),200,role+' login');
   const {user}=await response.json();
-  const clan=await (await context.request.get(base+'/api/clan')).json();
+  const clanResponse=await context.request.get(base+'/api/clan');
+  assert.equal(clanResponse.status(),200,role+' authenticated clan');
+  const clan=await clanResponse.json();
   const playerTag=(role==='member'?user.tag:clan.memberList[0].tag).slice(1);
   const cwl=await (await context.request.get(base+'/api/cwl')).json();
   const season=cwl[0].season;
@@ -56,9 +62,10 @@ try{
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
-    await page.goto(base+'/#/'+route,{waitUntil:'domcontentloaded'});
+    await page.goto(base+'/?audit='+width+'-'+encodeURIComponent(route)+'#/'+route,{waitUntil:'domcontentloaded'});
     await page.locator('main h1').first().waitFor({state:'attached',timeout:20000});
     await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.includes('Laden'));
+    await page.waitForFunction(()=>document.querySelector('.siderail a')!==null);
     if(route==='cwl'&&role==='member'){
      await page.locator('.member-cwl-round').first().waitFor({timeout:20000});
      await page.locator('.member-cwl-round details summary').first().click();
@@ -82,4 +89,4 @@ try{
  const bad=checks.filter(c=>c.scroll>c.viewport+3||c.overflow.length);
  assert.deepEqual(errors,[],'browser errors');
  assert.deepEqual(bad,[],'overflow checks');
-}finally{await browser.close();server.close();sqlite.close();}
+}finally{await browser.close();server.close();sqlite.close();await rm(tmp,{recursive:true,force:true});}
