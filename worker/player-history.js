@@ -266,10 +266,10 @@ export async function playerHistory(env,tag) {
     snapshots.sort((a,b)=>b.date.localeCompare(a.date));
     const local=await storedLocalCombat(db,tag);
     const demo=isDemoPreview(env);
-    const [external,changes,legacy,cwl]=demo?[JSON.parse((await db.prepare('SELECT data FROM player_archive WHERE tag=? AND source=?').bind(tag,WAR_SOURCE).first())?.data||'{"items":[]}'),{items:[]},null,{items:[]}]:await Promise.all([
-        refreshPlayerWars(db,tag),
+    const stored=await storedCombatRows(db,tag);
+    const [external,changes,cwl]=demo?[{items:stored.external},{items:[]},{items:[]}]:await Promise.all([
+        refreshPlayerWars(db,tag,archiveFetch,stored.warRow),
         cache(db,tag,'changes',()=>archivePages(tag,'history/changes','time',archiveChange)),
-        db.prepare("SELECT data FROM player_archive WHERE tag=? AND source='attacks'").bind(tag).first(),
         cache(db,tag,'cwl-seasons-v2',async()=>({items:(await request(tag,'cwl/history',{limit:100})).flatMap(w=>{
             const day=date(w.season),clan=normalizeTag(w.clan?.tag);
             if(!day||!clan)return [];
@@ -283,7 +283,7 @@ export async function playerHistory(env,tag) {
         const latestTh=(await db.prepare('SELECT town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1').bind(tag).first())?.town_hall||local[0]?.th;
         if(latestTh&&!snapshots.length){const score=offenseScore(demoPlayer(tag,latestTh));if(score)snapshots.push({...score,date:new Date().toISOString()});}
     }
-    const appearances=combineCombatEvidence(tag,external.items||[],local,legacy?JSON.parse(legacy.data).items||[]:[]);
+    const appearances=combineCombatEvidence(tag,external.items||[],local,stored.legacy);
     const names=new Map(appearances.flatMap(w=>[[w.clan,w.clanName||w.clan],[w.enemy,w.enemyName||w.enemy]]));
     const attacks=appearances.flatMap(w=>w.attacks);
     attacks.sort((a,b)=>b.date.localeCompare(a.date));
