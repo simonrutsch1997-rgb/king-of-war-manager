@@ -1,4 +1,4 @@
-import {raidTotals,raidAttackLimit} from '../event-evidence.js';
+import {raidTotals,raidAttackLimit,raidHitStatistics} from '../event-evidence.js';
 import {raidTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
@@ -64,16 +64,9 @@ export function drawParticipation(body, rows) {
 
 export function playerRows(raid) {
     const th = new Map(members().map(m => [m.tag, m.townHallLevel]));
-    const extra = new Map();
-    for (const clan of raid.attackLog || []) for (const d of clan.districts || []) for (const a of d.attacks || []) {
-        const x = extra.get(a.attacker.tag) || { stars: 0, damage: 0, hits: 0 };
-        x.stars += a.stars; x.damage += a.destructionPercent; x.hits++;
-        extra.set(a.attacker.tag, x);
-    }
-    return (raid.members || []).map(m => {
-        const x = extra.get(m.tag) || { stars: 0, damage: 0, hits: 0 };
-        return { ...m, th: th.get(m.tag), limit: raidAttackLimit(m), stars: x.stars, damage: x.damage, avgStars: x.hits ? x.stars / x.hits : null };
-    });
+    return (raid.members || []).map(m => ({
+        ...m, th:th.get(m.tag), limit:raidAttackLimit(m), ...raidHitStatistics(raid,m)
+    }));
 }
 
 const logRows = (log, key) => (log || []).map((c, i) => ({
@@ -122,7 +115,7 @@ export function render(root, { start, tab='current' }) {
         { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => r.limit==null?`${num(r.attacks)}/—`:`${r.attacks}/${r.limit}` },
         { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalResourcesLooted, render: r => `<b>${num(r.capitalResourcesLooted)}</b>` },
         { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
-        { key: 'damage', label: tr("Damage"), num: true, value: r => r.damage, render: r => `${num(r.damage)}%` },
+        { key: 'damage', label: tr("Damage"), num: true, value: r => r.damage, render: r => r.damage==null?'—':`${num(r.damage)}%` },
         { key: 'avg', label: tr("Avg stars"), num: true, value: r => r.avgStars, render: r => r.avgStars == null ? '—' : num(r.avgStars, 2) }
     ];
     const clanCols = (who) => [
