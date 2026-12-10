@@ -68,7 +68,7 @@ export function render(root) {
             <p class="note">${tr("In-game: Settings → More Settings → Data Export → Copy. You can also sign in using the tag in your export.")}</p>
             <label class="field"><span>${tr("Player API token")}</span><input id="playerToken" class="input" type="password" maxlength="128" autocomplete="off" required ${configured?'':'disabled'}></label>
             <p class="note">${tr("Find the token in More Settings. We verify it once and never store it. If you provide a village export, its levels are saved for progress tracking.")}</p>
-            ${store.auth.demoTag?`<button id="demoVillage" type="button" class="btn">${tr('Fill demo village')}</button>`:''}
+            ${(store.auth.demoTag||store.auth.demoProtected)?`<button id="demoVillage" type="button" class="btn">${tr('Fill demo village')}</button>`:''}
             <button type="submit" class="btn btn-primary" ${configured?'':'disabled'}>${icons.logIn}${tr("Sign in as member")}</button>
             <p class="note" role="status" id="memberLoginMessage">${configured?'':tr("Sign-in is not configured.")}</p>
         </form>
@@ -82,7 +82,14 @@ export function render(root) {
     const memberForm=root.querySelector('#memberLogin');
     if(memberForm){
         const tag=root.querySelector('#playerTag'),village=root.querySelector('#villageJson'),token=root.querySelector('#playerToken'),message=root.querySelector('#memberLoginMessage'),button=memberForm.querySelector('button[type="submit"]');
-        root.querySelector('#demoVillage')?.addEventListener('click',()=>{
+        root.querySelector('#demoVillage')?.addEventListener('click',async ()=>{
+            if(store.auth.demoProtected){
+                const password=prompt(tr('Password'));
+                if(password===null)return;
+                const res=await apiPost('api/auth/demo-village',{password});
+                if(!res.ok){message.textContent=tr(res.data.error||'Incorrect password.');return;}
+                tag.value=res.data.demoTag;village.value='';token.value=password;return;
+            }
             tag.value=store.auth.demoTag;
             village.value=JSON.stringify({...store.auth.demoVillage,tag:store.auth.demoTag,timestamp:Math.floor(Date.now()/1000)});
             token.value='KOW-Preview-Member';

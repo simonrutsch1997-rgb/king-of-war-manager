@@ -6,6 +6,9 @@ export function isDemoPreview(env) {
     return env.PREVIEW_DEMO === '1' && env.CLAN_TAG === '#2PYQ8LUV0';
 }
 
+export const isSnapshotPreview=env=>isDemoPreview(env)&&env.PREVIEW_SNAPSHOT==="1";
+export const previewClanTag=env=>isSnapshotPreview(env)?"#280RQCV22":env.CLAN_TAG;
+
 const DAY=86400000;
 const coc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'');
 const iso=ms=>new Date(ms).toISOString();
@@ -95,7 +98,7 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
 
 // A stable, independently saved preview war; changing scenarios never deletes
 // the previous CWL or its saved plans.
-export const previewScenario=env=>isDemoPreview(env)?(env.PREVIEW_SCENARIO==='cwl'?'cwl':'regular'):null;
+export const previewScenario=env=>isDemoPreview(env)&&!isSnapshotPreview(env)?(env.PREVIEW_SCENARIO==='cwl'?'cwl':'regular'):null;
 export async function ensurePreviewRegularWar(db,now=Date.now()){
     const id='war_demo_preparation';
     const existing=await db.prepare('SELECT data FROM wars WHERE id=?').bind(id).first();
@@ -125,7 +128,7 @@ export async function ensurePreviewRegularWar(db,now=Date.now()){
 
 let ready, checkedUntil=0, readyScenario;
 export async function ensurePreviewDemo(env) {
-    if (!isDemoPreview(env)) return;
+    if (!isDemoPreview(env)||isSnapshotPreview(env)) return;
     const scenario=previewScenario(env);
     if (!ready || readyScenario!==scenario || Date.now()>=checkedUntil) {
         checkedUntil=Date.now()+60000;readyScenario=scenario;

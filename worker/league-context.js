@@ -1,4 +1,4 @@
-import {isDemoPreview} from './preview.js';
+import {isDemoPreview,isSnapshotPreview} from './preview.js';
 import {leagueNames} from './clashspot-reference.js';
 import {readImportedReference} from './clashspot-import.js';
 const ROOT='https://api.clashk.ing/v2/';
@@ -50,6 +50,7 @@ async function cached(db,tag,source,loader,ttl=6*HOUR){
 export async function leagueReference(env){
     const imported=await readImportedReference(env.DB);
     if(imported)return imported;
+    if(isSnapshotPreview(env))return {source:"clashspot",unavailable:true};
     if(isDemoPreview(env)){
         const counts=[1,2,4,7,11,17,20,17,10,6,3,1,1];
         return {demo:true,source:'demo',complete:true,fetchedAt:new Date().toISOString(),tiers:leagueNames.map((name,i)=>({id:105000001+i,name,counts:Object.fromEntries(Array.from({length:19},(_,j)=>[j+1,counts[i-21]||0]))}))};
@@ -65,6 +66,7 @@ export function normalizeClanEvents(items,tag){
     return [...new Map(items.filter(r=>r.tag===tag&&['join','leave'].includes(r.type)&&typeof r.clan?.tag==='string'&&/^#[PYLQGRJCUV0289]{3,15}$/.test(r.clan.tag)&&Number.isFinite(Date.parse(r.time))).map(r=>[r.time+'|'+r.type+'|'+r.clan.tag,{date:new Date(r.time).toISOString(),type:r.type,tag:r.clan.tag,name:String(r.clan.name||r.clan.tag).slice(0,80)}])).values()].sort((a,b)=>a.date.localeCompare(b.date)||(a.type===b.type?0:a.type==='leave'?-1:1));
 }
 export async function playerLeagueContext(env,tag){
+    if(isSnapshotPreview(env))return {ranked:{items:[],unavailable:true},clans:{items:[],unavailable:true}};
     if(isDemoPreview(env)){
         const row=await env.DB.prepare('SELECT town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1').bind(tag).first();
         if(!row)return {demo:true,ranked:{items:[]},clans:{items:[]}};

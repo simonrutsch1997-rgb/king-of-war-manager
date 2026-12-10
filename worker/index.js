@@ -12,7 +12,7 @@ import { getRaidParticipation } from './raid-participation.js';
  */
 import { collect, warDeadlineSoon, halfHourWarDue, refreshMembers } from './collect.js';
 import { ensureSchema } from './schema.js';
-import { isDemoPreview, ensurePreviewDemo, previewScenario } from './preview.js';
+import { isDemoPreview, ensurePreviewDemo, previewScenario, previewClanTag, isSnapshotPreview } from './preview.js';
 import { handleCwlPlan } from './cwl-plans.js';
 import { handleMemberValue } from './member-value.js';
 import { handleActivityRules } from './activity.js';
@@ -236,9 +236,10 @@ async function handleApi(req, env, url, ctx, meta, user) {
         const data=await api.getPlayer(db,tag);
         return privateJson({...data,daily:data.daily.map(({donations,donations_received,...row})=>row)});
     }
-    const route = publicRoute(path, url, db, previewScenario(env),env.CLAN_TAG);
+    const route = publicRoute(path, url, db, previewScenario(env),previewClanTag(env));
     if (!route) return json({ error: 'not found' }, 404);
     let version = meta.data_version || meta.last_success || 'none';
+    if(isSnapshotPreview(env)) version += '|snapshot-v1';
     if (path === 'cwl') version += '|historical-league-v2';
     // Preview scenario data must never reuse a pre-scenario edge cache entry.
     if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v2-'+previewScenario(env);

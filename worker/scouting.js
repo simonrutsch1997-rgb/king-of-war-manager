@@ -1,7 +1,7 @@
 import { CocApi, encodeTag } from './coc.js';
 import { getClan } from './api.js';
 import { clanWarProfile, summarizeWarLog } from './opponent.js';
-import { isDemoPreview } from './preview.js';
+import { isDemoPreview, isSnapshotPreview } from './preview.js';
 import { offenseScore, profileStatement, historyStatement, PROFILE_TTL, demoPlayer, compactPlayer } from './offense.js';
 
 const warSide = (war, tag) => war.clan?.tag === tag ? war.clan : war.opponent?.tag === tag ? war.opponent : null;
@@ -37,6 +37,9 @@ export async function scoutClan(env, tag) {
 
 export async function scoutPlayers(env, entries) {
     const db=env.DB;
+    if(isSnapshotPreview(env)){
+        const result={};for(const {tag} of entries){const row=await db.prepare("SELECT data,fetched_at FROM offense_profiles WHERE tag=?").bind(tag).first();if(row){const p=JSON.parse(row.data);result[tag]={...offenseScore(p),name:p.name,clan:p.clan,fetchedAt:row.fetched_at};}}return result;
+    }
     if (isDemoPreview(env)) return Object.fromEntries(entries.map(({tag,th})=>[tag,{...offenseScore(demoPlayer(tag,th)),fetchedAt:new Date().toISOString(),demo:true}]));
     const tags=entries.map(e=>e.tag);
     const cached=(await db.prepare(`SELECT tag,data,fetched_at FROM offense_profiles WHERE tag IN (${tags.map(()=>'?').join(',')})`).bind(...tags).all()).results;
@@ -80,7 +83,8 @@ export async function liveOpponent(env, warId, tag, getPlayer = t => new CocApi(
     const enemy=war.opponent?.members?.find(m=>m.tag===tag);
     if(!enemy)return null;
     const demo=isDemoPreview(env);
-    const raw=demo?{...demoPlayer(tag,enemy.townhallLevel),name:enemy.name,clan:{tag:war.opponent.tag,name:war.opponent.name}}:await getPlayer(tag);
+    const cached=isSnapshotPreview(env)?await env.DB.prepare('SELECT data FROM offense_profiles WHERE tag=?').bind(tag).first():null;
+    const raw=isSnapshotPreview(env)?(cached?JSON.parse(cached.data):null):demo?{...demoPlayer(tag,enemy.townhallLevel),name:enemy.name,clan:{tag:war.opponent.tag,name:war.opponent.name}}:await getPlayer(tag);
     if(!raw||raw.tag!==tag)return null;
     const p=compactPlayer(raw);
     return {...p,league:raw.leagueTier?.name||raw.league?.name||null,offense:offenseScore(p),fetchedAt:new Date().toISOString(),demo};

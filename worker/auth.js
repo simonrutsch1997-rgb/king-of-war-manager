@@ -1,7 +1,7 @@
 /** Shared administrator password. All protected API routes require a live
  * server-side session. The password itself is configured only as a Worker secret. */
 import { ensureSchema } from './schema.js';
-import { isDemoPreview, ensurePreviewDemo } from './preview.js';
+import { isDemoPreview, ensurePreviewDemo, isSnapshotPreview } from './preview.js';
 import { CocApi, encodeTag, normalizeTag } from './coc.js';
 import {parseVillage,VillageError,VILLAGE_LIMIT} from './village.js';
 import {demoVillageData} from './village-score.js';
@@ -112,19 +112,19 @@ function loginEvent(db,user,now){
 }
 export async function handleAuth(req,env,name,now=Date.now()) {
     try {
-        if(!['me','login','member-login','logout','logout-all','login-history'].includes(name))return response({error:'Not found.'},404);
+        if(!['me','demo-village','login','member-login','logout','logout-all','login-history'].includes(name))return response({error:'Not found.'},404);
         if(req.method!==(['me','login-history'].includes(name)?'GET':'POST'))return response({error:'Method not allowed.'},405);
         await ensureSchema(env.DB);
         const pass=secret(env);
         if(name==='me'){
             let demoTag,demoVillage;
-            if(isDemoPreview(env)){
+            if(isDemoPreview(env)&&!isSnapshotPreview(env)){
                 await ensurePreviewDemo(env);
                 const demo=await env.DB.prepare('SELECT tag,town_hall FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag LIMIT 1').first();
                 demoTag=demo?.tag;
                 if(demoTag)demoVillage=demoVillageData(demoTag,demo.town_hall);
             }
-            return response({user:await getSession(req,env,now),signIn:!!pass,...(demoTag?{demoTag,demoVillage}:{})});
+            return response({user:await getSession(req,env,now),signIn:!!pass,demoProtected:isSnapshotPreview(env),...(demoTag?{demoTag,demoVillage}:{})});
         }
         if(name==='login-history'){
             const user=await getSession(req,env,now);
@@ -134,6 +134,15 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             return response({events:rows.results||[]});
         }
         checkCsrf(req);
+        if(name==='demo-village'){
+            if(!isSnapshotPreview(env))throw new HttpError(404,'Not found.');
+            const body=await readJson(req);
+            await reserve(env.DB,'demo-village-ip',await mac(pass,'ip:'+(req.headers.get('CF-Connecting-IP')||'unknown')),8,now);
+            if(typeof body.password!=='string'||body.password.length>512||!body.password||!await matches('demo',body.password))throw new HttpError(401,'Incorrect password.');
+            const row=await env.DB.prepare('SELECT tag,town_hall FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag LIMIT 1').first();
+            if(!row)throw new HttpError(404,'No player available.');
+            return response({demoTag:row.tag});
+        }
         if(name==='login'){
             if(!pass)throw new HttpError(503,'Sign-in is not configured.');
             const body=await readJson(req);
@@ -160,11 +169,12 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             const village=body.village==null?null:parseVillage(body.village,now);
             const tag=body.tag==null||body.tag===''?village?.tag:normalizeTag(body.tag);
             if(!tag)throw new HttpError(400,'Enter a valid player tag.');
+            if(isSnapshotPreview(env)&&village)throw new HttpError(400,'Village upload unavailable in snapshot preview.');
             if(village&&village.tag!==tag)throw new HttpError(400,'Player tag and village export do not match.');
             let player;
             if(isDemoPreview(env)){
                 await ensurePreviewDemo(env);
-                if(body.playerToken.trim()!=='KOW-Preview-Member')throw new HttpError(401,'Invalid player API token.');
+                if(body.playerToken.trim()!==(isSnapshotPreview(env)?'demo':'KOW-Preview-Member'))throw new HttpError(401,'Invalid player API token.');
                 const m=await env.DB.prepare('SELECT data FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) AND tag=?').bind(tag).first();
                 if(m)player=JSON.parse(m.data);
             }else{

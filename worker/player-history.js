@@ -5,7 +5,7 @@ export {mergeAppearances,combineCombatEvidence};
  */
 import { combatStatistics, confirmedWarSide } from '../public/js/combat-statistics.js';
 import { normalizeTag } from './coc.js';
-import { isDemoPreview } from './preview.js';
+import { isDemoPreview, isSnapshotPreview } from './preview.js';
 import { offenseScore, demoPlayer } from './offense.js';
 
 const ROOT='https://api.clashk.ing/v2/player/';
@@ -274,7 +274,7 @@ export async function playerHistory(env,tag) {
                 missed:number(w.missedAttacks,0,7)}];
         })}))
     ]);
-    if(demo){
+    if(demo&&!isSnapshotPreview(env)){
         const latestTh=(await db.prepare('SELECT town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1').bind(tag).first())?.town_hall||local[0]?.th;
         if(latestTh&&!snapshots.length){const score=offenseScore(demoPlayer(tag,latestTh));if(score)snapshots.push({...score,date:new Date().toISOString()});}
     }
