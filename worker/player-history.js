@@ -95,8 +95,8 @@ async function cache(db,tag,source,loader,storedRow=undefined) {
     try {
         data=await loader();
         if(old?.items?.length){
-            const items=new Map([...old.items,...data.items].map(x=>[source===WAR_SOURCE?warKey(x):JSON.stringify(x),x]));
-            data={...data,items:[...items.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,source===WAR_SOURCE?1000:LIMIT*PAGES),...(data.failed?{stale:true}:{})};
+            const items=source===WAR_SOURCE?mergeAppearances(old.items,data.items):[...new Map([...old.items,...data.items].map(x=>[JSON.stringify(x),x])).values()];
+            data={...data,items:items.sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,source===WAR_SOURCE?1000:LIMIT*PAGES),...(data.failed?{stale:true}:{})};
         }
     } catch(e) {
         const reason=e?.message?.match(/^Archive HTTP \d{3}$/)?.[0]|| (e?.name==='AbortError'?'Archive timeout':e?.message==='Unexpected archive response'?'Unexpected archive response':'Archive connection failed: '+String(e?.message||e?.name||'unknown').replace(/https?:\/\/[^\s]+/g,'[URL]').slice(0,120));
