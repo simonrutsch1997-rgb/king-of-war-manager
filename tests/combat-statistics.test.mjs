@@ -20,3 +20,12 @@ test('unknown participation is distinct from confirmed missed attacks and invali
  const missed=combatStatistics([{attacks:[],used:0,available:2}]);
  assert.equal(missed.participation,0);assert.equal(missed.missed,2);assert.equal(missed.avgStars,null);
 });
+
+import {memberWarStats,clanWarTotals} from '../public/js/stats.js';
+test('report attack averages use shared metrics and incomplete rosters cannot establish missed attacks',()=>{
+ const w={id:'report',state:'warEnded',kind:'regular',endTime:'20261201T100000.000Z',teamSize:15,attacksPerMember:2,clan:{tag:clan,stars:3,attacks:4,members:[{tag,name:'Player',townhallLevel:15,attacks:[{stars:3,destructionPercentage:100,defenderTag:'#YQL',order:1}]}]},opponent:{tag:enemy,members:[{tag:'#YQL',townhallLevel:16}]}};
+ const p=memberWarStats([w])[0],scout=trackedPerformance([w],clan).get(tag);
+ assert.equal(p.avgStars,scout.avgStars);assert.equal(p.avgDestruction,scout.avgDestruction);
+ assert.equal(p.usage,null);assert.equal(p.missed,null);assert.equal(p.avgThDiff,1);
+ assert.equal(clanWarTotals([w]).avgStars,scout.avgStars);
+});
