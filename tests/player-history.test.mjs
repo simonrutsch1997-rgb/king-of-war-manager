@@ -93,3 +93,12 @@ test('first login reads previously stored CW/CWL evidence without a roster or lo
     assert.equal(league.current.attacks,1);
     assert.equal(league.current.stars,2);
 });
+
+import {scoutingPerformance} from '../worker/player-history.js';
+test('opponent statistics use 90 days, deduplicate wars and preserve unknown participation',()=>{
+ const now=Date.parse('2026-12-10T12:00:00Z');
+ const row={tag:'#PQL',date:'2026-12-01T12:00:00Z',clan:'#GRC',enemy:'#YYY',kind:'CW',used:1,available:2,attacks:[{order:1,defender:'#YQL',stars:3,destruction:100,th:15,target:16}],defenses:[]};
+ const partial={...row,date:'2026-12-02T12:00:00Z',used:null,available:null,attacks:[{...row.attacks[0],stars:2,destruction:80}]};
+ const result=scoutingPerformance([row,row,partial,{...row,date:'2026-01-01T12:00:00Z'}],'#PQL',now);
+ assert.equal(result.wars,2);assert.equal(result.used,2);assert.equal(result.stars,5);assert.equal(result.available,2);assert.equal(result.knownUsed,1);assert.equal(result.matchups.higher.n,2);
+});
