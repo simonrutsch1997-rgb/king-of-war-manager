@@ -158,7 +158,16 @@ export function mergeAppearances(...groups){
         if(!old){rows.set(k,row);continue;}
         // Preserve recorded attacks missing from either source, while preferring
         // the latest local snapshot for overlapping details.
-        const merge=(a,b)=>[...new Map([...a,...b].map(x=>[[x.order,x.defender,x.stars,x.destruction].join('|'),x])).values()];
+        const merge=(a,b)=>{
+            const out=[...(a||[])];
+            for(const x of b||[]){
+                const i=out.findIndex(y=>x.order!=null&&y.order!=null?x.order===y.order:
+                    x.defender===y.defender&&x.stars===y.stars&&x.destruction===y.destruction);
+                if(i<0)out.push(x);
+                else out[i]={...out[i],...Object.fromEntries(Object.entries(x).filter(([,v])=>v!=null))};
+            }
+            return out;
+        };
         rows.set(k,{...old,...row,used:row.used??old.used,available:row.available??old.available,usageAvailable:row.usageAvailable??old.usageAvailable,
             attacks:merge(old.attacks,row.attacks),defenses:merge(old.defenses,row.defenses)});
     }
@@ -265,7 +274,7 @@ export async function playerHistory(env,tag) {
         if(score)snapshots.push({...score,date:latest.fetched_at});
     }
     snapshots.sort((a,b)=>b.date.localeCompare(a.date));
-    const local=localAppearances((await db.prepare("SELECT kind, data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results.map(r=>({...JSON.parse(r.data),kind:r.kind})),tag);
+    const local=await storedLocalCombat(db,tag);
     const demo=isDemoPreview(env);
     const [external,changes,legacy,cwl]=demo?[JSON.parse((await db.prepare('SELECT data FROM player_archive WHERE tag=? AND source=?').bind(tag,WAR_SOURCE).first())?.data||'{"items":[]}'),{items:[]},null,{items:[]}]:await Promise.all([
         refreshPlayerWars(db,tag),
