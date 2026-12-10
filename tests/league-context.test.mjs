@@ -37,5 +37,5 @@ test('league summary uses existing official tier names and matching icon assets'
     renderLeagueSummary(root,{current:{id,name:'31'},th:17,catalog,reference:{complete:true,season,tiers:[{id,name:'31',counts:{17:5}}]},context:{ranked:{items:[{id,name:'31',season,th:17}]}}});
     assert.match(root.innerHTML,/Electro 31/);assert.ok(root.innerHTML.includes(icon));assert.doesNotMatch(root.innerHTML,/invalid\.example/);
     renderLeagueSummary(root,{current:{id:105000030,name:'30'},th:17,catalog,local:[{league_id:id,league_name:'31',date:'2026-12-01'}]});
-    assert.match(root.innerHTML,/Dragon 30/);assert.match(root.innerHTML,/Electro 31/);
+    assert.match(root.innerHTML,/Dragon 30/);assert.match(root.innerHTML,/Electro 31/);assert.doesNotMatch(root.innerHTML,/NaN/);
 });

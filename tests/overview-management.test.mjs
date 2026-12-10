@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,inactivityAlerts,clanFeed} from '../public/js/overview-management.js';
 import {overviewEvidence} from '../worker/overview.js';
+import {readFileSync} from 'node:fs';
+import {canViewMemberSettings} from '../public/js/store.js';
 import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
 
@@ -71,4 +73,15 @@ test('inactivity reminders link only current members with seven covered days, lo
     const alerts=inactivityAlerts(roster,evidence,data,now);
     assert.deepEqual(alerts.map(a=>[a.names[0],a.days,a.href]),[['B',10,'#/members/B'],['A',7,'#/members/A']]);
     assert.deepEqual(inactivityAlerts(roster,evidence,{available:{}},now),[]);
+});
+
+test('overview inactivity reminders are requested and rendered only for administrator sessions',()=>{
+    assert.equal(canViewMemberSettings({tag:'shared-admin',shared:true}),true);
+    assert.equal(canViewMemberSettings({tag:'#A',shared:true,role:'leader'}),true);
+    assert.equal(canViewMemberSettings({tag:'#B',shared:false,role:'member'}),false);
+    assert.equal(canViewMemberSettings({tag:'shared-guest',shared:false}),false);
+    const source=readFileSync(new URL('../public/js/views/overviewManagement.js',import.meta.url),'utf8');
+    assert.match(source,/const showInactivity=canViewMemberSettings\(\)/);
+    assert.match(source,/if\(showInactivity\)readMemberActivity\(\)/);
+    assert.match(source,/if\(showInactivity&&canViewMemberSettings\(\)\)alerts.push\(\.\.\.inactivityAlerts/);
 });
