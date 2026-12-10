@@ -35,7 +35,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - [ ] M1 Persönliches Dashboard (funktional umgesetzt; visuelle Abnahme mit verifiziertem Member-Konto offen): eigener Account, aktuelle eigene Aufgaben,
   Fristen, eigene offene Angriffe, zugewiesene Ziele und Eventfortschritt.
   Ohne zugeordneten Account neutrale Clanübersicht, keine falsche Zuordnung.
-- [ ] M2 Clanübersicht: laufende Events, Ergebnisse, öffentliche Clanentwicklung,
+- [ ] M2 Clanübersicht (öffentliches 30/90/180-Tage-Periodenvergleich ohne Managementdaten umgesetzt; visuelle Abnahme offen): laufende Events, Ergebnisse, öffentliche Clanentwicklung,
   kompakte Kaderübersicht; keine Admin-Warnlisten oder Empfehlungen.
 - [ ] M3 Mitglieder: sportliches Verzeichnis mit RH, Liga, Rolle und öffentlich
   freigegebener Kampfleistung; kein Managementranking, keine Regelverstöße,

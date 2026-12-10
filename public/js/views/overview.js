@@ -1,3 +1,4 @@
+import {mountMemberClanDevelopment} from './memberClanDevelopment.js';
 import {personalMember} from '../member-live-dashboard.js';
 import {memberTasksHtml,memberPerformanceHtml} from './memberLiveDashboard.js';
 import {leagueDisplay} from '../league-display.js';
@@ -80,6 +81,7 @@ export function render(root) {
             </div>
 
             ${priority.filter(key=>['pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
+            ${!management?'<div id="memberClanDevelopment"></div>':''}
             ${personal?blocks.roster:''}
             ${blocks.benchmark}
             ${management?'<div id="overviewRecruitment">'+recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[])+'</div>':''}
@@ -130,6 +132,7 @@ export function render(root) {
     active.forEach((w,i)=>{if(w.opponent?.tag)cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{clan:w.opponent,roster:[],href:clanHref(w.opponent.tag,w.id),remote:true,usage:recentCWUsage(store.wars,store.history?.warlog||[],w.opponent.tag),warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]}));});
     if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),onScore:(value,state)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?tr('{0}/{1} members · {2}% coverage',value.count,members().length,num(value.coverage,0)):tr(state==='loading'?'Loading…':'Data unavailable');}}));
     cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark'),reference=>{const el=root.querySelector('#overviewRecruitment');if(el)el.innerHTML=recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[],reference);}));
+    if(!management)mountMemberClanDevelopment(root.querySelector('#memberClanDevelopment'),{clan:c,history:store.history,wars:store.wars,now});
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());
