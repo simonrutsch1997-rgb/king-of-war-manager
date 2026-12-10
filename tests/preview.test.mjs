@@ -119,6 +119,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.ok(active.clan.attacks>0&&active.clan.attacks<active.teamSize);
     assert.ok(active.opponent.attacks>0&&active.opponent.attacks<active.teamSize);
     assert.equal(active.clan.members.flatMap(m=>m.attacks||[]).length,active.clan.attacks);
+    {
     // Real SQLite -> authenticated API -> view models, with independent expected values.
     const opponentTag=active.opponent.members[0].tag;
     const evidenceDate=new Date(Date.now()-86400000).toISOString();
@@ -148,6 +149,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(forecastSample.attacks.reduce((n,a)=>n+a.stars,0),4);
     assert.equal((await request('scouting/opponent-performance?war='+encodeURIComponent(active.id)+'&tags='+encodeURIComponent(clan.memberList[0].tag))).status,403);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/'+opponentPath),preview,ctx)).status,401);
+    }
     const season=(await (await request('cwl')).json()).find(s=>s.state==='inWar');
     assert.equal(season.group.clans.length,8);
     assert.equal(season.group.schedule.length,28);
