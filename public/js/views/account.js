@@ -2,6 +2,7 @@ import { t as tr } from '../i18n.js';
 import { icons, esc } from '../util.js';
 import { locale } from '../i18n.js';
 import { store, apiPost, isPrimaryAdmin } from '../store.js';
+import {mountClanBenchmarkImport} from './clanBenchmarkImport.js';
 import {renderClashSpotImport} from './clashspotImport.js';
 
 export async function signOut(all=false) {
@@ -28,6 +29,7 @@ export function accountOverviewHtml(session){
                 ${player?`<a class="btn account-profile-link" href="#/members/${encodeURIComponent(session.tag.slice(1))}">${icons.user}${tr('My player profile')}</a>`:''}
             </section>
             ${primary?'<section class="card account-panel account-data" id="clashspotImport" aria-labelledby="clashspotTitle"></section>':''}
+            ${primary?'<section class="card account-panel account-benchmark" id="clanBenchmarkImport"></section>':''}
             <section class="card account-panel account-security" aria-labelledby="accountSecurityTitle">
                 <div class="account-section-head"><span class="account-section-icon">${icons.shield}</span><div><h2 class="card-title" id="accountSecurityTitle">${tr('Session management')}</h2><p class="card-sub">${tr('Manage sign-ins')}</p></div></div>
                 <div class="account-action"><div><strong>${tr('Current session')}</strong><p class="note">${tr('Sign out of this browser only.')}</p></div><button id="sharedLogout" type="button" class="btn">${tr('Sign out')}</button></div>
@@ -40,7 +42,7 @@ export function accountOverviewHtml(session){
 export function render(root) {
     if(store.session){
         root.innerHTML=accountOverviewHtml(store.session);
-        if(isPrimaryAdmin())renderClashSpotImport(root.querySelector('#clashspotImport'));
+        if(isPrimaryAdmin()){renderClashSpotImport(root.querySelector('#clashspotImport'));mountClanBenchmarkImport(root.querySelector('#clanBenchmarkImport'));}
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
         root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});
         return;

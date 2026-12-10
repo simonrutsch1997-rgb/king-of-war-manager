@@ -1,3 +1,4 @@
+import {handleClanBenchmark} from './clan-benchmark.js';
 import {handleActivityMonitor,saveMonitorSnapshot} from './activity-monitor.js';
 import {memberActivity} from './member-activity.js';
 import { overviewEvidence } from './overview.js';
@@ -282,6 +283,7 @@ export default {
                 if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname === '/api/clan-benchmark') return withSecurityHeaders(await handleClanBenchmark(req,env,user));
                 if (url.pathname === '/api/admin/clashspot-import') return withSecurityHeaders(await handleClashSpotImport(req,env,user));
                 if (['/api/member-signins','/api/member-activity-evidence','/api/member-value','/api/activity-monitor'].includes(url.pathname) && !canSeeSignins(user)) return withSecurityHeaders(privateJson({error:'Forbidden'},403));
                 if (url.pathname.startsWith('/api/player-admin/')) return withSecurityHeaders(await handlePlayerAdmin(req,env,user,url.pathname.slice('/api/player-admin/'.length)));

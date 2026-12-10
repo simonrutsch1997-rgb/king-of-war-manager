@@ -14,6 +14,7 @@ import { clanHref } from '../scouting.js';
 import { mountOverviewManagement } from './overviewManagement.js';
 import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames} from '../overview-events.js';
 import {TIERS} from './games.js';
+import {mountClanBenchmark} from './clanBenchmark.js';
 import {time} from '../overview-management.js';
 
 export function render(root) {
@@ -33,11 +34,11 @@ export function render(root) {
     const total = (c.warWins || 0) + (c.warLosses || 0) + (c.warTies || 0);
 
     root.innerHTML = `
-        <div class="page-head">
-            <div><h1 class="page-title">${tr("Overview")}</h1><p class="page-sub">${esc(c.name)} · ${esc(c.warLeague ? leagueName(c.warLeague.name) : tr("Unranked"))}</p></div>
+        <div class="page-head dashboard-hero">
+            <div class="dashboard-hero-identity"><img src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><p class="page-sub">${esc(c.tag)} · ${esc(c.warLeague ? leagueName(c.warLeague.name) : tr("Unranked"))}</p></div></div><div class="dashboard-hero-form"><span class="note">${tr("Recent form")}</span><div class="dashboard-form-dots">${recent.map(w=>`<span class="form-${esc(w.result)}" title="${esc(tr(w.result))}">${w.result==='win'?'✓':w.result==='loss'?'×':'–'}</span>`).join('')||'—'}</div></div>
         </div>
-        <div class="stack">
-            <div class="kpis">
+        <div class="stack overview-dashboard">
+            <div class="kpis dashboard-kpis">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '')}
                 ${kpi(tr("Recent form"), recent.length ? `${form.win}–${form.loss}${form.draw ? `–${form.draw}` : ''}` : '—', recent.length ? tr("last {0} wars (W–L{1})", recent.length, form.draw ? tr("–D") : '') : '')}
                 ${kpi(tr("All-time wins"), num(c.warWins), total ? tr("{0}% win rate · {1} streak", Math.round(c.warWins / total * 100), c.warWinStreak || 0) : '')}
@@ -53,6 +54,7 @@ export function render(root) {
                 ${eventRaidCard(raidInfo)}
                 ${eventGamesCard(gamesInfo)}
             </div>
+            <section class="card clan-benchmark-card" id="clanBenchmark"></section>
             <section class="overview-section-head"><h2 class="card-title">${tr("Clan development")}</h2></section>
 
             <div class="grid-3">
@@ -121,6 +123,7 @@ export function render(root) {
         }));
     });
     if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
+    cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark')));
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());
