@@ -215,6 +215,35 @@ export async function personalCombatEvidence(db,tag){
     }
     return [...byWar.values()].map(w=>({tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,attacks:w.attacks}));
 }
+// Lightweight scouting: reuse the existing seven-day archive cache, without
+// loading profile snapshots, clan changes or CWL season history.
+export function scoutingPerformance(rows,tag,now=Date.now()){
+    const cutoff=now-90*86400_000;
+    const r={wars:0,available:0,knownUsed:0,used:0,stars:0,destruction:0,triples:0,matchups:{higher:{n:0,stars:0},same:{n:0,stars:0},lower:{n:0,stars:0}}};
+    for(const w of mergeAppearances(rows)){
+        const end=Date.parse(w.date);
+        if(w.tag!==tag||!(end>cutoff&&end<=now))continue;
+        const attacks=w.attacks.filter(a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&Number.isFinite(a.destruction)&&a.destruction>=0&&a.destruction<=100);
+        const available=w.usageAvailable??w.available;
+        const complete=Number.isInteger(available)&&available>=0&&Number.isInteger(w.used)&&w.used>=0&&w.used<=available&&w.used===attacks.length;
+        if(!complete&&!attacks.length)continue;
+        r.wars++;
+        if(complete){r.available+=available;r.knownUsed+=w.used;}
+        for(const a of attacks){
+            r.used++;r.stars+=a.stars;r.destruction+=a.destruction;r.triples+=Number(a.stars===3);
+            if(Number.isFinite(a.th)&&Number.isFinite(a.target)){
+                const b=r.matchups[a.target>a.th?'higher':a.target<a.th?'lower':'same'];b.n++;b.stars+=a.stars;
+            }
+        }
+    }
+    return r.wars?r:null;
+}
+export async function opponentPerformance(env,tag){
+    const db=env.DB;
+    const external=isDemoPreview(env)?JSON.parse((await db.prepare('SELECT data FROM player_archive WHERE tag=? AND source=?').bind(tag,WAR_SOURCE).first())?.data||'{"items":[]}'):await refreshPlayerWars(db,tag);
+    const local=localAppearances((await db.prepare("SELECT kind,data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results.map(r=>({...JSON.parse(r.data),kind:r.kind})),tag);
+    return {stats:scoutingPerformance(mergeAppearances(external.items||[],local),tag),unavailable:!!(external.unavailable||external.failed),stale:!!external.stale};
+}
 export async function playerHistory(env,tag) {
     const db=env.DB;
     const snapshots=(await db.prepare('SELECT data,fetched_at FROM offense_history WHERE tag=? ORDER BY date DESC').bind(tag).all()).results.map(r=>({...JSON.parse(r.data),date:r.fetched_at}));
