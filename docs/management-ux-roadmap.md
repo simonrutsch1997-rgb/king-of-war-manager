@@ -27,7 +27,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 ## Profil- und Matrix-Überarbeitung
 - Profil: Übersicht, Kampf, Aktivität (eigener Account oder Admin), Entwicklung,
   Historie und Management (nur Admin). Bestehende Rohdaten und Exporte erhalten.
-- Matrix: beschriftete Achsen, Orientierungsfelder (2 Sterne / 90 %), Auswahl statt
+- Matrix: vier gleich große kategorische Orientierungsfelder (2 Sterne / 90 %), direkte Feldauswahl statt
   vollständiger Namensliste; unzureichende Daten separat. Gemeinsames CWL-Modell.
 - Visuelle Abnahme und Prüfung der Live-Daten noch offen.
 

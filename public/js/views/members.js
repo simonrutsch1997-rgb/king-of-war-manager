@@ -90,26 +90,39 @@ function performanceMetrics(mode,p,r,profile,admin){
         [['Expected stars vs same TH',display(p?.combat,2)],['Attack reliability',pct(p?.reliability)],['Offense',display(profile?.score,0,'%')],['Form trend',display(p?.trend,2,' ★')]];
     return `<div class="member-performance-metrics">${metrics.map(([label,value])=>`<div><span>${tr(label)}</span><strong>${value}</strong></div>`).join('')}</div>`;
 }
+const matrixZones=[
+    {id:'reliable',title:'Zuverlässig',description:'Kampfstärke ausbauen',tone:'info',criteria:'< 2 ★ · ≥ 90 %'},
+    {id:'top',title:'Leistungsträger',description:'Stark und zuverlässig',tone:'good',criteria:'≥ 2 ★ · ≥ 90 %'},
+    {id:'development',title:'Entwicklungsbedarf',description:'Kampf und Teilnahme verbessern',tone:'bad',criteria:'< 2 ★ · < 90 %'},
+    {id:'attendance',title:'Kampfstark',description:'Teilnahme verbessern',tone:'warn',criteria:'≥ 2 ★ · < 90 %'}
+];
+export function matrixZone(p){
+    if(!Number.isFinite(p?.combat)||!Number.isFinite(p?.reliability))return 'unknown';
+    return p.reliability>=.9?(p.combat>=2?'top':'reliable'):(p.combat>=2?'attendance':'development');
+}
 export function matrixHtml(roster,profiles){
-    const known=roster.filter(m=>profiles.get(m.tag)?.combat!=null&&profiles.get(m.tag)?.reliability!=null);
-    const unknown=roster.filter(m=>!known.includes(m));
-    const groups=new Map();
-    for(const m of known){const p=profiles.get(m.tag),key=Math.round(p.combat/3*20)+':'+Math.round(p.reliability*10);const g=groups.get(key)||[];g.push(m);groups.set(key,g);}
-    const option=m=>{const p=profiles.get(m.tag);return `<option value="${esc(m.tag)}">${esc(m.name)} · ${display(p.combat,2)} ★ · ${pct(p.reliability)}</option>`;};
-    return `<section class="card member-matrix"><h2 class="card-title">${tr('Performance matrix')}</h2><p class="note">${tr('Matrix explanation')}</p>
-    <div class="matrix-axis">Angriffszuverlässigkeit ↑</div><div class="matrix-layout"><div class="matrix-y-ticks"><span>100 %</span><span>90 %</span><span>50 %</span><span>0 %</span></div><div class="matrix-plot matrix-labeled">
-    <div class="matrix-zone matrix-zone-tl">Zuverlässig</div><div class="matrix-zone matrix-zone-tr">Leistungsträger</div><div class="matrix-zone matrix-zone-bl">Entwicklungsbedarf</div><div class="matrix-zone matrix-zone-br">Teilnahme verbessern</div>
-    ${[...groups.values()].map(g=>{const p=profiles.get(g[0].tag),label=g.map(m=>m.name).join(', ');return `<button type="button" class="matrix-point" data-matrix-tags="${esc(g.map(m=>m.tag).join(','))}" style="left:${Math.max(3,Math.min(97,p.combat/3*100))}%;bottom:${Math.max(3,Math.min(97,p.reliability*100))}%" title="${esc(label)}" aria-label="${esc(label)}"><span>${g.length>1?g.length:esc(g[0].name.slice(0,2))}</span></button>`;}).join('')}</div></div>
-    <div class="matrix-x-ticks"><span>0 ★</span><span>1 ★</span><span>2 ★</span><span>3 ★</span></div><div class="matrix-axis matrix-x">Erwartete Sterne gegen gleiches RH →</div>
-    <p class="note">Orientierungsgrenzen: 2 Sterne und 90 % Zuverlässigkeit. Keine automatischen Regelbewertungen. Zahl im Punkt = mehrere Spieler.</p>
-    <div class="matrix-selection"><label class="field">Spieler auswählen<select class="select" data-matrix-select><option value="">Bitte auswählen</option>${known.map(option).join('')}</select></label><div data-matrix-detail class="note">Punkt antippen oder Spieler auswählen.</div></div>
-    <details class="matrix-unknown"><summary>${tr('Insufficient data')} · ${unknown.length}</summary><div class="matrix-player-list">${unknown.map(m=>`<a href="#/members/${encodeURIComponent(m.tag.slice(1))}">${esc(m.name)}</a>`).join('')}</div></details></section>`;
+    const groups=new Map([...matrixZones.map(z=>[z.id,[]]),['unknown',[]]]);
+    for(const m of roster)groups.get(matrixZone(profiles.get(m.tag))).push(m);
+    for(const list of groups.values())list.sort((a,b)=>(profiles.get(b.tag)?.expected??-1)-(profiles.get(a.tag)?.expected??-1)||a.name.localeCompare(b.name));
+    const unknown=groups.get('unknown');
+    return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">${tr('Performance matrix')}</h2><p class="card-sub">Kampfstärke und Zuverlässigkeit im Vergleich</p></div><span class="badge">${roster.length-unknown.length}/${roster.length} bewertet</span></div>
+    <div class="matrix-axis-heading">Angriffszuverlässigkeit ↑</div>
+    <div class="matrix-quadrants">${matrixZones.map(z=>{const list=groups.get(z.id);return `<button type="button" class="matrix-cell matrix-cell-${z.tone}" data-matrix-zone="${z.id}" aria-pressed="false"><span class="matrix-cell-head"><strong>${z.title}</strong><b>${list.length}</b></span><span class="matrix-cell-desc">${z.description}</span><span class="matrix-cell-criteria">${esc(z.criteria)}</span><span class="matrix-cell-preview">${list.length?list.slice(0,3).map(m=>`<span>${esc(m.name)}</span>`).join('')+(list.length>3?`<span>+${list.length-3}</span>`:''):'<span>Keine Spieler</span>'}</span><span class="matrix-cell-action">Spieler ansehen →</span></button>`;}).join('')}</div>
+    <div class="matrix-axis-heading matrix-axis-bottom">Kampfstärke gegen gleiches RH →</div>
+    <p class="note">Vier gleichwertige Bewertungsfelder, keine lineare Skala. Grenzen: 2 erwartete Sterne und 90 % geschätzte Angriffszuverlässigkeit. Keine automatische Regelbewertung.</p>
+    <div class="matrix-selection" data-matrix-detail aria-live="polite"><p class="note">Wähle ein Bewertungsfeld, um die zugehörigen Spieler mit ihren genauen Werten zu sehen.</p></div>
+    <button type="button" class="matrix-unknown-toggle" data-matrix-zone="unknown" aria-pressed="false" aria-label="Zu wenig Daten: ${unknown.length} Spieler"><span>Zu wenig Daten</span><strong>${unknown.length} Spieler →</strong></button></section>`;
 }
 function bindMatrix(grid,roster,profiles){
-    const select=grid.querySelector('[data-matrix-select]'),detail=grid.querySelector('[data-matrix-detail]');if(!select||!detail)return;
-    const show=tags=>{detail.innerHTML=tags.map(tag=>{const m=roster.find(x=>x.tag===tag),p=profiles.get(tag);if(!m||!p)return '';return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(tag.slice(1))}"><strong>${esc(m.name)}</strong><span>${display(p.combat,2)} ★ · ${pct(p.reliability)}</span><small>${p.reliability>=.9?(p.combat>=2?'Leistungsträger':'Zuverlässig · Kampf ausbauen'):(p.combat>=2?'Kampfstark · Teilnahme verbessern':'Entwicklungsbedarf')} · ${p.matchupSamples} Vergleichsangriffe · ${p.used}/${p.available} Angriffe</small></a>`;}).join('')||'Punkt antippen oder Spieler auswählen.';};
-    select.addEventListener('change',()=>show(select.value?[select.value]:[]));
-    grid.querySelectorAll('[data-matrix-tags]').forEach(b=>b.addEventListener('click',()=>{const tags=b.dataset.matrixTags.split(',');select.value=tags.length===1?tags[0]:'';show(tags);}));
+    const detail=grid.querySelector('[data-matrix-detail]');if(!detail)return;
+    const buttons=[...grid.querySelectorAll('[data-matrix-zone]')];
+    buttons.forEach(b=>b.addEventListener('click',()=>{
+        const id=b.dataset.matrixZone,active=b.getAttribute('aria-pressed')==='true';
+        buttons.forEach(x=>x.setAttribute('aria-pressed',String(!active&&x===b)));
+        if(active){detail.innerHTML='<p class="note">Wähle ein Bewertungsfeld.</p>';return;}
+        const list=roster.filter(m=>matrixZone(profiles.get(m.tag))===id).sort((a,b)=>(profiles.get(b.tag)?.expected??-1)-(profiles.get(a.tag)?.expected??-1)||a.name.localeCompare(b.name));
+        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||'Zu wenig Daten'}</h3><span class="badge">${list.length} Spieler</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span>Prognose <b>${display(p?.combat,2)} ★</b></span><span>Zuverlässigkeit <b>${pct(p?.reliability)}</b></span></div><small>${p?.matchupSamples??0} Vergleichsangriffe · ${p?.used??0}/${p?.available??0} Angriffe</small></a>`;}).join('')||'<p class="note">Keine Spieler in diesem Feld.</p>'}</div>`;
+    }));
 }
 export function render(root,params={}) {
     const showValue=canViewMemberValue();

@@ -83,7 +83,7 @@ export function render(root, { tag }) {
                 <div id="playerDashboard" class="stack"></div>
                 <section id="playerLeagueRank" data-profile-section="overview" class="card player-league-rank"></section>
                 <div id="playerArchive" data-profile-section="history" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
-                <div class="grid-2" data-profile-section="development" hidden><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
+                <div class="profile-development-grid" data-profile-section="development" hidden><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
                 <section class="card ps-card" id="playerClanHistory" data-profile-section="history" hidden></section>
                 ${current&&showValue?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
                 <details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
