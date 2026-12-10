@@ -1521,4 +1521,9 @@ export default {
     ,"Select the desired CWL season (e.g. December 2026).": "Gewünschte CWL-Saison auswählen (z. B. Dezember 2026)."
     ,"Select Teams of 15 (15 vs 15) and chart view.": "Teams of 15 (15 gegen 15) und Diagrammansicht auswählen."
     ,"Open page source with Ctrl+U, save with Ctrl+S, then upload the HTML below.": "Seitenquelltext mit Strg+U öffnen, mit Strg+S speichern und die HTML-Datei unten hochladen."
+    ,"Average Town Hall by league": "Rathausdurchschnitt nach Liga"
+    ,"Selected roster": "Ausgewählter Kader"
+    ,"Recorded CWL attacks": "Erfasste CWL-Angriffe"
+    ,"League reference": "Liga-Referenz"
+    ,"Own historical attacks and season reference are not necessarily from the same period.": "Eigene historische Angriffe und Saisonreferenz stammen nicht zwingend aus demselben Zeitraum."
 };

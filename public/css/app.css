@@ -1394,3 +1394,43 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .account-benchmark { grid-column:1/-1; }
 .benchmark-import-guide { padding-left:20px; line-height:1.55; margin:12px 0; }
 .benchmark-import-guide li+li { margin-top:5px; }
+
+/* Global CWL comparison: compact league chart with a shared linear scale. */
+.benchmark-league-label { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.benchmark-league-icon { flex:none; object-fit:contain; }
+.benchmark-metric .benchmark-league-label { font-size:clamp(16px,1.8vw,22px); }
+.benchmark-comparison { grid-template-columns:minmax(0,1fr); gap:12px; }
+.benchmark-chart { padding:16px; border:1px solid var(--line); border-radius:12px; }
+.benchmark-chart-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:15px; }
+.benchmark-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--muted); }
+.benchmark-legend span { display:flex; gap:6px; align-items:center; }
+.benchmark-legend i { width:13px; height:8px; background:var(--series-1); border-radius:2px; }
+.benchmark-legend b { width:2px; height:13px; background:var(--text); }
+.benchmark-chart-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+.benchmark-bars { gap:3px; }
+.benchmark-row { grid-template-columns:minmax(105px,1.25fr) minmax(0,2fr) 36px; gap:8px; min-height:34px; padding:3px 6px; border:1px solid transparent; border-radius:7px; }
+.benchmark-row.is-current { border-color:var(--good); background:var(--surface-3); }
+.benchmark-row strong { text-align:right; font-variant-numeric:tabular-nums; }
+.benchmark-track { height:8px; }
+.benchmark-track b { height:16px; top:-4px; border-radius:2px; }
+.benchmark-insight { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:6px 20px; }
+.benchmark-insight > strong { grid-column:1; grid-row:2; }
+.benchmark-insight > span:nth-of-type(2) { grid-column:2; grid-row:2; }
+.benchmark-insight p { grid-column:1/-1; margin:0; }
+.benchmark-performance-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.benchmark-performance-title { margin-top:20px; }
+@media(max-width:850px){.benchmark-chart-columns{grid-template-columns:1fr;gap:3px}.benchmark-chart{padding:10px}}
+@media(max-width:480px){.benchmark-insight{display:flex;align-items:flex-start}.benchmark-row{grid-template-columns:100px minmax(0,1fr) 32px;gap:5px}.benchmark-metric .benchmark-league-icon{width:28px;height:28px}}
+.benchmark-attack-legend { display:flex; flex-wrap:wrap; gap:16px; font-size:12px; color:var(--muted); margin:12px 0; }
+.benchmark-attack-legend span { display:flex; align-items:center; gap:6px; }
+.benchmark-attack-legend i { width:13px; height:8px; border-radius:3px; }
+.benchmark-attack-legend .own,.benchmark-attack-track .own { background:var(--series-1); }
+.benchmark-attack-legend .ref,.benchmark-attack-track .ref { background:var(--series-2); }
+.benchmark-attack-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.benchmark-attack-row { padding:14px; border:1px solid var(--line); border-radius:10px; }
+.benchmark-attack-bars { display:grid; gap:8px; margin-top:12px; }
+.benchmark-attack-line { display:grid; grid-template-columns:minmax(0,1fr) 55px; gap:9px; align-items:center; font-size:12px; }
+.benchmark-attack-line strong { text-align:right; font-variant-numeric:tabular-nums; }
+.benchmark-attack-track { height:9px; border-radius:4px; background:var(--surface-3); overflow:hidden; }
+.benchmark-attack-track i { display:block; height:100%; border-radius:4px; }
+@media(max-width:700px){.benchmark-attack-grid{grid-template-columns:1fr}}

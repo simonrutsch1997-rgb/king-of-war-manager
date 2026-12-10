@@ -37,3 +37,15 @@ test('season detail Chart.js parser distinguishes groups from clans and derives 
  assert.equal(r.leagues[9].triples,50);assert.equal(r.leagues[9].stars,2.5);
  assert.equal(benchmarkComparison(r,'Crystal League III',[{townHallLevel:16}]).top,100*13/22);
 });
+
+test('all imported CWL league rows use distinct classic league crests',async()=>{
+ const {cwlLeagueIcon}=await import('../public/js/cwl-league-assets.js');
+ const {default:seed}=await import('../worker/clan-benchmark-seed.js');
+ const urls=seed.leagues.map(r=>cwlLeagueIcon(r.name));
+ assert.equal(urls.length,22);assert.equal(new Set(urls).size,22);
+ assert.ok(urls.every(u=>u.startsWith('https://api-assets.clashofclans.com/leagues/72/')));
+ assert.equal(cwlLeagueIcon('not a league'),'');
+ const {benchmarkHtml}=await import('../public/js/views/clanBenchmark.js');
+ const html=benchmarkHtml(seed,{tag:'#A',warLeague:{name:'Crystal League III'}},[{townHallLevel:16}],null,'clan',[]);
+ assert.match(html,/benchmark-chart-columns/);assert.match(html,/benchmark-attack-grid/);assert.match(html,/benchmark-row is-current/);
+});
