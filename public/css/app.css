@@ -1895,3 +1895,11 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-cwl-round summary{cursor:pointer;color:var(--muted);font-size:13px}
 .overview-war-group{padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);min-width:0}
 .overview-war-group+.overview-war-group{margin-top:4px}
+.member-cwl-comparison{display:grid;gap:8px;margin:10px 0}
+.member-cwl-match{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;display:grid;gap:8px;min-width:0}
+.member-cwl-match.is-own{border-color:var(--good)}
+.member-cwl-match-head{display:flex;align-items:center;justify-content:space-between}
+.member-cwl-match-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.member-cwl-match-players>div+div{border-left:1px solid var(--line);padding-left:10px}
+.member-cwl-player{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.member-cwl-player>div{flex:1;min-width:0;overflow-wrap:anywhere}

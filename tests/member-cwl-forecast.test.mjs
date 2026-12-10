@@ -10,3 +10,16 @@ test('member CWL lists scheduled opponents, forecast and actual result separatel
  assert.match(html,/Gegner noch nicht bekannt/);
  assert.doesNotMatch(memberCwlHtml(season,clan,session,null,null),/Prognose wird berechnet/);
 });
+test('CWL comparison pairs verified map positions and shows the CW difficulty and live profile',async()=>{
+ const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');
+ const m={tag:'#PYP',name:'Own',townhallLevel:15,mapPosition:1},e={tag:'#QQQ',name:'Enemy',townhallLevel:16,mapPosition:1};
+ const war={id:'w',teamSize:1,clan:{tag:'#AAA',members:[m]},opponent:{tag:'#BBB',members:[e]}};
+ const html=memberCwlComparison({season:{wars:[war]},clan:war.clan,war,opponent:war.opponent,roster:new Map(),round:1,tag:m.tag,oddsFor:()=>()=>({p3:.65,mu:2.7})});
+ assert.match(html,/Bestätigter Gegnerkader/);assert.match(html,/Own · Du/);assert.match(html,/Enemy/);assert.match(html,/RH 16/);assert.match(html,/65%/);assert.match(html,/data-cwl-enemy="#QQQ"/);
+});
+test('future comparison displays estimated enemy roster without inventing own assignment',async()=>{
+ const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');
+ const opponent={tag:'#BBB',members:Array.from({length:15},(_,i)=>({tag:'#E'+i,name:'Enemy '+i,townHallLevel:15}))};
+ const html=memberCwlComparison({season:{wars:[{ours:true,teamSize:15}],group:{clans:[opponent]}},clan:{tag:'#AAA'},opponent,roster:new Map(),round:5,tag:'#PYP'});
+ assert.match(html,/Prognostizierter Gegnerkader/);assert.match(html,/Eigene Aufstellung noch nicht freigegeben/);assert.match(html,/Enemy 0/);assert.doesNotMatch(html,/data-cwl-enemy/);
+});

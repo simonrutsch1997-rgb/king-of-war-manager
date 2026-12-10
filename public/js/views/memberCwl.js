@@ -1,4 +1,28 @@
+import {forecastOpponent,memberTh} from '../cwl-planner.js';
+import {memberOdds} from '../predict.js';
+import {targetDifficulty} from './warPlanCard.js';
+import {openLiveOpponent} from './liveOpponent.js';
 import {esc,thImg,num,chance,assetUrl} from '../util.js';
+// Confirmed map positions take precedence. Estimated rosters are not assignments.
+export function memberCwlComparison({season,clan,war,opponent,lineup,roster,round,tag,oddsFor=memberOdds}){
+    const size=war?.teamSize||season.wars.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
+    const known=Array.isArray(war?.opponent?.members)&&war.opponent.members.length===size&&size>0;
+    const ownKnown=Array.isArray(war?.clan?.members)&&war.clan.members.length===size&&size>0;
+    const position=(m,i)=>({...m,townhallLevel:memberTh(m),mapPosition:m.mapPosition??i+1});
+    const own=ownKnown?war.clan.members.map(position):((lineup||[]).map(t=>roster.get(t)||{tag:t,name:t}).sort((a,b)=>(memberTh(b)||0)-(memberTh(a)||0)).map(position));
+    const group=season.group?.clans?.find(c=>c.tag===opponent?.tag);
+    const enemy=known?war.opponent.members.map(position):group&&size?forecastOpponent(group,season.wars,size,round).sort((a,b)=>b.th-a.th).map(position):[];
+    const a=new Map(own.map(p=>[p.mapPosition,p])),b=new Map(enemy.map(p=>[p.mapPosition,p]));
+    let odds=null;
+    if(own.length&&enemy.length)try{
+        odds=oddsFor(known&&ownKnown?war:{id:'member-cwl-'+season.season+'-'+round,startTime:new Date().toISOString().replace(/[-:]/g,''),kind:'cwl',clan:{tag:clan.tag,members:own},opponent:{tag:opponent?.tag,members:enemy}});
+    }catch{}
+    const player=(p,isEnemy)=>p?'<div class="member-cwl-player"><img class="th-sm" src="'+thImg(p.townhallLevel)+'" alt=""><div><strong>'+esc(p.name||p.tag)+(p.tag===tag?' · Du':'')+'</strong><p class="note">RH '+esc(p.townhallLevel??'—')+'</p></div>'+(isEnemy&&known?'<button type="button" class="btn btn-sm" data-cwl-enemy="'+esc(p.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(a.get(p.mapPosition)?.tag||'')+'">Profil</button>':'')+'</div>':'<span class="note">—</span>';
+    return '<p class="note">'+(ownKnown?'Bestätigte eigene Aufstellung':own.length?'Freigegebene eigene Aufstellung':'Eigene Aufstellung noch nicht freigegeben')+' · '+(known?'Bestätigter Gegnerkader':enemy.length?'Prognostizierter Gegnerkader':'Gegnerkader noch nicht verfügbar')+'</p><p class="note">Chancen gegen den jeweiligen Spiegelgegner, keine feste Angriffszuweisung.</p><div class="member-cwl-comparison">'+[...new Set([...a.keys(),...b.keys()])].sort((x,y)=>x-y).map(pos=>{
+        const m=a.get(pos),e=b.get(pos),f=m&&e&&Number.isFinite(m.townhallLevel)&&Number.isFinite(e.townhallLevel)?targetDifficulty(m,e,odds):null;
+        return '<article class="member-cwl-match'+(m?.tag===tag?' is-own':'')+'"><div class="member-cwl-match-head"><strong>#'+pos+'</strong>'+(f?'<span class="badge '+f.tone+'">'+esc(f.label)+'</span>':'')+'</div><div class="member-cwl-match-players"><div><p class="note">Unser Clan</p>'+player(m,false)+'</div><div><p class="note">Gegner</p>'+player(e,true)+'</div></div>'+(f?.pct!=null?'<p class="note">3-Sterne-Chance: <strong>'+f.pct+'%</strong> · Erwartet: '+num(f.mu,2)+' ★</p>':'<p class="note">Keine individuelle Prognose verfügbar</p>')+'</article>';
+    }).join('')+'</div>';
+}
 export function memberCwlHtml(season,clan,session,published,forecast){
     const tag=session.tag, roster=new Map([...(clan.memberList||[]),...(season.group?.clans?.find(c=>c.tag===clan.tag)?.members||[])].map(m=>[m.tag,m]));
     const wars=season.wars.filter(w=>w.ours);
@@ -13,7 +37,7 @@ export function memberCwlHtml(season,clan,session,published,forecast){
         const lineup=confirmed?actual.map(m=>m.tag):published?.lineups?.[round];
         const selected=lineup?.includes(tag),own=confirmed?actual.find(m=>m.tag===tag):null;
         const status=!lineup?.length?'Keine Aufstellung bestätigt':selected?(confirmed?(own?.attacks?.length?'Angriff erledigt':w.state==='warEnded'?'Kein Angriff erfasst':'Aufgestellt'):'Eingeplant'):'Nicht aufgestellt';
-        return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+'<div><strong>Runde '+round+' · '+esc(opponent?.name||'Gegner noch nicht bekannt')+'</strong></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div><div class="member-cwl-forecast">'+prediction+'</div><details><summary>Aufstellung ansehen</summary><p class="note">'+(confirmed?'Spielaufstellung':'Freigegebene Planung')+'</p><div class="list">'+(lineup||[]).map(t=>{const m=actual?.find(x=>x.tag===t)||roster.get(t);return '<div class="list-item"><img class="th-sm" src="'+thImg(m?.townHallLevel||m?.townhallLevel||m?.th)+'" alt=""><span>'+esc(m?.name||t)+(t===tag?' · Du':'')+'</span></div>';}).join('')+'</div>'+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+'">Krieg ansehen</a>':'')+'</details></article>';
+        return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+'<div><strong>Runde '+round+' · '+esc(opponent?.name||'Gegner noch nicht bekannt')+'</strong></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div><div class="member-cwl-forecast">'+prediction+'</div><details><summary>Aufstellungen und Angriffschancen ansehen</summary>'+memberCwlComparison({season,clan,war:w,opponent,lineup,roster,round,tag})+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+'">Krieg ansehen</a>':'')+'</details></article>';
     }).join('')+'</div></section>';
 }
 export function mountMemberCwl(root,season,clan,session){
@@ -25,6 +49,12 @@ export function mountMemberCwl(root,season,clan,session){
         root.querySelectorAll('details').forEach((e,i)=>{e.open=!!open[i];});
     };
     draw();
+    root.addEventListener('click',event=>{
+        const b=event.target.closest('[data-cwl-enemy]');
+        if(!b)return;
+        const war=season.wars.find(w=>w.id===b.dataset.cwlWar),e=war?.opponent?.members?.find(m=>m.tag===b.dataset.cwlEnemy),m=war?.clan?.members?.find(m=>m.tag===b.dataset.cwlAttacker);
+        if(e){let odds=null;try{odds=memberOdds(war);}catch{}openLiveOpponent(war,e.tag,m?targetDifficulty(m,e,odds):null);}
+    });
     fetch('api/cwl-published/'+encodeURIComponent(season.season),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d){published=d.published;draw();}}).catch(()=>{});
     return sim=>{forecast=sim;draw();};
 }
