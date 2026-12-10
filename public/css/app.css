@@ -1904,3 +1904,27 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-cwl-player{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .member-cwl-player>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .member-cwl-personal{border:1px solid var(--line);border-left:3px solid var(--good);border-radius:var(--radius-sm);padding:10px;display:grid;gap:8px;min-width:0;background:var(--surface-2)}
+
+/* Shared responsive guardrails for current war and member cards. */
+.overview-war-group,.member-dashboard-targets,.member-target-card,.member-cwl-round,
+.member-cwl-personal,.member-cwl-match,.member-plan-row,.member-live-card{min-width:0;max-width:100%}
+.member-cwl-round-head>.row>div,.member-cwl-match-players>div,.member-cwl-player>div{min-width:0;overflow-wrap:anywhere}
+.member-cwl-round-head .badge,.member-cwl-match-head .badge,.member-plan-target .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.member-cwl-match-head{gap:8px;flex-wrap:wrap}
+.member-target-card .member-performance-metrics strong{overflow-wrap:anywhere;line-height:1.35;font-size:16px}
+.member-cwl-forecast:empty{display:none}
+.member-cwl-round summary{min-height:44px;display:flex;align-items:center}
+.member-cwl-player .btn,.member-plan-target .opponent-link{min-height:36px}
+@media(max-width:599px){
+    .overview-war-group{padding:6px;gap:8px}
+    .member-dashboard-targets{padding:8px}
+    .member-cwl-match-players{gap:6px}
+    .member-cwl-match-players>div+div{padding-left:6px}
+    .member-cwl-player{align-items:flex-start}
+    .member-cwl-player .btn,.member-plan-target .opponent-link{min-height:44px}
+    .live-opponent-dialog{padding:12px;max-height:calc(100dvh - 24px)}
+}
+@media(max-width:360px){
+    .member-cwl-match-players{grid-template-columns:minmax(0,1fr)}
+    .member-cwl-match-players>div+div{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:6px}
+}
