@@ -1862,3 +1862,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-live-performance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
 .member-live-performance .kpis{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
 @media(max-width:550px){.member-live-task{align-items:flex-start;flex-direction:column}.member-live-task-status{align-items:flex-start}.member-live-task-status .badge{text-align:left}}
+
+/* Dashboard without the admin-only clan score: fill the available row. */
+@media(min-width:760px){.dashboard-kpis-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:759px){.dashboard-kpis-three>.kpi:last-child{grid-column:1/-1}}
