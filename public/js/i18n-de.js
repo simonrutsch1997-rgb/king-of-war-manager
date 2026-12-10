@@ -1604,9 +1604,10 @@ export default {
     ,"Net roster growth": "Netto-Kaderwachstum"
     ,"{0} recorded events": "{0} erfasste Events"
     ,"No historical snapshots": "Keine historischen Messwerte"
-    ,"Roster changes require complete daily snapshots. Score compares the latest stored daily snapshot in each period; changes to score settings prevent a direct delta. Rush shows the share below 85% offense completion among rated members.": "Kaderänderungen erfordern vollständige tägliche Aufzeichnungen. Der Score vergleicht den letzten gespeicherten Tageswert pro Zeitraum; bei geänderten Score-Einstellungen entfällt die direkte Differenz. Rush zeigt den Anteil unter 85 % Offensiv-Ausbau unter bewerteten Membern."
+    ,"Partial roster changes are shown as recorded minimums; net growth and comparisons require complete daily snapshots. Score uses the current assessment when available and the last recorded snapshot for previous periods; changes to score settings prevent a direct delta. Rush shows the share below 85% offense completion among rated members.": "Bei unvollständiger Historie werden beobachtete Kaderwechsel als Mindestwert angezeigt; Nettowachstum und Vergleiche erfordern vollständige Tagesdaten. Der Score verwendet die aktuelle Bewertung, sofern verfügbar, und für frühere Zeiträume den letzten gespeicherten Tageswert; bei geänderten Score-Einstellungen entfällt die direkte Differenz. Rush zeigt den Anteil unter 85 % Offensiv-Ausbau unter bewerteten Membern."
     ,"Weekly averages": "Wochendurchschnitt"
     ,"Score settings changed": "Score-Einstellungen geändert"
     ,"{0}% coverage": "{0}% Datenabdeckung"
-    ,"Rush suspicion": "Rush-Verdacht"
+    ,"Rush suspicion": "Rush-Verdacht",
+    "Current reading": "Aktuelle Berechnung"
 };

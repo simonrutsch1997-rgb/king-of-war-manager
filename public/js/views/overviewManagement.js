@@ -1,4 +1,4 @@
-import {developmentPeriods} from '../clan-development.js';
+import {developmentPeriods,developmentDaily} from '../clan-development.js';
 import {t as tr} from '../i18n.js';
 import {store,members,canViewMemberValue,canViewMemberSettings,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
 import {readManagementAssessment} from '../management-data.js';
@@ -27,7 +27,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         ${card('Action needed','Current reminders for clan leadership','ovActions','#/members','Squad')}
         ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
-    let period=30,gameHistory=[],scoreHistory=[],scoreHistoryState='loading';
+    let period=30,gameHistory=[],scoreHistory=[],scoreHistoryState='loading',liveScore=null;
     const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===30}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
         ${card('Performance trend','Weekly averages','ovTrend')}
         ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/members/history','Details')}
@@ -36,16 +36,17 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id);
     function drawComparison(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
-        const daily=store.history?.clanDaily||[],extra=new Map((evidence?.development||[]).map(r=>[r.date,r]));
-        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,scores:scoreHistory,daily:daily.map(r=>({...r,...extra.get(r.date)})),events:store.history?.events,trackingSince:store.history?.trackingSince});
+        const daily=developmentDaily(store.history?.clanDaily||[],evidence?.development||[],store.clan,evidence?.scores||{});
+        const scores=liveScore?[...scoreHistory.filter(r=>r.date!==liveScore.date),liveScore]:scoreHistory;
+        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,scores,daily,events:store.history?.events,trackingSince:store.history?.trackingSince});
         const fields=[['cw','CW attack usage','#/wars/history','pct'],['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid','Raid participation','#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct'],['members','Members','#/members/history','number'],['th','Avg Town Hall','#/members/history','decimal'],['league','War league','#/cwl','text'],['joins','Join','#/members/history','number'],['leaves','Leave','#/members/history','number'],['growth','Net roster growth','#/members/history','number'],['score','Clan score','#/members','decimal'],['rush','Rush suspicion','#/members','pct']];
-        const format=(row,type)=>row.value==null?'—':type==='pct'?pct(row.value):type==='text'?esc(row.value):num(row.value,type==='decimal'?1:0);
+        const format=(row,type)=>row.value==null?'—':type==='pct'?pct(row.value):type==='text'?esc(row.value):(row.partial?'≥ ':'')+num(row.value,type==='decimal'?1:0);
         const dateRange=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
-        const coverage=(row,key)=>key==='score'?(row.date?esc(row.date)+' · '+row.rated+'/'+row.total+' · '+tr('{0}% coverage',num(row.coverage,0)):tr(scoreHistoryState==='loading'?'Loading…':scoreHistoryState==='error'?'Data unavailable':'No historical snapshots')):key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
+        const coverage=(row,key)=>key==='score'?(row.date?(row.live?tr('Current reading')+' · ':'')+esc(row.date)+' · '+row.rated+'/'+row.total+' · '+tr('{0}% coverage',num(row.coverage,0)):tr(scoreHistoryState==='loading'?'Loading…':scoreHistoryState==='error'?'Data unavailable':'No historical snapshots')):key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
         el('ovComparison').innerHTML=`<div class="development-window"><span>${tr('Current period')}: <strong>${dateRange(current)}</strong> · ${current.snapshots}/${period} ${tr('Days')}</span><span>${tr('Previous period')}: <strong>${dateRange(previous)}</strong> · ${previous.snapshots}/${period} ${tr('Days')}</span></div><div class="development-metrics">${fields.map(([key,label,href,type])=>{
-            const a=current[key],b=previous[key],differentRevision=key==='score'&&a.value!=null&&b.value!=null&&(a.revision==null||b.revision==null||a.revision!==b.revision),delta=!differentRevision&&typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
+            const a=current[key],b=previous[key],differentRevision=key==='score'&&a.value!=null&&b.value!=null&&(a.revision==null||b.revision==null||a.revision!==b.revision),delta=!differentRevision&&!a.partial&&!b.partial&&typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
             return `<a class="development-metric" href="${href}"><span class="development-label">${tr(label)}</span><div class="development-values"><div><span class="note">${tr('Current period')}</span><strong>${format(a,type)}</strong><small>${coverage(a,key)}</small></div><div><span class="note">${tr('Previous period')}</span><strong>${format(b,type)}</strong><small>${coverage(b,key)}</small></div></div><span class="development-delta">${differentRevision?tr('Score settings changed'):delta==null?'—':(delta>0?'+':'')+num(delta,type==='number'?0:1)+(type==='pct'?' pp':'')}</span></a>`;
-        }).join('')}</div><p class="note">${tr('Missing records are excluded, not counted as zero.')} ${tr('Roster changes require complete daily snapshots. Score compares the latest stored daily snapshot in each period; changes to score settings prevent a direct delta. Rush shows the share below 85% offense completion among rated members.')}</p>`;
+        }).join('')}</div><p class="note">${tr('Missing records are excluded, not counted as zero.')} ${tr('Partial roster changes are shown as recorded minimums; net growth and comparisons require complete daily snapshots. Score uses the current assessment when available and the last recorded snapshot for previous periods; changes to score settings prevent a direct delta. Rush shows the share below 85% offense completion among rated members.')}</p>`;
     }
     const section=el('ovComparison').closest('section');
     section.querySelectorAll('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{period=Number(btn.dataset.period);section.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));drawComparison();drawTrend();}));
@@ -114,7 +115,9 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         scoreHistory=result.monitor?.scoreHistory||[];scoreHistoryState=result.monitor?'ready':'error';
         activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
         const known=activity.map(r=>r.value).filter(v=>v?.score!=null);
-        if(known.length)value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
+        if(known.length){value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
+            if(result.valueDoc&&store.clan.snapshotDate)liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision,live:true};
+        }
         valueState=result.valueDoc?'ready':'error';
     }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';scoreHistoryState='error';}).finally(()=>{if(alive){drawActivity();drawActions();drawComparison();onScore(value,valueState);}});
     fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();drawComparison();}});

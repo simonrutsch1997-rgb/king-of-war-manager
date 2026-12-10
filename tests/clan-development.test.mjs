@@ -38,3 +38,18 @@ test('score periods use latest recorded score with its own coverage and revision
     assert.equal(result.previous.score.value,45);
     assert.equal(result.previous.score.revision,1);
 });
+
+test('latest available data fills dated current roster, score and rush without changing historical snapshots',async()=>{
+    const {developmentDaily}=await import('../public/js/clan-development.js');
+    const daily=developmentDaily([{date:'2026-11-01',member_count:2,avg_th:14,league:'Gold I'},{date:'2026-12-09',member_count:2,avg_th:15}],[],{snapshotDate:'2026-12-10',members:2,memberList:[{tag:'a',townHallLevel:16},{tag:'b',townHallLevel:18}],warLeague:{name:'Crystal I'}},{a:{th:16,score:80},b:{th:18,score:95}});
+    const r=developmentPeriods({now,days:30,daily,scores:[{date:'2026-12-10',score:75,rated:2,total:2,live:true}],events:[{date:'2026-12-10',type:'join'}]});
+    assert.equal(r.current.th.value,17);
+    assert.equal(r.current.rush.value,.5);
+    assert.equal(r.current.league.value,'Crystal I');
+    assert.equal(r.current.score.value,75);
+    assert.equal(r.current.score.live,true);
+    assert.equal(r.current.joins.value,1);
+    assert.equal(r.current.joins.partial,true);
+    assert.equal(r.previous.th.value,14);
+    assert.equal(r.previous.score.value,null);
+});

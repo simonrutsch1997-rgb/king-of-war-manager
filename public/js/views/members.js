@@ -15,7 +15,7 @@ import { newMemberBadge, compareJoinDates } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
-const state = { sort: 'priority', date: null, list: null, search:'', recommendation:'all', status:'all', mode:'overall' };
+const state = { sort: 'league', date: null, list: null, search:'', recommendation:'all', status:'all', mode:'overall' };
 
 const ROLE_FILTERS = [
     {value:'all',label:tr('All')},
@@ -25,8 +25,8 @@ const ROLE_FILTERS = [
     {value:'member',label:tr('Members')}
 ].map(r=>({...r,value:'role:'+r.value}));
 const SORTS = [
-    {value:'priority',label:tr('Action needed')},
     { value: 'league', label: tr("League & trophies") },
+    {value:'priority',label:tr('Action needed')},
     { value: 'th', label: tr("Town Hall") },
     { value: 'role', label: tr("Role") },
     { value: 'name', label: 'Name' },
