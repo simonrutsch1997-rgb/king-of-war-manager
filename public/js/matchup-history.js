@@ -1,3 +1,5 @@
+import {mergeAppearances,normalizedDate} from './combat-evidence.js';
+import {knownParticipation,validCombatAttack} from './combat-statistics.js';
 /** Historical attack evidence for forecasts. All observations must predate the
  * forecast (including overlapping CWL rounds). Scores-only logs are not attacks.
  */
@@ -20,55 +22,37 @@ export function completeWar(w) {
 }
 
 export function completedAttackHistory(wars, before, {includeLive=false,includePartial=false,archiveWars=[]}={}) {
-    const seen = new Set(), localAppearances=new Set(), localAttackKeys=new Set(), attacks = [], appearances = [];
-    const appearanceKey=(tag,clan,enemy,end)=>[tag,clan,enemy,end.slice(0,15)].join('|');
-    for (const w of wars) {
-        const finished=!!(w.endTime&&w.endTime<before&&completeWar(w));
-        // A live CWL forecast may learn from already observed attacks in
-        // parallel games, but not count unplayed slots as missed attacks.
-        const live=includeLive&&w.kind==='cwl'&&w.state==='inWar'&&w.startTime<before&&w.endTime>=before;
-        const partial=includePartial&&w.state==='warEnded'&&w.endTime&&w.endTime<before&&!finished;
+    const cutoff=Date.parse(normalizedDate(before)), seen=new Set(), local=[], liveRows=[], attacks=[], appearances=[];
+    if(!Number.isFinite(cutoff))return {attacks,appearances,byGap:new Map()};
+    for(const w of wars){
+        const end=normalizedDate(w.endTime), start=normalizedDate(w.startTime);
+        const finished=!!(end&&Date.parse(end)<cutoff&&completeWar(w));
+        const live=includeLive&&w.kind==='cwl'&&w.state==='inWar'&&start&&end&&Date.parse(start)<cutoff&&Date.parse(end)>=cutoff;
+        const partial=includePartial&&w.state==='warEnded'&&end&&Date.parse(end)<cutoff&&!finished;
         if(!w.id||seen.has(w.id)||(!finished&&!live&&!partial))continue;
         seen.add(w.id);
-        for (const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]) {
+        for(const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]){
             if(!side?.tag||!other?.tag)continue;
-            const targets = new Map((other.members||[]).map(m=>[m.tag,m]));
-            const apm = w.attacksPerMember || (kind(w)==='cwl'?1:2);
-            for (const m of side.members||[]) {
-                if (!m.tag || !validTh(th(m))) continue;
-                const made = (m.attacks||[]).length;
-                if(finished)localAppearances.add(appearanceKey(m.tag,side.tag,other.tag,w.endTime));
-                if(finished)appearances.push({tag:m.tag, clan:side.tag, kind:kind(w), end:w.endTime,
-                    used:made, available:side.stars===w.teamSize*3?Math.max(made,1):apm});
-                for (const a of m.attacks||[]) {
-                    const target=targets.get(a.defenderTag);
-                    if (!validTh(th(target)) || !valid(a)) continue;
-                    localAttackKeys.add([appearanceKey(m.tag,side.tag,other.tag,w.endTime),a.defenderTag,a.stars,a.destructionPercentage].join('|'));
-                    attacks.push({tag:m.tag,clan:side.tag,kind:kind(w),end:finished||partial?w.endTime:before,
-                        th:th(m),targetTh:th(target),gap:th(m)-th(target),stars:a.stars,dest:a.destructionPercentage});
-                }
+            const targets=new Map((other.members||[]).map(m=>[m.tag,m]));
+            const apm=w.attacksPerMember||(kind(w)==='cwl'?1:2);
+            for(const m of side.members||[]){
+                if(!m.tag||!validTh(th(m)))continue;
+                const observed=(m.attacks||[]).filter(valid).map(a=>({th:th(m),target:th(targets.get(a.defenderTag)),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag,external:false}));
+                const row={tag:m.tag,clan:side.tag,enemy:other.tag,kind:kind(w)==='cwl'?'CWL':'CW',date:live?normalizedDate(before):end,attacks:observed,external:false};
+                if(finished){row.used=observed.length;row.available=side.stars===w.teamSize*3?Math.max(observed.length,1):apm;row.usageAvailable=row.available;}
+                (live?liveRows:local).push(row);
             }
         }
     }
-    // External records describe individual participants, not entire wars.
-    // Avoid duplicates with our complete snapshots and prevent future leakage.
-    const externalSeen=new Set();
-    for(const w of archiveWars||[]){
-        if(!w.tag||!w.clan||!w.enemy||!['CW','CWL'].includes(w.kind)||!Number.isFinite(Date.parse(w.date)))continue;
-        const end=new Date(w.date).toISOString().replace(/[-:]/g,'');
-        const key=appearanceKey(w.tag,w.clan,w.enemy,end);
-        if(end>=before||localAppearances.has(key)||externalSeen.has(key))continue;
-        externalSeen.add(key);
-        const k=w.kind==='CWL'?'cwl':'regular';
-        const seenAttacks=new Set();
+    const external=(archiveWars||[]).filter(w=>w.tag&&w.clan&&w.enemy&&['CW','CWL'].includes(w.kind)&&normalizedDate(w.date)&&Date.parse(normalizedDate(w.date))<cutoff)
+        .map(w=>({...w,external:true,attacks:(w.attacks||[]).filter(validCombatAttack).map(a=>({...a,external:true}))}));
+    for(const w of [...mergeAppearances(external,local),...liveRows]){
+        const end=w.date.replace(/[-:]/g,''), k=w.kind==='CWL'?'cwl':'regular';
         for(const a of w.attacks||[]){
-            const attackKey=[a.order,a.defender,a.stars,a.destruction].join('|');
-            if(seenAttacks.has(attackKey)||localAttackKeys.has([key,a.defender,a.stars,a.destruction].join('|'))||!validTh(a.th)||!validTh(a.target)||!valid({stars:a.stars,destructionPercentage:a.destruction}))continue;
-            seenAttacks.add(attackKey);
-            attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,external:true});
+            if(!validTh(a.th)||!validTh(a.target)||!validCombatAttack(a))continue;
+            attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,...(a.external?{external:true}:{})});
         }
-        if(Number.isInteger(w.used)&&Number.isInteger(w.available)&&w.used>=0&&w.available>=1&&w.used<=w.available)
-            appearances.push({tag:w.tag,clan:w.clan,kind:k,end,used:w.used,available:w.available,external:true});
+        if(knownParticipation(w))appearances.push({tag:w.tag,clan:w.clan,kind:k,end,used:w.used,available:w.usageAvailable??w.available,...(w.external?{external:true}:{})});
     }
     const byGap=new Map();
     for(const a of attacks){if(!byGap.has(a.gap))byGap.set(a.gap,[]);byGap.get(a.gap).push(a);}
