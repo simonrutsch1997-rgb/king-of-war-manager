@@ -24,3 +24,18 @@ export function combatStatistics(rows=[]){
     const wars=rows.filter(w=>knownParticipation(w)||(w.attacks||[]).some(validCombatAttack)).length;
     return {...attackStatistics(attacks),wars,available,knownUsed,knownWars:known.length,participation:available?knownUsed/available:null,missed:available?available-knownUsed:null};
 }
+
+// Shared nominal attack allowance for live tasks, alerts and scouting.
+// A verified team total does not imply a verified individual lineup.
+export function warAttackSlots(w,side,{preparation=false}={}){
+    const limit=w.attacksPerMember??(w.kind==='cwl'?1:2);
+    const total=w.teamSize*limit, used=side?.attacks;
+    const validLimit=Number.isInteger(w.teamSize)&&w.teamSize>0&&[1,2].includes(limit);
+    const remaining=validLimit&&Number.isInteger(used)&&used>=0&&used<=total?total-used:null;
+    const roster=side?.members;
+    const known=validLimit&&!w.finalizedFromWarLog&&Array.isArray(roster)&&roster.length===w.teamSize&&
+        roster.every(m=>typeof m.tag==='string'&&m.tag&&(m.attacks==null||Array.isArray(m.attacks))&&(m.attacks?.length||0)<=limit)&&
+        new Set(roster.map(m=>m.tag)).size===roster.length&&
+        (preparation||(remaining!==null&&roster.reduce((n,m)=>n+(m.attacks?.length||0),0)===used));
+    return {remaining,limit:validLimit?limit:null,players:known?roster.map(m=>({...m,remaining:limit-(m.attacks?.length||0)})):null};
+}

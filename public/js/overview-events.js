@@ -1,8 +1,8 @@
+import {warAttackSlots} from './combat-statistics.js';
 import {raidTotals,gameTotals} from './event-evidence.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
 
-const count=n=>Number.isInteger(n)&&n>=0;
 export function activeOverviewWars(wars,now=Date.now()){
     return (wars||[]).filter(w=>{
         if(!['preparation','inWar'].includes(w.state)||!Number.isFinite(time(w.endTime))||time(w.endTime)<=now)return false;
@@ -10,8 +10,7 @@ export function activeOverviewWars(wars,now=Date.now()){
     }).sort((a,b)=>(warPhase(a,now)==='inWar'?0:1)-(warPhase(b,now)==='inWar'?0:1)||time(a.startTime)-time(b.startTime));
 }
 export function openWarAttacks(w,side='clan'){
-    const limit=w.teamSize*(w.attacksPerMember??(w.kind==='cwl'?1:2)),used=w[side]?.attacks;
-    return count(limit)&&limit>0&&count(used)&&used<=limit?limit-used:null;
+    return warAttackSlots(w,w[side]).remaining;
 }
 export function overviewRaid(raids,now=Date.now()){
     const valid=(raids||[]).filter(r=>Number.isFinite(time(r.startTime))&&time(r.startTime)<=now);

@@ -1,5 +1,5 @@
 /** Aggregate only observed, deduplicated archive records. No missing attack is inferred. */
-import {attackStatistics,knownParticipation,validCombatAttack} from './combat-statistics.js';
+import {attackStatistics,combatStatistics,validCombatAttack} from './combat-statistics.js';
 const valid=validCombatAttack;
 function metrics(rows){
     const s=attackStatistics(rows);
@@ -10,9 +10,8 @@ export function historySummary(attacks=[],appearances=[]){
     for(const kind of ['CW','CWL']){
         const rows=attacks.filter(a=>a.kind===kind&&valid(a));
         const wars=appearances.filter(w=>w.kind===kind);
-        const known=wars.filter(knownParticipation);
-        const used=known.reduce((s,w)=>s+w.used,0),available=known.reduce((s,w)=>s+(w.usageAvailable??w.available),0);
-        formats.push({kind,...metrics(rows),wars:wars.length,known:known.length,used,available,rate:available?100*used/available:null,missed:available?available-used:null});
+        const {knownWars,knownUsed:used,available,participation,missed}=combatStatistics(wars);
+        formats.push({kind,...metrics(rows),wars:wars.length,known:knownWars,used,available,rate:participation===null?null:100*participation,missed});
         const gaps=new Map();
         for(const a of rows){if(!Number.isInteger(a.th)||!Number.isInteger(a.target)||a.th<1||a.target<1)continue;const gap=a.target-a.th;const list=gaps.get(gap)||[];list.push(a);gaps.set(gap,list);}
         for(const [gap,list] of [...gaps].sort((a,b)=>a[0]-b[0]))matchups.push({kind,gap,...metrics(list)});

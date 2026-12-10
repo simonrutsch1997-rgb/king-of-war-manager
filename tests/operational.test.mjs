@@ -26,11 +26,27 @@ test('raid and games distinguish missing records from known open tasks',()=>{
 test('German reminder lists only players with verified open attacks',async()=>{
     const {openAttackMessage}=await import('../public/js/operational.js');
     const now=Date.parse('2026-12-10T12:00:00Z');
-    const w={state:'inWar',kind:'regular',teamSize:3,attacksPerMember:2,startTime:'20261210T000000.000Z',endTime:'20261211T000000.000Z',clan:{attacks:3,members:[{name:'Alpha',mapPosition:1,attacks:[{},{}]},{name:'Beta',mapPosition:2,attacks:[{}]},{name:'Gamma',mapPosition:3}]}};
+    const w={state:'inWar',kind:'regular',teamSize:3,attacksPerMember:2,startTime:'20261210T000000.000Z',endTime:'20261211T000000.000Z',clan:{attacks:3,members:[{tag:'#A',name:'Alpha',mapPosition:1,attacks:[{},{}]},{tag:'#B',name:'Beta',mapPosition:2,attacks:[{}]},{tag:'#C',name:'Gamma',mapPosition:3}]}};
     const msg=openAttackMessage(w,now);
     assert.match(msg,/@Beta \(1 Angriff\)/);
     assert.match(msg,/@Gamma \(2 Angriffe\)/);
     assert.doesNotMatch(msg,/@Alpha/);
     assert.equal(openAttackMessage({...w,clan:{...w.clan,attacks:4}},now),null);
     assert.equal(openAttackMessage({...w,state:'preparation'},now),null);
+});
+
+test('dashboard, war tasks and personal view agree on confirmed live attack slots',async()=>{
+    const {currentAlerts}=await import('../public/js/overview-management.js');
+    const {memberLiveTasks}=await import('../public/js/member-live-dashboard.js');
+    const {currentScouting}=await import('../public/js/scouting.js');
+    const w={id:'w',state:'inWar',kind:'regular',teamSize:2,attacksPerMember:2,startTime,endTime,clan:{tag:'#CLAN',attacks:1,members:[{tag:'#A',name:'A',attacks:[{}]},{tag:'#B',name:'B'}]},opponent:{tag:'#ENEMY'}};
+    assert.equal(warTasks(w,now).remaining,3);
+    assert.deepEqual(currentAlerts({wars:[w],clanTag:'#CLAN'},now)[0].names,['A','B']);
+    assert.equal(memberLiveTasks({tag:'#A',clanTag:'#CLAN',wars:[w],now})[0].remaining,1);
+    assert.equal(currentScouting(w,'#CLAN').get('#A').remaining,1);
+    const invalid={...w,clan:{...w.clan,members:[w.clan.members[0],w.clan.members[0]]}};
+    assert.equal(warTasks(invalid,now).players,null);
+    assert.deepEqual(currentAlerts({wars:[invalid],clanTag:'#CLAN'},now)[0].names,[]);
+    assert.equal(memberLiveTasks({tag:'#A',clanTag:'#CLAN',wars:[invalid],now})[0].remaining,null);
+    assert.equal(currentScouting(invalid,'#CLAN').get('#A').remaining,null);
 });

@@ -1,3 +1,4 @@
+import {warAttackSlots} from './combat-statistics.js';
 import {gameObservation,confirmedRaidMembers} from './event-evidence.js';
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
 import {parseCoc,warPhase} from './util.js';
@@ -56,11 +57,10 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
     for(const w of wars){
         if(w.state!=='inWar'||warPhase(w,now)!=='inWar'||time(w.endTime)<=now)continue;
         const side=w.clan?.tag===clanTag?w.clan:w.opponent?.tag===clanTag?w.opponent:null;
-        const max=w.teamSize*(w.attacksPerMember??(w.kind==='cwl'?1:2));
-        if(!side||!valid(max)||!valid(side.attacks)||side.attacks>=max||side.stars===w.teamSize*3)continue;
-        const apm=max/w.teamSize, lineup=side.members;
-        const names=Array.isArray(lineup)&&lineup.length===w.teamSize&&lineup.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks?lineup.filter(m=>(m.attacks||[]).length<apm).map(m=>m.name):[];
-        alerts.push({type:'war',count:max-side.attacks,end:time(w.endTime),kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:time(w.endTime)-now<6*3600000?'danger':'warning'});
+        const {remaining,players}=warAttackSlots(w,side);
+        if(!remaining||side.stars===w.teamSize*3)continue;
+        const names=players?.filter(m=>m.remaining>0).map(m=>m.name)??[];
+        alerts.push({type:'war',count:remaining,end:time(w.endTime),kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:time(w.endTime)-now<6*3600000?'danger':'warning'});
     }
     for(const status of ['violation','review']){
         const rows=(activity||[]).filter(r=>r.status===status);
@@ -75,7 +75,7 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
     if(game&&Array.isArray(game.players)){
         const byTag=new Map(game.players.map(p=>[p.tag,p]));
         // Only confirmed, observed zero progress; absent or partial records are unknown.
-        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&valid(p.value)&&valid(p.startValue)&&p.value===p.startValue&&time(p.startAt)<time(game.start)&&time(p.valueAt)>=time(game.start);});
+        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&gameObservation(p,game).points===0&&time(p.startAt)<time(game.start)&&time(p.valueAt)>=time(game.start);});
         if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'warning'});
     }
     const newcomers=members.filter(m=>isNewMember(joinedAt[m.tag],now));

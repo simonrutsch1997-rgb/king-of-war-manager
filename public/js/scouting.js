@@ -1,4 +1,4 @@
-import {combatStatistics,validCombatAttack} from './combat-statistics.js';
+import {combatStatistics,validCombatAttack,warAttackSlots} from './combat-statistics.js';
 import { t as tr } from './i18n.js';
 import { esc, num } from './util.js';
 
@@ -83,10 +83,10 @@ export function currentScouting(war, tag) {
     const other=side===war?.clan?war?.opponent:war?.clan;
     if(!side?.members?.length)return new Map();
     const targets=new Map((other?.members||[]).map(m=>[m.tag,m]));
-    const apm=war.kind==='cwl'?1:(war.attacksPerMember||2);
-    const complete=Number.isFinite(side.attacks)&&side.members.length===war.teamSize&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks;
+    const slots=warAttackSlots(war,side);
+    const complete=slots.players!==null, remaining=new Map((slots.players||[]).map(m=>[m.tag,m.remaining]));
     return new Map(side.members.map(m=>{
         const attacks=(m.attacks||[]).map(a=>({...a,target:targets.get(a.defenderTag)}));
-        return [m.tag,{attacks,used:attacks.length,remaining:complete?Math.max(0,apm-attacks.length):null,defense:m.bestOpponentAttack??null,complete}];
+        return [m.tag,{attacks,used:attacks.length,remaining:remaining.get(m.tag)??null,defense:m.bestOpponentAttack??null,complete}];
     }));
 }

@@ -1,4 +1,5 @@
-import {raidAttackLimit,gameObservation,raidPlayerEvidence,GAME_BONUS_POINTS} from './event-evidence.js';
+import {warAttackSlots} from './combat-statistics.js';
+import {gameObservation,raidPlayerEvidence,GAME_BONUS_POINTS} from './event-evidence.js';
 import {activeOverviewWars,overviewRaid,overviewGames} from './overview-events.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
@@ -13,9 +14,9 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},pla
     for(const w of activeOverviewWars(wars,now)){
         if(w.clan?.tag!==clanTag)continue;
         const roster=w.clan.members,member=roster?.find(m=>m.tag===tag),phase=warPhase(w,now);
-        const limit=w.attacksPerMember??(w.kind==='cwl'?1:2);
-        const used=member&&(Array.isArray(member.attacks)||member.attacks==null)?member.attacks?.length||0:null;
-        const known=Array.isArray(roster)&&roster.length===w.teamSize&&Number.isInteger(used)&&Number.isInteger(limit)&&limit>0&&used<=limit&&(!w.finalizedFromWarLog)&&(phase==='preparation'||(Number.isInteger(w.clan.attacks)&&roster.reduce((n,m)=>n+(m.attacks?.length||0),0)===w.clan.attacks));
+        const slots=warAttackSlots(w,w.clan,{preparation:phase==='preparation'});
+        const limit=slots.limit, personal=slots.players?.find(m=>m.tag===tag), known=!!personal;
+        const used=known?limit-personal.remaining:null;
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
         const targets=member&&plan&&(!known||limit>used)?(targetsByAttacker(baseOwners(w,plan)).get(tag)||[]).filter(t=>!(member.attacks||[]).some(a=>a.defenderTag===t)).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
