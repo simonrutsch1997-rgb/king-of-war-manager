@@ -61,7 +61,14 @@ export function normalizeClanEvents(items,tag){
     return [...new Map(items.filter(r=>r.tag===tag&&['join','leave'].includes(r.type)&&typeof r.clan?.tag==='string'&&/^#[PYLQGRJCUV0289]{3,15}$/.test(r.clan.tag)&&Number.isFinite(Date.parse(r.time))).map(r=>[r.time+'|'+r.type+'|'+r.clan.tag,{date:new Date(r.time).toISOString(),type:r.type,tag:r.clan.tag,name:String(r.clan.name||r.clan.tag).slice(0,80)}])).values()].sort((a,b)=>a.date.localeCompare(b.date)||(a.type===b.type?0:a.type==='leave'?-1:1));
 }
 export async function playerLeagueContext(env,tag){
-    if(isDemoPreview(env))return {demo:true,ranked:{items:[]},clans:{items:[]}};
+    if(isDemoPreview(env)){
+        const row=await env.DB.prepare('SELECT town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1').bind(tag).first();
+        if(!row)return {demo:true,ranked:{items:[]},clans:{items:[]}};
+        const now=Date.now(),th=row.town_hall,tier=Math.min(34,Math.max(22,th+14)),id=105000000+tier;
+        const items=[-3,-2,-2,-1,-1,1,0,0].map((delta,i)=>({season:String(Math.floor((now-(8-i)*7*DAY)/1000)),id:id+delta,name:'Liga '+(tier+delta),th,placement:10-i}));
+        const event=(type,tag,name,days)=>({type,tag,name,date:new Date(now-days*DAY).toISOString()});
+        return {demo:true,current:{id,name:'Liga '+tier},ranked:{items},clans:{items:[event('join','#PYP','Demo North',340),event('leave','#PYP','Demo North',210),event('join','#QQQ','Demo West',205),event('leave','#QQQ','Demo West',8),event('join',env.CLAN_TAG,'Seeded Clan',7)]}};
+    }
     const root='player/'+encodeURIComponent(tag)+'/';
     const [ranked,clans]=await Promise.all([
         cached(env.DB,tag,'ranked-history-v1',async()=>({items:normalizeRanked((await get(root+'ranked/history')).items,tag)})),

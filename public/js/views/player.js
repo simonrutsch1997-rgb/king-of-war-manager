@@ -100,7 +100,7 @@ export function render(root, { tag }) {
         let reference,leagueContext,warClans=[],village=null,accountProfile=null;
         const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name}:null);
         const clan=current?{tag:store.clan?.tag,name:store.clan?.name,joined:joined&&!joined.beforeTracking?joined.date:null}:null;
-        const drawLeague=()=>renderLeagueSummary(root.querySelector('#playerLeagueHistory'),{reference,context:leagueContext,current:league,th,local:leagueRows});
+        const drawLeague=()=>renderLeagueSummary(root.querySelector('#playerLeagueHistory'),{reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current});
         const drawClan=()=>renderClanSummary(root.querySelector('#playerClanHistory'),leagueContext,clan,warClans);
         const drawAccount=()=>renderAccountSummary(root.querySelector('#playerAccountSummary'),accountProfile,village);
         const get=url=>fetch(url,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);

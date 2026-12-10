@@ -86,6 +86,7 @@ export function mountPlayerDashboard(root,data){
             kpi(tr('Current Rush'),data.profile?.score==null?'—':num(data.profile.score,0)+'%',data.profile?.target?tr('Reference: previous TH {0}',data.profile.target):''),
             ...(showValue?[kpi(tr('Clan value'),data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[])
         ].join('');
+        if(!el('pd-trends').open)return;
         const groups=new Map();
         for(const a of d.attacks){const k=[a.date,a.clan,a.enemy].join('|');const g=groups.get(k)||{date:a.date,attacks:[]};g.attacks.push(a);groups.set(k,g);}
         const trend=[...groups.values()].sort((a,b)=>dateMs(a.date)-dateMs(b.date));
