@@ -14,7 +14,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
   Kader, Ein-/Austritte, RH, Liga, Rush und Score. Historische
   Snapshots nur bei realer Datenbasis; Datenabdeckung und Lücken kennzeichnen.
 - [ ] 11 Doppelungen konsolidieren (Score, Matchups, Feed, Rankings, Spenden,
-  Kaderzusammensetzung); eindeutige Zeiträume und Links.
+  Kaderzusammensetzung); eindeutige Zeiträume und Links. Gemeinsame Score-Ranglistenquelle, eine gewichtete Profilbewertung, ein Spendenchart, Matchup-Detailverlinkung und Kader-/Score-Direktlinks umgesetzt; Feed enthält bereits nur Kaderereignisse und RH-Aufstiege. Visuelle Abnahme und verbleibende fachbereichsübergreifende Ranking-Prüfung offen.
 - [ ] 12 Einheitliche UI: Titel, Tabs, KPI, Status, Icons, Filter, Tabellen,
   mobile Darstellung, Nullwerte und fehlende Daten.
 - [ ] 13 Spielerprofil: Managementbewertung, Kampf, Teilnahme, Entwicklung,

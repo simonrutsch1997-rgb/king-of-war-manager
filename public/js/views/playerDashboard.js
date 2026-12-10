@@ -67,7 +67,6 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
 
             </div>
-        ${showValue?`<section class="card" data-profile-section="management" hidden><div class="card-head"><div><h3 class="card-title">${tr('Clan value')}</h3><p class="card-sub">${tr('Current weighted evaluation')}</p></div></div><div id="pd-weighted"></div></section>`:''}
         ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Recorded season totals; counters reset each season.')}</div>`:''}
         <section class="card" data-profile-section="overview combat" id="pd-prediction"></section>
         <p id="pd-archive-note" class="note"></p>`;
@@ -104,7 +103,7 @@ export function mountPlayerDashboard(root,data){
             text(tr('Clan peers: {0} · same TH: {1}',metric(d.peerAvg,' ★',2),metric(d.sameThAvg,' ★',2)))+' '+text(tr('Comparison uses shared own-clan wars only.')));
         set('pd-dist',doughnut(d.stars,[p.muted,p.bad,p.warn,p.good]),d.attacks.length,text(tr('Three-star rate')+': '+share(d.stars[3],d.attacks.length)));
         const gapLabel=r=>(r.gap===0?tr('Same TH'):'TH '+(r.gap>0?'+':'')+r.gap)+' · '+r.n+'×';
-        set('pd-match',bar(d.matchups.map(gapLabel),[series(tr('Avg stars'),p.a,d.matchups.map(r=>r.stars))],{max:3,horizontal:true}),d.matchups.length,text(tr('Historical attacker and target TH, not current TH.')));
+        set('pd-match',bar(d.matchups.map(gapLabel),[series(tr('Avg stars'),p.a,d.matchups.map(r=>r.stars))],{max:3,horizontal:true}),d.matchups.length,text(tr('Historical attacker and target TH, not current TH.'))+' <button type="button" class="btn" data-matchup-details>'+tr('Historical TH matchups')+'</button>');
         const ds=[0,0,0,0];d.defenses.forEach(a=>ds[a.stars]++);
         set('pd-defense',doughnut(ds,[p.good,p.warn,p.b,p.bad]),d.defenses.length,text(tr('Avg stars')+': '+metric(avg(d.defenses,'stars'),' ★',2)+' · '+tr('Avg destruction')+': '+metric(avg(d.defenses,'destruction'),'%',1)));
         set('pd-reliability',bar(d.known.map(r=>labelDate(r.date)),[series(tr('Attacks used'),p.good,d.known.map(r=>r.used)),series(tr('Missed attacks'),p.bad,d.known.map(r=>r.available-r.used))],{max:2,stacked:true,tooltipTitle:title(d.known)}),d.known.length,text(tr('{0} recorded wars',d.known.length)+' · '+share(d.used,d.available)));
@@ -130,9 +129,9 @@ export function mountPlayerDashboard(root,data){
         set('pd-cwl',bar(cwlLabels,[series(tr('Stars'),p.a,cwlStars)],{max:rounds?3:undefined}),cwlKnown,cwlKnown?text(rounds?fmtMonth(d.season):tr('Archived CWL seasons'))+' · '+text(tr('Stars')+': '+num(cwlStars.reduce((a,b)=>a+(b||0),0))):'');
         set('pd-rush',line(d.snapshots.map(r=>labelDate(r.date)),d.snapshots.map(r=>r.score),{label:'Rush',yMax:100,yFormat:v=>v+'%',tooltipTitle:title(d.snapshots)}),d.snapshots.length,text(d.snapshots.length?tr('Reference: previous TH {0}',d.snapshots.at(-1).target):tr('No data')));
         if(showValue)set('pd-donations',line(d.donations.map(r=>labelDate(r.date)),d.donations.map(r=>r.donations??null),{label:tr('Donated'),second:{label:tr('Received'),data:d.donations.map(r=>r.donations_received??null),color:p.b},tooltipTitle:title(d.donations)}),d.donations.some(r=>r.donations!=null||r.donations_received!=null),text(tr('Donations by day')));
-        if(showValue)el('pd-weighted').innerHTML=data.value?`<div class="row-wrap"><b>${data.value.score==null?'—':num(data.value.score,1)+'/100'}</b><span class="badge ${data.value.provisional?'warn':''}">${tr('Data coverage: {0}%',num(data.value.coverage,0))}</span></div>`+data.value.details.filter(x=>x.weight>0).map(x=>`<div class="player-dashboard-bar"><span>${tr(({combat:'Combat strength',reliability:'Attack reliability',participation:'CW and CWL participation',raids:'Raid weekends',games:'Clan Games'})[x.key])}</span><div class="atk-bar"><span style="width:${100*x.points/x.weight}%;background:${x.metric?p.a:p.muted}"></span></div><b>${num(x.points,1)}/${x.weight}${x.metric?'':' ~'}</b></div>`).join(''):'<p class="note">'+tr('No data')+'</p>';
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
+    root.addEventListener?.('click',e=>{if(e.target.closest('[data-matchup-details]')){data.openHistory?.();const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
     el('pd-details').addEventListener('click',()=>{data.openHistory?.();const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;target.scrollIntoView({block:'start'});}});
     for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindToggle(root,name,v=>{filters[key]=v;draw();});
     draw();

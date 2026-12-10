@@ -25,7 +25,7 @@ export function townHallSummaryHtml({clan, href, options, selected, status='', r
     const stats=townHallStats(roster);
     return `<section class="card overview-th-summary${dashboard?' dashboard-roster':''}">
         <div class="th-summary-head">
-            <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr(dashboard?'Squad':'Open clan profile'))}">
+            <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr(dashboard?'Roster composition':'Open clan profile'))}">
                 ${dashboard?'':`<img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt="">`}
                 <div class="min-w-0"><h2 class="card-title">${dashboard?tr('Roster composition'):esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?tr('{0} members',stats.total):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
             </a>

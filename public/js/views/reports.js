@@ -485,7 +485,7 @@ const REPORTS = [
         render(body, s) {
             s.date ??= store.memberDates[0];
             body.innerHTML = `<div class="controls">${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i ? fmtDate(d) : `${fmtDate(d)} (latest)` })), s.date)}</div>
-                <div class="kpis" id="dnKpis"></div><section class="card"><div id="dnTable"></div></section>`;
+                <p class="note">${tr('Season totals reset monthly.')}</p><div class="kpis" id="dnKpis"></div><section class="card"><div id="dnTable"></div></section>`;
             const columns = [
                 { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => playerCell({ ...r, th: r.townHallLevel }) },
                 { key: 'role', label: tr("Role"), value: r => roleNames[r.role] },

@@ -1,11 +1,11 @@
 import {t as tr} from '../i18n.js';
 import {esc,num} from '../util.js';
-import {store,members,canViewMemberValue,canViewMemberSettings} from '../store.js';
+import {store,canViewMemberValue,canViewMemberSettings} from '../store.js';
 import {memberNav} from './member-nav.js';
 import {VALUE_KEYS,VALUE_PERIODS,defaultValueSettings,validateValueSettings} from '../member-value-settings.js';
-import {readValueSettings,currentValueContext,memberValue,valueLabels} from '../member-value-data.js';
+import {valueLabels} from '../member-value-data.js';
 import {mountTable,noDataMessage} from '../ui.js';
-import {loadOffense} from '../scouting.js';
+import {readManagementAssessment} from '../management-data.js';
 
 const metricNotes={historical:'Historical data',mixed:'Historical and tracked data',model:'Model estimate', 'war-inactivity':'No war participation for 21 days','raid-no-data':'No raid data for 14 days','cg-inactivity':'No CG participation for 30 days','missing-after-grace':'No data after 30 days'};
 const metricNote=m=>m===null?'Missing data':metricNotes[m.reason]||metricNotes[m.source]||(m.estimated?'Provisional rating':null);
@@ -22,17 +22,15 @@ export function render(root){
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Members')}</h1><p class="page-sub">${tr('Clan value')}</p></div></div><div class="stack">${memberNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
     if(!store.clan)return;
     const content=root.querySelector('#memberValueContent');
-    let alive=true,doc=null,saving=false,loading=false,context=null,table=null;
-    const profiles={};
+    let alive=true,doc=null,saving=false,loading=false,assessment=null,table=null;
     const drawRanking=()=>{
-        if(!alive||!context||!table)return;
-        table.setRows(members().map(m=>({...m,...memberValue(m,profiles[m.tag],context)})));
+        if(!alive||!assessment||!table)return;
+        table.setRows(assessment.rows.filter(r=>r.value).map(r=>({...r,...r.value})));
     };
     function show(){
         if(!alive)return;
         const {settings,canEdit}=doc;
         const showSettings=canViewMemberSettings();
-        context=currentValueContext(settings,doc.villageScores);
         content.innerHTML=`${showSettings?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
         <form class="stack" id="valueForm"><fieldset class="activity-fieldset" ${canEdit?'':'disabled'}>
             <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
@@ -72,7 +70,7 @@ export function render(root){
                 const r=await fetch('api/member-value',{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({settings,expectedRevision:doc.revision})});
                 const body=await r.json();if(!alive)return;
                 if(!r.ok){message.textContent=tr(body.error||'Could not save member value settings.');return;}
-                doc={...body,villageScores:doc.villageScores};context=currentValueContext(doc.settings,doc.villageScores);drawRanking();message.textContent=tr('Member value settings saved for everyone.');
+                assessment=await readManagementAssessment();if(!alive)return;doc=assessment.valueDoc;if(!doc)throw Error();drawRanking();message.textContent=tr('Member value settings saved for everyone.');
             }catch{if(alive)message.textContent=tr('Could not save member value settings.');}
             finally{saving=false;if(alive)update();}
         });
@@ -84,8 +82,7 @@ export function render(root){
             ...VALUE_KEYS.map(k=>({key:k,label:tr(valueLabels[k]),num:true,value:r=>r.details.find(d=>d.key===k)?.metric?.value,render:r=>{const d=r.details.find(d=>d.key===k);return d.weight===0||!d.metric?'—':num(d.points,1)+' / '+d.weight;}}))
         ],rows:[],sort:{key:'score',dir:'desc'},caption:tr('Clan value ranking'),limit:15,noun:'members'});
         drawRanking();
-        loadOffense(members(),data=>{Object.assign(profiles,data);drawRanking();},()=>alive);
     }
-    const load=async()=>{if(loading)return;loading=true;try{doc=await readValueSettings();if(alive)show();}catch{if(alive)content.innerHTML='<p class="note">'+tr('Could not load member value settings.')+'</p>';}finally{loading=false;}};
+    const load=async()=>{if(loading)return;loading=true;try{assessment=await readManagementAssessment();doc=assessment.valueDoc;if(!doc)throw Error();if(alive)show();}catch{if(alive)content.innerHTML='<p class="note">'+tr('Could not load member value settings.')+'</p>';}finally{loading=false;}};
     load();return ()=>{alive=false;};
 }

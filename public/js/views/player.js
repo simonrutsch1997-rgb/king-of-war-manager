@@ -22,7 +22,6 @@ import { esc, num, pct, thImg, roleNames, fmtDate, fmtDay, parseCoc, starsHtml, 
 import { kpi, mountTable, exportButtons, tableData } from '../ui.js';
 import { memberWarStats } from '../stats.js';
 import { completedAttackHistory, matchupRows } from '../matchup-history.js';
-import { chart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 export function render(root, { tag }) {
@@ -85,20 +84,18 @@ export function render(root, { tag }) {
                 <div id="playerArchive" data-profile-section="history" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
                 <div class="profile-development-grid" data-profile-section="development" hidden><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
                 <section class="card ps-card" id="playerClanHistory" data-profile-section="history" hidden></section>
-                ${current&&showValue?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
+                ${current&&showValue?`<details class="card" data-profile-section="management" hidden open><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
                 <details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
                 ${showValue||store.session?.tag===tag?`<details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
                 <details class="card" id="playerTrackingDetails" data-profile-section="history" hidden><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
                 <details class="card"><summary class="card-title">${tr('Detailed tracking data')}</summary><div class="kpis">
-                    ${kpi(tr("War attacks"), stats ? `${stats.used}<span class="muted" style="font-size:16px"> / ${stats.available}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) : tr("No tracked wars"), stats?.missed ? 'down' : '')}
+                    ${kpi(tr("War attacks"), stats ? `${stats.used}<span class="muted" style="font-size:16px"> / ${stats.available}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) + " · " + tr("All tracked wars") : tr("No tracked wars"), stats?.missed ? 'down' : '')}
                     ${kpi(tr("Avg stars"), stats?.avgStars != null ? num(stats.avgStars, 2) : '—', stats?.used ? tr("{0} three-stars", pct(stats.triples, stats.used)) : '')}
                     ${kpi(tr("Capital gold"), num(raids.reduce((s,x)=>s+(x.m.capitalResourcesLooted||0),0)), tr("{0} raid weekends", raids.length))}
                     ${showValue?kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received))):""}
                 </div></details>
                 <details class="card"><summary class="card-title">${tr("Local raw records")}</summary><div class="stack">
-                ${showValue&&daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
-                    <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
-                <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("Completed attacks only, separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
+                <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("All recorded completed attacks; separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
                 </div></details></div></details>
@@ -199,10 +196,6 @@ export function render(root, { tag }) {
             { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.m.capitalResourcesLooted, render: r => num(r.m.capitalResourcesLooted) }
         ];
         if (raids.length) mountTable(root.querySelector('#plRaids'), { columns: raidCols, rows: raids, caption: tr("Raid Weekends"), noun: 'weekends' });
-
-        if (showValue&&daily.length > 1) {
-            chart(root.querySelector('#plDonations'), lineConfig(daily.map(d => fmtDay(d.date)), daily.map(d => d.donations), { label: tr("Donated"), color: cssVar('--series-1') }));
-        }
 
         const title = tr("{0} player report", name);
         bindExports(root, {

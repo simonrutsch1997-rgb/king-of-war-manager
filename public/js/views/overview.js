@@ -9,7 +9,7 @@ import { kpi, noDataMessage } from '../ui.js';
 import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { warHero, resultBadge, fillPredictions, startCountdowns } from './warParts.js';
-import { mountTownHallSummary,townHallStats } from './townHallSummary.js';
+import { mountTownHallSummary } from './townHallSummary.js';
 import { recentCWUsage } from '../attack-usage.js';
 import { clanHref } from '../scouting.js';
 import { mountOverviewManagement } from './overviewManagement.js';
@@ -57,8 +57,8 @@ export function render(root) {
             <div class="kpis dashboard-kpis">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}
                 ${kpi(tr('Avg CW attack usage'),rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',tr('{0} recorded wars · 30 days',rates.cw.count))}
-                ${showScore?`<div class="kpi" id="overviewScore"><p class="kpi-label">${tr('Clan score')}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></div>`:kpi(tr('Avg Town Hall'),num(townHallStats(members()).average,1))}
-                ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?tr('{0} recorded CWs',form.total):tr('No data'))}
+                ${showScore?`<a class="kpi" id="overviewScore" href="#/members/value"><p class="kpi-label">${tr('Clan score')}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></a>`:''}
+                ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?tr('{0} recorded CWs',form.total)+' · '+tr('Up to 30 completed CW'):tr('No data'))}
             </div>
             ${priority.filter(key=>!['roster','benchmark','pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
             <div class="overview-results-grid">
@@ -116,7 +116,7 @@ export function render(root) {
         roster:Array.isArray(w[side]?.members)?w[side].members:[]
     });
     const cleanups = [mountTownHallSummary(root.querySelector('#overviewOwnTH'),{
-        clan:c,roster:members(),href:'#/members/roster',dashboard:true,
+        clan:c,roster:members(),href:'#/members/composition',dashboard:true,
         usage:recentCWUsage(store.wars,store.history?.warlog||[],c.tag),
         warOptions:active.filter(w=>w.clan?.members?.length).map((w,i)=>warOption(w,'clan',i,active.length>1))
     })];
