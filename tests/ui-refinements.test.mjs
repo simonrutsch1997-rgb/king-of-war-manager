@@ -9,6 +9,7 @@ import { render as renderActivity } from '../public/js/views/activity.js';
 import { mountScorecard } from '../public/js/views/cwlScorecard.js';
 
 test('roster card border classes match current management evaluations and disappear on historical snapshots', async () => {
+    store.session={tag:"shared-admin",shared:true};
     const now = new Date();
     const ago = d => new Date(+now-d*86400000).toISOString();
     const roster = ['A','B','C'].map(name => ({tag:'#'+name,name,townHallLevel:16,expLevel:100,role:'member',trophies:1000,donations:0,donationsReceived:0}));
@@ -65,7 +66,7 @@ test('management is now inside members and old bookmarks still work',()=>{
     assert.doesNotMatch(source,/renderAlerts|loadBlacklist/);
 });
 
-test('admins can edit rules and regular members cannot open the settings route', async () => {
+test('admins can edit rules and regular members can read the rules without editing', async () => {
     store.session={tag:'shared-admin',shared:true};
     const settings = defaultRules();
     const calls = [];
@@ -108,9 +109,10 @@ test('admins can edit rules and regular members cannot open the settings route',
     assert.equal(JSON.parse(calls[2].options.body).expectedRevision,1);
     cleanupRules();
     store.session={tag:'#A',role:'member',shared:false};
+    globalThis.fetch=async()=>Response.json({settings,revision:1,canEdit:false});
     const cleanupMember=renderActivity(root,{tab:'rules'});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.doesNotMatch(root.innerHTML,/href="#\/members\/rules"/);
-    assert.doesNotMatch(getNode('#activityContent').innerHTML,/id="activityRuleForm"/);
+    assert.match(root.innerHTML,/href="#\/members\/rules"/);
+    assert.match(getNode('#activityContent').innerHTML,/<fieldset disabled/);
     cleanupMember();store.session=null;
 });

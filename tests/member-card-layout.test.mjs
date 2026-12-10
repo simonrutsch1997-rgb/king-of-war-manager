@@ -38,18 +38,18 @@ test('all four individual offense scores use the Rush bands, and unknown or outd
     assert.equal((outdated.match(/color:var\(--muted\)/g)||[]).length,4);
 });
 
-test('external guests can read scores and ordinary members cannot see sign-in status',()=>{
+test('external guests and ordinary members cannot read management scores or sign-in status',()=>{
     const previous=store.session;
     try{
         store.session={shared:false,role:'guest',tag:'shared-guest'};
         const html=card(m,'active',profile,true,{score:86,provisional:true});
-        assert.match(html,/Score 86\/100/);
+        assert.doesNotMatch(html,/Score 86\/100/);
         assert.match(html,/Rush 95 %/);
         assert.equal((html.match(/class="member-offense-stat"/g)||[]).length,4);
-        assert.match(memberNav('roster'),/#\/members\/value/);
+        assert.doesNotMatch(memberNav('roster'),/#\/members\/value/);
         store.session={shared:false,role:'member',tag:'#ABCD'};
         assert.doesNotMatch(card(m,'active',profile,true,{score:86}),/member-signin-badge/);
-        assert.match(memberNav('roster'),/#\/members\/activity/);
+        assert.doesNotMatch(memberNav('roster'),/#\/members\/activity/);
     }finally{store.session=previous;}
 });
 

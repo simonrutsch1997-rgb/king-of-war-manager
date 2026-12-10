@@ -128,12 +128,11 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const pgc=passwordGuest.headers.get('Set-Cookie').split(';')[0];
     const pg=(path,method='GET')=>worker.fetch(new Request('https://preview.example/api/'+path,{method,headers:{Cookie:pgc,Origin:'https://preview.example','X-Requested-With':'fetch'}}),preview,ctx);
     assert.equal((await pg('clan')).status,200);
-    assert.equal((await pg('member-value')).status,200);
+    assert.equal((await pg('member-value')).status,403);
     assert.equal((await pg('player-admin/'+encodeURIComponent(m.tag))).status,403);
     assert.equal((await pg('clan-rules','PUT')).status,403);
     const beforeSignin=await pg('member-signins');
-    assert.equal(beforeSignin.status,200);
-    assert.deepEqual(await beforeSignin.json(),{tags:[]});
+    assert.equal(beforeSignin.status,403);
     assert.match(beforeSignin.headers.get('Cache-Control'),/no-store/);
     const unauth=await worker.fetch(new Request('https://preview.example/api/member-signins'),preview,ctx);
     assert.equal(unauth.status,401);
@@ -145,7 +144,8 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(villageHistory.status,200);
     assert.equal((await villageHistory.json()).snapshots.length,1);
     assert.equal((await g('member-signins')).status,403);
-    for(const get of [pg,request]){
+    assert.equal((await pg('member-signins')).status,403);
+    for(const get of [request]){
         const res=await get('member-signins');
         assert.equal(res.status,200);
         assert.deepEqual(await res.json(),{tags:[m.tag]});
@@ -165,15 +165,29 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await (await g('clan-rules')).json()).canEdit,false);
     assert.equal((await g('clan-rules','PUT')).status,403);
     const guestValue=await g('member-value');
-    assert.equal(guestValue.status,200);
+    assert.equal(guestValue.status,403);
     assert.match(guestValue.headers.get('Cache-Control'),/no-store/);
-    assert.equal((await guestValue.json()).canEdit,false);
     assert.equal((await g('member-value','PUT')).status,403);
     assert.equal((await g('raid-participation')).status,200);
     assert.equal((await g('war-plans/'+war.id)).status,200);
     assert.equal((await g('war-plans/'+war.id,'PUT')).status,403);
-    assert.equal((await (await g('cwl-plans/2099-01')).json()).canEdit,false);
+    assert.equal((await g('cwl-plans/2099-01')).status,403);
     assert.equal((await g('cwl-plans/2099-01','PUT')).status,403);
+    for (const get of [pg,g]) {
+        for (const path of ['donations','member-activity-evidence','activity-monitor','member-value','cwl-plans/2099-01']) {
+            const response=await get(path);
+            assert.equal(response.status,403,path);
+            assert.match(response.headers.get('Cache-Control'),/no-store/);
+        }
+        const history=await (await get('players/'+encodeURIComponent(m.tag))).json();
+        assert.ok(history.daily.length);
+        assert.ok(history.daily.every(row=>!Object.hasOwn(row,'donations')&&!Object.hasOwn(row,'donations_received')));
+        const historical=await (await get('members?date='+clan.snapshotDate)).json();
+        assert.ok(historical.members.length);
+        assert.ok(historical.members.every(row=>!Object.hasOwn(row,'donations')&&!Object.hasOwn(row,'donationsReceived')));
+    }
+    const adminHistory=await (await request('players/'+encodeURIComponent(m.tag))).json();
+    assert.ok(adminHistory.daily.every(row=>Object.hasOwn(row,'donations')));
     const archive=await (await g('scouting/player-history/'+encodeURIComponent(m.tag))).json();
     assert.equal(archive.demo,true);
     assert.ok(archive.snapshots.length>0);

@@ -187,6 +187,12 @@ async function handleApi(req, env, url, ctx, meta, user) {
     }
     if (path === 'status') return json(await api.getStatus(db));
     if (path === 'clan-badge') return clanBadge(db);
+    // Historical roster snapshots must not expose donation history to read-only sessions.
+    // Keep the latest roster and its in-game counters available to everyone.
+    if (!user.shared && path === 'members' && rosterDate(url.searchParams.get('date') || '')) {
+        const data = await api.getMembers(db, rosterDate(url.searchParams.get('date')));
+        return privateJson({...data,members:data.members.map(({donations,donationsReceived,donations_received,...member})=>member)});
+    }
     if (!user.shared && path.startsWith('players/')) {
         const tag=normalizeTag(decodeParam(path.slice('players/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
