@@ -12,3 +12,11 @@ test('live opponent only reads known war opponent and never writes profiles',asy
  assert.equal(reads,2);assert.equal(fetches,1);assert.equal(p.heroes.length,1);
  assert.match(opponentProfileHtml(p),/&lt;Enemy&gt;/);assert.match(opponentProfileHtml(p),/80 \/ 100/);
 });
+test('dashboard target cards appear only for assigned open targets',async()=>{
+ const {dashboardTargetsHtml}=await import('../public/js/views/memberLiveDashboard.js');
+ const own={tag:'#PYP',townhallLevel:15},enemy={tag:'#QQQ',name:'Enemy',townhallLevel:16,mapPosition:1};
+ const war={id:'w',teamSize:1,clan:{members:[own]},opponent:{members:[enemy]}};
+ assert.equal(dashboardTargetsHtml([{id:'w',targets:[]}],[war],own.tag),'');
+ const html=dashboardTargetsHtml([{id:'w',type:'CW',targets:[enemy]}],[war],own.tag);
+ assert.match(html,/Meine Angriffsziele/);assert.match(html,/data-live-opponent="#QQQ"/);assert.match(html,/RH 16/);
+});

@@ -1,3 +1,6 @@
+import {targetSummaryHtml,targetDifficulty} from './warPlanCard.js';
+import {openLiveOpponent} from './liveOpponent.js';
+import {memberOdds} from '../predict.js';
 import {store} from '../store.js';
 import {memberLiveTasks,memberCombatPeriods} from '../member-live-dashboard.js';
 import {leagueDisplay} from '../league-display.js';
@@ -10,7 +13,7 @@ function taskHtml(t){
     const war=['CW','CWL'].includes(t.type),href=war?'#/wars/'+encodeURIComponent(t.id):t.type==='raid'?'#/raids':'#/games';
     const title=war?t.type+(t.round?' · Runde '+t.round:'')+' · '+esc(t.opponent||'Gegner'):t.type==='raid'?'Überfallwochenende':'Clanspiele';
     const desc=war?t.selected===false?'Nicht aufgestellt':t.selected==null?'Aufstellung noch nicht bestätigt':t.phase==='preparation'?'Vorbereitung · '+(t.remaining==null?'Angriffsdaten fehlen':t.remaining+' geplante Angriffe'):t.remaining==null?'Angriffsdaten nicht bestätigt':t.remaining===0?'Alle Angriffe erledigt':t.remaining+' offene Angriffe':t.type==='raid'?t.remaining==null?'Noch keine bestätigten persönlichen Angriffsdaten':t.remaining===0?'Alle Angriffe erledigt':t.remaining+' offene Angriffe':t.points==null?'Persönlicher Fortschritt noch nicht bestätigt':num(t.points)+' / 4.000 Punkte';
-    const targets=t.targets?.length?'Zugewiesene Ziele: '+t.targets.map(m=>'#'+m.mapPosition+' · '+esc(m.name||'')).join(', '):war&&t.selected===true&&t.type==='CW'&&!t.planKnown?'Kein gespeicherter persönlicher Angriffsplan': '';
+    const targets=!t.targets?.length&&war&&t.selected===true&&t.type==='CW'&&!t.planKnown?'Kein gespeicherter persönlicher Angriffsplan': '';
     const tone=t.selected===false||t.selected==null||t.remaining==null?'':t.remaining===0?'win':'warn';
     return `<a class="member-live-task" href="${href}"><div><strong>${title}</strong><p class="note">${targets}</p></div><div class="member-live-task-status"><span class="badge ${tone}">${desc}</span>${deadline(t.end)}</div></a>`;
 }
@@ -25,4 +28,32 @@ export function memberPerformanceHtml(member,now=Date.now()){
     const periods=memberCombatPeriods({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,archiveWars:store.archiveWars,now});
     const trend=(a,b)=>a.stars!=null&&b.stars!=null?(a.stars-b.stars>=0?'+':'')+num(a.stars-b.stars,2)+' ★ zur Vorperiode':'Kein vergleichbarer Vorzeitraum';
     return `<section class="card"><div class="card-head"><div><h2 class="card-title">Meine Kampfleistung</h2><p class="card-sub">${esc(store.clan.name)} · letzte 90 Tage und vorherige 90 Tage</p></div><a class="btn" href="${profile(member.tag)}">Statistiken</a></div><div class="member-live-performance">${periods.map(({kind,current:a,previous:b})=>`<div class="card"><h3 class="card-title">${kind.toUpperCase()}</h3><div class="kpis">${kpi('Angriffe',a.attacks===0?'—':value(a.attacks))}${kpi('Ø Sterne',value(a.stars,2,' ★'),trend(a,b))}${kpi('Ø Zerstörung',value(a.dest,1,'%'))}${kpi('3-Sterne-Quote',value(a.triples,1,'%'))}</div></div>`).join('')}</div><p class="note">Nur bestätigte Angriffe aus gespeicherten Kriegen und Spielerarchiv. Fehlende Daten werden nicht als schlechte Leistung bewertet.</p></section>`;
+}
+
+export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
+    const cards=tasks.filter(t=>t.targets?.length).map(t=>{
+        const war=wars.find(w=>w.id===t.id),own=war?.clan?.members?.find(m=>m.tag===tag);
+        if(!own)return '';
+        const html=targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
+        return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}</p>${html}</div>`:'';
+    }).filter(Boolean);
+    return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';
+}
+const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};
+export function memberTargetsHtml(member,now=Date.now()){
+    if(!member)return '';
+    const tasks=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,plans:store.warPlans.plans,plansState:store.warPlansState,now});
+    return dashboardTargetsHtml(tasks,store.wars,member.tag,oddsFor);
+}
+export function mountMemberTargets(root){
+    const box=root.querySelector('.member-dashboard-targets');
+    if(!box)return;
+    box.addEventListener('click',event=>{
+        const b=event.target.closest('[data-live-opponent]');
+        if(!b)return;
+        const war=store.wars.find(w=>w.id===b.closest('[data-target-war]')?.dataset.targetWar);
+        const enemy=war?.opponent?.members?.find(m=>m.tag===b.dataset.liveOpponent);
+        const own=war?.clan?.members?.find(m=>m.tag===b.dataset.attacker);
+        if(enemy&&own)openLiveOpponent(war,enemy.tag,targetDifficulty(own,enemy,oddsFor(war)));
+    });
 }

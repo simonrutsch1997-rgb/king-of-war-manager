@@ -1,6 +1,6 @@
 import {mountMemberClanDevelopment} from './memberClanDevelopment.js';
 import {personalMember} from '../member-live-dashboard.js';
-import {memberTasksHtml,memberPerformanceHtml} from './memberLiveDashboard.js';
+import {memberTasksHtml,memberPerformanceHtml,memberTargetsHtml,mountMemberTargets} from './memberLiveDashboard.js';
 import {leagueDisplay} from '../league-display.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -59,6 +59,7 @@ export function render(root) {
         </header>
         <div class="stack overview-dashboard">
             ${personal?memberTasksHtml(personal,now):blocks.roster}
+            ${personal?memberTargetsHtml(personal,now):''}
             ${personal?priority.filter(key=>['wars','liveEvents'].includes(key)).map(key=>blocks[key]).join('')+memberPerformanceHtml(personal,now):''}
             <div class="kpis dashboard-kpis${showScore?'':' dashboard-kpis-three'}">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}
@@ -133,6 +134,7 @@ export function render(root) {
     if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),onScore:(value,state)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?tr('{0}/{1} members · {2}% coverage',value.count,members().length,num(value.coverage,0)):tr(state==='loading'?'Loading…':'Data unavailable');}}));
     cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark'),reference=>{const el=root.querySelector('#overviewRecruitment');if(el)el.innerHTML=recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[],reference);}));
     if(!management)mountMemberClanDevelopment(root.querySelector('#memberClanDevelopment'),{clan:c,history:store.history,wars:store.wars,now});
+    if(personal)mountMemberTargets(root);
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());
