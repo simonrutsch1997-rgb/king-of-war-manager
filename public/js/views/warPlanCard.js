@@ -171,7 +171,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     // The editor works on "who has which base" and turns it back into a plan on every change.
     let owners = baseOwners(war, draft);
     let dirty = false;
-    let replaceTarget=null;
+    let replaceTarget=null, activeOpener=null;
     let menuFor = null;   // member whose "Add target" menu is open
     // Bulk edits: the selected members, the last checkbox clicked (for Shift-click ranges)
     // and the move controls' values.
@@ -195,11 +195,11 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
 
 
     /** A chosen target in a member's Targets field; editors get an × to remove it. */
-    const targetChip = (m, e, editing) => `<span class="tf-chip" title="#${e.mapPosition} ${esc(e.name)} · TH${e.townhallLevel} · ${esc(fit(m, e).label)}">
+    const targetChip = (m, e, editing) => `<div class="cw-target-action-row"><span class="tf-chip" title="#${e.mapPosition} ${esc(e.name)} · TH${e.townhallLevel} · ${esc(fit(m, e).label)}">
             <span class="tf-dot ${fit(m, e).tone}" aria-hidden="true"></span>
             <button type="button" class="player-link tf-chip-text" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} ${esc(e.name)}</button>
-            ${editing ? `<button type="button" class="btn btn-sm" data-tf-open="${esc(m.tag)}" data-replace="${esc(e.tag)}" aria-label="Alternative für #${e.mapPosition} wählen">↔</button><button type="button" class="tf-remove" data-remove="${esc(e.tag)}" data-member="${esc(m.tag)}" aria-label="Entferne #${e.mapPosition} ${esc(e.name)} von ${esc(m.name)}">×</button>` : ''}
-        </span>`;
+            ${editing ? `<button type="button" class="tf-remove" data-remove="${esc(e.tag)}" data-member="${esc(m.tag)}" aria-label="Entferne #${e.mapPosition} ${esc(e.name)} von ${esc(m.name)}">×</button>` : ''}
+        </span>${editing ? `<button type="button" class="cw-target-change" data-tf-open="${esc(m.tag)}" data-replace="${esc(e.tag)}" aria-haspopup="listbox" aria-expanded="false" aria-label="Alternative für #${e.mapPosition} wählen">Ändern</button>` : ''}</div>`;
 
     const active = () => ours.filter(m => !draft.optedOut.includes(m.tag));
     const selectRange = () => {
@@ -304,7 +304,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const tag = menuFor;
         menuFor = null;
         menu.hidden = true;
-        const btn = card.querySelector(`[data-tf-open="${tag}"]`);
+        const btn = activeOpener;
+        activeOpener=null;
         btn?.setAttribute('aria-expanded', 'false');
         if (refocus) btn?.focus();
     };
@@ -319,6 +320,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const openMenu = (btn) => {
         const m = member.get(btn.dataset.tfOpen);
         replaceTarget=btn.dataset.replace||null;
+        activeOpener=btn;
         const free = theirs.filter(e => replaceTarget ? owners.get(e.tag)!==m.tag && e.bestOpponentAttack?.stars!==3 : !owners.get(e.tag) && e.bestOpponentAttack?.stars!==3);
         menuFor = m.tag;
         btn.setAttribute('aria-expanded', 'true');
@@ -366,7 +368,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const onDocClick = (e) => { if (menuFor && !menu.contains(e.target) && !e.target.closest('[data-tf-open]')) closeMenu(false); };
     const onMove = (e) => {
         if (!menuFor || (e.target instanceof Node && menu.contains(e.target))) return;
-        const btn = card.querySelector(`[data-tf-open="${menuFor}"]`);
+        const btn = activeOpener;
         const r = btn?.getBoundingClientRect();
         if (!r || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) closeMenu(false);
         else place(btn);
@@ -505,7 +507,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         }
         const opener = e.target.closest('[data-tf-open]');
         if (opener) {
-            if (menuFor === opener.dataset.tfOpen) closeMenu();
+            if (activeOpener === opener) closeMenu();
             else { closeMenu(false); openMenu(opener); }
             return;
         }
