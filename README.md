@@ -140,7 +140,7 @@ Open the Worker > **Settings** > **Domains & Routes** > **Add** > **Custom domai
 
 ### Shared password
 
-Set `SITE_PASSWORD` as a Worker runtime Secret (not a build variable). Every holder of this password can read all statistics and use all administrator features. No individual accounts or role checks are needed. Keep it private; choose a long unique password. Missing configuration locks the API. The preview uses a separate public test password, `KOW-Preview-Demo`, for synthetic data only.
+Set `SITE_PASSWORD` as a Worker runtime Secret (not a build variable). Every holder of this password can read all statistics and use all administrator features. No individual accounts or role checks are needed. Keep it private; choose a long unique password. Missing configuration locks the API. The preview uses a separate public test passwords, `admin` and `gast`, for synthetic data only.
 
 Do not remove existing Cloudflare Access protection until the production password login is deployed and verified. Access can remain as an independent additional barrier, or be removed once the new login works.
 

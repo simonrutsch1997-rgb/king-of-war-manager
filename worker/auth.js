@@ -11,9 +11,10 @@ const TTL = 7 * 86400000;
 const WINDOW = 15 * 60000;
 const encode = new TextEncoder();
 const hex = a => Array.from(new Uint8Array(a), b=>b.toString(16).padStart(2,'0')).join('');
-const secret = env => isDemoPreview(env) ? 'KOW-Preview-Demo' : typeof env.SITE_PASSWORD === 'string' && env.SITE_PASSWORD.length >= 12 ? env.SITE_PASSWORD : null;
+const secret = env => isDemoPreview(env) ? 'admin' : typeof env.SITE_PASSWORD === 'string' && env.SITE_PASSWORD.length >= 12 ? env.SITE_PASSWORD : null;
 const guestSecret = env => {
-    const p = isDemoPreview(env) ? 'KOW-Preview-Guest' : env.GUEST_PASSWORD;
+    if (isDemoPreview(env)) return 'gast';
+    const p = env.GUEST_PASSWORD;
     return typeof p === 'string' && p.length >= 12 && p !== secret(env) ? p : null;
 };
 const guest = {tag:'shared-guest',name:'Guest',role:'guest',shared:false};

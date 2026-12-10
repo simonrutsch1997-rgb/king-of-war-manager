@@ -42,9 +42,9 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     }
     const retired=await worker.fetch(new Request('https://preview.example/api/auth/discord/start'),preview,ctx);
     assert.equal(retired.status,404);
-    const prodLogin=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Demo'})}),production,ctx);
+    const prodLogin=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'admin'})}),production,ctx);
     assert.equal(prodLogin.status,503);
-    const login=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Demo'})}),preview,ctx);
+    const login=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'admin'})}),preview,ctx);
     assert.equal(login.status,200);
     const cookie=login.headers.get('Set-Cookie').split(';')[0];
     const res = await worker.fetch(new Request('https://preview.example/api/clan',{headers:{Cookie:cookie}}), preview, ctx);
@@ -101,6 +101,17 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await request('blacklist/alerts/1/handled','POST',{})).status,404);
     assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'blacklist%' OR name = 'player_checks'").get().n,0);
     const wars=await (await request('wars')).json();
+    const active=wars.find(w=>w.kind==='cwl'&&w.state==='inWar');
+    assert.equal(active.round,3);
+    assert.ok(active.clan.attacks>0&&active.clan.attacks<active.teamSize);
+    assert.ok(active.opponent.attacks>0&&active.opponent.attacks<active.teamSize);
+    assert.equal(active.clan.members.flatMap(m=>m.attacks||[]).length,active.clan.attacks);
+    const season=(await (await request('cwl')).json()).find(s=>s.state==='inWar');
+    assert.equal(season.group.clans.length,8);
+    assert.equal(season.wars.filter(w=>w.round===3&&w.state==='inWar').length,3);
+    assert.equal(wars.filter(w=>w.season===season.season&&w.state==='warEnded').length,2);
+    assert.equal(wars.find(w=>w.season===season.season&&w.round===4).state,'preparation');
+    assert.ok(wars.some(w=>w.kind==='cwl'&&w.season!==season.season&&w.state==='warEnded'));
     const war=wars.find(w=>w.kind==='regular'&&w.state==='warEnded');
     assert.ok(war);
     const profileRes=await request('scouting/clans/'+encodeURIComponent(war.opponent.tag));
@@ -122,7 +133,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(saved.status,200);assert.equal((await saved.json()).revision,1);
     assert.equal((await (await request('cwl-plans/2099-01')).json()).plan.lineups[1].length,15);
     assert.equal((await (await request('cwl-plans/2099-01-02')).json()).plan.lineups[1].length,15);
-    const passwordGuest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'KOW-Preview-Guest'})}),preview,ctx);
+    const passwordGuest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'gast'})}),preview,ctx);
     assert.equal(passwordGuest.status,200);
     assert.equal((await passwordGuest.json()).user.tag,'shared-guest');
     const pgc=passwordGuest.headers.get('Set-Cookie').split(';')[0];

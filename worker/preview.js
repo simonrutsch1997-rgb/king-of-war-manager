@@ -1,22 +1,94 @@
-// The preview-only seed contains synthetic data from scripts/demo-seed.mjs.
-// Never clear existing rows, never use production credentials, and never reseed
-// a populated database. The batch is atomic and inserts are idempotent.
+// Synthetic preview only; never clear or reseed a populated database.
 import statements from './preview-fixtures.json' with { type: 'json' };
 
 export function isDemoPreview(env) {
     return env.PREVIEW_DEMO === '1' && env.CLAN_TAG === '#2PYQ8LUV0';
 }
 
-let ready;
+const DAY=86400000;
+const coc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'');
+const iso=ms=>new Date(ms).toISOString();
+
+// Reuse a recorded synthetic round robin, retaining its original history.
+// Keep the demo on day three even when revisited on a subsequent day.
+export async function ensurePreviewCwl(db, now=Date.now()) {
+    const season=iso(now).slice(0,7);
+    const existing=await db.prepare('SELECT data FROM cwl_groups WHERE season=?').bind(season).first();
+    if(existing){
+        const group=JSON.parse(existing.data);
+        if(!group.previewScenario || group.previewUntil>now)return;
+    }
+    const source=(await db.prepare("SELECT season,data FROM cwl_groups WHERE state='ended' ORDER BY season DESC LIMIT 1").first());
+    if(!source)return;
+    const group=JSON.parse(source.data);
+    const {results}=await db.prepare("SELECT id,ours,round,data FROM wars WHERE kind='cwl' AND season=? ORDER BY round,id").bind(source.season).all();
+    const start3=now-8*3600000;
+    const batch=[];
+    const rounds=Array.from({length:7},()=>({warTags:[]}));
+    const roster=new Map(group.clans.map(c=>[c.tag,new Map()]));
+    for(const row of results){
+        const round=row.round;
+        const w=JSON.parse(row.data);
+        for(const side of [w.clan,w.opponent])for(const m of side.members||[])roster.get(side.tag)?.set(m.tag,{tag:m.tag,name:m.name,townHallLevel:m.townhallLevel??m.townHallLevel});
+        if(round>4)continue;
+        const start=start3+(round-3)*DAY, end=start+DAY;
+        const state=round<3?'warEnded':round===3?'inWar':'preparation';
+        const id='cwl_demo_'+season.replace('-','')+'_'+row.id.slice(4);
+        rounds[round-1].warTags.push('#'+id.slice(4));
+        // Recompute coherent scores from the retained attack prefix.
+        if(round>=3){
+            const sides=[w.clan,w.opponent];
+            for(const s of sides)for(const m of s.members||[]){
+                m.attacks=(m.attacks||[]).filter(a=>round===3&&a.order<=12);
+                delete m.bestOpponentAttack;
+                m.opponentAttacks=0;
+            }
+            for(let i=0;i<2;i++){
+                const s=sides[i],other=sides[1-i];
+                if(!Array.isArray(s.members)){
+                    // Historical opponent-only rows are aggregate-only.
+                    const share=round===3?0.4:0;
+                    s.attacks=Math.floor(s.attacks*share);
+                    s.stars=Math.min(3*s.attacks,Math.floor(s.stars*share));
+                    s.destructionPercentage=Math.round(s.destructionPercentage*share*100)/100;
+                    continue;
+                }
+                const best=new Map();
+                const attacks=(s.members||[]).flatMap(m=>m.attacks||[]);
+                for(const a of attacks){
+                    const target=other.members?.find(m=>m.tag===a.defenderTag);
+                    if(target)target.opponentAttacks++;
+                    const old=best.get(a.defenderTag);
+                    if(!old||a.stars>old.stars||a.stars===old.stars&&a.destructionPercentage>old.destructionPercentage)best.set(a.defenderTag,a);
+                }
+                for(const m of other.members||[])if(best.has(m.tag))m.bestOpponentAttack=best.get(m.tag);
+                s.attacks=attacks.length;
+                s.stars=[...best.values()].reduce((n,a)=>n+a.stars,0);
+                s.destructionPercentage=Math.round([...best.values()].reduce((n,a)=>n+a.destructionPercentage,0)/w.teamSize*100)/100;
+            }
+            w.timeline=[];
+        }
+        Object.assign(w,{state,startTime:coc(start),warStartTime:coc(start),preparationStartTime:coc(start-DAY),endTime:coc(end)});
+        batch.push(db.prepare("INSERT INTO wars(id,kind,ours,season,round,state,start_time,end_time,data,updated_at) VALUES (?,'cwl',?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,start_time=excluded.start_time,end_time=excluded.end_time,data=excluded.data,updated_at=excluded.updated_at").bind(id,row.ours,season,round,state,w.startTime,w.endTime,JSON.stringify(w),iso(now)));
+    }
+    if(!batch.length)return;
+    for(const r of rounds)if(!r.warTags.length)r.warTags=['#0','#0','#0','#0'];
+    const scenario={...group,clans:group.clans.map(c=>({...c,members:[...(roster.get(c.tag)?.values()||[])]})),season,state:'inWar',rounds,previewScenario:true,previewUntil:start3+DAY};
+    batch.push(db.prepare("INSERT INTO cwl_groups(season,state,data,updated_at) VALUES (?,'inWar',?,?) ON CONFLICT(season) DO UPDATE SET state=excluded.state,data=excluded.data,updated_at=excluded.updated_at").bind(season,JSON.stringify(scenario),iso(now)));
+    await db.batch(batch);
+}
+
+let ready, checkedUntil=0;
 export async function ensurePreviewDemo(env) {
     if (!isDemoPreview(env)) return;
-    if (!ready) {
+    if (!ready || Date.now()>=checkedUntil) {
+        checkedUntil=Date.now()+60000;
         ready = (async () => {
             const db = env.DB;
             const existing = await db.prepare("SELECT 1 FROM clan_daily LIMIT 1").first();
-            if (existing) return;
-            await db.batch(statements.map(sql => db.prepare(sql)));
-        })().catch(error => { ready = undefined; throw error; });
+            if (!existing) await db.batch(statements.map(sql => db.prepare(sql)));
+            await ensurePreviewCwl(db);
+        })().catch(error => { ready = undefined; checkedUntil=0; throw error; });
     }
     await ready;
 }
