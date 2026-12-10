@@ -259,13 +259,25 @@ export function scoutingPerformance(rows,tag,now=Date.now()){
     const stats=combatStatistics(mergeAppearances(rows).filter(w=>w.tag===tag&&Date.parse(w.date)>cutoff&&Date.parse(w.date)<=now));
     return stats.wars?stats:null;
 }
-export async function opponentPerformance(env,tag){
+// Small batches bound third-party subrequests on the Workers Free plan.
+export async function opponentPerformanceBatch(env,tags){
     const db=env.DB;
-    const external=isDemoPreview(env)?JSON.parse((await db.prepare('SELECT data FROM player_archive WHERE tag=? AND source=?').bind(tag,WAR_SOURCE).first())?.data||'{"items":[]}'):await refreshPlayerWars(db,tag);
-    const {legacy}=await storedCombatRows(db,tag);
-    const local=await storedLocalCombat(db,tag);
-    const evidence=combineCombatEvidence(tag,external.items||[],local,legacy);
-    return {stats:scoutingPerformance(evidence,tag),evidence:compactCombatEvidence(evidence),unavailable:!!(external.unavailable||external.failed),stale:!!external.stale};
+    const wars=(await db.prepare("SELECT kind,data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results.map(r=>({...JSON.parse(r.data),kind:r.kind}));
+    const result={};
+    for(const tag of tags){
+        try{
+            const stored=await storedCombatRows(db,tag);
+            const external=isDemoPreview(env)?{items:stored.external}:await refreshPlayerWars(db,tag);
+            const evidence=combineCombatEvidence(tag,external.items||stored.external,localAppearances(wars,tag),stored.legacy);
+            result[tag]={stats:scoutingPerformance(evidence,tag),evidence:compactCombatEvidence(evidence),unavailable:!!(external.unavailable||external.failed),stale:!!external.stale};
+        }catch{
+            result[tag]={unavailable:true};
+        }
+    }
+    return result;
+}
+export async function opponentPerformance(env,tag){
+    return (await opponentPerformanceBatch(env,[tag]))[tag];
 }
 export async function playerHistory(env,tag) {
     const db=env.DB;
