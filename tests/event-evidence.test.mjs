@@ -25,3 +25,20 @@ test('clan game zero is only confirmed with full observation',()=>{
  assert.equal(gameObservation(season.players[2],season).participated,null);
  assert.deepEqual(cgParticipation(season,season.players),{rate:0.5,participated:1,known:2,total:3});
 });
+
+import {raidTotals} from '../public/js/event-evidence.js';
+import {raidTasks} from '../public/js/operational.js';
+test('zero-attack rows do not inflate participant allowance across raid views',()=>{
+ const roster=[...members,{tag:'#QPG',attacks:0,attackLimit:5,bonusAttackLimit:0}];
+ const raid={startTime:start,endTime:end,state:'ongoing',members:roster,totalAttacks:10};
+ const during=Date.parse(start)+1000;
+ assert.deepEqual(raidTotals(raid),{participants:2,used:10,available:12,remaining:2});
+ assert.equal(overviewRaid([raid],during).remaining,2);
+ const tasks=raidTasks(raid,roster,during);
+ assert.equal(tasks.remaining,2);assert.deepEqual(tasks.players.map(p=>p.tag),['#PQL']);
+ assert.deepEqual(tasks.unobserved.map(p=>p.tag),['#QPG']);
+ const summary=raidParticipation({start_time:start,member_count:3,roster_tags:'#PQL,#YYY,#QPG',raid_members:JSON.stringify(roster),total_attacks:10});
+ assert.equal(summary.available,12);assert.equal(summary.participationRate,2/3);
+ assert.equal(raidTotals({...raid,totalAttacks:11}).remaining,null);
+ assert.equal(raidTotals({...raid,members:[{...members[0],bonusAttackLimit:null},members[1]]}).remaining,null);
+});
