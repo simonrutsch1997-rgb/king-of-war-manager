@@ -1,4 +1,4 @@
-import {raidAttackLimit,gameObservation,raidPlayerEvidence} from './event-evidence.js';
+import {raidAttackLimit,gameObservation,raidPlayerEvidence,GAME_BONUS_POINTS} from './event-evidence.js';
 import {activeOverviewWars,overviewRaid,overviewGames} from './overview-events.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
@@ -36,7 +36,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},pla
     if(cg?.live){
         const p=cg.season.players?.find(x=>x.tag===tag);
         const points=gameObservation(p,cg.season).points;
-        tasks.push({type:'games',points,remaining:points==null?null:Math.max(0,4000-points),limit:4000,end:NaN});
+        tasks.push({type:'games',points,remaining:points==null?null:Math.max(0,GAME_BONUS_POINTS-points),limit:GAME_BONUS_POINTS,end:NaN});
     }
     return tasks;
 }
