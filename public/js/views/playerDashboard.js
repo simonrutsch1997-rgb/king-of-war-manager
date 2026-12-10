@@ -65,7 +65,7 @@ export function mountPlayerDashboard(root,data){
         <div class="grid-2">
             <section class="card"><div class="card-head"><div><h3 class="card-title">${tr('Offensive development')}</h3><p class="card-sub">${tr('Current reference-based offense scores')}</p></div><div id="pd-current-rush"></div></div><div id="pd-categories"></div></section>
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
-            ${panel('pd-donations','Donation history','Recorded season totals; counters reset each season.')}
+            ${showValue?panel('pd-donations','Donation history','Recorded season totals; counters reset each season.'):''}
             ${showValue?`<section class="card"><div class="card-head"><div><h3 class="card-title">${tr('Clan value')}</h3><p class="card-sub">${tr('Current weighted evaluation')}</p></div></div><div id="pd-weighted"></div></section>`:''}
         </div>
         <p id="pd-archive-note" class="note"></p>`;
@@ -121,7 +121,7 @@ export function mountPlayerDashboard(root,data){
         const cwlKnown=cwlStars.some(s=>s!=null);
         set('pd-cwl',bar(cwlLabels,[series(tr('Stars'),p.a,cwlStars)],{max:rounds?3:undefined}),cwlKnown,cwlKnown?text(rounds?fmtMonth(d.season):tr('Archived CWL seasons'))+' · '+text(tr('Stars')+': '+num(cwlStars.reduce((a,b)=>a+(b||0),0))):'');
         set('pd-rush',line(d.snapshots.map(r=>labelDate(r.date)),d.snapshots.map(r=>r.score),{label:'Rush',yMax:100,yFormat:v=>v+'%',tooltipTitle:title(d.snapshots)}),d.snapshots.length,text(d.snapshots.length?tr('Reference: previous TH {0}',d.snapshots.at(-1).target):tr('No data')));
-        set('pd-donations',line(d.donations.map(r=>labelDate(r.date)),d.donations.map(r=>r.donations??null),{label:tr('Donated'),second:{label:tr('Received'),data:d.donations.map(r=>r.donations_received??null),color:p.b},tooltipTitle:title(d.donations)}),d.donations.some(r=>r.donations!=null||r.donations_received!=null),text(tr('Donations by day')));
+        if(showValue)set('pd-donations',line(d.donations.map(r=>labelDate(r.date)),d.donations.map(r=>r.donations??null),{label:tr('Donated'),second:{label:tr('Received'),data:d.donations.map(r=>r.donations_received??null),color:p.b},tooltipTitle:title(d.donations)}),d.donations.some(r=>r.donations!=null||r.donations_received!=null),text(tr('Donations by day')));
         el('pd-current-rush').innerHTML=rushBadge(data.profile);
         el('pd-categories').innerHTML=data.profile?.categories?Object.entries(categoryLabels).map(([k,label])=>{
             const v=data.profile.categories[k]?.score, known=Number.isFinite(v), color=known?(v>=95?p.good:v>=60?p.warn:p.bad):p.muted;

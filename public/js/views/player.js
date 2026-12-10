@@ -5,6 +5,7 @@ import { t as tr } from "../i18n.js";
 import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
 import {activityBadge} from '../member-activity.js';
 import {readManagementAssessment} from '../management-data.js';
+import {ruleDetailsHtml,managementNotesHtml} from './managementDetails.js';
 import {recommendationLabels,recommendationTones} from '../management-assessment.js';
 import {renderAccountSummary,renderLeagueSummary,renderClanSummary} from './playerSummary.js';
 import {villageHistoryHtml} from './villageHistory.js';
@@ -76,8 +77,8 @@ export function render(root, { tag }) {
             </div>
             <div class="stack">
                 ${current&&isPrimaryAdmin()?`<details class="card"><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
-                <div id="playerDashboard" class="stack"></div>
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment"><p class="note">${tr("Loading…")}</p></section>`:""}
+                <div id="playerDashboard" class="stack"></div>
                 <div id="playerArchive" class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
                 <div class="grid-2"><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
                 <section class="card ps-card" id="playerClanHistory"></section>
@@ -143,7 +144,7 @@ export function render(root, { tag }) {
             root.querySelector('#plRecommendation').innerHTML='<span class="badge '+recommendationTones[row.recommendation]+'">'+tr(recommendationLabels[row.recommendation])+'</span>';
             dashboard.update({activity:assessment,value:row.value,cgTarget:result.doc.settings.rules.games.enabled?result.doc.settings.rules.games.value:null});
             const fmt=n=>n==null?'—':num(n);
-            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/reports/inactive">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
+            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}${managementNotesHtml(row,!!result.monitor)}<p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 
             root.querySelector('#playerValue').innerHTML=row.value?valueDetailsHtml(row.value):'<p class="note">'+tr('No data')+'</p>';
         }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});

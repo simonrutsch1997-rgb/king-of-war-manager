@@ -9,7 +9,7 @@ import {chart,lineConfig,cssVar} from '../charts.js';
 
 const pct=v=>v==null?'—':num(v*100,1)+'%';
 const colors={active:'good',review:'warn',violation:'bad',grace:'info',unknown:'muted',unrated:'line-strong'};
-const statusLink=k=>'#/members/activity/'+k;
+const statusLink=k=>'#/members/assessment/'+k;
 const playerLink=tag=>'#/members/'+encodeURIComponent(tag.replace(/^#/,''));
 const loading=()=>'<p class="note">'+tr('Loading…')+'</p>';
 const empty=message=>'<p class="note">'+tr(message)+'</p>';
@@ -24,7 +24,7 @@ export function mountOverviewManagement(root,history){
     let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
     const now=Date.now(),roster=members(),joinedAt=store.history?.joinedAt||{},tag=store.clan.tag;
     root.innerHTML=`<div class="grid-2">
-        ${card('Clan activity','Current rule status and participation','ovActivity','#/members/activity','Details')}
+        ${card('Clan activity','Current rule status and participation','ovActivity','#/members/assessment','Details')}
         ${card('Action needed','Current reminders for clan leadership','ovActions')}
         ${card('Performance trend','Weekly averages · last 12 weeks','ovTrend')}
         ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/reports/membership','Report')}
@@ -50,7 +50,7 @@ export function mountOverviewManagement(root,history){
         const alerts=currentAlerts({wars:store.wars,raids:store.raids,members:roster,joinedAt,activity:null,clanTag:tag},now);
         for(const rec of ['kickReview','warn','watch']){
             const rows=(activity||[]).filter(r=>r.recommendation===rec);
-            if(rows.length)alerts.push({type:rec,count:rows.length,names:rows.map(r=>r.name),href:'#/reports/inactive',tone:rec==='kickReview'?'danger':'warning'});
+            if(rows.length)alerts.push({type:rec,count:rows.length,names:rows.map(r=>r.name),href:'#/members/assessment/rec:'+rec,tone:rec==='kickReview'?'danger':'warning'});
         }
         for(const row of (activity||[]).filter(r=>r.inactivity?.state==='flagged'&&r.recommendation!=='absence'&&r.status!=='grace'))alerts.push({type:'inactive',count:1,names:[row.name],days:row.inactivity.days,href:playerLink(row.tag),tone:'warning'});
         const names=a=>a.names.length?esc(a.names.slice(0,3).join(', '))+(a.names.length>3?' '+tr('+{0} more',a.names.length-3):''):'';

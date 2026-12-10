@@ -47,7 +47,7 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     for(const k of ['raids','games'])assert.equal(v.details.find(d=>d.key===k).metric,null,k);
     assert.ok(memberValue(members[0],null,c).details[0].points>v.details[0].points);
     store.session={shared:true};
-    assert.match(memberNav('value'),/href="#\/members\/value" aria-current="page"/);
+    assert.match(memberNav('value'),/href="#\/members\/assessment" aria-current="page"/);
 });
 
  test('five tracked values replace history, four blend it',()=>{

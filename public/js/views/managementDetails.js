@@ -1,0 +1,20 @@
+import {t as tr} from '../i18n.js';
+import {esc,num,fmtDate,parseCoc} from '../util.js';
+const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW participation',missed:'Missed war attacks',stars:'Avg stars'};
+const status={pass:['win','Rule met'],fail:['loss','Rule not met'],unknown:['draw','Insufficient data'],grace:['prep','Grace period']};
+function value(rule,n){return Number.isFinite(n)?num(n,rule==='stars'?2:rule==='raids'?1:0)+(rule==='raids'?'%':''):'—';}
+export function ruleDetailsHtml(row,settings){
+    const rules=[...(row.assessments||[])].sort((a,b)=>Number(b.status==='fail')-Number(a.status==='fail'));
+    return `<div class="management-rule-list"><div class="management-rule-row management-rule-header"><span>${tr('Clan rules')}</span><span>${tr('Actual value')}</span><span>${tr('Target value')}</span><span>${tr('Status')}</span></div>${rules.map(a=>{
+        const [tone,label]=status[a.status]||status.unknown;
+        const goal=a.limit??settings.rules[a.rule]?.value;
+        const comparator=a.rule==='missed'?'≤':'≥';
+        return `<div class="management-rule-row ${a.status==='fail'?'management-rule-failed':''}"><strong>${esc(tr(labels[a.rule]||a.rule))}</strong><span>${value(a.rule,a.value)}</span><span>${goal==null?'—':comparator+' '+value(a.rule,goal)}</span><span class="badge ${tone}">${tr(label)}</span></div>`;
+    }).join('')||'<p class="note">'+tr('Rules not enabled')+'</p>'}</div>${rules.some(a=>a.rule==='missed'&&a.status==='fail')&&(row.missedWars||[]).length?`<div class="management-missed"><h4>${tr('Missed war attacks')}</h4>${row.missedWars.map(w=>`<div class="management-missed-row"><span>${esc(fmtDate(/^\d{8}T/.test(w.endTime)?parseCoc(w.endTime):new Date(w.endTime)))} · ${w.kind==='cwl'?'CWL':'CW'}</span>${w.id?`<a href="#/wars/${encodeURIComponent(w.id)}">${esc(w.opponent||'—')}</a>`:esc(w.opponent||'—')}<b class="down">${tr('{0} missed',w.missing)}</b></div>`).join('')}</div>`:''}`;
+}
+export function managementNotesHtml(row,known){
+    if(!known)return '<p class="note">'+tr('Monitoring unavailable')+'</p>';
+    const notes=row.notes||[];
+    const labels={warning:'Warning',note:'Internal note',absence:'Absence'};
+    return `<details class="management-notes"><summary>${tr('Internal monitoring notes')} · ${notes.length}</summary>${notes.map(n=>`<div class="monitor-note"><div class="row-wrap"><span class="badge ${n.kind==='warning'?'warn':'draw'}">${tr(labels[n.kind])}</span><span class="note">${esc(fmtDate(new Date(n.created_at)))}</span></div><p>${esc(n.text)}</p>${n.kind==='absence'?'<p class="note">'+esc(n.start_date)+' – '+esc(n.end_date)+'</p>':''}</div>`).join('')||'<p class="note">'+tr('No entries')+'</p>'}</details>`;
+}

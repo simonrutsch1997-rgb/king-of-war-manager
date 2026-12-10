@@ -49,7 +49,7 @@ test('external guests and ordinary members cannot read management scores or sign
         assert.doesNotMatch(memberNav('roster'),/#\/members\/value/);
         store.session={shared:false,role:'member',tag:'#ABCD'};
         assert.doesNotMatch(card(m,'active',profile,true,{score:86}),/member-signin-badge/);
-        assert.doesNotMatch(memberNav('roster'),/#\/members\/activity/);
+        assert.doesNotMatch(memberNav('roster'),/#\/members\/assessment/);
     }finally{store.session=previous;}
 });
 

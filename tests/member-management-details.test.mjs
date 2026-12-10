@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {ruleDetailsHtml,managementNotesHtml} from '../public/js/views/managementDetails.js';
+import {activityRows} from '../public/js/activity-model.js';
+import {defaultRules} from '../public/js/activity-rules.js';
+import {memberNav} from '../public/js/views/member-nav.js';
+import {store} from '../public/js/store.js';
+import {card} from '../public/js/views/members.js';
+
+test('profile lists confirmed breaches first, exact eligible war and unknown values',()=>{
+    const now=Date.parse('2026-12-10T12:00:00Z'), rules=defaultRules();
+    rules.graceDays=0;
+    for(const rule of Object.values(rules.rules))rule.enabled=false;
+    rules.rules.missed={enabled:true,value:0};
+    rules.rules.games={enabled:true,value:4000};
+    const m={tag:'#P0Y',name:'Player',townHallLevel:17};
+    const war={id:'war-test',kind:'regular',state:'warEnded',startTime:'2026-12-07T12:00:00Z',endTime:'2026-12-08T12:00:00Z',attacksPerMember:2,clan:{members:[{tag:m.tag,attacks:[{stars:3}]}]},opponent:{name:'Rival <Clan>'}};
+    const [row]=activityRows({members:[m],wars:[war,{...war,id:'old',startTime:'2026-11-01T12:00:00Z',endTime:'2026-11-02T12:00:00Z'}],history:{joinedAt:{[m.tag]:{date:'2026-12-01'}}}},rules,now);
+    assert.equal(row.missedWars.length,1);
+    assert.equal(row.missedWars[0].missing,1);
+    const html=ruleDetailsHtml(row,rules);
+    assert.match(html,/management-rule-failed/);
+    assert.match(html,/≤ 0/);
+    assert.match(html,/href="#\/wars\/war-test"/);
+    assert.match(html,/Rival &lt;Clan&gt;/);
+    assert.doesNotMatch(html,/href="#\/wars\/old"/);
+    assert.match(html,/badge draw/);
+    assert.ok(html.indexOf('management-rule-failed')<html.indexOf('badge draw'));
+});
+test('private notes escape untrusted content and distinguish unavailable data',()=>{
+    const html=managementNotesHtml({notes:[{kind:'warning',created_at:'2026-12-10',text:'<script>bad()</script>'}]},true);
+    assert.match(html,/&lt;script&gt;/);
+    assert.doesNotMatch(html,/<script>/);
+    assert.doesNotMatch(managementNotesHtml({notes:[{kind:'warning',text:'secret'}]},false),/secret/);
+});
+test('regular members see no management tab or recommendation badge',()=>{
+    const previous=store.session;
+    try{
+        store.session={shared:false,tag:'#P0Y'};
+        assert.doesNotMatch(memberNav('roster'),/members\/assessment/);
+        assert.match(memberNav('roster'),/members\/history/);
+        const m={tag:'#P0Y',name:'Player',townHallLevel:17,expLevel:1,trophies:1,role:'member'};
+        assert.doesNotMatch(card(m,undefined,null,true,null,null,Date.now(),false,null,false,{state:'flagged',days:7},{recommendation:'kickReview',failures:2}),/Kick prüfen|Review removal|No activity observed/);
+        store.session={shared:true};
+        assert.match(memberNav('roster'),/members\/assessment/);
+    }finally{store.session=previous;}
+});

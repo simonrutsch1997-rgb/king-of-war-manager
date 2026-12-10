@@ -44,13 +44,15 @@ export function render(root, { tab = 'activity', status } = {}) {
     if(!canViewMemberSettings()&&tab!=='rules'){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}
     if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
     const selectedTab = tab === 'rules' ? 'rules' : 'activity';
-    if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}${noDataMessage()}</div>`; return; }
+    if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}
+        ${selectedTab==='rules'&&canViewMemberSettings()?`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a><a class="btn" href="#/members/assessment">${tr("Activity monitoring")}</a></div>`:""}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">
         <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub">${tr("Member activity and shared clan rules")}</p></div>
         ${selectedTab === 'activity' ? exportButtons() : ''}
     </div>
     <div class="stack">
         ${memberNav(selectedTab)}
+        ${selectedTab==='rules'&&canViewMemberSettings()?`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a><a class="btn" href="#/members/assessment">${tr("Activity monitoring")}</a></div>`:""}
         <div id="activityContent" class="stack"><p class="note">${tr("Loading clan rules…")}</p></div>
     </div>`;
     let alive = true;

@@ -3,7 +3,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
  * App shell: navigation, routing and data freshness.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
-import { store, loadAll, loadSession, collectError, canViewMemberValue, apiPost } from './store.js';
+import { store, loadAll, loadSession, collectError, canViewMemberValue, canViewMemberSettings, apiPost } from './store.js';
 import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import { navigationLink, renderBottomNav } from './mobile-nav.js';
@@ -36,6 +36,8 @@ function route() {
     const [section = '', a, b] = parts;
     switch (section) {
         case 'members':
+            if (a === 'assessment') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'inactive', memberSection: true, arg: b } };
+            if (a === 'history') return { view: reports, section, params: { id: 'membership', memberSection: true } };
             if (a === 'value') return { view: canViewMemberValue() ? memberValue : members, section };
             if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a, status: b } };
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };

@@ -38,7 +38,7 @@ export function renderActivityMonitor(body,s){
     function draw(){
         const count=k=>rows.filter(r=>r.status===k).length, scores=rows.map(r=>r.value?.score).filter(Number.isFinite), rate=mean(rows.map(r=>r.donationRate).filter(Number.isFinite));
         const activeRules=Object.entries(doc.settings.rules).filter(([,v])=>v.enabled);
-        body.innerHTML=`<div class="kpis">
+        body.innerHTML=`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value ranking")}</a><a class="btn" href="#/members/rules">${tr("Rulebook")}</a></div><div class="kpis">
         ${kpi(tr('Active'),count('active'),tr('All enabled rules met'),'up')}
         ${kpi(tr('Needs review'),count('review'))}
         ${kpi(tr('Rule violations'),count('violation'),'','down')}

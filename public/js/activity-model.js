@@ -140,6 +140,11 @@ export function activityRows(data, settings, now = Date.now()) {
             failures === 1 ? 'review' : unknown ? 'unknown' : 'active';
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
+            missedWars: eligibleAttackWars.flatMap(({w,m})=>{
+                const missing=countMissed([{w,m}]);
+                return missing?[{id:w.id,kind:w.kind,opponent:w.opponent?.name,endTime:w.endTime,missing}]:[];
+            }),
+
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
             currentPoints, gamesPartial, lifetimePoints: finite(gamesTotal) ? gamesTotal : null,
             lifetimeAt: lifetime[tag]?.valueAt ?? null,

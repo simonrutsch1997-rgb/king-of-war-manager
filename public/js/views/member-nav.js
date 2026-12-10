@@ -1,15 +1,15 @@
 import { t as tr } from '../i18n.js';
 import { esc } from '../util.js';
-import { canViewMemberValue, canViewMemberSettings } from '../store.js';
+import { canViewMemberSettings } from '../store.js';
 
 /** The roster and both clan management views share one members sub-navigation. */
 export function memberNav(current) {
     const tabs = [
-        ['roster', '#/members', tr("Roster")],
-        ...(canViewMemberSettings() ? [['activity', '#/members/activity', tr("Activity")]] : []),
-        ['rules', '#/members/rules', tr("Clan rules")],
-        ...(canViewMemberValue() ? [['value', '#/members/value', tr("Clan value")]] : [])
+        ['roster', '#/members', tr("Squad")],
+        ...(canViewMemberSettings() ? [['activity', '#/members/assessment', tr("Activity and assessment")]] : []),
+        ['history', '#/members/history', tr("Membership history")],
+        ['rules', '#/members/rules', tr("Rulebook")]
     ];
     return `<nav class="seg submenu member-subnav" aria-label="${esc(tr("Members"))}">${tabs.map(([id, href, label]) =>
-        `<a href="${href}"${id === current ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>`;
+        `<a href="${href}"${(id === current || id === 'activity' && current === 'value') ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>`;
 }

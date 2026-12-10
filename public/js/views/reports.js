@@ -1,3 +1,4 @@
+import {memberNav} from './member-nav.js';
 import {renderActivityMonitor} from './activityMonitor.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -698,7 +699,7 @@ const REPORTS = [
 
 const reportState = {};
 
-export function render(root, { id, arg }) {
+export function render(root, { id, arg, memberSection = false }) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
     const visibleReports=REPORTS.filter(r=>store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id));
     const report = visibleReports.find(r => r.id === id);
@@ -710,12 +711,13 @@ export function render(root, { id, arg }) {
         return;
     }
 
-    root.innerHTML = `<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>
+    root.innerHTML = `${memberSection?memberNav(id==='inactive'?'activity':'history'):`<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>`}
         <div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
         <div class="stack" id="reportBody"></div>`;
     const s = (reportState[report.id] ??= {});
-    s.rerender = () => render(root, { id });
+    s.rerender = () => render(root, { id, memberSection });
     if (arg) s.arg = arg;
+    if(id==='inactive'&&arg)s.monitorFilter=arg;
     const exporters = report.render(root.querySelector('#reportBody'), s);
     if (exporters) bindExports(root, exporters);
     else root.querySelector('[data-export]')?.parentElement.remove();

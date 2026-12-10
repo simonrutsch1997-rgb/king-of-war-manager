@@ -83,7 +83,7 @@ test('admins can edit rules and regular members can read the rules without editi
     const root={innerHTML:'',querySelector:getNode,querySelectorAll:()=>[]};
     const cleanupActivity=renderActivity(root,{tab:'activity'});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.match(root.innerHTML,/href="#\/members\/activity" aria-current="page"/);
+    assert.match(root.innerHTML,/href="#\/members\/assessment" aria-current="page"/);
     assert.match(root.innerHTML,/data-export="xlsx"/);
     assert.match(getNode('#activityTable').innerHTML,/activity-status-unrated/,getNode('#activityContent').innerHTML);
     cleanupActivity();
