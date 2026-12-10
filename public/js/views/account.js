@@ -1,6 +1,7 @@
 import { t as tr } from '../i18n.js';
 import { icons, esc } from '../util.js';
-import { store, apiPost } from '../store.js';
+import { store, apiPost, isPrimaryAdmin } from '../store.js';
+import {renderClashSpotImport} from './clashspotImport.js';
 
 export async function signOut(all=false) {
     const res=await apiPost(all?'api/auth/logout-all':'api/auth/logout');
@@ -17,7 +18,8 @@ export function render(root) {
             <p class="note">${tr(store.session.shared ? "You are signed in with full management access." : "You have read-only access to the shared dashboard.")}</p>
             ${store.session.tag!=='shared-admin'&&!isGuest?`<p class="note">${esc(store.session.name)} · ${esc(store.session.tag)} · ${tr("Session expires {0}",new Date(store.session.expiresAt).toLocaleString())}</p><p><a class="btn" href="#/members/${encodeURIComponent(store.session.tag.slice(1))}">${tr("My player profile")}</a></p>`:''}
             <div class="row"><button id="sharedLogout" type="button" class="btn">${tr("Sign out")}</button>
-            ${store.session.tag==='shared-admin' ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>`;
+            ${store.session.tag==='shared-admin' ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>${isPrimaryAdmin()?'<section class="card" id="clashspotImport"></section>':''}`;
+        if(isPrimaryAdmin())renderClashSpotImport(root.querySelector('#clashspotImport'));
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
         root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});
         return;

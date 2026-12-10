@@ -1,5 +1,6 @@
 import {isDemoPreview} from './preview.js';
-import {fetchClashSpotReference,leagueNames} from './clashspot-reference.js';
+import {leagueNames} from './clashspot-reference.js';
+import {readImportedReference} from './clashspot-import.js';
 const ROOT='https://api.clashk.ing/v2/';
 const DAY=86400000, HOUR=3600000;
 const validCount=n=>Number.isSafeInteger(n)&&n>=0;
@@ -42,24 +43,18 @@ async function cached(db,tag,source,loader,ttl=6*HOUR){
     if(old&&Date.now()-Date.parse(row.fetched_at)<(old.unavailable||old.complete===false||old.stale?HOUR:ttl))return old;
     let data;
     try{data=await loader();if(data.complete===false&&old?.complete)data={...old,stale:true};}
-    catch(e){
-        if(source==='clashspot-tier-distribution-v1'){
-            const reason=/^ClashSpot: [a-zA-Z0-9 ]+$/.test(e?.message||'')?e.message:e?.name==='AbortError'?'ClashSpot: timeout':'ClashSpot: connection failed';
-            console.error('League reference',reason);
-            data=old?.complete?{...old,stale:true,reason}:{source:'clashspot',unavailable:true,reason};
-        }else data=old?{...old,stale:true}:{unavailable:true};
-    }
+    catch{data=old?{...old,stale:true}:{unavailable:true};}
     await db.prepare('INSERT OR REPLACE INTO player_archive (tag,source,data,fetched_at) VALUES (?,?,?,?)').bind(tag,source,JSON.stringify(data),new Date().toISOString()).run();
     return data;
 }
 export async function leagueReference(env){
+    const imported=await readImportedReference(env.DB);
+    if(imported)return imported;
     if(isDemoPreview(env)){
         const counts=[1,2,4,7,11,17,20,17,10,6,3,1,1];
         return {demo:true,source:'demo',complete:true,fetchedAt:new Date().toISOString(),tiers:leagueNames.map((name,i)=>({id:105000001+i,name,counts:Object.fromEntries(Array.from({length:19},(_,j)=>[j+1,counts[i-21]||0]))}))};
     }
-    // Explicit opt-in only after the provider's automated-use terms are clarified.
-    if(env.CLASHSPOT_REFERENCE_ENABLED==='1')return cached(env.DB,'@ranked-reference','clashspot-tier-distribution-v1',()=>fetchClashSpotReference(),24*HOUR);
-    return cached(env.DB,'@ranked-reference','clashking-tier-distribution-v1',()=>fetchReference(),12*HOUR);
+    return {source:'clashspot',manual:true,unavailable:true,reason:'No HTML import yet'};
 }
 export function normalizeRanked(items,tag,now=Date.now()){
     if(!Array.isArray(items))throw Error('Invalid ranked history');

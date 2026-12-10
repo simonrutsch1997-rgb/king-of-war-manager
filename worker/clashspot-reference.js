@@ -13,8 +13,15 @@ const decode=s=>s.replace(/&(?:quot|apos|amp|lt|gt|#\d+|#x[\da-f]+);/gi,m=>{
     return String.fromCodePoint(n);
 });
 const values=(row,n)=>Array.isArray(row?.values)&&row.values.length===n&&row.values.every(count);
+// Firefox saves view-source as escaped text in a syntax-highlighted wrapper.
+export function unwrapSource(html){
+    const wrapper=html.match(/<body\b(?=[^>]*\bid\s*=\s*["']viewsource["'])[^>]*>([\s\S]*?)<\/body\s*>/i);
+    if(!wrapper)return html;
+    return decode(wrapper[1].replace(/<[^>]*>/g,''));
+}
 export function parseClashSpot(html,now=Date.now()){
     if(typeof html!=='string'||html.length>2_000_000)fail('invalid HTML size');
+    html=unwrapSource(html);
     const charts=[];
     for(const m of html.matchAll(/<canvas\b[^>]*?\bdata-chart\s*=\s*(["'])(.*?)\1/gs)){
         let chart;try{chart=JSON.parse(decode(m[2]));}catch{fail('invalid chart JSON');}

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseClashSpot,fetchClashSpotReference,leagueNames,CLASHSPOT_URL} from '../worker/clashspot-reference.js';
-import {leagueReference} from '../worker/league-context.js';
 import {distributionForTH} from '../public/js/league-reference.js';
 import {renderLeagueSummary} from '../public/js/views/playerSummary.js';
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/clashspot-counts.json',import.meta.url),'utf8'));
@@ -34,20 +33,8 @@ test('ClashSpot source and date shown without claiming a completed tournament',(
     assert.match(root.innerHTML,/ClashSpot/);assert.match(root.innerHTML,/Legend I/);assert.doesNotMatch(root.innerHTML,/Reference tournament|NaN|Invalid Date/);
 });
 
-test('shared reference caches success, preserves last valid data on failure and isolates demo',async()=>{
-    const entries=new Map();
-    const db={prepare(sql){return {bind(tag,source,data,fetched_at){const key=tag+'|'+source;return {async first(){return entries.get(key)||null;},async run(){assert.match(sql,/INSERT OR REPLACE/);entries.set(key,{data,fetched_at});}};}};}};
-    const original=globalThis.fetch;let calls=0,blocked=false;
-    globalThis.fetch=async url=>{calls++;assert.equal(url,CLASHSPOT_URL);return blocked?new Response('',{status:403}):new Response(html(),{headers:{'content-type':'text/html'}});};
-    try{
-        const env={DB:db,CLASHSPOT_REFERENCE_ENABLED:'1'};
-        const first=await leagueReference(env);assert.equal(first.total,19501468);assert.equal(calls,1);
-        assert.deepEqual(await leagueReference(env),first);assert.equal(calls,1);
-        const key='@ranked-reference|clashspot-tier-distribution-v1';
-        entries.get(key).fetched_at=new Date(Date.now()-25*3600000).toISOString();
-        blocked=true;
-        const stale=await leagueReference(env);assert.equal(calls,2);assert.equal(stale.stale,true);assert.equal(stale.fetchedAt,first.fetchedAt);assert.equal(stale.total,first.total);assert.match(stale.reason,/403/);
-        assert.deepEqual(await leagueReference(env),stale);assert.equal(calls,2);
-        const demo=await leagueReference({...env,PREVIEW_DEMO:'1',CLAN_TAG:'#2PYQ8LUV0'});assert.equal(demo.demo,true);assert.equal(demo.tiers.length,36);assert.equal(calls,2);
-    }finally{globalThis.fetch=original;}
+test('Firefox view-source wrapper decodes exactly one layer before parsing',()=>{
+    const raw=html(),escaped=raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const wrapped='<html><body id="viewsource"><span id="line1">'+escaped.replaceAll('data-chart','<span class="attribute-name">data-chart</span>')+'</span></body></html>';
+    assert.deepEqual(parseClashSpot(wrapped,now),parseClashSpot(raw,now));
 });
