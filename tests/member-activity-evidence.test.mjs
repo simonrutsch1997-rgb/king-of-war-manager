@@ -55,3 +55,11 @@ test('profile activity graphic counts only overlapping observed days and shares 
     assert.equal(active.daysWithoutEvidence,0);assert.equal(active.activity.state,'observed');assert.equal(active.lastEvidence,rows[7].updated_at.replace('Z','.000Z'));
     assert.equal(activityAssessment('#A',{...full,lastEvidence:'2026-12-11T00:00:00Z'},data,now).lastEvidence,null);
 });
+
+test('old game points do not renew activity on every page load, invalid raid totals do not establish participation',()=>{
+    const s=detailed(snapshotActivity(rows,now));
+    const games={seasons:[{start:'2026-11-25T00:00:00Z',end:null,players:[{tag:'#A',startValue:0,value:1000,valueAt:'2026-12-01T00:00:00Z'}]}]};
+    const raids=[{endTime:'2026-12-09T12:00:00Z',totalAttacks:0,members:[{tag:'#A',attacks:6}]}];
+    assert.equal(activityState('#A',s,{...data,games,raids},now).state,'flagged');
+    assert.equal(activityState('#A',s,{...data,status:{lastCollect:{steps:{games:'error: timeout'}}}},now).state,'unknown');
+});

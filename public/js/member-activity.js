@@ -1,5 +1,6 @@
 import {t as tr} from './i18n.js';
 import {esc,fmtDate} from './util.js';
+import {gameObservation, raidPlayerEvidence} from './event-evidence.js';
 import {dateMs} from './player-dashboard.js';
 const DAY=86400000;
 export async function readMemberActivity(){
@@ -20,15 +21,15 @@ export function activityAssessment(tag,snapshot,data={},now=Date.now()){
         if(!['inWar','warEnded'].includes(w.state))continue;
         if([w.clan,w.opponent].some(s=>s?.members?.some(m=>m.tag===tag&&Array.isArray(m.attacks)&&m.attacks.length)))add(end(w.endTime));
     }
-    for(const r of raids)if(r.members?.some(m=>m.tag===tag&&Number.isInteger(m.attacks)&&m.attacks>0))add(end(r.endTime));
+    for(const r of raids)if(raidPlayerEvidence(r,tag,false)?.participated)add(end(r.endTime));
     for(const s of games?.seasons||[]){
         const p=s.players?.find(x=>x.tag===tag);
-        if(p&&Number.isFinite(p.value)&&Number.isFinite(p.startValue)&&p.value>p.startValue)add(s.end?end(s.end):now);
+        if(gameObservation(p,s).participated===true)add(end(p.valueAt));
     }
     const lastEvidence=Number.isFinite(evidence)?new Date(evidence).toISOString():null;
     const observed=Number.isFinite(evidence)&&evidence>from;
     const since=dateMs(snapshot?.since),through=dateMs(snapshot?.through);
-    const sourceError=Object.entries(status?.lastCollect?.steps||{}).some(([k,v])=>['clan','currentWar','cwl','raids'].includes(k)&&typeof v==='string'&&v.startsWith('error'));
+    const sourceError=Object.entries(status?.lastCollect?.steps||{}).some(([k,v])=>['clan','currentWar','cwl','raids','games'].includes(k)&&typeof v==='string'&&v.startsWith('error'));
     const detailSince=dateMs(snapshot?.detail?.since),detailThrough=dateMs(snapshot?.detail?.through);
     const covered=!!snapshot&&Number.isFinite(since)&&Number.isFinite(through)&&since<=through&&through<=now&&now-through<=26*3600000&&Number.isInteger(snapshot.days)&&snapshot.days>=2&&!sourceError&&['wars','raids','games'].every(k=>available[k]===true)&&Number.isFinite(detailSince)&&Number.isFinite(detailThrough)&&detailSince<=detailThrough&&detailThrough<=now&&now-detailThrough<=12*3600000&&Math.max(since,detailSince)<=Math.min(through,detailThrough);
     const start=Math.max(since,detailSince,Number.isFinite(evidence)?evidence:-Infinity),endOfCoverage=Math.min(through,detailThrough);

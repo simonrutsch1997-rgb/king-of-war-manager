@@ -43,3 +43,8 @@ Progress: opponent requests now use batches of at most two players, sharing one 
 - Shared gameObservation and gameTotals supply detail, overview, task list and profile/management calculations. Reward thresholds centralized; invalid totals do not display fabricated reward progress. Counts describe recorded players, not all eligible clan members. Participation rate uses confirmed observations and explicit roster scope.
 - Limitations: detected boundaries are approximate, API outages can delay or interrupt observations, points earned in other clans cannot be separated, late baselines undercount, and a lifetime counter reset cannot reconstruct missing points. Thresholds reflect current configured values, not season-specific API metadata. No schema migration or polling frequency increase.
 - Cross-view regression workflow 48646828467 passed function tests; browser and final collector regression pending at documentation time. Close point 05 only after final full workflow passes. Production validation remains deferred.
+
+## Sequential closure: 06 — Activity evaluation (in progress)
+- Final point 05 workflow 48647105949 completed successfully including browser tests.
+- Management rule evaluation now uses shared raid and Clan Games evidence. Invalid counters are unknown rather than zero, and an invalid eligible raid prevents a complete participation rate. Activity signals from Clan Games use the observed reading date rather than page-load time; failed games collection prevents an inactivity flag.
+- Remaining: combat evidence parity in management rules, current roster eligibility, collector continuity and final cross-view verification. Production unchanged.
