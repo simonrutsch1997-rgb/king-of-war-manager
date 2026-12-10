@@ -1,3 +1,4 @@
+import {raidAttackLimit,gameObservation,raidPlayerEvidence} from './event-evidence.js';
 import {activeOverviewWars,overviewRaid,overviewGames} from './overview-events.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
@@ -27,14 +28,14 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},pla
     }
     const raid=overviewRaid(raids,now);
     if(raid?.live){
-        const m=raid.raid.members?.find(x=>x.tag===tag),limit=m&&Number.isInteger(m.attackLimit)&&Number.isInteger(m.bonusAttackLimit)?m.attackLimit+m.bonusAttackLimit:null;
-        const used=m&&Number.isInteger(m.attacks)&&m.attacks>=0?m.attacks:null;
+        const evidence=raidPlayerEvidence(raid.raid,tag,false);
+        const limit=evidence?.available??null,used=evidence?.used??null;
         tasks.push({type:'raid',remaining:limit!=null&&used!=null&&used<=limit?limit-used:null,used,limit,end:time(raid.raid.endTime)});
     }
     const cg=overviewGames(games?.seasons,now);
     if(cg?.live){
         const p=cg.season.players?.find(x=>x.tag===tag);
-        const points=p&&Number.isFinite(p.value)&&Number.isFinite(p.startValue)&&p.value>=p.startValue?p.value-p.startValue:null;
+        const points=gameObservation(p,cg.season).points;
         tasks.push({type:'games',points,remaining:points==null?null:Math.max(0,4000-points),limit:4000,end:NaN});
     }
     return tasks;
