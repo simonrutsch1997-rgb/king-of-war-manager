@@ -43,7 +43,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - [ ] M4 Mein Konto / Spielerprofil (eigene Statistik im Profil; Aufgaben ausschließlich im Dashboard; Konto für Einstellungen und Sitzungen; Managementprognose nur Admin; visuelle Abnahme offen): eigene Leistung, Teilnahme, Entwicklung,
   Accountqualität und persönliche Aufgaben; private Bewertungsdaten anderer
   nicht anzeigen. Bestehende Authentifizierungsgrenzen beibehalten.
-- [ ] M5 CW/CWL: lesbare freigegebene Aufstellungen und eigene Zuweisungen,
+- [ ] M5 CW/CWL (gespeicherte CW-Ziele lesbar, CWL-Freigabe getrennt vom Entwurf, bestätigte Aufstellung vorrangig; visuelle Abnahme offen): lesbare freigegebene Aufstellungen und eigene Zuweisungen,
   aktuelle Ergebnisse, Gegneranalyse soweit freigegeben; keine administrative
   Planbearbeitung oder Freigabe.
 - [ ] M6 Raids/CG: eigener Fortschritt, offene Aufgaben und Clanfortschritt,

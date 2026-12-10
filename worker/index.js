@@ -243,7 +243,8 @@ async function handlePlans(req, env, path) {
     try {
         if (req.method === 'GET') {
             // GET: requireRole checks the session only (CSRF applies to writes).
-            await requireRole(req, env, MEMBER_ROLES);
+            const user=await requireRole(req, env, MEMBER_ROLES);
+            if(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest'))return privateJson({error:'Forbidden'},403);
             return privateJson(id ? await plans.getWarPlan(db, id) : await plans.getWarPlans(db));
         }
         const user = await requireRole(req, env, EDITOR_ROLES);
@@ -316,6 +317,7 @@ export default {
                     return withSecurityHeaders(privateJson(result));
                 }
                 if (!user.shared && (url.pathname.startsWith('/api/cwl-plans/') || url.pathname === '/api/donations')) return withSecurityHeaders(privateJson({error:'Forbidden'},403));
+                if (url.pathname.startsWith('/api/cwl-published/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-published/'.length),user,env.DB,true)));
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
                 if (url.pathname === '/api/activity-monitor') return withSecurityHeaders(await handleActivityMonitor(req,env,user));
                 if (url.pathname === '/api/member-value') return withSecurityHeaders(await handleMemberValue(req, env));

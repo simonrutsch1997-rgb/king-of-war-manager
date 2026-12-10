@@ -1,3 +1,4 @@
+import {mountMemberCwl} from './memberCwl.js';
 import {confirmedCwlHistory,confirmedCwlSeason} from '../cwl-confirmed-history.js';
 import {warTasks} from '../operational.js';
 import {taskCard} from './operational.js';
@@ -104,6 +105,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
         exporters = mountScorecard(body, season, { summaryFirst: true });
     } else {
         body.innerHTML = `
+            ${!store.session?.shared&&store.session?.tag?.startsWith('#')?'<div id="memberCwlLineup"></div>':''}
             ${live.length||future.length ? `<div class="stack">${live.map(w => taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?'#/cwl/planner/'+encodeURIComponent(season.season):null,label:'CWL lineup planner'})+warHero(w, { title: tr("Round {0}", w.round) })).join('')}${future.map(round=>futureCwlHero({round,clan:store.clan,opponent:scheduledOpponent(round),teamSize,season:season.season})).join('')}</div>` : ''}
             <div class="grid-3" style="margin-top:${(live.length||future.length) ? '16px' : '0'}">
                 <section class="card span-2" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2>
@@ -146,6 +148,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
             xlsx: () => exportExcel(tr("CWL standings {0}", season.season), [{ name: tr("Standings"), header, body: data() }, { name: tr("Our rounds"), header: roundsHeader, body: roundsData() }]),
             pdf: () => exportPdf(tr("CWL standings {0}", season.season), fmtSeason(season.season), [{ title: tr("Group standings"), header, body: data() }, { title: tr("Our rounds"), header: roundsHeader, body: roundsData() }])
         };
+        const memberLineup=body.querySelector('#memberCwlLineup');if(memberLineup)mountMemberCwl(memberLineup,season,store.clan,store.session);
         fillPredictions(body);
         if(season.state!=='ended'){
             const renderForecast=sim=>{

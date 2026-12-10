@@ -31,7 +31,7 @@ const request=async(s,body)=>{
 // Preserve a visible, identifiable control across full redraws and simulation
 // height changes. Restoring scrollY alone would still move the clicked row.
 export function preservePlannerViewport(content, update){
-    const selector='[data-player],[data-availability],[data-focus-round],[data-reinstate],[data-swap],#cwlTeamSize,#cwlMinRounds,#cwlGenerate,#cwlSave,#cwlSelectAll,#cwlClear,#cwlOpponentChoice,#cwlRosterTable,#cwlAvailability,#cwlRoundSimulation,#cwlLeagueSimulation';
+    const selector='[data-player],[data-availability],[data-focus-round],[data-reinstate],[data-swap],#cwlTeamSize,#cwlMinRounds,#cwlGenerate,#cwlSave,#cwlPublish,#cwlSelectAll,#cwlClear,#cwlOpponentChoice,#cwlRosterTable,#cwlAvailability,#cwlRoundSimulation,#cwlLeagueSimulation';
     const key=e=>e.id?'id:'+e.id:JSON.stringify([e.tagName,e.dataset.player,e.dataset.availability,e.dataset.round,e.dataset.focusRound,e.dataset.reinstate,e.dataset.swap]);
     const controls=[...content.querySelectorAll(selector)];
     const active=document.activeElement;
@@ -171,7 +171,7 @@ export function renderPlanner(root,seasonParam){
             <div class="controls" style="align-items:end"><label class="field"><span>${tr('Team size')}</span><select id="cwlTeamSize" class="input" ${!editable()||actualSize?'disabled':''}><option value="15" ${draft.teamSize===15?'selected':''}>15 vs 15</option><option value="30" ${draft.teamSize===30?'selected':''}>30 vs 30</option></select></label>
             <label class="field"><span>${tr('Minimum opportunities until eight stars')}</span><input id="cwlMinRounds" class="input" type="number" min="0" max="7" value="${draft.minRounds}" ${editable()?'':'disabled'}></label>
             <button type="button" class="btn btn-primary" id="cwlGenerate" ${editable()&&chosen.length?'':'disabled'}>${tr('Generate lineup')}</button>
-            <button type="button" class="btn" id="cwlSave" ${editable()&&dirty?'':'disabled'}>${tr('Save plan')}</button></div>
+            <button type="button" class="btn" id="cwlSave" ${editable()&&dirty?'':'disabled'}>${tr('Save plan')}</button><button type="button" class="btn btn-primary" id="cwlPublish" ${editable()&&(filled>0||rr.some(r=>r.fixed&&r.actual.length))?'':'disabled'}>Aufstellung freigeben</button></div><p class="note">${doc?.plan?.published?'Freigabe: '+esc(doc.plan.published.at):'Noch keine Aufstellung für Mitglieder freigegeben.'} · Speichern allein ändert die Freigabe nicht.</p>
             <p class="note" role="status" id="cwlPlannerMessage">${dirty?tr('Unsaved changes.'):doc?.plan?tr('Saved plan'):tr('No saved plan yet.')}</p>
             ${hints.map(h=>`<p class="note down">${esc(h)}</p>`).join('')}</section>
         <div class="kpis">${kpi(tr('Selected players'),chosen.length,roster.length+' '+tr('Eligible players'))}${kpi(tr('Planned slots'),filled+' / '+slots)}${kpi(tr('Reward target reached'),rewarded.length,chosen.length+' '+tr('Players'))}${kpi(tr('Fixed rounds'),rr.filter(r=>r.fixed).length+' / 7')}</div>
@@ -228,10 +228,10 @@ export function renderPlanner(root,seasonParam){
         else if(target.id==='cwlClear'){draft.selected=[];draft.unavailable={};draft.reinstatedMisses={};mark();}
         else if(target.id==='cwlGenerate'){
             recalculate();dirty=true;draw();
-        }else if(target.id==='cwlSave'){
+        }else if(['cwlSave','cwlPublish'].includes(target.id)){
             saving=true;draw();
             try{
-                doc=await request(season,{...draft,lineups:currentLineups(),expectedRevision:doc.revision});
+                doc=await request(season,{...draft,lineups:currentLineups(),expectedRevision:doc.revision,publish:target.id==='cwlPublish'});
                 if(!alive)return;draft=doc.plan;dirty=false;generated=true;
             }catch(err){if(!alive)return;saving=false;draw();message(root,tr(err.message));return;}
             saving=false;draw();

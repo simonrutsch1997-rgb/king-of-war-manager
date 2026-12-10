@@ -50,11 +50,17 @@ async function context(db,season){
     }
     return {roster:seasonRoster(clan,{group}),fixed,actualSize};
 }
-export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB){
+export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOnly=false){
     if(!validSeason(season))throw new HttpError(400,'Invalid CWL season.');
     const db=env.DB;
     season=season.slice(0,7); // plans made before registration remain available after the group supplies a full date
     const row=await db.prepare('SELECT data,revision,updated_at FROM cwl_plans WHERE season=?').bind(season).first();
+    if(publicOnly){
+        if(req.method!=='GET'||(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest')))throw new HttpError(403,'Forbidden');
+        const published=row?JSON.parse(row.data).published:null;
+        return {published:published?{lineups:published.lineups,teamSize:published.teamSize,at:published.at}:null};
+    }
+    if(!user.shared)throw new HttpError(403,'Forbidden');
     if(req.method==='GET')return {plan:row?JSON.parse(row.data):null,revision:row?.revision??0,updatedAt:row?.updated_at??null,canEdit:user.shared===true};
     if(req.method!=='PUT')throw new HttpError(405,'Method not allowed.');
     if(!user.shared)throw new HttpError(403,'Read-only access.');
@@ -64,7 +70,10 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB){
     if(body.expectedRevision!==(row?.revision??0))throw new HttpError(409,'CWL plan has changed. Reload before saving.');
     const ctx=await context(sourceDb,season);
     const plan=validateCwlPlan(body,ctx.roster,ctx.fixed,ctx.actualSize);
-    const data=JSON.stringify(plan),updatedAt=new Date().toISOString();
+    const updatedAt=new Date().toISOString();
+    const prior=row?JSON.parse(row.data).published:null;
+    plan.published=body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt}:prior||null;
+    const data=JSON.stringify(plan);
     const result=row?await db.prepare('UPDATE cwl_plans SET data=?,revision=revision+1,updated_at=? WHERE season=? AND revision=?').bind(data,updatedAt,season,row.revision).run():
         await db.prepare('INSERT OR IGNORE INTO cwl_plans (season,data,revision,updated_at) VALUES (?,?,1,?)').bind(season,data,updatedAt).run();
     if(result.meta?.changes!==1)throw new HttpError(409,'CWL plan has changed. Reload before saving.');

@@ -221,6 +221,16 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await g('war-plans/'+war.id)).status,200);
     assert.equal((await g('war-plans/'+war.id,'PUT')).status,403);
     assert.equal((await g('cwl-plans/2099-01')).status,403);
+    assert.equal((await pg('cwl-published/2099-01')).status,403);
+    assert.deepEqual(await (await g('cwl-published/2099-01')).json(),{published:null});
+    assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,expectedRevision:1,publish:true})).status,200);
+    const release=(await (await g('cwl-published/2099-01')).json()).published;
+    assert.equal(release.lineups[1].length,15);
+    assert.deepEqual(Object.keys(release).sort(),['at','lineups','teamSize']);
+    assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,lineups:{},expectedRevision:2})).status,200);
+    assert.deepEqual((await (await g('cwl-published/2099-01')).json()).published,release);
+    assert.equal((await g('cwl-published/2099-01','PUT')).status,403);
+
     assert.equal((await g('cwl-plans/2099-01','PUT')).status,403);
     for (const get of [pg,g]) {
         for (const path of ['donations','member-activity-evidence','activity-monitor','member-value','clan-rules','village-scores','cwl-plans/2099-01']) {

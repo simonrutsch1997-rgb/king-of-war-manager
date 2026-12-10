@@ -51,6 +51,17 @@ export function mountPlanCard(root, war) {
         }
         return;
     }
+    if(!store.session?.shared){
+        const stored=store.warPlans.plans[war.id];
+        const body=$('[data-plan-body]');
+        $('[data-plan-sub]').textContent='Freigegebene Angriffsziele';
+        if(!stored||stored.frozen){body.innerHTML='<p class="note">Noch kein Angriffsplan freigegeben.</p>';return;}
+        const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored)));
+        const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
+        const names=ids=>ids.map(id=>war.opponent.members.find(m=>m.tag===id)).filter(Boolean).map(m=>'#'+m.mapPosition+' · '+esc(m.name)).join(', ')||'—';
+        body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p></section><details class="card"><summary>Gesamter Angriffsplan</summary><div class="list">${byPos(war.clan.members).map(m=>`<div class="list-item"><strong>${esc(m.name)}</strong><span>${names(targets.get(m.tag)||[])}</span></div>`).join('')}</div></details>`;
+        return;
+    }
     const ours = byPos(war.clan.members), theirs = byPos(war.opponent.members);
     const enemy = new Map(theirs.map(e => [e.tag, e]));
     const member = new Map(ours.map(m => [m.tag, m]));
