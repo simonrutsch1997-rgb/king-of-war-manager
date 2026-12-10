@@ -32,6 +32,7 @@ export async function collect(env, { warOnly = false, bootstrap = false } = {}) 
 async function collectCurrentWar(api, db, clanTag, tag) {
     const war = await api.get(`/clans/${tag}/currentwar`);
     if (!war || war.state === 'notInWar') return 'not in war';
+    if (!['preparation','inWar','warEnded'].includes(war.state)||!war.startTime||!war.endTime||war.clan?.tag!==clanTag||!war.opponent?.tag) throw new Error('Current war data unavailable');
     const isCwl = await db.prepare("SELECT 1 FROM wars WHERE kind = 'cwl' AND ours = 1 AND start_time = ?")
         .bind(war.startTime).first();
     if (isCwl) return 'cwl war (stored by cwl step)';
