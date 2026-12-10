@@ -1,3 +1,4 @@
+import {raidPlayerEvidence,gameObservation,confirmedRaidMembers} from './event-evidence.js';
 import {parseCoc} from './util.js';
 import {completedAttackHistory,completeWar,matchupEvidence,learnedDistribution} from './matchup-history.js';
 import {starDist,matchupSkill} from './predict.js';
@@ -110,19 +111,19 @@ function memberMetrics(m,profile,c){
     const historicalNeed=Math.ceil(settings.cwTarget*settings.periodDays/30);
     const historicalParticipation=history.length?{value:clamp(history.length/historicalNeed),used:history.length,available:historicalNeed}:null;
     const participation=blendMetric(ownParticipation,historicalParticipation,ownParticipation?opportunities.length:0);
-    const raidRows=has('raids')&&Number.isFinite(eligibleFrom)?(data.raids||[]).filter(r=>r.state==='ended'&&time(r.startTime)>=eligibleFrom&&time(r.endTime)<=now&&Array.isArray(r.members)):[];
+    const raidRows=has('raids')&&Number.isFinite(eligibleFrom)?(data.raids||[]).filter(r=>r.state==='ended'&&time(r.startTime)>=eligibleFrom&&time(r.endTime)<=now&&confirmedRaidMembers(r.members,r.totalAttacks)):[];
     const raidRates=raidRows.flatMap(r=>{
-        const p=r.members.find(x=>x.tag===m.tag);
-        if(!p)return [0];
-        const max=p.attackLimit+(p.bonusAttackLimit??0);
-        return Number.isInteger(p.attacks)&&p.attacks>=0&&Number.isInteger(max)&&max>0&&p.attacks<=max?[p.attacks/max]:[];
+        const e=raidPlayerEvidence(r,m.tag,true);
+        if(!e)return [];
+        if(!e.participated)return [0];
+        return e.available!==null?[e.used/e.available]:[];
     });
     const raids=raidRates.length?{value:mean(raidRates),n:raidRates.length}:null;
     const gameRows=has('games')&&Number.isFinite(eligibleFrom)?(data.games?.seasons||[]).flatMap(s=>{
         if(!s.end||time(s.start)<eligibleFrom||time(s.end)>now||!Number.isFinite(time(s.end)))return [];
         const p=s.players?.find(x=>x.tag===m.tag);
-        if(!p||!Number.isFinite(time(p.startAt))||time(p.startAt)>=time(s.start)||time(p.valueAt)<time(s.end)||!Number.isFinite(p.value)||!Number.isFinite(p.startValue))return [];
-        return [clamp(Math.max(0,p.value-p.startValue)/settings.cgTarget)];
+        const observation=gameObservation(p,s);
+        return observation.complete?[clamp(observation.points/settings.cgTarget)]:[];
     }):[];
     const games=gameRows.length?{value:mean(gameRows),n:gameRows.length}:null;
     const metrics={combat:combat(m,profile,c,exact?joinedAt:-Infinity),reliability:reliable,participation,raids,games};
@@ -134,7 +135,7 @@ function memberMetrics(m,profile,c){
     if(observed&&has('wars')&&now-lastWar>=21*DAY&&complete.some(w=>time(w.endTime)>lastWar)){
         for(const key of ['combat','reliability','participation'])metrics[key]=zero('war-inactivity');
     }
-    const lastRaid=Math.max(since,...raidRows.filter(r=>{const p=r.members.find(x=>x.tag===m.tag);if(!p)return true;const max=p.attackLimit+(p.bonusAttackLimit??0);return Number.isInteger(p.attacks)&&p.attacks>=0&&Number.isInteger(max)&&max>0&&p.attacks<=max;}).map(r=>time(r.endTime)));
+    const lastRaid=Math.max(since,...raidRows.filter(r=>{const e=raidPlayerEvidence(r,m.tag,true);return e&&(!e.participated||e.available!==null);}).map(r=>time(r.endTime)));
     if(observed&&has('raids')&&now-lastRaid>=14*DAY)metrics.raids=zero('raid-no-data');
     const lastGame=Math.max(since,...(data.games?.seasons||[]).filter(s=>time(s.end)<=now&&s.players?.some(p=>p.tag===m.tag&&p.value>p.startValue)).map(s=>time(s.end)));
     if(observed&&has('games')&&now-lastGame>=30*DAY)metrics.games=zero('cg-inactivity');
