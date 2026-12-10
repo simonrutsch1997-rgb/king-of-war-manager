@@ -1345,4 +1345,9 @@ export default {
     ,"Archive timeout": "Zeitüberschreitung beim Archivabruf"
     ,"Archive connection failed": "Verbindung zum Archiv fehlgeschlagen"
     ,"Unexpected archive response": "Unerwartete Antwort des Archivs"
+    ,"Same league: {0} · Higher leagues: {1}": "Gleiche Liga: {0} · Höhere Ligen: {1}"
+    ,"Last successful retrieval: {0}": "Letzter erfolgreicher Abruf: {0}"
+    ,"Source: ClashSpot · active tracked players with a league, not all accounts.": "Quelle: ClashSpot · erfasste aktive Spieler mit Liga, nicht alle Accounts."
+    ,"Simulated league distribution": "Simulierte Ligaverteilung"
+    ,"League reference: {0}": "Ligareferenz: {0}"
 };
