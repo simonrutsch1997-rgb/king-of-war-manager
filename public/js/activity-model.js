@@ -77,7 +77,10 @@ export function activityRows(data, settings, now = Date.now()) {
         const missed = countMissed(eligibleAttackWars);
         const allMissed = countMissed(ownWars);
         const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
-        const enteredRegular = relevantWars.filter(({w}) => w.kind !== 'cwl').length;
+        const enteredCwl = relevantWars.filter(({w}) => w.kind === 'cwl').length;
+        const enteredWars = relevantWars.length;
+        // Only selected CWL rounds are opportunities: benching must not raise the quota.
+        const eligibleWarCount = eligibleRegular.length + enteredCwl;
         // War log entries without detailed snapshots are not usable for participation.
         const missingWarDetails = (data.history?.warlog ?? []).some(log => {
             const end = eventTime(log.endTime);
@@ -116,9 +119,9 @@ export function activityRows(data, settings, now = Date.now()) {
             // or any war data; evaluate the recorded eligible weekends.
             else if (key === 'raids' && has('raids') && eligibleRaids.length)
                 assessment = result(key,raidRate >= target ? 'pass' : 'fail',raidRate,target);
-            else if (key === 'cw' && sufficient && has('wars') && !missingWarDetails && eligibleRegular.length) {
-                const need = Math.min(eligibleRegular.length, Math.ceil(target * eligibleDays / 30));
-                assessment = result(key,enteredRegular >= need ? 'pass' : 'fail',enteredRegular,need);
+            else if (key === 'cw' && sufficient && has('wars') && !missingWarDetails && eligibleWarCount) {
+                const need = Math.min(eligibleWarCount, Math.ceil(target * eligibleDays / 30));
+                assessment = result(key,enteredWars >= need ? 'pass' : 'fail',enteredWars,need);
             } else if (key === 'missed' && has('wars') && eligibleAttackWars.length) {
                 // A proven breach remains a breach even with gaps; a pass needs
                 // complete coverage, otherwise additional missed attacks are unknown.

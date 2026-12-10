@@ -1220,7 +1220,7 @@ export default {
     "Loading clan rules…": "Clanregeln werden geladen…",
     "Clan Games points per event": "CG-Punkte pro Event",
     "Raid weekend participation (%)": "Teilnahme an Überfallwochenenden (%)",
-    "CW appearances per 30 days": "CW-Teilnahmen pro 30 Tage",
+    "CW + CWL appearances per 30 days": "CW- und CWL-Teilnahmen pro 30 Tage",
     "Maximum missed attacks in period": "Max. verpasste Angriffe im Zeitraum",
     "Minimum average stars per attack": "Mindestdurchschnitt Sterne pro Angriff",
     "Active": "Aktiv",
@@ -1250,7 +1250,7 @@ export default {
     "Each enabled rule is evaluated independently. Recorded eligible raid weekends and at least three eligible attacks are sufficient for their respective rules. A confirmed breach takes priority over missing data for other rules.": "Jede aktive Regel wird unabhängig bewertet. Erfasste Überfallwochenenden nach der Schonfrist bzw. mindestens drei bewertbare Angriffe genügen für die jeweilige Regel. Bestätigte Verstöße haben Vorrang vor fehlenden Daten anderer Regeln.",
     "No eligible data for this rule": "Keine bewertbaren Daten für diese Regel",
     "Value used for rule evaluation: {0}": "Wert für die Regelbewertung: {0}",
-    "Participation is evaluated only for weekends and wars after the member's grace period. The CW requirement is scaled to eligible days and capped at the number of wars actually recorded. The displayed CW and CWL counts include all completed tracked wars in the period.": "Die Teilnahme wird nur für Überfallwochenenden und Kriege nach Ablauf der Schonfrist bewertet. Die erforderliche Zahl an CW-Teilnahmen richtet sich anteilig nach der beobachteten Clan-Zugehörigkeit und ist auf die tatsächlich erfassten Kriege begrenzt. Die angezeigten CW- und CWL-Zahlen enthalten alle abgeschlossenen, erfassten Kriege im Zeitraum.",
+    "Participation is evaluated only for weekends and wars after the member's grace period. The combined CW/CWL requirement is scaled to eligible days and capped at recorded regular wars plus CWL rounds the member was selected for. The displayed CW and CWL counts include all completed tracked wars in the period.": "Die Teilnahme wird nur für Überfallwochenenden und Kriege nach Ablauf der Schonfrist bewertet. Die gemeinsame CW/CWL-Mindestteilnahme richtet sich anteilig nach der beobachteten Clan-Zugehörigkeit und ist auf erfasste reguläre Kriege plus CWL-Runden begrenzt, für die das Mitglied aufgestellt wurde. Die angezeigten CW- und CWL-Zahlen enthalten alle abgeschlossenen, erfassten Kriege im Zeitraum.",
     "Before {0}": "Vor dem {0}",
     "Lifetime Clan Games points": "CG-Punkte gesamt",
     "Raid weekends": "Überfallwochenenden",
@@ -1548,7 +1548,7 @@ export default {
     ,"Could not save entry.": "Eintrag konnte nicht gespeichert werden."
     ,"Monitoring unavailable": "Monitoring nicht verfügbar"
     ,"Could not load clan rules": "Clanregeln konnten nicht geladen werden."
-    ,"CW participation": "CW-Teilnahme"
+    ,"CW + CWL participation": "CW- und CWL-Teilnahme"
     ,"Days without activity evidence": "Tage ohne Aktivitätsnachweis"
     ,"Compared with clan average": "Im Vergleich zum Clandurchschnitt"
     ,"Changes between consecutive daily snapshots. Gaps remain unreported.": "Änderungen zwischen aufeinanderfolgenden Tagesständen. Datenlücken bleiben leer."

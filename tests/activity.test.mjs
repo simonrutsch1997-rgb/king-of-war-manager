@@ -238,3 +238,17 @@ test('member sessions may read rules and plans but cannot write, revoke others o
     assert.equal((await handleAuth(post('auth/login',env.GUEST_PASSWORD),{...env,GUEST_PASSWORD:env.SITE_PASSWORD},'login')).status,401);
     sqlite.close();
 });
+
+test('CW and CWL appearances share the minimum participation rule without penalizing bench players',()=>{
+    const data=fixture(), settings=defaultRules();
+    settings.graceDays=0;
+    settings.rules.cw={enabled:true,value:5};
+    let rows=byTag(activityRows(data,settings,NOW));
+    assert.deepEqual(rows.A.assessments[0],{rule:'cw',status:'pass',value:5,limit:5});
+    assert.deepEqual(rows.B.assessments[0],{rule:'cw',status:'pass',value:4,limit:4});
+    data.wars=data.wars.filter(w=>w.kind==='cwl');
+    rows=byTag(activityRows(data,settings,NOW));
+    assert.deepEqual(rows.A.assessments[0],{rule:'cw',status:'pass',value:1,limit:1});
+    assert.equal(rows.B.assessments[0].status,'unknown');
+    assert.equal(rows.B.failures,0);
+});

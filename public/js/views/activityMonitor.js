@@ -10,7 +10,7 @@ import {kpi,mountTable,tableData,select,bindSelect} from '../ui.js';
 import {exportExcel,exportPdf} from '../export.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 
-const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW participation',missed:'Missed war attacks',stars:'Avg stars'};
+const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Missed war attacks',stars:'Avg stars'};
 const noteKinds={warning:'Warning',note:'Internal note',absence:'Absence'};
 const title=()=>tr('Activity and assessment');
 const fmt=(n,d=0)=>Number.isFinite(n)?num(n,d):'—';

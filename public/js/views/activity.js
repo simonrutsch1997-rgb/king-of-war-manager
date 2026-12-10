@@ -10,7 +10,7 @@ import { memberNav } from './member-nav.js';
 const labels = {
     games: () => tr("Clan Games points per event"),
     raids: () => tr("Raid weekend participation (%)"),
-    cw: () => tr("CW appearances per 30 days"),
+    cw: () => tr("CW + CWL appearances per 30 days"),
     missed: () => tr("Maximum missed attacks in period"),
     stars: () => tr("Minimum average stars per attack")
 };
@@ -99,7 +99,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                 <p class="note">${tr("With several enabled rules, one confirmed breach is marked for review and two or more are rule violations. If only one rule is enabled, breaching it is a rule violation. Missing data, ongoing events and grace periods are not violations.")}</p>
                 <p class="note">${tr("With no grace period, confirmed missed attacks in ended wars count even before roster tracking began, unless the war predates a known current membership.")}</p>
                 <p class="note">${tr("Each enabled rule is evaluated independently. Recorded eligible raid weekends and at least three eligible attacks are sufficient for their respective rules. A confirmed breach takes priority over missing data for other rules.")}</p>
-                <p class="note">${tr("Participation is evaluated only for weekends and wars after the member's grace period. The CW requirement is scaled to eligible days and capped at the number of wars actually recorded. The displayed CW and CWL counts include all completed tracked wars in the period.")}</p>
+                <p class="note">${tr("Participation is evaluated only for weekends and wars after the member's grace period. The combined CW/CWL requirement is scaled to eligible days and capped at recorded regular wars plus CWL rounds the member was selected for. The displayed CW and CWL counts include all completed tracked wars in the period.")}</p>
             </section>`;
         columns = [
             {key:'status',label:tr("Status"),value:r=>rank[r.status],render:statusCell,exportValue:statusText},
