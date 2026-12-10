@@ -30,7 +30,7 @@ export function activityAssessment(tag,snapshot,data={},now=Date.now()){
     const since=dateMs(snapshot?.since),through=dateMs(snapshot?.through);
     const sourceError=Object.entries(status?.lastCollect?.steps||{}).some(([k,v])=>['clan','currentWar','cwl','raids'].includes(k)&&typeof v==='string'&&v.startsWith('error'));
     const detailSince=dateMs(snapshot?.detail?.since),detailThrough=dateMs(snapshot?.detail?.through);
-    const covered=!!snapshot&&Number.isFinite(since)&&Number.isFinite(through)&&since<=through&&through<=now&&now-through<=26*3600000&&Number.isInteger(snapshot.days)&&snapshot.days>=2&&!sourceError&&['wars','raids','games'].every(k=>available[k]===true)&&Number.isFinite(detailSince)&&Number.isFinite(detailThrough)&&detailSince<=detailThrough&&detailThrough<=now&&now-detailThrough<=12*3600000;
+    const covered=!!snapshot&&Number.isFinite(since)&&Number.isFinite(through)&&since<=through&&through<=now&&now-through<=26*3600000&&Number.isInteger(snapshot.days)&&snapshot.days>=2&&!sourceError&&['wars','raids','games'].every(k=>available[k]===true)&&Number.isFinite(detailSince)&&Number.isFinite(detailThrough)&&detailSince<=detailThrough&&detailThrough<=now&&now-detailThrough<=12*3600000&&Math.max(since,detailSince)<=Math.min(through,detailThrough);
     const start=Math.max(since,detailSince,Number.isFinite(evidence)?evidence:-Infinity),endOfCoverage=Math.min(through,detailThrough);
     // Only the overlapping continuous coverage can support a count of days.
     // The date of the last signal alone is never evidence of subsequent inactivity.
@@ -50,7 +50,7 @@ export function activityPanelHtml(assessment){
     const label=known?tr('{0} confirmed days without activity evidence',days):tr('Insufficient continuous activity evidence');
     const progress=Array.from({length:7},(_,i)=>`<i class="${known&&i<days?'filled':''}"></i>`).join('');
     return `<div class="card-head"><div><h2 class="card-title">${tr('Activity')}</h2><p class="card-sub">${tr('Gameplay evidence, not online status')}</p></div><span class="badge ${state==='flagged'?'warn':state==='observed'?'win':''}">${esc(stateText)}</span></div>
-        <div class="ps-activity-grid"><div><span class="note">${tr('Latest activity evidence')}</span><strong class="ps-number">${assessment?.lastEvidence?esc(fmtDate(new Date(assessment.lastEvidence))):'—'}</strong></div><div><span class="note">${tr('Continuous days without activity evidence')}</span><strong class="ps-number">${known?days+' / 7':'—'}</strong><div class="ps-activity-days ${state==='flagged'?'flagged':''}" role="img" aria-label="${esc(label)}">${progress}</div><div class="ps-meta"><span>0</span><span>${tr('Warning at 7 days')}</span></div></div></div>
+        <div class="ps-activity-grid"><div><span class="note">${tr('Latest activity evidence')}</span><strong class="ps-number">${assessment?.lastEvidence?esc(fmtDate(new Date(assessment.lastEvidence))):'—'}</strong></div><div><span class="note">${tr('Continuous days without activity evidence')}</span><strong class="ps-number">${known?esc(tr('{0} days',days)):'—'}</strong><div class="ps-activity-days ${state==='flagged'?'flagged':''}" role="img" aria-label="${esc(label)}">${progress}</div><div class="ps-meta"><span>0</span><span>${tr('Warning at 7 days')}</span></div></div></div>
         <p class="note">${tr('Based on observed gameplay changes and recorded clan events. Dates are observation bounds, not exact login times.')}</p>`;
 }
 export function activityBadge(activity,showUnknown=false){

@@ -49,6 +49,8 @@ test('profile activity graphic counts only overlapping observed days and shares 
     assert.equal(missing.daysWithoutEvidence,null);assert.equal(missing.activity.state,'unknown');
     const gap=activityAssessment('#A',{...full,detail:{...full.detail,since:rows[6].updated_at}},data,now);
     assert.equal(gap.daysWithoutEvidence,1);assert.equal(gap.activity.state,'unknown');
+    const noOverlap=activityAssessment('#A',{...full,through:'2026-12-09T12:00:00Z',detail:{...full.detail,since:'2026-12-10T00:00:00Z'}},data,now);
+    assert.equal(noOverlap.daysWithoutEvidence,null);
     const active=activityAssessment('#A',{...full,lastEvidence:rows[7].updated_at},data,now);
     assert.equal(active.daysWithoutEvidence,0);assert.equal(active.activity.state,'observed');assert.equal(active.lastEvidence,rows[7].updated_at.replace('Z','.000Z'));
     assert.equal(activityAssessment('#A',{...full,lastEvidence:'2026-12-11T00:00:00Z'},data,now).lastEvidence,null);
