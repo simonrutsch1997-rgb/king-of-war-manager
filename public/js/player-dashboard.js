@@ -1,3 +1,4 @@
+import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack} from './combat-statistics.js';
 /** Pure profile aggregates. Observations, not projected skill or inferred absences. */
 import {parseCoc} from './util.js';
 import {completeWar} from './matchup-history.js';
@@ -10,7 +11,7 @@ const average=(a,key)=>a.length?a.reduce((n,r)=>n+r[key],0)/a.length:null;
 const type=w=>w.kind==='cwl'||w.kind==='CWL'?'CWL':'CW';
 const th=m=>m?.townhallLevel??m?.townHallLevel;
 const key=w=>[w.clan,w.enemy,Math.floor(dateMs(w.date)/60000),w.kind].join('|');
-const attackValid=a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&valid(a.destruction)&&a.destruction>=0&&a.destruction<=100;
+const attackValid=validCombatAttack;
 function localRows(wars,tag){
     const rows=[];
     for(const w of wars){
@@ -44,10 +45,10 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
         if(!extra.has(k)){extra.add(k);attacks.push(a);}
     }
     attacks.sort((a,b)=>dateMs(a.date)-dateMs(b.date));
-    const known=appearances.filter(w=>count(w.used)&&count(w.available)&&w.available>0&&w.used<=w.available);
-    const used=known.reduce((n,w)=>n+w.used,0), available=known.reduce((n,w)=>n+w.available,0);
+    const known=appearances.filter(knownParticipation);
+    const {knownUsed:used,available}=combatStatistics(appearances);
     const defenses=appearances.flatMap(w=>(w.defenses||[]).filter(attackValid).map(a=>({...a,date:w.date})));
-    const stars=[0,0,0,0];for(const a of attacks)stars[a.stars]++;
+    const metrics=attackStatistics(attacks), stars=metrics.distribution;
     const byGap=new Map();
     for(const a of attacks)if(Number.isInteger(a.th)&&Number.isInteger(a.target)){
         const gap=a.target-a.th, list=byGap.get(gap)||[];list.push(a);byGap.set(gap,list);
@@ -83,7 +84,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const cwl=appearances.filter(w=>w.kind==='CWL'&&w.season&&Number.isInteger(w.round));
     const season=cwl.at(-1)?.season;
     const cwlRounds=cwl.filter(w=>w.season===season).sort((a,b)=>a.round-b.round);
-    return {attacks,appearances,known,used,available,stars,avgStars:average(attacks,'stars'),avgDestruction:average(attacks,'destruction'),defenses,
+    return {attacks,appearances,known,used,available,stars,avgStars:metrics.avgStars,avgDestruction:metrics.avgDestruction,defenses,
         matchups,raidRows,raidEligible:eligible.length,raided,cg,cgTarget,cgLifetime:games?.lifetime?.[tag]?.value??null,
         donations:daily.filter(d=>inRange(d.date)),snapshots:comparable,cwlRounds,season,
         cwlSeasons:(kind==='CW'?[]:archive?.cwl?.items||[]).filter(s=>inRange(s.date)&&(scope==='all'||s.clan===clan)).sort((a,b)=>dateMs(a.date)-dateMs(b.date)),
