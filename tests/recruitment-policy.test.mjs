@@ -21,3 +21,14 @@ test('40 members require nonnegative observed growth over at least 14 days',()=>
  assert.equal(recruitmentPolicy(c,r,[{date:'2026-11-20',member_count:38}],null,now).ready,true);
  assert.equal(recruitmentPolicy(c,r,[{date:'2026-11-20',member_count:42}],null,now).ready,false);
 });
+test('King of War strategic minimum is Witch 16 even with weaker or incomplete roster',()=>{
+ const r=roster.slice(0,30).map(m=>({...m,leagueTier:{id:105000014}}));
+ const p=recruitmentPolicy({...clan,tag:'#280RQCV22',members:30},r);
+ assert.equal(p.targetTier,105000016);assert.equal(p.tierCoverage,0);
+ assert.equal(recruitmentPolicy({...clan,tag:'#280RQCV22'},[]).targetTier,105000016);
+});
+test('recruitment follows stronger half and never reduces existing league requirement',()=>{
+ const r=roster.map((m,i)=>({...m,leagueTier:{id:i<23?105000019:105000014}}));
+ assert.equal(recruitmentPolicy(clan,r).targetTier,105000019);
+ assert.equal(recruitmentPolicy({...clan,requiredLeagueTier:{id:105000020}},r).targetTier,105000020);
+});

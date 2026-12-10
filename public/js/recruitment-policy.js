@@ -13,16 +13,20 @@ export function recruitmentPolicy(clan,roster,daily=[],reference=null,now=Date.n
     const growth=complete&&baseline?n-baseline.member_count:null;
     const stable=growth!=null&&growth>=0;
     const full=n>=45, ready=complete&&n>=40&&(full||stable);
-    const share=ready?.7:.85;
+    // Recruitment targets should improve the roster, not reproduce its lower tail.
+    const share=.5;
+    const floor=String(clan.tag||'').toUpperCase()==='#280RQCV22'?105000016:null;
     const targetTH=complete?quantile(th,share):null;
-    const targetTier=complete&&knownTier&&tiers.length>=Math.ceil(share*n)?quantile(tiers,share*n/tiers.length):null;
+    const medianTier=complete&&knownTier?[...tiers].sort((a,b)=>b-a)[Math.ceil(n*share)-1]:null;
+    const currentTier=comparisonTier(clan.requiredLeagueTier?.id)?clan.requiredLeagueTier.id:null;
+    const targetTier=medianTier!=null||floor!=null||currentTier!=null?Math.max(medianTier??0,floor??0,currentTier??0):null;
     const nextTH=min!=null&&targetTH!=null&&targetTH>min?min+1:null;
     const coverage=(level)=>level==null?null:th.filter(v=>v>=level).length/n;
-    const tierCoverage=targetTier==null?null:tiers.filter(v=>v>=targetTier).length/n;
+    const tierCoverage=targetTier==null||!n||!knownTier?null:tiers.filter(v=>v>=targetTier).length/n;
     const {actual}=benchmarkComparison(reference,clan.warLeague?.name,roster);
     const next=actual&&(reference.leagues||[]).filter(r=>r.order>actual.order).sort((a,b)=>a.order-b.order)[0];
-    return {n,complete,min,growth,ready,targetTH,targetTier,nextTH,thCoverage:coverage(nextTH??min),tierCoverage,
+    return {n,complete,min,growth,ready,targetTH,targetTier,nextTH,floor,medianTier,thCoverage:coverage(nextTH??min),tierCoverage,
         average:th.length?th.reduce((s,v)=>s+v,0)/th.length:null, tierCount:tiers.length,
-        currentTier:comparisonTier(clan.requiredLeagueTier?.id)?clan.requiredLeagueTier.id:null,
+        currentTier,
         nextLeague:next?.name??null,nextLeagueTH:Number.isFinite(next?.meanTH)?next.meanTH:null};
 }
