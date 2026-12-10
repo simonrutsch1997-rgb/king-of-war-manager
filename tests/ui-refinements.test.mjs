@@ -65,7 +65,8 @@ test('management is now inside members and old bookmarks still work',()=>{
     assert.doesNotMatch(source,/renderAlerts|loadBlacklist/);
 });
 
-test('activity and rule subpages use the same three member tabs and rules are editable', async () => {
+test('admins can edit rules and regular members cannot open the settings route', async () => {
+    store.session={tag:'shared-admin',shared:true};
     const settings = defaultRules();
     const calls = [];
     globalThis.fetch = async (path, options) => {
@@ -106,4 +107,10 @@ test('activity and rule subpages use the same three member tabs and rules are ed
     assert.equal(JSON.parse(calls[2].options.body).settings.periodDays,60);
     assert.equal(JSON.parse(calls[2].options.body).expectedRevision,1);
     cleanupRules();
+    store.session={tag:'#A',role:'member',shared:false};
+    const cleanupMember=renderActivity(root,{tab:'rules'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.doesNotMatch(root.innerHTML,/href="#\/members\/rules"/);
+    assert.doesNotMatch(getNode('#activityContent').innerHTML,/id="activityRuleForm"/);
+    cleanupMember();store.session=null;
 });

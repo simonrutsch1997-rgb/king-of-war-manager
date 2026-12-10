@@ -109,7 +109,7 @@ export function render(root) {
         const values=showValue&&state.date===latest&&valueCtx?new Map(all.map(m=>[m.tag,memberValue(m,profiles[m.tag],valueCtx)])):new Map();
         const role=state.sort.startsWith('role:')?state.sort.slice(5):'all';
         const sortSelect=root.querySelector('[data-select="sort"]');
-        const newOption=sortSelect?.querySelector('option[value="new"]');
+        const newOption=sortSelect?.querySelector?.('option[value="new"]');
         if(newOption)newOption.disabled=state.date!==latest;
         if(state.date!==latest&&state.sort==='new'){state.sort='league';if(sortSelect)sortSelect.value='league';}
         const sorter=state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
