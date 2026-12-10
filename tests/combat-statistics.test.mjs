@@ -29,3 +29,15 @@ test('report attack averages use shared metrics and incomplete rosters cannot es
  assert.equal(p.usage,null);assert.equal(p.missed,null);assert.equal(p.avgThDiff,1);
  assert.equal(clanWarTotals([w]).avgStars,scout.avgStars);
 });
+
+import {profileDashboard} from '../public/js/player-dashboard.js';
+import {memberCombatPeriods} from '../public/js/member-live-dashboard.js';
+test('profile and member cards share corrected attack evidence across date formats',()=>{
+ const w={id:'shared',state:'warEnded',kind:'regular',endTime:'20261201T100000.000Z',teamSize:1,attacksPerMember:2,clan:{tag:clan,stars:3,attacks:1,members:[{tag,townhallLevel:15,attacks:[{stars:3,destructionPercentage:100,defenderTag:'#YQL',order:1}]}]},opponent:{tag:enemy,stars:0,attacks:0,members:[{tag:'#YQL',townhallLevel:16,attacks:[]}]}};
+ const archive={tag,clan,enemy,date:'2026-12-01T10:00:00Z',kind:'CW',used:1,available:2,attacks:[{...a,stars:2,destruction:80}],defenses:[]};
+ const profile=profileDashboard({tag,clan,wars:[w],archive:{appearances:[archive]}},{now});
+ const card=memberCombatPeriods({tag,clanTag:clan,wars:[w],archiveWars:[archive],now})[0].current;
+ assert.equal(profile.attacks.length,1);assert.equal(card.attacks,1);
+ assert.equal(profile.avgStars,3);assert.equal(card.stars,3);
+ assert.equal(profile.avgDestruction,100);assert.equal(card.dest,100);
+});
