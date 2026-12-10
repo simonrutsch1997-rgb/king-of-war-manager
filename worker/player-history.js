@@ -179,7 +179,7 @@ export async function refreshRosterArchive(env,at=new Date()){
 // Compact evidence shared by prediction and planning. Never fetch externally here.
 export function compactCombatEvidence(rows,now=Date.now()){
     const cutoff=new Date(now-730*86400_000).toISOString();
-    return rows.filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
+    return mergeAppearances(rows).filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
         tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used,available:w.usageAvailable??w.available,
         attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
     }));
@@ -192,8 +192,9 @@ export async function archiveEvidence(env){
     const opponents=new Set();
     for(const row of active){
         const w=JSON.parse(row.data);
-        if(Date.parse(normalizedDate(w.endTime))<=Date.now())continue;
-        const side=w.clan?.tag===env.CLAN_TAG?w.opponent:w.opponent?.tag===env.CLAN_TAG?w.clan:null;
+        const end=normalizedDate(w.endTime),own=normalizeTag(env.CLAN_TAG);
+        if(!end||Date.parse(end)<=Date.now())continue;
+        const side=w.clan?.tag===own?w.opponent:w.opponent?.tag===own?w.clan:null;
         for(const m of side?.members||[])if(m.tag&&!known.has(m.tag))opponents.add(m.tag);
     }
     const tags=[...opponents].slice(0,100);
