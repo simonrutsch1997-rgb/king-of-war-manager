@@ -47,7 +47,7 @@ test('all imported CWL league rows use the eight shared official family crests',
  assert.equal(cwlLeagueIcon('not a league'),'');
  const {benchmarkHtml}=await import('../public/js/views/clanBenchmark.js');
  const html=benchmarkHtml(seed,{tag:'#A',warLeague:{name:'Crystal League III'}},[{townHallLevel:16}],null,'clan',[]);
- assert.match(html,/benchmark-chart-columns/);assert.match(html,/benchmark-attack-grid/);assert.match(html,/benchmark-row is-current/);
+ assert.match(html,/benchmark-combat-table/);assert.match(html,/benchmark-chart-columns/);assert.match(html,/benchmark-attack-grid/);assert.match(html,/benchmark-row is-current/);
 });
 
 test('league display uses distinct player and CWL crests and official capital family icons',async()=>{

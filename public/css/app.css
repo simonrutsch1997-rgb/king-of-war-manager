@@ -1473,3 +1473,57 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .overview-dashboard .overview-section-head { margin-top:4px; }
 @media(max-width:599px){.dashboard-hero{padding:8px 0}.dashboard-hero-identity > .dashboard-clan-badge{width:44px;height:44px}.dashboard-kpis .kpi{padding:11px}.overview-dashboard{gap:12px}}
 .overview-event-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:12px; }
+
+/* Dashboard visual system: one surface per statistic, consistent spacing and numbers. */
+.overview-dashboard { gap:20px; }
+.dashboard-hero { padding:12px 0; margin-bottom:8px; }
+.dashboard-hero .dashboard-eyebrow { font-weight:650; letter-spacing:.06em; }
+.dashboard-kpis { gap:12px; }
+.dashboard-kpis .kpi { padding:18px; box-shadow:none; display:flex; flex-direction:column; gap:5px; }
+.dashboard-kpis .kpi-value { font-size:clamp(23px,3vw,34px); font-weight:720; font-variant-numeric:tabular-nums; }
+.dashboard-kpis .kpi-sub { font-size:12px; line-height:1.4; }
+.overview-dashboard .card { box-shadow:none; border-radius:14px; }
+.overview-dashboard .card-title { font-size:16px; font-weight:650; letter-spacing:-.015em; }
+.overview-dashboard .card-sub { line-height:1.45; }
+.overview-dashboard .card-head { flex-wrap:wrap; align-items:center; }
+.overview-management-grid { align-items:stretch; }
+.overview-management-card .overview-list-row { padding:12px 4px; border-bottom:1px solid var(--line); }
+.overview-management-card .overview-list-row:last-child { border-bottom:0; }
+.overview-management-card .overview-list-row:hover,.overview-result:hover { background:var(--surface-2); }
+.overview-list-row .li-title { font-size:14px; font-weight:650; }
+.overview-management-card .overview-list-icon { border-radius:8px; }
+.overview-status-track { height:8px; }
+.overview-status-legend { gap:10px 12px; }
+.overview-status-legend strong { font-size:15px; font-variant-numeric:tabular-nums; }
+.overview-mini-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.overview-mini-grid > .overview-stat:last-child:nth-child(odd) { grid-column:auto; }
+.overview-stat { padding:10px; background:var(--surface-2); border:0; }
+.overview-stat strong { font-size:clamp(16px,2vw,24px); }
+.overview-meter { height:5px; background:var(--surface-3); border-radius:6px; overflow:hidden; }
+.overview-meter i { display:block; height:100%; border-radius:6px; background:var(--series-1); }
+.overview-development-grid,.overview-results-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:stretch; }
+@media(min-width:1000px){.overview-development-grid,.overview-results-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.overview-trend-chart,.overview-member-chart { height:250px; }
+.overview-result-list { display:grid; }
+.overview-result { display:grid; grid-template-columns:30px minmax(0,1fr) max-content minmax(66px,max-content); align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid var(--line); text-decoration:none; }
+.overview-result:last-child { border-bottom:0; }
+.overview-result-icon img { width:28px; height:28px; object-fit:contain; }
+.overview-result-name { min-width:0; display:grid; gap:3px; }
+.overview-result-name strong { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.overview-result-name small { color:var(--muted); font-size:11px; }
+.overview-result-score { font-variant-numeric:tabular-nums; font-size:16px; }
+.overview-result-score span { color:var(--muted); font-weight:400; }
+.overview-result-status { text-align:right; }
+.overview-event-metrics { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); border-top:1px solid var(--line); padding-top:10px; }
+.overview-event-metrics .kpi { box-shadow:none; }
+.overview-dashboard .benchmark-comparison { grid-template-columns:minmax(0,1fr); gap:12px; }
+.overview-dashboard .benchmark-insight { display:grid; grid-template-columns:1fr 1fr; align-items:center; background:var(--surface-2); border:0; }
+.overview-dashboard .benchmark-insight p { grid-column:1/-1; }
+.overview-dashboard .benchmark-metric { background:var(--surface-2); border:0; }
+.overview-dashboard .benchmark-row { padding:3px 4px; border-radius:5px; }
+.overview-dashboard .benchmark-row.is-current { background:var(--surface-2); }
+.benchmark-combat-table { margin:12px 0; border-top:1px solid var(--line); }
+.benchmark-combat-line { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; padding:11px 4px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.benchmark-combat-line strong { text-align:right; }
+.benchmark-combat-header { color:var(--muted); font-size:12px; }
+@media(max-width:599px){.overview-dashboard{gap:14px}.dashboard-kpis .kpi{padding:12px}.overview-mini-grid{grid-template-columns:1fr}.overview-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.overview-stat .overview-meter,.overview-stat .note{grid-column:1/-1}.overview-result{grid-template-columns:24px minmax(0,1fr) max-content max-content;gap:6px}.overview-result-score{font-size:13px}.overview-result-status .badge{font-size:10px}.overview-dashboard .benchmark-insight{grid-template-columns:1fr}.overview-trend-chart,.overview-member-chart{height:215px}}

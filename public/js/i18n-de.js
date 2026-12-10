@@ -791,6 +791,7 @@ export default {
     "Recent form": "Letzte Ergebnisse",
     "Recent wars": "Letzte Kriege",
     "Recent results": "Letzte Ergebnisse",
+    "War performance comparison": "Kampfleistung im Vergleich",
     "Clan comparison": "Clanvergleich",
     "Opponent roster": "Gegnerkader",
     "{0} members without recorded Clan Games progress": "{0} Member ohne erfassten Clanspiel-Fortschritt",

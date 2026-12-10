@@ -59,3 +59,9 @@ test('overview header no longer renders a redundant strip of result symbols',()=
 });
 
 test('no war block for inactive CW or CWL in either role',()=>{for(const management of [true,false])assert.ok(!overviewPriority({management,hasWar:false}).includes('wars'));});
+test('comparison remains visible and recent results use a dedicated aligned list',()=>{
+    const src=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
+    assert.match(src,/benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"/);
+    assert.match(src,/overview-result-list/);
+    assert.doesNotMatch(src,/benchmark:'<details/);
+});

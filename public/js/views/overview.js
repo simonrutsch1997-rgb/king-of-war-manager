@@ -8,7 +8,7 @@ import { esc, assetUrl, num, signed, fmtDay, fmtSeason, leagueName, countdown } 
 import { kpi, noDataMessage } from '../ui.js';
 import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
-import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js';
+import { warHero, resultBadge, fillPredictions, startCountdowns } from './warParts.js';
 import { mountTownHallSummary,townHallStats } from './townHallSummary.js';
 import { recentCWUsage } from '../attack-usage.js';
 import { clanHref } from '../scouting.js';
@@ -43,7 +43,7 @@ export function render(root) {
         roster:'<details class="card overview-context"><summary>'+tr('Roster composition')+'</summary><div id="overviewOwnTH"></div></details>',
         management:'<div id="overviewManagement"></div>',
         liveEvents:events(true),pastEvents:events(false),
-        benchmark:'<details class="card overview-context"><summary>'+tr('Clan comparison')+'</summary><section class="clan-benchmark-card" id="clanBenchmark"></section></details>',
+        benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
         wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack">${warHero(w,{title:tr("Current war")})}<details class="card overview-context"><summary>${tr('Opponent roster')}</summary><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
 
@@ -54,26 +54,28 @@ export function render(root) {
         </header>
         <div class="stack overview-dashboard">
             <div class="kpis dashboard-kpis">
-                ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '')}
+                ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}
                 ${kpi(tr('Avg CW attack usage'),rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',tr('{0} recorded wars · 30 days',rates.cw.count))}
                 ${showScore?`<div class="kpi" id="overviewScore"><p class="kpi-label">${tr('Clan score')}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></div>`:kpi(tr('Avg Town Hall'),num(townHallStats(members()).average,1))}
                 ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?tr('{0} recorded CWs',form.total):tr('No data'))}
             </div>
             ${priority.filter(key=>!['roster','benchmark','pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
-            <div class="grid-3">
-                <section class="card span-2" aria-labelledby="recent-h">
+            <div class="overview-results-grid">
+                <section class="card" aria-labelledby="recent-h">
                     <div class="card-head"><div><h2 class="card-title" id="recent-h">${tr("Recent results")}</h2><p class="card-sub">${tr("Results include the clan's public war log.")}</p></div>
                     <a class="btn" href="#/wars/history">${tr("All wars")}</a></div>
-                    <div class="list">${history.filter(e => e.kind==='regular' && (e.phase === 'ended' || e.phase === 'unconfirmed')).slice(0, 6).map(warRow).join('') || ("<p class=\"empty\">" + tr("No wars recorded yet.") + "</p>")}</div>
+                    <div class="overview-result-list">${history.filter(e => e.kind==='regular' && (e.phase === 'ended' || e.phase === 'unconfirmed')).slice(0, 6).map(overviewResult).join('') || ("<p class=\"empty\">" + tr("No wars recorded yet.") + "</p>")}</div>
                 </section>
                 <section class="card" aria-labelledby="members-h">
-                    <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day")}</p></div>
+                    <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day") + " · 90 " + tr("Days")}</p></div>
                     <a class="btn" href="#/members/history">${tr("Details")}</a></div>
-                    <div class="chart-box sm"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
+                    <div class="chart-box overview-member-chart"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
                 </section>
             </div>
 
-            ${priority.filter(key=>['roster','benchmark','pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
+            ${priority.filter(key=>['pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
+            ${blocks.benchmark}
+            ${blocks.roster}
             <details class="card overview-context"><summary>${tr("Clan details")}</summary><div class="grid-3">
                 <section class="card span-2" aria-labelledby="about-h">
                     <h2 class="card-title" id="about-h" style="margin-bottom:10px">${tr("About {0}", esc(c.name))}</h2>
@@ -100,10 +102,10 @@ export function render(root) {
             </div></details>
         </div>`;
 
-    const daily = store.history?.clanDaily || [];
+    const daily = (store.history?.clanDaily || []).slice(-90);
     if (daily.length > 1) {
         chart(root.querySelector('#ovMembers'), lineConfig(daily.map(d => fmtDay(d.date)), daily.map(d => d.member_count),
-            { label: tr("Members"), color: cssVar('--series-1') }));
+            { label: tr("Members"), color: cssVar('--series-1'), yMin:0, yMax:50 }));
     } else {
         root.querySelector('#ovMembers').parentElement.innerHTML = ("<p class=\"empty\">" + tr("The chart fills in as daily snapshots are collected.") + "</p>");
     }
@@ -136,4 +138,11 @@ function eventGamesCard(info){
     const reached=info?.points==null?null:TIERS.filter(t=>info.points>=t).length;
     const target=TIERS.at(-1), progress=info?.points==null?null:Math.min(100,100*info.points/target);
     return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Clan Games')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/games">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Clan points'),num(info.points))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Reward tiers'),reached==null?'—':reached+' / '+TIERS.length)}</div>${progress==null?'':`<div class="bar-track" role="progressbar" aria-label="${esc(tr('Clan points'))}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${progress}%"></div></div><p class="note">${tr('{0} points to top tier',num(Math.max(0,target-info.points)))}</p>`}`:''}</section>`;
+}
+
+function overviewResult(e){
+    const href=e.id?'#/wars/'+encodeURIComponent(e.id):'#/wars/history';
+    const date=Number.isFinite(time(e.endTime))?fmtDay(new Date(time(e.endTime))):'—';
+    const result=e.result?resultBadge(e.result):'<span class="badge warn">'+tr('Unconfirmed')+'</span>';
+    return `<a class="overview-result" href="${href}"><span class="overview-result-icon">${e.opponent?.badgeUrls?.small?`<img src="${esc(assetUrl(e.opponent.badgeUrls.small))}" alt="">`:'—'}</span><span class="overview-result-name"><strong>${esc(e.opponent?.name||tr('Unknown'))}</strong><small>${date} · ${num(e.teamSize)} vs ${num(e.teamSize)}</small></span><strong class="overview-result-score">${num(e.clanStars)} <span>:</span> ${num(e.oppStars)}</strong><span class="overview-result-status">${result}</span></a>`;
 }

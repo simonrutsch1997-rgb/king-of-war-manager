@@ -13,7 +13,7 @@ const statusLink=k=>'#/members/assessment/'+k;
 const playerLink=tag=>'#/members/'+encodeURIComponent(tag.replace(/^#/,''));
 const loading=()=>'<p class="note">'+tr('Loading…')+'</p>';
 const empty=message=>'<p class="note">'+tr(message)+'</p>';
-const tile=(label,value,detail,href)=>`<a class="overview-stat" href="${href}"><span class="muted">${label}</span><strong>${value}</strong><span class="note">${detail}</span></a>`;
+const tile=(label,value,detail,href,rate)=>`<a class="overview-stat" href="${href}"><span class="muted">${label}</span><strong>${value}</strong><div class="overview-meter" aria-hidden="true">${rate==null?'':`<i style="width:${Math.max(0,Math.min(100,rate*100))}%"></i>`}</div><span class="note">${detail}</span></a>`;
 const icon=(name,tone)=>`<span class="overview-list-icon tone-${tone}">${icons[name]}</span>`;
 const card=(title,sub,id,link,label)=>`<section class="card overview-management-card"><div class="card-head"><div><h2 class="card-title">${tr(title)}</h2><p class="card-sub">${tr(sub)}</p></div>${link?`<a class="btn" href="${link}">${tr(label)}</a>`:''}</div><div id="${id}">${loading()}</div></section>`;
 
@@ -26,7 +26,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         ${card('Action needed','Current reminders for clan leadership','ovActions','#/members/assessment','Activity and assessment')}
         ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
-    const historyHtml=`<div class="grid-2">
+    const historyHtml=`<div class="overview-development-grid">
         ${card('Performance trend','Weekly averages · last 12 weeks','ovTrend')}
         ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/members/history','Details')}
     </div>`;
@@ -34,15 +34,15 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id);
     function drawActivity(){
         const a=activitySummary(activity),rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
-        const status=a?.total?`<div class="overview-status-track" role="img" aria-label="${esc(statusKeys.map(k=>tr(statuses[k][1])+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<span style="width:${100*a.counts[k]/a.total}%;background:var(--${colors[k]})"></span>`).join('')}</div>
-            <div class="overview-status-legend">${statusKeys.map(k=>`<a href="${statusLink(k)}"><i style="background:var(--${colors[k]})"></i><span>${tr(statuses[k][1])}</span><strong>${a.counts[k]}</strong></a>`).join('')}</div>`:
+        const status=a?.total?`<div class="overview-status-track" role="img" aria-label="${esc(statusKeys.map(k=>tr(k==='active'?'Rules met':statuses[k][1])+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<span style="width:${100*a.counts[k]/a.total}%;background:var(--${colors[k]})"></span>`).join('')}</div>
+            <div class="overview-status-legend">${statusKeys.map(k=>`<a href="${statusLink(k)}"><i style="background:var(--${colors[k]})"></i><span>${tr(k==='active'?'Rules met':statuses[k][1])}</span><strong>${a.counts[k]}</strong></a>`).join('')}</div>`:
             empty(rulesState==='loading'?'Loading…':rulesState==='error'?'Clan rules unavailable':'No data');
         const raidNote=raidState==='loading'?tr('Loading…'):raidState==='error'?tr('Data unavailable'):tr('{0} recorded weekends · 30 days',rates.raid.count);
         const cgNote=cgState==='loading'?tr('Loading…'):cgState==='error'?tr('Data unavailable'):cg?.known?tr('{0}/{1} members verified · latest CG',cg.known,cg.total):tr('No verified CG roster');
         el('ovActivity').innerHTML=status+`<div class="overview-mini-grid">
-            ${tile(tr('CWL attack usage'),pct(rates.cwl.rate),tr('{0} recorded wars · 30 days',rates.cwl.count),'#/cwl/scorecard')}
-            ${tile(tr('Avg raid participation'),pct(rates.raid.rate),raidNote,'#/raids/history')}
-            ${tile(tr('CG participation (recorded members)'),pct(cg?.rate),cgNote,'#/games')}
+            ${tile(tr('CWL attack usage'),pct(rates.cwl.rate),tr('{0} recorded wars · 30 days',rates.cwl.count),'#/cwl/scorecard',rates.cwl.rate)}
+            ${tile(tr('Avg raid participation'),pct(rates.raid.rate),raidNote,'#/raids/history',rates.raid.rate)}
+            ${tile(tr('CG participation (recorded members)'),pct(cg?.rate),cgNote,'#/games',cg?.rate)}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
     function drawActions(){
@@ -64,7 +64,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const hasData=rows.some(r=>r.cw!=null||r.cwl!=null||r.raid!=null);
         const wrap=el('ovTrend');
         if(!wrap.querySelector('canvas')){
-            wrap.innerHTML=`<div class="chart-box sm"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${tr('Raid participation')}</span><span><i style="background:var(--series-3)"></i>${tr('CWL attack usage')}</span></div><p class="note" id="ovTrendNote"></p>`;
+            wrap.innerHTML=`<div class="chart-box overview-trend-chart"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${tr('Raid participation')}</span><span><i style="background:var(--series-3)"></i>${tr('CWL attack usage')}</span></div><p class="note" id="ovTrendNote"></p>`;
         }
         const canvas=wrap.querySelector('canvas');
         if(hasData){
