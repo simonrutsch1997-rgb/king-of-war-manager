@@ -42,3 +42,14 @@ test('zero-attack rows do not inflate participant allowance across raid views',(
  assert.equal(raidTotals({...raid,totalAttacks:11}).remaining,null);
  assert.equal(raidTotals({...raid,members:[{...members[0],bonusAttackLimit:null},members[1]]}).remaining,null);
 });
+
+import {raidHitStatistics} from '../public/js/event-evidence.js';
+test('raid district statistics require matching observed hit count',()=>{
+ const member={tag:'#PQL',attacks:2};
+ const hits=[{attacker:{tag:member.tag},stars:1,destructionPercent:50},{attacker:{tag:member.tag},stars:2,destructionPercent:80}];
+ const raid={attackLog:[{districts:[{attacks:hits}]}]};
+ assert.deepEqual(raidHitStatistics(raid,member),{stars:3,damage:130,avgStars:1.5});
+ assert.deepEqual(raidHitStatistics({},member),{stars:null,damage:null,avgStars:null});
+ assert.deepEqual(raidHitStatistics(raid,{...member,attacks:3}),{stars:null,damage:null,avgStars:null});
+ assert.deepEqual(raidHitStatistics({}, {...member,attacks:0}),{stars:0,damage:0,avgStars:null});
+});
