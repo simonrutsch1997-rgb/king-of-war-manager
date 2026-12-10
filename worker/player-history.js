@@ -86,8 +86,8 @@ export async function archivePages(tag,path,timeField,transform,fetcher=archiveF
     }
     return {items:[...rows.values()].sort((a,b)=>b.date.localeCompare(a.date)),truncated,failed};
 }
-async function cache(db,tag,source,loader) {
-    const row=await db.prepare('SELECT data,fetched_at FROM player_archive WHERE tag=? AND source=?').bind(tag,source).first();
+async function cache(db,tag,source,loader,storedRow=undefined) {
+    const row=storedRow===undefined?await db.prepare('SELECT data,fetched_at FROM player_archive WHERE tag=? AND source=?').bind(tag,source).first():storedRow;
     const old=row?JSON.parse(row.data):null;
     if(old&&(!(old.unavailable||old.failed)||old.transportVersion===transportVersion)&&Date.now()-Date.parse(row.fetched_at)<(old.unavailable||old.failed?RETRY:TTL))return {...old,fetchedAt:row.fetched_at};
     const at=new Date().toISOString();
@@ -154,8 +154,8 @@ export function localAppearances(wars,tag){
     }
     return rows;
 }
-export async function refreshPlayerWars(db,tag,fetcher=archiveFetch){
-    return cache(db,tag,WAR_SOURCE,()=>archivePages(tag,'war/stats','endTime',archiveWar,fetcher));
+export async function refreshPlayerWars(db,tag,fetcher=archiveFetch,storedRow=undefined){
+    return cache(db,tag,WAR_SOURCE,()=>archivePages(tag,'war/stats','endTime',archiveWar,fetcher),storedRow);
 }
 export async function currentRosterTags(db){
     return (await db.prepare('SELECT tag FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY tag').all()).results.map(r=>r.tag);
@@ -166,7 +166,7 @@ export async function refreshRosterArchive(env,at=new Date()){
     if(isDemoPreview(env))return 0;
     const db=env.DB;
     const tags=await currentRosterTags(db);
-    const rows=(await db.prepare("SELECT tag,fetched_at,json_extract(data,'$.unavailable') AS unavailable,json_extract(data,'$.failed') AS failed,json_extract(data,'$.transportVersion') AS transportVersion FROM player_archive WHERE source=?").bind(WAR_SOURCE).all()).results;
+    const rows=(await db.prepare("SELECT a.tag,a.fetched_at,json_extract(a.data,'$.unavailable') AS unavailable,json_extract(a.data,'$.failed') AS failed,json_extract(a.data,'$.transportVersion') AS transportVersion FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source=?").bind(WAR_SOURCE).all()).results;
     const byTag=new Map(rows.map(r=>[r.tag,r]));
     const due=tags.filter(tag=>{
         const row=byTag.get(tag);
@@ -208,8 +208,8 @@ export async function archiveEvidence(env){
 // Shared persisted combat evidence. Legacy attack-only rows supplement rather
 // than replace confirmed appearances; they never establish participation.
 async function storedCombatRows(db,tag){
-    const rows=(await db.prepare("SELECT source,data FROM player_archive WHERE tag=? AND source IN (?, 'attacks')").bind(tag,WAR_SOURCE).all()).results;
-    return {external:JSON.parse(rows.find(r=>r.source===WAR_SOURCE)?.data||'{"items":[]}').items||[],
+    const rows=(await db.prepare("SELECT source,data,fetched_at FROM player_archive WHERE tag=? AND source IN (?, 'attacks')").bind(tag,WAR_SOURCE).all()).results;
+    return {warRow:rows.find(r=>r.source===WAR_SOURCE)||null,external:JSON.parse(rows.find(r=>r.source===WAR_SOURCE)?.data||'{"items":[]}').items||[],
         legacy:JSON.parse(rows.find(r=>r.source==='attacks')?.data||'{"items":[]}').items||[]};
 }
 async function storedLocalCombat(db,tag){
@@ -234,7 +234,7 @@ export async function opponentPerformanceBatch(env,tags){
     for(const tag of tags){
         try{
             const stored=await storedCombatRows(db,tag);
-            const external=isDemoPreview(env)?{items:stored.external}:await refreshPlayerWars(db,tag);
+            const external=isDemoPreview(env)?{items:stored.external}:await refreshPlayerWars(db,tag,archiveFetch,stored.warRow);
             const evidence=combineCombatEvidence(tag,external.items||stored.external,localAppearances(wars,tag),stored.legacy);
             result[tag]={stats:scoutingPerformance(evidence,tag),evidence:compactCombatEvidence(evidence),unavailable:!!(external.unavailable||external.failed),stale:!!external.stale};
         }catch{
