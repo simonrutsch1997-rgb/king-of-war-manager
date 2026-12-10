@@ -1,3 +1,4 @@
+import {confirmedRaidMembers,raidAttackLimit} from '../public/js/event-evidence.js';
 /** Confirmed completed raids and their recorded start-day roster. No estimates from today's roster. */
 const valid = n => Number.isInteger(n) && n >= 0;
 export function raidParticipation({ start_time: startTime, member_count, roster_tags, raid_members, total_attacks }) {
@@ -7,10 +8,8 @@ export function raidParticipation({ start_time: startTime, member_count, roster_
     const row = { startTime, rosterCount, participants: null, memberParticipants: null, outside: null, used: null, available: null, participationRate: null, attackUsage: null };
     let members;
     try { members = JSON.parse(raid_members); } catch { return row; }
-    if (!Array.isArray(members) || members.some(m => !m || typeof m.tag !== 'string' || !m.tag || !valid(m.attacks)) ||
-        new Set(members.map(m => m.tag)).size !== members.length) return row;
-    const used = members.reduce((n, m) => n + m.attacks, 0);
-    if (!valid(total_attacks) || total_attacks !== used) return row;
+    if(!confirmedRaidMembers(members,total_attacks))return row;
+    const used=total_attacks;
     const active = members.filter(m => m.attacks > 0);
     row.participants = active.length;
     row.used = used;
@@ -21,8 +20,8 @@ export function raidParticipation({ start_time: startTime, member_count, roster_
         row.outside = active.length - row.memberParticipants;
         if (rosterCount > 0) row.participationRate = row.memberParticipants / rosterCount;
     }
-    if (active.every(m => valid(m.attackLimit) && m.attackLimit > 0 && valid(m.bonusAttackLimit) && m.attacks <= m.attackLimit + m.bonusAttackLimit)) {
-        row.available = active.reduce((n, m) => n + m.attackLimit + m.bonusAttackLimit, 0);
+    if (active.every(m=>raidAttackLimit(m)!==null)) {
+        row.available = active.reduce((n, m) => n + raidAttackLimit(m), 0);
         if (row.available) row.attackUsage = used / row.available;
     }
     return row;
