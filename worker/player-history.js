@@ -1,6 +1,7 @@
 /** Public third-party archive, separate from official war snapshots.
  * No Supercell credentials are sent to ClashKing. No calls in demo previews.
  */
+import { combatStatistics } from '../public/js/combat-statistics.js';
 import { normalizeTag } from './coc.js';
 import { isDemoPreview } from './preview.js';
 import { offenseScore, demoPlayer } from './offense.js';
@@ -239,24 +240,8 @@ export async function personalCombatEvidence(db,tag){
 // loading profile snapshots, clan changes or CWL season history.
 export function scoutingPerformance(rows,tag,now=Date.now()){
     const cutoff=now-90*86400_000;
-    const r={wars:0,available:0,knownUsed:0,used:0,stars:0,destruction:0,triples:0,matchups:{higher:{n:0,stars:0},same:{n:0,stars:0},lower:{n:0,stars:0}}};
-    for(const w of mergeAppearances(rows)){
-        const end=Date.parse(w.date);
-        if(w.tag!==tag||!(end>cutoff&&end<=now))continue;
-        const attacks=w.attacks.filter(a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&Number.isFinite(a.destruction)&&a.destruction>=0&&a.destruction<=100);
-        const available=w.usageAvailable??w.available;
-        const complete=Number.isInteger(available)&&available>=0&&Number.isInteger(w.used)&&w.used>=0&&w.used<=available&&w.used===attacks.length;
-        if(!complete&&!attacks.length)continue;
-        r.wars++;
-        if(complete){r.available+=available;r.knownUsed+=w.used;}
-        for(const a of attacks){
-            r.used++;r.stars+=a.stars;r.destruction+=a.destruction;r.triples+=Number(a.stars===3);
-            if(Number.isFinite(a.th)&&Number.isFinite(a.target)){
-                const b=r.matchups[a.target>a.th?'higher':a.target<a.th?'lower':'same'];b.n++;b.stars+=a.stars;
-            }
-        }
-    }
-    return r.wars?r:null;
+    const stats=combatStatistics(mergeAppearances(rows).filter(w=>w.tag===tag&&Date.parse(w.date)>cutoff&&Date.parse(w.date)<=now));
+    return stats.wars?stats:null;
 }
 export async function opponentPerformance(env,tag){
     const db=env.DB;
