@@ -24,7 +24,7 @@ test('roster card border classes match current management evaluations and disapp
     const grid={innerHTML:''}, count={}, handlers={};
     const root={innerHTML:'',querySelector(key){if(key==='#memberGrid')return grid;if(key==='#memberCount')return count;return {addEventListener(event,fn){handlers[key]=fn;}};}};
     const cleanup=renderMembers(root);
-    assert.match(root.innerHTML,/href="#\/members" aria-current="page"/);
+    assert.match(root.innerHTML,/href="#\/members\/roster" aria-current="page"/);
     assert.doesNotMatch(root.innerHTML,/blacklist/i);
     await new Promise(resolve=>setImmediate(resolve));
     for (const row of rows) assert.match(grid.innerHTML,new RegExp('member-card activity-status-'+row.status+'[^>]*href="#/members/'+row.tag.slice(1)+'"'));

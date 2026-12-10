@@ -8,7 +8,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - [x] 7 Reporting in Fachbereiche integrieren (siehe reporting-consolidation.md).
 - [ ] 8 Management-Cockpit: Handlungsbedarf vor laufenden Events, Entwicklung,
   Ergebnissen und Kontext. Direkte Links, Datenstand und Teilnahmeprobleme.
-- [ ] 9 Mitgliederbewertung als Standard: Status, Score, Zuverlässigkeit,
+- [ ] 9 Mitgliederbewertung als Standard (Einstieg, kompakte Tabelle, Suche und Detailmodus umgesetzt): Status, Score, Zuverlässigkeit,
   Kampfleistung, Trend; Kacheln als Alternative; Filter und Details.
 - [ ] 10 Entwicklung: 30/90/180 Tage, Vergleichszeitraum, CW/CWL, Raids,
   Clanspiele, Kader, Ein-/Austritte, RH, Liga, Rush und Score. Historische

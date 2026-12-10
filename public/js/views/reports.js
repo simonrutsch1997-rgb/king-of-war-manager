@@ -513,7 +513,7 @@ const REPORTS = [
         }
     },
     {
-        id: 'inactive', icon: icons.clock, title: tr("Activity monitoring"),
+        id: 'inactive', icon: icons.clock, title: tr("Activity and assessment"),
         desc: tr("Clan rules, inactivity, donations and clan value in one report."),
         render: renderActivityMonitor
     },
@@ -722,15 +722,15 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
         return;
     }
 
-    root.innerHTML = `${eventSection?'':warSection?warNav('analysis'):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
+    root.innerHTML = `${warSection?warNav('analysis'):''}
         <div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
-        ${eventSection?eventNav(eventSection,eventTab):''}
+        ${eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
         <div class="stack" id="reportBody"></div>`;
     const s = (reportState[report.id] ??= {});
     s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });
     s.eventTab=eventTab;
     if (arg) s.arg = arg;
-    if(id==='inactive'&&arg)s.monitorFilter=arg;
+    if(id==='inactive')s.monitorFilter=arg||'all';
     const exporters = report.render(root.querySelector('#reportBody'), s);
     if (exporters) bindExports(root, exporters);
     else root.querySelector('[data-export]')?.parentElement.remove();

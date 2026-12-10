@@ -5,8 +5,8 @@ import { canViewMemberSettings } from '../store.js';
 /** The roster and both clan management views share one members sub-navigation. */
 export function memberNav(current) {
     const tabs = [
-        ['roster', '#/members', tr("Squad")],
         ...(canViewMemberSettings() ? [['activity', '#/members/assessment', tr("Activity and assessment")]] : []),
+        ['roster', canViewMemberSettings()?'#/members/roster':'#/members', tr("Squad")],
         ['history', '#/members/history', tr("Membership history")],
         ['composition', '#/members/composition', tr("Roster composition")],
         ...(canViewMemberSettings() ? [['donations', '#/members/donations', tr("Donations")]] : []),

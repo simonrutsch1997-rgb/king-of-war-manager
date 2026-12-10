@@ -12,7 +12,7 @@ import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 
 const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW participation',missed:'Missed war attacks',stars:'Avg stars'};
 const noteKinds={warning:'Warning',note:'Internal note',absence:'Absence'};
-const title=()=>tr('Activity monitoring');
+const title=()=>tr('Activity and assessment');
 const fmt=(n,d=0)=>Number.isFinite(n)?num(n,d):'—';
 const mean=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
 const badge=(tone,label)=>`<span class="badge ${tone}">${esc(label)}</span>`;
@@ -23,11 +23,11 @@ export function monitorPriority(r){
     return (r.inactivity?.state==='flagged'?1000:0)+(r.status==='violation'?300:r.status==='review'?200:0)+10*(r.failures||0)+(r.inactivity?.days||0);
 }
 export function renderActivityMonitor(body,s){
-    let rows=[],table=null,columns=[],period=30,scorePeriod=null,monitor=null,doc=null,donations=null,evidence=null,valueDoc=null,filter=s.monitorFilter||'attention';
+    let rows=[],table=null,columns=[],period=30,scorePeriod=null,monitor=null,doc=null,donations=null,evidence=null,valueDoc=null,filter=s.monitorFilter||'all',query='',full=false;
     let assessment;const errors=[], admin=canViewMemberSettings(), alive=()=>body.isConnected;
-    const statusText=r=>tr(statuses[r.status][1]);
+    const statusText=r=>tr(r.status==='active'?'Rules met':statuses[r.status][1]);
     const reason=r=>r.assessments.filter(a=>a.status==='fail'||a.status==='unknown').map(a=>a.status==='unknown'?`${tr(labels[a.rule])}: ${tr('Insufficient data')}`:`${tr(labels[a.rule])}: ${fmt(a.value,a.rule==='stars'?2:0)} / ${fmt(a.limit,a.rule==='stars'?1:0)}`).join('; ');
-    const chosen=()=>rows.filter(r=>filter==='all'||filter.startsWith('rec:')&&r.recommendation===filter.slice(4)||filter==='attention'&&['watch','warn','kickReview'].includes(r.recommendation)||filter==='inactive'&&r.inactivity?.state==='flagged'||filter==='unknown'&&r.status==='unknown'||filter==='activityUnknown'&&r.inactivity?.state==='unknown'||r.status===filter);
+    const chosen=()=>rows.filter(r=>(!query||r.name.toLowerCase().includes(query)||r.tag.toLowerCase().includes(query))&&(filter==='all'||filter.startsWith('rec:')&&r.recommendation===filter.slice(4)||filter==='attention'&&['watch','warn','kickReview'].includes(r.recommendation)||filter==='inactive'&&r.inactivity?.state==='flagged'||filter==='unknown'&&r.status==='unknown'||filter==='activityUnknown'&&r.inactivity?.state==='unknown'||r.status===filter));
     body.innerHTML=`<p class="note">${tr('Loading…')}</p>`;
     function build(){
         if(!alive()||!doc)return;
@@ -38,18 +38,18 @@ export function renderActivityMonitor(body,s){
     function draw(){
         const count=k=>rows.filter(r=>r.status===k).length, scores=rows.map(r=>r.value?.score).filter(Number.isFinite), rate=mean(rows.map(r=>r.donationRate).filter(Number.isFinite));
         const activeRules=Object.entries(doc.settings.rules).filter(([,v])=>v.enabled);
-        body.innerHTML=`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value ranking")}</a><a class="btn" href="#/members/rules">${tr("Rulebook")}</a></div><div class="kpis">
-        ${kpi(tr('Active'),count('active'),tr('All enabled rules met'),'up')}
+        body.innerHTML=`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value ranking")}</a></div><div class="kpis">
+        ${kpi(tr('Rules met'),count('active'),tr('All enabled rules met'),'up')}
         ${kpi(tr('Needs review'),count('review'))}
-        ${kpi(tr('Rule violations'),count('violation'),'','down')}
-        ${kpi(tr('Inactive members'),evidence?rows.filter(r=>r.inactivity.state==='flagged').length:'—',tr('Warning at 7 days')+' · '+tr('Activity unknown')+': '+rows.filter(r=>r.inactivity.state==='unknown').length,'down')}
+        ${kpi(tr('Rule violations'),count('violation'),'',count('violation')?'down':'')}
+        ${kpi(tr('Inactive members'),evidence?rows.filter(r=>r.inactivity.state==='flagged').length:'—',tr('Warning at 7 days')+' · '+tr('Activity unknown')+': '+rows.filter(r=>r.inactivity.state==='unknown').length,evidence&&rows.some(r=>r.inactivity.state==='flagged')?'down':'')}
         ${kpi(tr('Not yet rated'),count('unknown')+count('grace')+count('unrated'))}
         ${kpi(tr('Average clan value'),fmt(mean(scores),1),scorePeriod?tr('Evaluation period: last {0} days',scorePeriod):'')}
         </div><p class="note">${tr('Evaluation period: last {0} days',period)} · ${tr('Inactivity is independent of rule status. Donations and clan value do not create additional rule breaches.')} ${errors.map(e=>esc(tr(e))).join(' · ')}</p>
-        <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Rule breaches by category')}</h2><p class="card-sub">${tr('Only enabled clan rules are evaluated.')}</p></div></div><div class="activity-rule-list">${activeRules.map(([key])=>{const n=rows.filter(r=>r.assessments.some(a=>a.rule===key&&a.status==='fail')).length;return `<div class="activity-rule-row"><span>${tr(labels[key])}</span><div class="atk-bar"><span style="width:${100*n/Math.max(1,rows.length)}%;background:var(--bad)"></span></div><b>${n}</b></div>`;}).join('')||tr('Rules not enabled')}</div></section>
         <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Member activity')}</h2><p class="card-sub">${tr('Average donations per observed day')}: ${fmt(rate,1)}</p></div></div>
-        <div class="controls">${select('monitorStatus',tr('Status'),[{value:'attention',label:tr('Needs attention')},{value:'all',label:tr('All')},{value:'inactive',label:tr('Inactive members')},{value:'activityUnknown',label:tr('Activity unknown')},...Object.entries(recommendationLabels).map(([key,label])=>({value:'rec:'+key,label:tr(label)})),...Object.keys(statuses).map(value=>({value,label:tr(statuses[value][1])}))],filter)}</div>
+        <div class="controls"><label class="field">${tr('Search players')}<input class="input" type="search" id="monitorSearch" value="${esc(query)}"></label>${select('monitorStatus',tr('Status'),[{value:'attention',label:tr('Needs attention')},{value:'all',label:tr('All')},{value:'inactive',label:tr('Inactive members')},{value:'activityUnknown',label:tr('Activity unknown')},...Object.entries(recommendationLabels).map(([key,label])=>({value:'rec:'+key,label:tr(label)})),...Object.keys(statuses).map(value=>({value,label:tr(value==='active'?'Rules met':statuses[value][1])}))],filter)}<label class="field">${tr('Table view')}<select class="select" id="monitorMode"><option value="compact" ${full?'':'selected'}>${tr('Overview')}</option><option value="full" ${full?'selected':''}>${tr('Details')}</option></select></label></div>
         <p class="note">${tr('Donation totals cover observed snapshots only; missing data is not zero. Score estimates are marked as provisional.')}</p><div id="monitorTable"></div></section>
+        <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Rule breaches by category')}</h2><p class="card-sub">${tr('Only enabled clan rules are evaluated.')}</p></div></div><div class="activity-rule-list">${activeRules.map(([key])=>{const n=rows.filter(r=>r.assessments.some(a=>a.rule===key&&a.status==='fail')).length;return `<div class="activity-rule-row"><span>${tr(labels[key])}</span><div class="atk-bar"><span style="width:${100*n/Math.max(1,rows.length)}%;background:var(--bad)"></span></div><b>${n}</b></div>`;}).join('')||tr('Rules not enabled')}</div></section>
         ${donationHtml()}
         ${admin?historyHtml()+notesHtml():''}`;
         columns=[
@@ -73,7 +73,13 @@ export function renderActivityMonitor(body,s){
             {key:'reasons',label:tr('Rule details'),value:reason,render:r=>esc(reason(r)),className:'wrap'},
             ...(admin?[{key:'warnings',label:tr('Warnings'),num:true,value:r=>monitor?r.notes.filter(n=>n.kind==='warning').length:null},{key:'absence',label:tr('Absence'),value:r=>monitor&&r.notes.some(n=>n.kind==='absence'&&n.start_date<=date()&&n.end_date>=date())?tr('Absent'):'—'}]:[])
         ];
-        table=mountTable(body.querySelector('#monitorTable'),{columns,rows:chosen(),sort:{key:'status',dir:'desc'},caption:title(),noun:'members',limit:20,rowClass:r=>'activity-status-'+r.status});
+        const primary=['name','status','recommendation','score','stars','missed','cw','cwl','raids','games'];
+        columns.sort((a,b)=>(primary.includes(a.key)?primary.indexOf(a.key):99)-(primary.includes(b.key)?primary.indexOf(b.key):99));
+        const mount=()=>{const old=body.querySelector('#monitorTable'), container=old.cloneNode(false);old.replaceWith(container);
+            table=mountTable(container,{columns:full?columns:columns.filter(c=>primary.includes(c.key)),rows:chosen(),sort:{key:'status',dir:'desc'},caption:title(),noun:'members',limit:20,rowClass:r=>'activity-status-'+r.status});};
+        mount();
+        body.querySelector('#monitorSearch').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();table.setRows(chosen());});
+        body.querySelector('#monitorMode').addEventListener('change',e=>{full=e.target.value==='full';mount();});
         bindSelect(body,'monitorStatus',v=>{filter=s.monitorFilter=v;table.setRows(chosen());});
         drawDonations();if(admin){bindNotes();drawHistory();}
     }
