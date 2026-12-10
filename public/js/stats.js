@@ -1,4 +1,5 @@
-import {attackStatistics,validCombatAttack,combatStatistics} from './combat-statistics.js';
+import {normalizedDate} from './combat-evidence.js';
+import {validCombatAttack,combatStatistics} from './combat-statistics.js';
 import { t as tr } from "./i18n.js";
 /**
  * Aggregations shared by views and reports.
@@ -83,11 +84,14 @@ export function record(entries) {
 
 /** Per-member attack and defense stats across tracked wars. */
 export function memberWarStats(wars) {
-    const map = new Map(), observations = new Map();
+    const map = new Map(), observations = new Map(), seen=new Set();
     const roster = new Map(members().map(m => [m.tag, m]));
     for (const war of wars) {
         const phase = warPhase(war);
         if (phase === 'preparation') continue;
+        const identity=normalizedDate(war.endTime)&&war.clan?.tag&&war.opponent?.tag?[war.clan.tag,war.opponent.tag,normalizedDate(war.endTime),war.kind].join('|'):war.id;
+        if(identity&&seen.has(identity))continue;
+        if(identity)seen.add(identity);
         const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
         const side=war.clan;
         const complete=phase==='ended'&&!war.finalizedFromWarLog&&side.members?.length===war.teamSize&&Number.isInteger(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
@@ -103,7 +107,7 @@ export function memberWarStats(wars) {
             p.wars++;
             const atks = (m.attacks || []).filter(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage}));
             const samples=observations.get(m.tag)||[];
-            samples.push({attacks:atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage})),used:complete?atks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===war.teamSize*3?Math.max(atks.length,1):null});
+            samples.push({tag:m.tag,clan:side.tag,enemy:war.opponent?.tag,date:war.endTime,kind:war.kind==='cwl'?'CWL':'CW',attacks:atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag})),used:complete?atks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===war.teamSize*3?Math.max(atks.length,1):null});
             observations.set(m.tag,samples);
             for(const a of atks){
                 const target=oppTh.get(a.defenderTag);
@@ -126,25 +130,19 @@ export function memberWarStats(wars) {
 
 /** Clan-level totals across tracked wars. */
 export function clanWarTotals(wars) {
-    const ended = wars.filter(w => warPhase(w) === 'ended');
-    const observations=[];let available = 0;
-    for (const w of wars) {
-        if (warPhase(w) === 'preparation') continue;
-        for (const m of w.clan.members || []) for (const a of m.attacks || []) {
-            observations.push({stars:a.stars,destruction:a.destructionPercentage});
-        }
+    const seen=new Set(),ended=[];
+    for(const w of wars){
+        if(warPhase(w)!=='ended')continue;
+        const key=normalizedDate(w.endTime)&&w.clan?.tag&&w.opponent?.tag?[w.clan.tag,w.opponent.tag,normalizedDate(w.endTime),w.kind].join('|'):w.id;
+        if(key&&seen.has(key))continue;
+        if(key)seen.add(key);
+        ended.push(w);
     }
-    for (const w of ended) available += (w.attacksPerMember || 2) * w.teamSize;
-    const usedInEnded = ended.reduce((s, w) => s + (w.clan.attacks || 0), 0);
-    const metrics=attackStatistics(observations);
-    return {
-        wars: ended.length, attacks:metrics.used, stars:metrics.stars, triples:metrics.triples,
-        avgStars: metrics.avgStars,
-        tripleRate: metrics.tripleRate,
-        avgDestruction: metrics.avgDestruction,
-        missed: available - usedInEnded,
-        starRate: ended.length ? ended.reduce((s, w) => s + w.clan.stars / (w.teamSize * 3), 0) / ended.length : null
-    };
+    const rows=memberWarStats(wars), attacks=rows.reduce((n,r)=>n+r.used,0),stars=rows.reduce((n,r)=>n+r.stars,0),triples=rows.reduce((n,r)=>n+r.triples,0),dest=rows.reduce((n,r)=>n+r.destruction,0);
+    const known=rows.filter(r=>r.missed!==null);
+    return {wars:ended.length,attacks,stars,triples,avgStars:attacks?stars/attacks:null,tripleRate:attacks?triples/attacks:null,avgDestruction:attacks?dest/attacks:null,
+        missed:known.length?known.reduce((n,r)=>n+r.missed,0):null,
+        starRate:ended.length?ended.reduce((s,w)=>s+w.clan.stars/(w.teamSize*3),0)/ended.length:null};
 }
 
 /** War results grouped by month (YYYY-MM), oldest first. */
