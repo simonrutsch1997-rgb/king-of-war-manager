@@ -22,3 +22,22 @@ test('selected movement swaps occupied bases and mirror reset reverses it',()=>{
  const reset=mirrorSelected(war,moved.owners,new Set(['#A']),[]);
  assert.deepEqual([...reset.owners],[...start]);
 });
+
+test('plan comparison measures global impact of swaps, not individual improvement alone',async()=>{
+ const {planMetrics,swapPlanTarget,planComparisonHtml,targetDifficulty}=await import('../public/js/views/warPlanCard.js');
+ const w={...war,teamSize:2};
+ const original=mirrorOwners(w),next=swapPlanTarget(original,'#A','#X','#Y');
+ assert.equal(planMetrics(w,original,odds).stars,2);
+ assert.equal(planMetrics(w,next,odds).stars,6);
+ assert.equal(original.get('#X'),'#A');
+ assert.equal(targetDifficulty(w.clan.members[0],w.opponent.members[0],odds).attacker.name,'A');
+ assert.match(planComparisonHtml(w,next,odds),/Spiegelstrategie/);
+ assert.equal(planMetrics(w,next,null).stars,null);
+});
+test('opponent alternatives exclude completed bases and respect open slots and assigned targets',async()=>{
+ const {attackerAlternatives}=await import('../public/js/views/liveOpponent.js');
+ const w={...war,state:'preparation',teamSize:2,attacksPerMember:2};
+ const result=attackerAlternatives(w,w.opponent.members[0],odds,{strategy:'mirror',optedOut:['#B'],assignments:{}});
+ assert.equal(result.length,1);assert.equal(result[0].m.tag,'#A');
+ assert.deepEqual(attackerAlternatives(w,{...w.opponent.members[0],bestOpponentAttack:{stars:3}},odds,null),[]);
+});

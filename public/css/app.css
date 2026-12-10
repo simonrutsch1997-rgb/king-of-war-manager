@@ -1962,3 +1962,30 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-matchup-bar .row{justify-content:space-between}
 .cw-matchup-bar .atk-bar>span{background:var(--accent-solid)}
 @media(max-width:599px){.scout-compare-distributions{grid-template-columns:1fr}}
+
+/* CW planner: conditional plan comparison and compact mobile editor */
+.cw-plan-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.cw-plan-comparison {display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.cw-plan-comparison .row {justify-content:space-between}
+.cw-plan-comparison .atk-bar span {background:var(--accent-solid)}
+.plan-table .tf-chip {max-width:100%;height:auto;min-height:28px;flex-wrap:wrap}
+.plan-table .tf-chip .btn {padding:2px 6px;min-height:26px}
+@media(max-width:680px){
+  .plan-table.editing,.plan-table.editing tbody {display:block;width:100%;min-width:0}
+  .plan-table.editing thead {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .plan-table.editing tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+  .plan-table.editing td {display:flex;flex-direction:column;align-items:flex-start;gap:3px;white-space:normal;min-width:0!important;position:static;padding:0;border:0;text-align:left;overflow-wrap:anywhere;line-height:1.35}
+  .plan-table.editing td[data-label]::before {content:attr(data-label);font-size:11px;color:var(--muted)}
+  .plan-table.editing td.name,.plan-table.editing td.plan-targets {grid-column:1/-1}
+  .plan-table.editing .tf {width:100%;min-width:0}
+  .plan-table.editing .tf-chip-text {white-space:normal;overflow-wrap:anywhere}
+  .plan-table.editing td.plan-c {min-width:0}
+}
+.cw-plan-target-mobile {display:none}
+.cw-plan-target-group {min-width:0;max-width:100%}
+.plan-table tr.plan-critical td.plan-c-rate {color:var(--text)}
+@media(max-width:680px){
+  .plan-table.editing td.plan-c {display:none}
+  .plan-table.editing .cw-plan-target-mobile {display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+  .plan-table.editing .cw-plan-target-group {margin-bottom:6px;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+}

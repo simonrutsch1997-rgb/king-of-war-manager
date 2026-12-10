@@ -4,7 +4,6 @@ import { store } from '../store.js';
 import { esc, assetUrl, thImg, icons, num, warResult, parseCoc } from '../util.js';
 import {openLiveOpponent,rememberOpponentPerformance,cachedOpponentPerformance} from './liveOpponent.js';
 import {memberOdds,predictWar} from '../predict.js';
-import {targetDifficulty} from './warPlanCard.js';
 import {warAttackSlots} from '../combat-statistics.js';
 import { kpi, seg, bindToggle, select, bindSelect } from '../ui.js';
 import { fetchClanProfile, loadOffense, rushBadge, RUSH_GREEN_MIN, offenseDetails, trackedPerformance, currentScouting } from '../scouting.js';
@@ -144,9 +143,8 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         const btn=e.target.closest('[data-player]');if(!btn)return;
         const m=rowsNow().find(x=>x.tag===btn.dataset.player);if(!m)return;
         const contextWar=scope==='war'&&war?.opponent?.tag===tag?war:null;
-        const own=contextWar?.clan?.members?.find(x=>x.mapPosition===m.mapPosition);
         const player={...m,townhallLevel:m.townHallLevel};
-        openProfile(contextWar,m.tag,own?targetDifficulty(own,player,odds):null,{player,clanName:clan.name,stats:statsFor(m.tag),source:external.get(m.tag)?.stats?(external.get(m.tag)?.stale||external.get(m.tag)?.unavailable?'Archiv und lokale Angriffe · 90 Tage · teilweise verfügbar':'Archiv und lokale Angriffe · 90 Tage'):season?'Lokal erfasste CWL-Saison':'Lokal erfasste CW/CWL',profile:profiles[m.tag]});
+        openProfile(contextWar,m.tag,null,{player,clanName:clan.name,stats:statsFor(m.tag),source:external.get(m.tag)?.stats?(external.get(m.tag)?.stale||external.get(m.tag)?.unavailable?'Archiv und lokale Angriffe · 90 Tage · teilweise verfügbar':'Archiv und lokale Angriffe · 90 Tage'):season?'Lokal erfasste CWL-Saison':'Lokal erfasste CW/CWL',profile:profiles[m.tag]});
     });
     el('scoutDetails').addEventListener('click',e=>{if(e.target.closest('#scoutClose')){selected=null;el('scoutDetails').innerHTML='';}});
     draw();fetchRows();

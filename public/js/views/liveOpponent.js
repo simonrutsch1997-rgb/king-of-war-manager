@@ -1,5 +1,7 @@
 import {esc,thImg,num} from '../util.js';
 import {store} from '../store.js';
+import {memberOdds} from '../predict.js';
+import {baseOwners,effectivePlan,targetsByAttacker,planApplies} from '../warPlan.js';
 import {warAttackSlots,validCombatAttack} from '../combat-statistics.js';
 import {offenseDetails,trackedPerformance} from '../scouting.js';
 
@@ -10,6 +12,26 @@ const TTL=5*60*1000;
 const metric=(label,value)=>`<div class="cw-profile-metric"><span class="note">${label}</span><strong>${value}</strong></div>`;
 const percent=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
 const valid=a=>validCombatAttack({stars:a?.stars,destruction:a?.destructionPercentage});
+export function attackerAlternatives(war,enemy,odds,plan,limit=3){
+    if(!odds||enemy.bestOpponentAttack?.stars===3||!['preparation','inWar'].includes(war.state))return [];
+    const slots=warAttackSlots(war,war.clan,{preparation:war.state==='preparation'});
+    if(!slots.players)return [];
+    const targets=plan?targetsByAttacker(baseOwners(war,plan)):new Map();
+    return slots.players.filter(m=>m.remaining>0&&!plan?.optedOut?.includes(m.tag)).flatMap(m=>{
+        const o=odds(m.tag,m.townhallLevel,enemy.townhallLevel,enemy.tag);
+        if(!o||!Number.isFinite(o.mu)||!Number.isFinite(o.p3))return [];
+        const assigned=(targets.get(m.tag)||[]).filter(t=>t!==enemy.tag&&war.opponent.members.find(e=>e.tag===t)?.bestOpponentAttack?.stars!==3&&!m.attacks?.some(a=>a.defenderTag===t));
+        return [{m,o,assigned:assigned.length,free:m.remaining-assigned.length}];
+    }).sort((a,b)=>Number(b.free>0)-Number(a.free>0)||b.o.mu-a.o.mu||b.o.p3-a.o.p3).slice(0,limit);
+}
+function alternativesHtml(war,enemy,fit,options){
+    if(!store.session?.shared||!fit?.attacker)return '';
+    let odds;try{odds=memberOdds(war);}catch{return '';}
+    const stored=store.warPlans?.plans?.[war.id];
+    const plan=options.plan??(planApplies(war)?effectivePlan(stored,store.warPlans?.defaults):null);
+    const rows=attackerAlternatives(war,enemy,odds,plan);
+    return rows.length?'<h4 class="card-title">Mögliche Angreifer</h4><p class="note">Nach freien Angriffen und erwarteten Sternen sortiert. Kein neuer Aufstellungsvorschlag.</p>'+rows.map(({m,o,assigned,free})=>`<div class="cw-profile-attack"><div><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">RH ${m.townhallLevel} · ${m.remaining} Angriffe offen · ${assigned} andere offene Ziele</p></div><div><strong>${num(o.p3*100,0)}% 3★ · ${num(o.mu,1)} ★</strong><p class="note">${free>0?'Freie Kapazität':'Zielkonflikt prüfen'}</p></div></div>`).join(''):'';
+}
 export function opponentWarContextHtml(war,enemy,fit,history=[],options={}){
     const slots=warAttackSlots(war,war.opponent,{preparation:war.state==='preparation'});
     const remaining=slots.players?.find(m=>m.tag===enemy.tag)?.remaining;
@@ -19,7 +41,7 @@ export function opponentWarContextHtml(war,enemy,fit,history=[],options={}){
     const count=historic?.used||0;
     const target=new Map((war.clan.members||[]).map(m=>[m.tag,m]));
     return `<section class="cw-profile-section"><h3 class="card-title">Matchup und Kampfstand</h3>
-    ${fit?`<div class="cw-profile-grid">${metric('Schwierigkeit',`<span class="badge ${esc(fit.tone)}">${esc(fit.label)}</span>`)}${metric('Dreisternechance',fit.pct==null?'—':num(fit.pct)+'%')}${metric('Erwartete Sterne',Number.isFinite(fit.mu)?num(fit.mu,2)+' ★':'—')}${metric('Rathausabstand',Number.isFinite(fit.d)?num(-fit.d)+' RH':'—')}</div><p class="note">Prognose für dieses konkrete Angriffsziel, kein beobachtetes Ergebnis.</p>`:''}
+    ${fit?`<p class="note">${fit.attacker?(options.matchupContext?esc(options.matchupContext)+' · ':'')+'Angriff von #'+esc(fit.attacker.position??'—')+' · '+esc(fit.attacker.name||fit.attacker.tag)+' (RH '+esc(fit.attacker.th)+') auf diese Basis':'Angriffseinschätzung ohne zugeordneten Angreifer'}</p><div class="cw-profile-grid">${metric('Schwierigkeit',`<span class="badge ${esc(fit.tone)}">${esc(fit.label)}</span>`)}${metric('Dreisternechance',fit.pct==null?'—':num(fit.pct)+'%')}${metric('Erwartete Sterne',Number.isFinite(fit.mu)?num(fit.mu,2)+' ★':'—')}${metric('Rathausabstand',Number.isFinite(fit.d)?num(-fit.d)+' RH':'—')}</div><p class="note">Prognose für dieses konkrete Angriffsziel, kein beobachtetes Ergebnis.</p>${fit.matchupAttacks!=null?`<p class="note">Datenbasis: ${num(fit.matchupAttacks)} persönliche, ${num(fit.poolAttacks??0)} vergleichbare Clanangriffe. ${(fit.matchupWeight??0)>=6?'Persönliche Daten tragen zur Schätzung bei.':'Modellannahmen haben bei geringer persönlicher Datenbasis mehr Gewicht.'}</p>`: ''}${alternativesHtml(war,enemy,fit,options)}`:''}
     <div class="cw-profile-grid">${metric('Angriffe erfasst',num(attacks.length))}${metric(war.state==='warEnded'?'Verpasste Angriffe':'Verbleibende Angriffe',remaining==null?'—':num(remaining))}${metric('Beste erlittene Sterne',best?num(best.stars)+' / 3':'—')}${metric('Beste erlittene Zerstörung',best?num(best.destructionPercentage,1)+'%':'—')}</div>
     ${attacks.length?`<div class="stack">${attacks.map(a=>`<div class="cw-profile-attack"><span>${esc(target.get(a.defenderTag)?.name||a.defenderTag||'—')} · RH ${target.get(a.defenderTag)?.townhallLevel??'—'}</span><strong>${num(a.stars)} ★ · ${num(a.destructionPercentage,1)}%</strong></div>`).join('')}</div>`:'<p class="note">Keine Angriffe erfasst.</p>'}</section>
     ${options.hideHistory?'':opponentHistoryHtml(historic,'Lokal erfasste CW/CWL-Auftritte in diesem Clan, ohne den ausgewählten Krieg.')}`;
@@ -43,7 +65,7 @@ export function openLiveOpponent(war,tag,fit,options={}){
     const dialog=document.createElement('dialog');
     dialog.className='live-opponent-dialog card';
     const history=[...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])];
-    dialog.innerHTML=`<div class="card-head"><div class="row"><img class="th-img" src="${thImg(enemy.townhallLevel??enemy.townHallLevel)}" alt=""><div class="min-w-0"><h2 class="card-title">#${esc(enemy.mapPosition??'—')} · ${esc(enemy.name)}</h2><p class="note">Gegnerprofil · ${war?'Kriegs-RH':'RH'} ${esc(enemy.townhallLevel??enemy.townHallLevel)} · ${esc(war?.opponent?.name||options.clanName||'—')}</p></div></div><button class="btn" type="button" data-close>Schließen</button></div><div class="stack">${war?opponentWarContextHtml(war,enemy,fit,history,{hideHistory:!!options.stats}):''}${options.stats?opponentHistoryHtml(options.stats,options.source||'Erfasste Angriffe'):!war?opponentHistoryHtml(null,'Keine bestätigten Daten'):''}<div data-live-body aria-live="polite">Live-Profil wird geladen …</div></div>`;
+    dialog.innerHTML=`<div class="card-head"><div class="row"><img class="th-img" src="${thImg(enemy.townhallLevel??enemy.townHallLevel)}" alt=""><div class="min-w-0"><h2 class="card-title">#${esc(enemy.mapPosition??'—')} · ${esc(enemy.name)}</h2><p class="note">Gegnerprofil · ${war?'Kriegs-RH':'RH'} ${esc(enemy.townhallLevel??enemy.townHallLevel)} · ${esc(war?.opponent?.name||options.clanName||'—')}</p></div></div><button class="btn" type="button" data-close>Schließen</button></div><div class="stack">${war?opponentWarContextHtml(war,enemy,fit,history,{hideHistory:!!options.stats,matchupContext:options.matchupContext,plan:options.plan}):''}${options.stats?opponentHistoryHtml(options.stats,options.source||'Erfasste Angriffe'):!war?opponentHistoryHtml(null,'Keine bestätigten Daten'):''}<div data-live-body aria-live="polite">Live-Profil wird geladen …</div></div>`;
     document.body.append(dialog);
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();

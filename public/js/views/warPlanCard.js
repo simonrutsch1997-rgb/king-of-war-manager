@@ -10,7 +10,7 @@ import { t as tr } from "../i18n.js";
  */
 import { store, saveWarPlan, loadWarPlans, reloadWarPlan } from '../store.js';
 import { esc, warPhase, timeAgo, fmtDate, thImg, num } from '../util.js';
-import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS } from '../warPlan.js';
+import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS, mirrorOwners } from '../warPlan.js';
 import {bestTargets} from '../cwl-planner.js';
 import { memberOdds } from '../predict.js';
 
@@ -49,11 +49,11 @@ export function targetDifficulty(m,e,odds=null){
         const taken = best ? (best.stars === 3 ? 'Bereits 3★' : `${best.stars}★ ${best.destructionPercentage}% bisher`) : '';
         const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel,e.tag);
         if (!o) {
-            const [label, tone] = d >= 0 ? [tr("Fair"), 'prep'] : d === -1 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
-            return { label, tone, where, th, taken, odds: '', pct: null, d };
+            const [label, tone] = ["Nur RH-Vergleich", "prep"];
+            return { attacker:{tag:m.tag,name:m.name,position:m.mapPosition,th:m.townhallLevel}, label, tone, where, th, taken, odds: '', pct: null, d };
         }
         const [label, tone] = o.p3 >= 0.6 ? [tr("Easy"), 'win'] : o.p3 >= 0.3 ? [tr("Fair"), 'prep'] : o.mu >= 1.8 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
-        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ Ø`, attacks: o.attacks, matchupAttacks:o.matchupAttacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
+        return { attacker:{tag:m.tag,name:m.name,position:m.mapPosition,th:m.townhallLevel}, label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ Ø`, attacks: o.attacks, matchupAttacks:o.matchupAttacks,matchupWeight:o.matchupWeight,poolAttacks:o.poolAttacks,poolWeight:o.poolWeight, pct: Math.round(o.p3 * 100), mu: o.mu, d };
 }
 
 /** First-pass assignment: one target per available player; follow-up attacks stay free. */
@@ -67,10 +67,33 @@ export function optimizeWarTargets(war,optedOut,odds){
     return owners;
 }
 
+/** Conditional first-target score; unassigned bases contribute zero, unknown odds remain unknown. */
+export function planMetrics(war,owners,odds){
+    const members=new Map(war.clan.members.map(m=>[m.tag,m]));
+    const targets=new Map(war.opponent.members.map(m=>[m.tag,m]));
+    const pairs=[...owners].filter(([e,m])=>targets.has(e)&&members.has(m)).map(([e,m])=>targetDifficulty(members.get(m),targets.get(e),odds));
+    const known=!!odds&&pairs.every(f=>Number.isFinite(f.mu));
+    return {coverage:pairs.length,stars:known?pairs.reduce((s,f)=>s+f.mu,0):null,critical:known?pairs.filter(f=>['warn','loss'].includes(f.tone)).length:null,p3:known&&pairs.length?pairs.reduce((s,f)=>s+f.pct,0)/pairs.length:null};
+}
+export function swapPlanTarget(owners,attacker,oldTarget,newTarget){
+    const next=new Map(owners);
+    if(next.get(oldTarget)!==attacker||!next.has(newTarget)||oldTarget===newTarget||next.get(newTarget)===attacker)return next;
+    const displaced=next.get(newTarget);
+    next.set(oldTarget,displaced||null);next.set(newTarget,attacker);
+    return next;
+}
+export function planComparisonHtml(war,owners,odds,optedOut=[]){
+    const a=planMetrics(war,owners,odds),b=planMetrics(war,mirrorOwners(war,optedOut),odds);
+    const fmt=v=>v==null?'—':num(v,1),delta=a.stars==null||b.stars==null?null:a.stars-b.stars;
+    const signed=v=>v==null?'—':(v>0?'+':'')+num(v,1);
+    const tile=(label,value,sub)=>`<div class="card"><p class="note">${label}</p><strong>${value}</strong><p class="note">${sub}</p>${label==='Kritische Matchups'&&a.critical>0?'<button type="button" class="btn btn-sm" data-critical-targets>Matchups ansehen</button>':''}</div>`;
+    return `<div class="kpis cw-plan-metrics">${tile('Erwartete Sterne',fmt(a.stars)+' / '+war.teamSize*3,signed(delta)+' gegenüber Spiegel')}${tile('Zielabdeckung',a.coverage+' / '+war.teamSize,'Spiegel: '+b.coverage)}${tile('Kritische Matchups',a.critical==null?'—':a.critical,a.critical==null||b.critical==null?'Keine Prognosedaten':String(a.critical-b.critical)+' gegenüber Spiegel')}${tile('Ø Dreisternechance',a.p3==null?'—':num(a.p3,0)+'%','Über zugewiesene Ziele')}</div><div class="cw-plan-comparison"><strong>Strategievergleich</strong>${[['Spiegelstrategie',b.stars],['Aktueller Kriegsplan',a.stars]].map(([label,v])=>`<div class="row"><span>${label}</span><strong>${fmt(v)} ★</strong></div><div class="atk-bar"><span style="width:${v==null?0:Math.min(100,v/(war.teamSize*3)*100)}%"></span></div>`).join('')}</div><p class="note">Bedingte Erwartung der zugewiesenen Angriffe, keine Endpunktprognose. Folgeangriffe bleiben flexibel. Beide Strategien berücksichtigen dieselben ausgesetzten Spieler.</p>${war.state==='inWar'?`<p class="note">Kampfstand: ${war.opponent.members.filter(e=>e.bestOpponentAttack?.stars===3).length} / ${war.teamSize} Basen bereits mit 3★ abgeschlossen. Offene Basen werden bei Alternativvorschlägen priorisiert.</p>`:''}`;
+}
+
 export function memberPlanHtml(war,targets,odds=null){
     return '<section class="card"><h3 class="card-title">Gesamter Angriffsplan</h3><div class="member-plan-list">'+byPos(war.clan.members).map(m=>{
         const bases=(targets.get(m.tag)||[]).map(id=>war.opponent.members.find(e=>e.tag===id)).filter(Boolean);
-        return `<article class="member-plan-row"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">RH ${m.townhallLevel??'—'}</p></div></div><div class="stack">${bases.map(e=>{const f=targetDifficulty(m,e,odds);return `<div class="member-plan-target"><img class="th-sm" src="${thImg(e.townhallLevel)}" alt=""><div class="li-main"><button type="button" class="player-link opponent-link" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} · ${esc(e.name)}</button><p class="note">RH ${e.townhallLevel??'—'}${f.odds?' · '+esc(f.odds):''}</p></div><span class="badge ${f.tone}">${esc(f.label)}</span></div>`;}).join('')||'<span class="note">Kein Ziel zugewiesen</span>'}</div></article>`;
+        return `<article class="member-plan-row${bases.some(e=>['warn','loss'].includes(targetDifficulty(m,e,odds).tone))?' plan-critical':''}"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">RH ${m.townhallLevel??'—'}</p></div></div><div class="stack">${bases.map(e=>{const f=targetDifficulty(m,e,odds);return `<div class="member-plan-target"><img class="th-sm" src="${thImg(e.townhallLevel)}" alt=""><div class="li-main"><button type="button" class="player-link opponent-link" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} · ${esc(e.name)}</button><p class="note">RH ${e.townhallLevel??'—'}${f.odds?' · '+esc(f.odds):''}</p></div><span class="badge ${f.tone}">${esc(f.label)}</span></div>`;}).join('')||'<span class="note">Kein Ziel zugewiesen</span>'}</div></article>`;
     }).join('')+'</div></section>';
 }
 export function targetSummaryHtml(war,own,ids,odds=null){
@@ -113,8 +136,9 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
         let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
         
-        body.innerHTML=`${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+targetSummaryHtml(war,own,targets.get(tag)||[],odds)+'</section>':''}${store.session?.shared && ['preparation','inWar'].includes(warPhase(war))?'<a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a>':''}${memberPlanHtml(war,targets,odds)}`;
+        body.innerHTML=`${store.session?.shared?planComparisonHtml(war,baseOwners(war,effectivePlan(stored,store.warPlans.defaults)),odds,stored?.optedOut||[]):''}${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+targetSummaryHtml(war,own,targets.get(tag)||[],odds)+'</section>':''}${store.session?.shared && ['preparation','inWar'].includes(warPhase(war))?'<a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a>':''}${memberPlanHtml(war,targets,odds)}`;
         body.onclick=event=>{
+            if(event.target.closest('[data-critical-targets]')){body.querySelector('.plan-critical')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
             const button=event.target.closest('[data-live-opponent]');
             if(!button)return;
             const enemy=war.opponent.members.find(m=>m.tag===button.dataset.liveOpponent);
@@ -131,7 +155,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     try { if(store.session?.shared===true) odds = memberOdds(war); } catch (err) { console.warn(tr("War plan odds unavailable"), err); }
     /** How hard enemy base `e` is for member `m`: a label, a tone and the numbers behind it. */
     const fit = (m,e) => targetDifficulty(m,e,odds);
-    const fitTitle = (f) => f.odds ? `${tr('Personal matchup attacks: {0}',f.matchupAttacks||0)} · Grundlage: ${f.attacks||0} erfasste Angriffe und Rathausabstand.` : tr("Based on the Town Hall gap only.");
+    const fitTitle = (f) => f.odds ? `${f.matchupAttacks??0} persönliche und ${f.poolAttacks??0} vergleichbare Clanangriffe · Modellwerte bei geringer Datenbasis.` : tr("Based on the Town Hall gap only.");
     // Plans of ended wars: only the Leader may change them (the Worker enforces it too).
     const ended = () => ['ended', 'unconfirmed'].includes(warPhase(war));
     const canEdit = () => store.session?.shared === true;
@@ -147,6 +171,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     // The editor works on "who has which base" and turns it back into a plan on every change.
     let owners = baseOwners(war, draft);
     let dirty = false;
+    let replaceTarget=null;
     let menuFor = null;   // member whose "Add target" menu is open
     // Bulk edits: the selected members, the last checkbox clicked (for Shift-click ranges)
     // and the move controls' values.
@@ -173,7 +198,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const targetChip = (m, e, editing) => `<span class="tf-chip" title="#${e.mapPosition} ${esc(e.name)} · TH${e.townhallLevel} · ${esc(fit(m, e).label)}">
             <span class="tf-dot ${fit(m, e).tone}" aria-hidden="true"></span>
             <button type="button" class="player-link tf-chip-text" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} ${esc(e.name)}</button>
-            ${editing ? `<button type="button" class="tf-remove" data-remove="${esc(e.tag)}" data-member="${esc(m.tag)}" aria-label="Entferne #${e.mapPosition} ${esc(e.name)} von ${esc(m.name)}">×</button>` : ''}
+            ${editing ? `<button type="button" class="btn btn-sm" data-tf-open="${esc(m.tag)}" data-replace="${esc(e.tag)}" aria-label="Alternative für #${e.mapPosition} wählen">↔</button><button type="button" class="tf-remove" data-remove="${esc(e.tag)}" data-member="${esc(m.tag)}" aria-label="Entferne #${e.mapPosition} ${esc(e.name)} von ${esc(m.name)}">×</button>` : ''}
         </span>`;
 
     const active = () => ours.filter(m => !draft.optedOut.includes(m.tag));
@@ -216,15 +241,15 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const out = new Set(draft.optedOut);
         const free = theirs.filter(e => !owners.get(e.tag));
         const rows = ours.map(m => {
-            const mine = (targets.get(m.tag) || []).map(t => enemy.get(t)).sort((a, b) => a.mapPosition - b.mapPosition);
+            const mine = (targets.get(m.tag) || []).map(t => enemy.get(t)).filter(Boolean).sort((a, b) => a.mapPosition - b.mapPosition);
             const isOut = out.has(m.tag);
             const optCell = editing
                 ? `<label class="plan-opt"><input type="checkbox" class="check-input" data-opt="${esc(m.tag)}" ${isOut ? 'checked' : ''} aria-label="${esc(m.name)} setzt aus"></label>`
                 : isOut ? ("<span class=\"badge warn\">" + tr("Opted out") + "</span>") : '<span class="muted">—</span>';
-            const canAdd = editing && !isOut && mine.length < MAX_TARGETS && free.length;
+            const canAdd = editing && !isOut && mine.length < MAX_TARGETS && free.some(e=>e.bestOpponentAttack?.stars!==3);
             const field = isOut ? ("<span class=\"muted\">" + tr("Sitting out") + "</span>")
                 : `<div class="tf${editing ? ' editing' : ''}">
-                    ${mine.map(e => targetChip(m, e, editing)).join('')}
+                    ${mine.map(e => {const f=fit(m,e);return '<div class="cw-plan-target-group">'+targetChip(m,e,editing)+'<div class="cw-plan-target-mobile note">RH '+e.townhallLevel+' · '+esc(f.where==='mirror'?'Spiegel':f.where)+' · '+esc(f.odds||'Keine Prognosedaten')+' · '+esc(f.label)+' '+esc(f.taken||'')+'<br>'+esc(fitTitle(f))+'</div></div>';}).join('')}
                     ${!mine.length && !canAdd ? ("<span class=\"down\">" + tr("No target") + "</span>") : ''}
                     ${canAdd ? `<button type="button" class="tf-add" data-tf-open="${esc(m.tag)}" aria-haspopup="listbox" aria-expanded="${menuFor === m.tag}" aria-label="Ziel hinzufügen für #${m.mapPosition} ${esc(m.name)}">${tr("+ Add target")}</button>` : ''}
                 </div>`;
@@ -232,19 +257,19 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             const lines = (fn) => `<div class="plan-lines">${mine.map(e => `<div class="plan-line">${fn(e, fit(m, e))}</div>`).join('')}</div>`;
             const thLine = (e, f) => `TH${e.townhallLevel}${f.d ? ` <span class="${f.d < 0 ? 'down' : 'muted'}">(${f.d < 0 ? '+' : '−'}${Math.abs(f.d)})</span>` : ''}`;
             const p3Line = (e, f) => `<span class="plan-p3 ${f.tone}" title="${esc(`${f.label}. ${f.odds || tr("No attack history.")}${f.taken ? ` · ${f.taken}` : ''}. ${fitTitle(f)}`)}">${f.pct == null ? '—' : `${f.pct}%`}</span>`;
-            const selCell = editing ? `<td class="center"><input type="checkbox" class="check-input" data-sel="${esc(m.tag)}" ${selected.has(m.tag) && !isOut ? 'checked' : ''} ${isOut ? 'disabled' : ''} aria-label="Auswählen #${m.mapPosition} ${esc(m.name)}"></td>` : '';
-            return `<tr class="${isOut ? 'plan-out' : ''}${selected.has(m.tag) && !isOut ? ' plan-sel' : ''}">
+            const selCell = editing ? `<td class="center" data-label="Auswahl"><input type="checkbox" class="check-input" data-sel="${esc(m.tag)}" ${selected.has(m.tag) && !isOut ? 'checked' : ''} ${isOut ? 'disabled' : ''} aria-label="Auswählen #${m.mapPosition} ${esc(m.name)}"></td>` : '';
+            return `<tr class="${isOut ? 'plan-out' : ''}${mine.some(e=>['warn','loss'].includes(fit(m,e).tone))?' plan-critical':''}${selected.has(m.tag) && !isOut ? ' plan-sel' : ''}">
                 ${selCell}
-                <td class="num plan-pos">${m.mapPosition}</td>
+                <td class="num plan-pos" data-label="Position">${m.mapPosition}</td>
                 <td class="name sticky-col">${esc(m.name)}</td>
-                <td class="num plan-th">${m.townhallLevel}</td>
-                <td class="center plan-optcell">${optCell}</td>
-                <td class="plan-targets">${field}</td>
-                <td class="plan-c plan-c-th">${isOut ? '' : lines(thLine)}</td>
-                <td class="plan-c plan-c-shift">${isOut ? '' : lines((e, f) => f.where === 'mirror' ? tr("Mirror") : esc(f.where))}</td>
-                <td class="plan-c plan-c-p3 num">${isOut ? '' : lines(p3Line)}</td>
-                <td class="plan-c plan-c-avg num">${isOut ? '' : lines((e, f) => f.mu == null ? '—' : `${f.mu.toFixed(1)}★`)}</td>
-                <td class="plan-c plan-c-rate">${isOut ? '' : lines((e, f) => `<span class="badge ${f.tone}">${f.label}</span>${f.taken ? ` <span class="muted">${esc(f.taken)}</span>` : ''}`)}</td>
+                <td class="num plan-th" data-label="Eigenes RH">${m.townhallLevel}</td>
+                <td class="center plan-optcell" data-label="Setzt aus">${optCell}</td>
+                <td class="plan-targets" data-label="Ziele">${field}</td>
+                <td class="plan-c plan-c-th" data-label="Gegner-RH">${isOut ? '' : lines(thLine)}</td>
+                <td class="plan-c plan-c-shift" data-label="Vom Spiegel">${isOut ? '' : lines((e, f) => f.where === 'mirror' ? tr("Mirror") : esc(f.where))}</td>
+                <td class="plan-c plan-c-p3 num" data-label="3★ Chance">${isOut ? '' : lines(p3Line)}</td>
+                <td class="plan-c plan-c-avg num" data-label="Ø Sterne">${isOut ? '' : lines((e, f) => f.mu == null ? '—' : `${f.mu.toFixed(1)}★`)}</td>
+                <td class="plan-c plan-c-rate" data-label="Bewertung">${isOut ? '' : lines((e, f) => `<span class="badge ${f.tone}">${f.label}</span>${f.taken ? ` <span class="muted">${esc(f.taken)}</span>` : ''}`)}</td>
             </tr>`;
         }).join('');
         return `<div class="table-wrap" data-plan-scroll><table class="table plan-table${editing ? ' editing' : ''}">
@@ -293,15 +318,20 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     };
     const openMenu = (btn) => {
         const m = member.get(btn.dataset.tfOpen);
-        const free = theirs.filter(e => !owners.get(e.tag));
+        replaceTarget=btn.dataset.replace||null;
+        const free = theirs.filter(e => replaceTarget ? owners.get(e.tag)!==m.tag && e.bestOpponentAttack?.stars!==3 : !owners.get(e.tag) && e.bestOpponentAttack?.stars!==3);
         menuFor = m.tag;
         btn.setAttribute('aria-expanded', 'true');
-        menu.setAttribute('aria-label', `Unassigned bases for #${m.mapPosition} ${m.name}`);
-        menu.innerHTML = free.map(e => {
+        menu.setAttribute('aria-label', `Alternative Ziele für #${m.mapPosition} ${m.name}`);
+        menu.innerHTML = (free.length?'':'<p class="note">Keine offenen Alternativen verfügbar.</p>')+free.map(e => {
             const f = fit(m, e);
+            const next=replaceTarget?swapPlanTarget(owners,m.tag,replaceTarget,e.tag):new Map(owners).set(e.tag,m.tag);
+            const a=planMetrics(war,owners,odds).stars,b=planMetrics(war,next,odds).stars;
+            const impact=a==null||b==null?'':`Plan: ${b-a>=0?'+':''}${num(b-a,1)} ★`;
+            const displaced=replaceTarget?member.get(owners.get(e.tag)):null;
             return `<button type="button" role="option" class="tf-option" data-choose="${esc(e.tag)}" title="${esc(fitTitle(f))}">
                 <span class="tf-opt-pos">#${e.mapPosition}</span>
-                <span class="tf-opt-main"><span class="tf-opt-name">${esc(e.name)}</span><span class="tf-opt-sub">${esc([`TH${e.townhallLevel}`, f.where, f.odds, f.taken].filter(Boolean).join(' · '))}</span></span>
+                <span class="tf-opt-main"><span class="tf-opt-name">${esc(e.name)}</span><span class="tf-opt-sub">${esc([`TH${e.townhallLevel}`, f.where, f.odds, f.taken, impact, displaced?'Tausch mit '+displaced.name:''].filter(Boolean).join(' · '))}</span></span>
                 <span class="badge ${f.tone}">${f.label}</span>
             </button>`;
         }).join('');
@@ -318,7 +348,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if (!opt || !menuFor) return;
         const tag = menuFor;
         closeMenu(false);
-        owners.set(opt.dataset.choose, tag);
+        owners=replaceTarget?swapPlanTarget(owners,tag,replaceTarget,opt.dataset.choose):new Map(owners).set(opt.dataset.choose,tag);
+        replaceTarget=null;
         commit(`[data-tf-open="${tag}"], [data-member="${tag}"][data-remove]`);
     });
     menu.addEventListener('keydown', (e) => {
@@ -376,11 +407,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if (box) { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; }
     };
 
-    const strategySummary=()=>{
-        const pairs=[...owners].filter(([e,m])=>enemy.has(e)&&member.has(m)).map(([e,m])=>fit(member.get(m),enemy.get(e)));
-        const known=pairs.filter(f=>Number.isFinite(f.mu));
-        return `<div class="kpis"><div class="card"><p class="note">Erwartete Sterne · zugewiesene Ziele</p><strong>${known.length===pairs.length&&known.length?known.reduce((sum,f)=>sum+f.mu,0).toFixed(1):'—'} / ${war.teamSize*3}</strong></div><div class="card"><p class="note">Zugewiesene Basen</p><strong>${pairs.length} / ${war.teamSize}</strong></div><div class="card"><p class="note">Kritische Matchups</p><strong>${pairs.filter(f=>['warn','loss'].includes(f.tone)).length}</strong></div></div><p class="note">Bedingte Sterneerwartung der zugewiesenen Angriffe; keine Gesamtsiegprognose. Folgeangriffe bleiben flexibel.</p>${warPhase(war)==='preparation'&&odds?'<button type="button" class="btn" data-plan-act="optimize">Zielvorschlag optimieren</button>':''}`;
-    };
+    const strategySummary=()=>planComparisonHtml(war,owners,odds,draft.optedOut)+(warPhase(war)==='preparation'&&odds?'<button type="button" class="btn" data-plan-act="optimize">Zielvorschlag optimieren</button>':'');
     const draw = (focus) => {
         if (!card.isConnected) { stopWatching(); return; }
         closeMenu(false);
@@ -454,6 +481,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         }
     });
     card.addEventListener('click', async (e) => {
+        if(e.target.closest('[data-critical-targets]')){card.querySelector('.plan-critical')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
         const sel = e.target.closest('[data-sel], [data-sel-all]');
         if (sel) {
             if (sel.matches('[data-sel-all]')) {
@@ -489,16 +517,16 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             return;
         }
         const profile=e.target.closest('[data-live-opponent]');
-        if(profile){const m=member.get(profile.dataset.attacker),target=enemy.get(profile.dataset.liveOpponent);if(target)openLiveOpponent(war,target.tag,m?fit(m,target):null);return;}
+        if(profile){const m=member.get(profile.dataset.attacker),target=enemy.get(profile.dataset.liveOpponent);if(target)openLiveOpponent(war,target.tag,m?fit(m,target):null,{matchupContext:'Geplanter Angreifer',plan:{...draft}});return;}
         const btn = e.target.closest('[data-plan-act]');
         if (!btn) return;
         const act = btn.dataset.planAct;
         const bulk = (fn, label) => {
             const before = new Map(owners);
             const { owners: next, missed } = fn();
-            owners = next;
-            commit(`[data-plan-act="${act}"]`);
             const changed = [...next].some(([base,owner])=>before.get(base)!==owner);
+            owners = next;
+            if(changed)commit(`[data-plan-act="${act}"]`);
             const status=missed.length ? `${label}. Grenzposition bei ${nameList(missed)}; Ziel soweit möglich beibehalten. Noch nicht gespeichert.` : changed ? `${label}. Noch nicht gespeichert.` : 'Keine Zieländerung erforderlich oder möglich.';
             setStatus(status, missed.length ? 'down' : '');
             $('[data-bulk-status]').textContent=status;
