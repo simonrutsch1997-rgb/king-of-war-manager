@@ -251,13 +251,16 @@ export function renderPlanner(root,seasonParam){
     }).catch(err=>{if(alive)content.innerHTML='<p class="note down">'+esc(tr(err.message))+'</p>';});
     // Poll stored snapshots, not the game API. Replan only when the actual
     // league snapshot changes; never overwrite a plan in the database.
+    let archiveFetchedAt=Date.now();
     const timer=setInterval(async()=>{
         if(!alive||refreshing||saving||!doc||document.hidden)return;
         refreshing=true;
         try{
-            const responses=await Promise.all(['api/cwl','api/wars','api/scouting/archive-evidence'].map(path=>fetch(path,{cache:'no-store'})));
+            const refreshArchive=Date.now()-archiveFetchedAt>=300000;
+            const responses=await Promise.all(['api/cwl','api/wars',...(refreshArchive?['api/scouting/archive-evidence']:[])].map(path=>fetch(path,{cache:'no-store'})));
             if(responses.slice(0,2).some(r=>!r.ok))return;
             const [seasons,wars,archives]=await Promise.all(responses.map((r,i)=>i===2&&!r.ok?null:r.json()));
+            if(Array.isArray(archives))archiveFetchedAt=Date.now();
             if(!alive||saving)return;
             const fresh=seasons.find(s=>s.season===season||s.season.slice(0,7)===season.slice(0,7));
             for(const s of seasons)s.wars=[...wars.filter(w=>w.kind==='cwl'&&w.season===s.season).map(w=>({...w,ours:true})),...(s.wars||[]).filter(w=>!w.ours)];
