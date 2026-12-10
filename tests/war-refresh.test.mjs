@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
-import {collectCwl,warDeadlineSoon} from '../worker/collect.js';
+import {collectCwl,warDeadlineSoon,halfHourWarDue} from '../worker/collect.js';
 import {storeWar,setMeta} from '../worker/store.js';
 import {getStatus,getCwl,recordedCwlLeague} from '../worker/api.js';
 import {warEvidenceSignature} from '../public/js/views/cwlPlanner.js';
@@ -114,4 +114,24 @@ test('admin-confirmed league transitions override incorrect snapshots only for K
         ['Gold League I','Crystal League III'],['Gold League II','Gold League I'],['Gold League III','Gold League II'],['Silver League I','Gold League III']
     ]);
     assert.deepEqual(confirmedCwlHistory('#2PYQ8LUV0'),[]);
+});
+
+test('half-hour discovery skips preparation and resumes for battle',async()=>{
+ const {db}=setup();
+ const at=s=>new Date('2026-12-08T'+s+'Z');
+ assert.equal(await halfHourWarDue(db,at('10:30:00')),true);
+ assert.equal(await halfHourWarDue(db,at('10:15:00')),false);
+ await storeWar(db,{...war,state:'preparation'},{kind:'regular',clanTag:own});
+ assert.equal(await halfHourWarDue(db,at('10:30:00')),false);
+ assert.equal(await warDeadlineSoon(db,at('12:15:00')),true);
+ assert.equal(await halfHourWarDue(db,at('12:30:00')),true);
+});
+test('identical war snapshots do not rewrite stored data',async()=>{
+ const {db,sqlite}=setup();
+ await storeWar(db,war,{kind:'regular',clanTag:own});
+ sqlite.prepare("UPDATE wars SET updated_at='sentinel'").run();
+ await storeWar(db,war,{kind:'regular',clanTag:own});
+ assert.equal(sqlite.prepare('SELECT updated_at FROM wars').get().updated_at,'sentinel');
+ await storeWar(db,{...war,state:'inWar'},{kind:'regular',clanTag:own});
+ assert.notEqual(sqlite.prepare('SELECT updated_at FROM wars').get().updated_at,'sentinel');
 });
