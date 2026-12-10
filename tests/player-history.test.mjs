@@ -155,3 +155,20 @@ test('opponent batch reads local history once and returns each cached player evi
         assert.equal(result[t].evidence[0].tag,t);
     }
 });
+
+test('opponent batch reuses fresh archive row without a second cache query or network request',async()=>{
+    let archiveReads=0,warReads=0;
+    const date=new Date(Date.now()-86400000).toISOString();
+    const row={...archiveWar(warRecord,tag),date};
+    const db={prepare(sql){
+        return {bind(){return this;},async all(){
+            if(sql.includes('FROM wars')){warReads++;return {results:[]};}
+            archiveReads++;
+            return {results:[{source:'war-stats-v2',fetched_at:new Date().toISOString(),data:JSON.stringify({items:[row]})}]};
+        },async first(){throw Error('Redundant cache read');},async run(){throw Error('Unexpected cache write');}};
+    }};
+    const result=await opponentPerformanceBatch({DB:db,CLAN_TAG:'#PQL'},[tag]);
+    assert.equal(archiveReads,1);assert.equal(warReads,1);
+    assert.equal(result[tag].unavailable,false);
+    assert.equal(result[tag].stats.used,row.attacks.length);
+});
