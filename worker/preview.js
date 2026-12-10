@@ -75,6 +75,7 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
     for(const r of rounds)if(!r.warTags.length)r.warTags=['#0','#0','#0','#0'];
     const scenario={...group,clans:group.clans.map(c=>({...c,members:[...(roster.get(c.tag)?.values()||[])]})),season,state:'inWar',rounds,previewScenario:true,previewUntil:start3+DAY};
     batch.push(db.prepare("INSERT INTO cwl_groups(season,state,data,updated_at) VALUES (?,'inWar',?,?) ON CONFLICT(season) DO UPDATE SET state=excluded.state,data=excluded.data,updated_at=excluded.updated_at").bind(season,JSON.stringify(scenario),iso(now)));
+    batch.push(db.prepare("INSERT INTO meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("data_version",JSON.stringify("demo-cwl-"+now)));
     await db.batch(batch);
 }
 
