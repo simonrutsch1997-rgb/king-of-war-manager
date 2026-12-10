@@ -88,7 +88,7 @@ export function render(root, { tag }) {
                 </div></details>
                 ${current&&showValue?`<details class="card"><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
                 <details class="card"><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
-                <details class="card"><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>
+                ${showValue||store.session?.tag===tag?`<details class="card"><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
                 <details class="card"><summary class="card-title">${tr("Local raw records")}</summary><div class="stack">
                 ${showValue&&daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
@@ -109,7 +109,7 @@ export function render(root, { tag }) {
         drawLeague();drawClan();drawAccount();
         get('api/scouting/league-reference').then(r=>{if(!cancelled){reference=r;drawLeague();}});
         get('api/scouting/player-context/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){leagueContext=r;drawLeague();drawClan();}});
-        get('api/village-history/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){village=r;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=r?villageHistoryHtml(r):'<p class="note">'+tr('Village history unavailable.')+'</p>'; }});
+        if(showValue||store.session?.tag===tag)get('api/village-history/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){village=r;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=r?villageHistoryHtml(r):'<p class="note">'+tr('Village history unavailable.')+'</p>'; }});
         const roleBox=root.querySelector('#playerAdminRole');
         if(roleBox){
             const url='api/player-admin/'+encodeURIComponent(tag);

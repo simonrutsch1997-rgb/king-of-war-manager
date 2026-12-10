@@ -174,7 +174,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await g('cwl-plans/2099-01')).status,403);
     assert.equal((await g('cwl-plans/2099-01','PUT')).status,403);
     for (const get of [pg,g]) {
-        for (const path of ['donations','member-activity-evidence','activity-monitor','member-value','cwl-plans/2099-01']) {
+        for (const path of ['donations','member-activity-evidence','activity-monitor','member-value','village-scores','cwl-plans/2099-01']) {
             const response=await get(path);
             assert.equal(response.status,403,path);
             assert.match(response.headers.get('Cache-Control'),/no-store/);
@@ -186,6 +186,9 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
         assert.ok(historical.members.length);
         assert.ok(historical.members.every(row=>!Object.hasOwn(row,'donations')&&!Object.hasOwn(row,'donationsReceived')));
     }
+    assert.equal((await pg('village-history/'+encodeURIComponent(m.tag))).status,403);
+    assert.equal((await g('village-history/'+encodeURIComponent('#PQL'))).status,403);
+    assert.equal((await request('village-history/'+encodeURIComponent(m.tag))).status,200);
     const adminHistory=await (await request('players/'+encodeURIComponent(m.tag))).json();
     assert.ok(adminHistory.daily.every(row=>Object.hasOwn(row,'donations')));
     const archive=await (await g('scouting/player-history/'+encodeURIComponent(m.tag))).json();

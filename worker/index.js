@@ -160,12 +160,13 @@ async function handleApi(req, env, url, ctx, meta, user) {
         return clan ? privateJson(clan) : privateJson({error:'Clan unavailable.'},404);
     }
     if(path==='scouting/archive-evidence')return privateJson(await archiveEvidence(env));
-    if (path === 'village-scores') return privateJson(await villageScores(db));
+    if (path === 'village-scores') return user.shared ? privateJson(await villageScores(db)) : privateJson({error:'Forbidden'},403);
     if (path === 'member-activity-evidence') return privateJson(await memberActivity(db));
     if (path === 'member-signins') return privateJson(await memberSignins(db));
     if (path.startsWith('village-history/')) {
         const tag=normalizeTag(decodeParam(path.slice('village-history/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
+        if (!user.shared && user.tag !== tag) return privateJson({error:'Forbidden'},403);
         return privateJson(await villageHistory(db,tag));
     }
     if(path==='scouting/league-reference')return privateJson(await leagueReference(env));
