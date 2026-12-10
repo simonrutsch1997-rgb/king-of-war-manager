@@ -108,6 +108,7 @@ function joinCwl() {
 }
 
 export async function loadAll() {
+    invalidateReadCache();
     const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games', 'archiveWars'];
     const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games','api/scouting/archive-evidence'];
     store.session = await loadSession();
@@ -171,12 +172,30 @@ export async function apiPost(path, body = {}) {
     return { ok: res.ok, status: res.status, data };
 }
 
-export const fetchOverviewEvidence = () => getJSON('api/overview-evidence');
-export const fetchRaidParticipation = () => getJSON('api/raid-participation');
+// Session-local read cache. Never cache authentication, writes, or sign-in logs.
+const readCache=new Map();
+let readIdentity=null;
+export function invalidateReadCache(){readCache.clear();readIdentity=null;}
+export function cachedRead(path,ttl=60000){
+    const session=store.session;
+    if(!session)return getJSON(path);
+    const identity=JSON.stringify([session.tag,session.role,session.shared]);
+    if(identity!==readIdentity){readCache.clear();readIdentity=identity;}
+    const now=Date.now(),entry=readCache.get(path);
+    if(entry&&entry.expires>now)return entry.promise;
+    const next={expires:now+ttl,promise:null};
+    next.promise=getJSON(path).catch(error=>{if(readCache.get(path)===next)readCache.delete(path);throw error;});
+    readCache.set(path,next);
+    if(readCache.size>100)readCache.delete(readCache.keys().next().value);
+    return next.promise;
+}
+
+export const fetchOverviewEvidence = () => cachedRead('api/overview-evidence');
+export const fetchRaidParticipation = () => cachedRead('api/raid-participation');
 export const fetchMemberSignins = () => getJSON('api/member-signins');
-export const fetchMembersOn = (date) => getJSON(`api/members?date=${encodeURIComponent(date)}`);
+export const fetchMembersOn = (date) => cachedRead(`api/members?date=${encodeURIComponent(date)}`);
 export const fetchPlayer = (tag) => getJSON(`api/players/${encodeURIComponent(tag)}`);
-export const fetchDonations = (from) => getJSON(from ? `api/donations?from=${encodeURIComponent(from)}` : 'api/donations');
+export const fetchDonations = (from) => cachedRead(from ? `api/donations?from=${encodeURIComponent(from)}` : 'api/donations');
 
 /**
  * Saves a war plan (or the default rules, id 'defaults') as the signed-in user.
