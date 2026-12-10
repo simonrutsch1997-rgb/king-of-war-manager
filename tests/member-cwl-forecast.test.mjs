@@ -23,3 +23,15 @@ test('future comparison displays estimated enemy roster without inventing own as
  const html=memberCwlComparison({season:{wars:[{ours:true,teamSize:15}],group:{clans:[opponent]}},clan:{tag:'#AAA'},opponent,roster:new Map(),round:5,tag:'#PYP'});
  assert.match(html,/Prognostizierter Gegnerkader/);assert.match(html,/Eigene Aufstellung noch nicht freigegeben/);assert.match(html,/Enemy 0/);assert.doesNotMatch(html,/data-cwl-enemy/);
 });
+test('personal match is outside collapsed lineup and uses actual attacked target when different from mirror',async()=>{
+ const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');
+ const m={tag:'#PYP',name:'Own',townhallLevel:15,mapPosition:1,attacks:[{defenderTag:'#RRR',stars:2,destructionPercentage:93}]},e={tag:'#QQQ',name:'Mirror',townhallLevel:16,mapPosition:1},actual={tag:'#RRR',name:'Attacked',townhallLevel:15,mapPosition:2};
+ const war={id:'w',teamSize:2,clan:{tag:'#AAA',members:[m,{tag:'#PPP',mapPosition:2,townhallLevel:15}]},opponent:{tag:'#BBB',members:[e,actual]}};
+ const result=memberCwlComparison({season:{wars:[war]},clan:war.clan,war,opponent:war.opponent,roster:new Map(),round:1,tag:m.tag,oddsFor:()=>()=>({p3:.65,mu:2.7}),withPersonal:true});
+ assert.match(result.personal,/Attacked/);assert.match(result.personal,/93/);assert.doesNotMatch(result.personal,/Mirror/);
+ assert.match(result.personal,/data-cwl-attacker="#PYP"/);
+ const season={state:'inWar',wars:[{...war,ours:true,round:1,state:'inWar'}],group:{clans:[war.clan,war.opponent]}};
+ const html=memberCwlHtml(season,war.clan,{tag:m.tag},null,null);
+ assert.ok(html.indexOf('Mein Matchup')<html.indexOf('<details>'));
+ assert.doesNotMatch(memberCwlHtml(season,war.clan,{tag:'#XXX'},null,null),/Mein Matchup/);
+});

@@ -1903,3 +1903,4 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-cwl-match-players>div+div{border-left:1px solid var(--line);padding-left:10px}
 .member-cwl-player{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .member-cwl-player>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.member-cwl-personal{border:1px solid var(--line);border-left:3px solid var(--good);border-radius:var(--radius-sm);padding:10px;display:grid;gap:8px;min-width:0;background:var(--surface-2)}
