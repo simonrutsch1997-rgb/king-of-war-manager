@@ -91,4 +91,4 @@ Stand der beiden letzten Punkte: Preview-Commit `ba23da0023b4c95d542461d89392b19
 ### Profil-Abnahme: Diagramme und Aktivität – 10.12.2026
 - Auf Wunsch bleiben die bestehenden Dashboard-Diagramme dauerhaft sichtbar; nur Detailauswertungen und Rohdaten sind einklappbar.
 - Eigenständige Aktivitätskarte direkt nach den KPIs: letzter erfasster Aktivitätsnachweis, siebenstufiger Balken der lückenlos beobachteten Tage ohne Nachweis, Warnung ab sieben Tagen. Derselbe Bewertungszustand wie im Profilkopf und in der Mitgliederübersicht; keine Online-/Loginzeiten, keine zusätzlichen API-Abfragen. Fehlende oder nicht überlappende Beobachtungsdaten bleiben unbekannt. Für aktuelle Clanmitglieder sichtbar.
-- Preview-Commit `10d8e18191851b6ed5fe6320ec12f02d1d8b995b`. CI und Browser-Abnahme noch prüfen; main unverändert.
+- Preview-Commit `10d8e18191851b6ed5fe6320ec12f02d1d8b995b`. CI 163/163 erfolgreich (Run 48440435180); Browser-Abnahme ausstehend; main unverändert.
