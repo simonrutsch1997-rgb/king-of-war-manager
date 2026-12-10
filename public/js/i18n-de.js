@@ -816,6 +816,7 @@ export default {
     "Skip to content": "Zum Inhalt springen",
     "Sort": "Sortierung",
     "Sort by": "Sortieren nach",
+    "Newest members": "Neue Spieler zuerst",
     "Standings": "Tabelle",
     "Standings & rounds": "Tabelle & Runden",
     "Star rate": "Sternquote",

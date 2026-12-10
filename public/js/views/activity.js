@@ -1,5 +1,5 @@
 import { t as tr } from '../i18n.js';
-import { store } from '../store.js';
+import { store, canViewMemberSettings } from '../store.js';
 import { esc, num, fmtDate, thImg, roleNames } from '../util.js';
 import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -42,7 +42,7 @@ let filter = 'all';
 
 export function render(root, { tab = 'activity', status } = {}) {
     if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
-    const selectedTab = tab === 'rules' ? 'rules' : 'activity';
+    const selectedTab = tab === 'rules' && canViewMemberSettings() ? 'rules' : 'activity';
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">
         <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub">${tr("Member activity and shared clan rules")}</p></div>

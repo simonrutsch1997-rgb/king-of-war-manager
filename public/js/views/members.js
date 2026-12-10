@@ -4,21 +4,30 @@ import { t as tr } from "../i18n.js";
  */
 import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue, canSeeSignins } from '../store.js';
 import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
-import { seg, bindToggle, select, bindSelect, noDataMessage } from '../ui.js';
+import { select, bindSelect, noDataMessage } from '../ui.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
-import { newMemberBadge } from '../member-new.js';
+import { newMemberBadge, compareJoinDates } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { readValueSettings,currentValueContext,memberValue } from '../member-value-data.js';
 import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
-const state = { role: 'all', sort: 'league', date: null, list: null };
+const state = { sort: 'league', date: null, list: null };
 
+const ROLE_FILTERS = [
+    {value:'all',label:tr('All')},
+    {value:'leader',label:tr('Leader')},
+    {value:'coLeader',label:tr('Co-leaders')},
+    {value:'admin',label:tr('Elders')},
+    {value:'member',label:tr('Members')}
+].map(r=>({...r,value:'role:'+r.value}));
 const SORTS = [
     { value: 'league', label: tr("League & trophies") },
     { value: 'th', label: tr("Town Hall") },
     { value: 'role', label: tr("Role") },
     { value: 'name', label: 'Name' },
-    { value: 'value', label: tr('Clan value') }
+    { value: 'value', label: tr('Clan value') },
+    { value: 'new', label: tr('Newest members') },
+    ...ROLE_FILTERS
 ];
 
 const sorters = {
@@ -69,6 +78,7 @@ export function render(root) {
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav('roster')}${noDataMessage()}</div>`; return; }
     const latest = store.memberDates[0];
     if (state.list === null || !state.date || !store.memberDates.includes(state.date)) { state.date = latest; state.list = null; }
+    if(state.date!==latest&&state.sort==='new')state.sort='league';
     const roster = () => state.list || members();
 
     root.innerHTML = `
@@ -82,7 +92,7 @@ export function render(root) {
                 ${select('sort', tr("Sort by"), SORTS.filter(s=>showValue||s.value!=='value'), state.sort)}
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>
-            ${seg('role', tr("Filter by role"), [{ value: 'all', label: tr("All") }, { value: 'leader', label: tr("Leader") }, { value: 'coLeader', label: tr("Co-leaders") }, { value: 'admin', label: tr("Elders") }, { value: 'member', label: tr("Members") }], state.role)}
+
             ${showValue?`<p id="memberValueHint" class="note" hidden>${tr("Clan value is available for the current roster only.")}</p>`: ''}<div id="memberGrid"></div>
         </div>`;
 
@@ -97,16 +107,17 @@ export function render(root) {
         const all = roster();
         const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
         const values=showValue&&state.date===latest&&valueCtx?new Map(all.map(m=>[m.tag,memberValue(m,profiles[m.tag],valueCtx)])):new Map();
-        const sorter=state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):sorters[state.sort];
-        const list = all
-            .filter(m => state.role === 'all' || m.role === state.role)
-
-            .sort(sorter);
+        const role=state.sort.startsWith('role:')?state.sort.slice(5):'all';
+        const sortSelect=root.querySelector('[data-select="sort"]');
+        const newOption=sortSelect?.querySelector('option[value="new"]');
+        if(newOption)newOption.disabled=state.date!==latest;
+        if(state.date!==latest&&state.sort==='new'){state.sort='league';if(sortSelect)sortSelect.value='league';}
+        const sorter=state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
+        const list = all.filter(m=>role==='all'||m.role===role).sort(sorter);
         grid.innerHTML = list.length ? `<div class="member-grid">${list.map(m => card(m, state.date === latest ? statusByTag.get(m.tag) : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 
-    bindToggle(root, 'role', v => { state.role = v; draw(); });
     bindSelect(root, 'sort', v => { state.sort = !showValue&&v==='value'?'league':v; draw(); });
     bindSelect(root, 'date', async v => {
         const request = ++rosterRequest;

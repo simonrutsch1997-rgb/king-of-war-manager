@@ -2,7 +2,7 @@ import { t as tr } from "../i18n.js";
 /**
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
-import { store, members, fetchPlayer, canViewMemberValue, isPrimaryAdmin } from '../store.js';
+import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
@@ -79,7 +79,7 @@ export function render(root, { tag }) {
                     ${kpi(tr("Capital gold"), num(raidGold), tr("{0} raid weekends", raids.length))}
                     ${kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received)))}
                 </div>
-                ${current&&showValue?`<section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan value")}</h2><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a></div><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></section>`: ''}
+                ${current&&showValue?`<section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan value")}</h2><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a></div><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></section>`: ''}
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("Village progress")}</h2></div><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></section>
                 ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>

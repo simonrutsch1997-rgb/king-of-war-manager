@@ -12,3 +12,9 @@ export function isNewMember(joined,now=Date.now()){
 export function newMemberBadge(joined,now=Date.now()){
     return isNewMember(joined,now)?`<span class="badge prep member-new-badge" title="${esc(tr('Joined {0}',fmtDate(joined.date)))}">${tr('New')}</span>`:'';
 }
+
+/** Latest observed joins first; unknown/pre-tracking dates are never treated as exact. */
+export function compareJoinDates(a,b,joinedAt={}){
+    const date=m=>{const j=joinedAt?.[m.tag];if(j?.beforeTracking!==false||!/^\d{4}-\d{2}-\d{2}$/.test(j.date||''))return -Infinity;const t=Date.parse(j.date+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===j.date?t:-Infinity;};
+    const x=date(a),y=date(b);return x===y?0:x>y?-1:1;
+}

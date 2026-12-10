@@ -1,6 +1,6 @@
 import {t as tr} from '../i18n.js';
 import {esc,num} from '../util.js';
-import {store,members,canViewMemberValue} from '../store.js';
+import {store,members,canViewMemberValue,canViewMemberSettings} from '../store.js';
 import {memberNav} from './member-nav.js';
 import {VALUE_KEYS,VALUE_PERIODS,defaultValueSettings,validateValueSettings} from '../member-value-settings.js';
 import {readValueSettings,currentValueContext,memberValue,valueLabels} from '../member-value-data.js';
@@ -31,8 +31,9 @@ export function render(root){
     function show(){
         if(!alive)return;
         const {settings,canEdit}=doc;
+        const showSettings=canViewMemberSettings();
         context=currentValueContext(settings,doc.villageScores);
-        content.innerHTML=`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
+        content.innerHTML=`${showSettings?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
         <form class="stack" id="valueForm"><fieldset class="activity-fieldset" ${canEdit?'':'disabled'}>
             <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
             <label class="field"><span>${tr('CW/CWL participation target per 30 days')}</span><input name="cw" class="input input-num" type="number" min="1" max="30" value="${settings.cwTarget}" required></label>
@@ -41,9 +42,10 @@ export function render(root){
             <p class="note" id="valueTotal" role="status">${tr('Total weight: {0} / 100%',100)}</p>
             <p class="note">${tr('A weight of 0 excludes that criterion. Weights must add up to 100%. Settings do not change clan rules.')}</p>
             <div class="row activity-rule-actions"><button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr('Save changes')}</button><button type="button" class="btn" id="valueReset" ${canEdit?'':'disabled'}>${tr('Restore defaults')}</button></div>
-        </fieldset><p id="valueMessage" class="note" role="status"></p></form></section>
+        </fieldset><p id="valueMessage" class="note" role="status"></p></form></section>`:''}
         <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value ranking')}</h2><p class="card-sub">${tr('Scores use the saved weights and current member data.')}</p></div></div><div id="valueTable"></div></section>
         <section class="card"><h2 class="card-title">${tr('How clan value is calculated')}</h2><p class="note">${tr('Combat strength uses 85% offensive expectation (stars, destruction, TH matchups) and 15% defensive development. CW and CWL have equal weight. Missing village data is neutral and provisional.')}</p><p class="note">${tr('War metrics use historical records until five own observations replace them, with a gradual transition. Three weeks without war participation, two weeks without raid data and one month without CG participation can reduce the respective metrics to zero.')}</p><p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p></section>`;
+        if(showSettings){
         const form=content.querySelector('#valueForm'), message=content.querySelector('#valueMessage'), submit=form.querySelector('[type=submit]');
         const getSettings=()=>({periodDays:+form.querySelector('[name=period]').value,cwTarget:+form.querySelector('[name=cw]').value,cgTarget:+form.querySelector('[name=cg]').value,
             weights:Object.fromEntries(VALUE_KEYS.map(k=>[k,+form.querySelector('[name='+k+']').value]))});
@@ -74,6 +76,7 @@ export function render(root){
             }catch{if(alive)message.textContent=tr('Could not save member value settings.');}
             finally{saving=false;if(alive)update();}
         });
+        }
         table=mountTable(content.querySelector('#valueTable'),{columns:[
             {key:'name',label:tr('Player'),sticky:true,value:r=>r.name,render:r=>`<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a>`},
             {key:'score',label:tr('Clan value'),num:true,value:r=>r.score,render:r=>scoreText(r)+(r.provisional?' <span class="badge warn">~</span>':'')},
