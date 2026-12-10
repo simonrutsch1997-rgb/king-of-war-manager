@@ -133,20 +133,25 @@ export function render(root,{tag,context}){
     el('scoutDetails').addEventListener('click',e=>{if(e.target.closest('#scoutClose')){selected=null;el('scoutDetails').innerHTML='';}});
     draw();fetchRows();
     if(eligible)void (async()=>{
-        for(const m of warRoster){
+        for(let i=0;i<warRoster.length;i+=2){
             if(!alive)break;
+            const batch=warRoster.slice(i,i+2).map(m=>m.tag);
             try{
-                const res=await fetch('api/scouting/opponent-performance/'+encodeURIComponent(m.tag)+'?'+new URLSearchParams({war:war.id}),{cache:'no-store'});
+                const res=await fetch('api/scouting/opponent-performance?'+new URLSearchParams({war:war.id,tags:batch.join(',')}),{cache:'no-store'});
                 if(!res.ok)throw Error('Archive '+res.status);
-                const result=await res.json();
-                external.set(m.tag,result);
-                // Replace this player's evidence atomically so forecast memoization
-                // sees a new array identity. Keep other players' cached history.
-                if(Array.isArray(result.evidence)&&result.evidence.length){
-                    const key=w=>[w.tag,w.date,w.clan,w.enemy,w.kind].join('|');
-                    store.archiveWars=[...new Map([...(store.archiveWars||[]),...result.evidence.filter(w=>w.tag===m.tag)].map(w=>[key(w),w])).values()];
+                const results=await res.json();
+                if(!alive)break;
+                const evidence=[];
+                for(const tag of batch){
+                    const result=results[tag]||{unavailable:true};
+                    external.set(tag,result);
+                    if(Array.isArray(result.evidence))evidence.push(...result.evidence.filter(w=>w.tag===tag));
                 }
-            }catch{external.set(m.tag,{unavailable:true});}
+                if(evidence.length){
+                    const key=w=>[w.tag,w.date,w.clan,w.enemy,w.kind].join('|');
+                    store.archiveWars=[...new Map([...(store.archiveWars||[]),...evidence].map(w=>[key(w),w])).values()];
+                }
+            }catch{for(const tag of batch)external.set(tag,{unavailable:true});}
             if(alive)draw();
         }
     })();
