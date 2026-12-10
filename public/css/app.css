@@ -1347,3 +1347,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .player-league-rank-copy,.player-league-rank-current { display:flex; flex-direction:column; gap:5px; min-width:0; }
 .player-league-rank-value { font-size:clamp(26px,4vw,36px); font-weight:700; line-height:1.12; }
 @media(max-width:600px){.player-profile-head{padding:14px}.player-profile-identity{gap:12px}.player-profile-townhall{width:72px;height:72px;flex-basis:72px}.player-profile-townhall img{width:66px;height:66px}}
+
+/* Event submenus share the same vertical rhythm as the CWL stack. */
+.seg.event-subnav { margin-bottom:16px; }
+@media(max-width:700px){.seg.event-subnav{margin-bottom:12px}}

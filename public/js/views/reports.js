@@ -729,8 +729,9 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
         return;
     }
 
-    root.innerHTML = `${eventSection?eventNav(eventSection,eventTab):warSection?warNav('analysis'):memberSection?memberNav(id==='inactive'?'activity':'history'):`<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>`}
+    root.innerHTML = `${eventSection?'':warSection?warNav('analysis'):memberSection?memberNav(id==='inactive'?'activity':'history'):`<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>`}
         <div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
+        ${eventSection?eventNav(eventSection,eventTab):''}
         <div class="stack" id="reportBody"></div>`;
     const s = (reportState[report.id] ??= {});
     s.rerender = () => render(root, { id, arg, memberSection, warSection, eventSection, eventTab });
