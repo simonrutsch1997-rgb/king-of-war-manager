@@ -1,3 +1,4 @@
+import {knownParticipation} from './combat-statistics.js';
 // Canonical identity uses normalized UTC end time and both clan tags.
 export function normalizedDate(v){
     if(typeof v!=='string')return null;
@@ -39,7 +40,8 @@ export function mergeAppearances(...groups){
             }
             return out;
         };
-        rows.set(k,{...old,...Object.fromEntries(Object.entries(row).filter(([,v])=>v!=null)),used:row.used??old.used,available:row.available??old.available,usageAvailable:row.usageAvailable??old.usageAvailable,
+        const participation=knownParticipation(row)?row:knownParticipation(old)?old:null;
+        rows.set(k,{...old,...Object.fromEntries(Object.entries(row).filter(([,v])=>v!=null)),used:participation?.used??null,available:participation?.available??null,usageAvailable:participation?(participation.usageAvailable??participation.available):null,
             attacks:merge(old.attacks,row.attacks),defenses:merge(old.defenses,row.defenses)});
     }
     return [...rows.values()].sort((a,b)=>b.date.localeCompare(a.date));
