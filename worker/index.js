@@ -23,7 +23,7 @@ import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers, liveOpponent } from './scouting.js';
 import {leagueReference,playerLeagueContext} from './league-context.js';
 import {handleClashSpotImport} from './clashspot-import.js';
-import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
+import { playerHistory, archiveEvidence, personalCombatEvidence, refreshRosterArchive } from './player-history.js';
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
@@ -170,6 +170,10 @@ async function handleApi(req, env, url, ctx, meta, user) {
         if (!tag) throw new BadRequest('Invalid clan tag.');
         const clan = await scoutClan(env, tag);
         return clan ? privateJson(clan) : privateJson({error:'Clan unavailable.'},404);
+    }
+    if(path==='personal-combat-evidence'){
+        if(user.shared||user.role==='guest'||!user.tag?.startsWith('#'))return privateJson({error:'Forbidden'},403);
+        return privateJson(await personalCombatEvidence(db,user.tag));
     }
     if(path==='scouting/archive-evidence')return privateJson(await archiveEvidence(env));
     if (path === 'village-scores') return user.shared ? privateJson(await villageScores(db)) : privateJson({error:'Forbidden'},403);
