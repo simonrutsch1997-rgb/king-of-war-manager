@@ -5,8 +5,8 @@ import {memberNav} from './member-nav.js';
 import {renderActivityMonitor} from './activityMonitor.js';
 import { t as tr } from "../i18n.js";
 /**
- * Reports: a catalog of focused reports, each with its own controls and
- * Excel/PDF export. Routes: #/reports and #/reports/<id>.
+ * Shared report renderers for the respective feature areas, with controls and
+ * Excel/PDF export.
  */
 import { store, members, fetchMembersOn, fetchDonations, fetchRaidParticipation } from '../store.js';
 import { esc, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, timeAgo, starsHtml } from '../util.js';
@@ -16,7 +16,6 @@ import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { playerRows,drawParticipation } from './raids.js';
-import { scorecardHtml, mountScorecard } from './cwlScorecard.js';
 import { planApplies, effectivePlan, classifyWar, planSummary, VERDICTS } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge } from './warParts.js';
@@ -292,7 +291,7 @@ const REPORTS = [
                 if (access === 'unloaded' || access === 'loading') loadWarPlans().then(() => { if (body.isConnected) s.rerender(); });
                 return null;
             }
-            // #/reports/war-plan/<war id> opens on that war (linked from the war page).
+            // #/wars/analysis/war-plan/<war id> opens on that war (linked from the war page).
             if (s.arg) { s.scope = 'one'; s.war = s.arg; s.arg = null; }
             s.scope ??= 'one'; s.filter ??= 'all';
             if (!wars.some(w => w.id === s.war)) s.war = wars[0].id;
@@ -396,7 +395,7 @@ const REPORTS = [
             const attacks = mountTable(body.querySelector('#wpAttacksTable'), { columns: attackCols, rows: shown(), sort: { key: 'seq', dir: 'asc' }, caption: tr("Every attack with its verdict"), limit: 15, noun: 'attacks' });
 
             const go = () => {
-                history.replaceState(null, '', s.scope === 'one' ? `#/reports/war-plan/${encodeURIComponent(s.war)}` : '#/reports/war-plan');
+                history.replaceState(null, '', s.scope === 'one' ? `#/wars/analysis/war-plan/${encodeURIComponent(s.war)}` : '#/wars/analysis/war-plan');
                 s.rerender();
             };
             bindToggle(body, 'scope', v => { s.scope = v; go(); });
@@ -420,19 +419,6 @@ const REPORTS = [
                     { title: tr("Every attack"), ...tableData(attackCols, rows) }
                 ])
             };
-        }
-    },
-    {
-        id: 'cwl-scorecard', icon: icons.cwl, title: tr("CWL scorecard"),
-        desc: tr("Every CWL attack per member and round, scored with rules you set. Excel export keeps live formulas."),
-        render(body, s) {
-            if (!store.cwl.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No CWL season recorded yet") + "</strong>" + tr("The scorecard fills in from the next league week.") + "</div>"); return null; }
-            s.season ??= store.cwl[0].season;
-            const season = store.cwl.find(x => x.season === s.season) || store.cwl[0];
-            body.innerHTML = `<div class="controls">${select('season', tr("Season"), store.cwl.map(x => ({ value: x.season, label: fmtSeason(x.season) })), season.season)}</div>
-                <section class="card"><div class="stack">${scorecardHtml()}</div></section>`;
-            bindSelect(body, 'season', v => { s.season = v; s.rerender(); });
-            return mountScorecard(body, season, { summaryFirst: true });
         }
     },
     {
@@ -721,22 +707,27 @@ const reportState = {};
 
 export function render(root, { id, arg, memberSection = false, warSection = false, eventSection = null, eventTab = null }) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
-    const visibleReports=REPORTS.filter(r=>(!warSection||['member-performance','attack-usage','war-stats','predictions','war-plan'].includes(r.id))&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));
+    const allowed = warSection ? ['member-performance','attack-usage','war-stats','predictions','war-plan'] : memberSection ? ['membership','inactive','roster','donations'] : eventSection === 'raids' ? ['raids'] : eventSection === 'games' ? ['clan-games'] : [];
+    const visibleReports=REPORTS.filter(r=>allowed.includes(r.id)&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));
     const report = visibleReports.find(r => r.id === id);
 
+    if (!report && !warSection) {
+        root.innerHTML = noDataMessage();
+        return;
+    }
     if (!report) {
-        root.innerHTML = `${warSection?warNav('analysis'):''}<div class="page-head"><div><h1 class="page-title">${tr(warSection?"War analysis":"Reports")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>
-            <div class="report-grid">${visibleReports.map(r => `<a class="card" href="#/${warSection?'wars/analysis':'reports'}/${r.id}"><div class="report-tile">
+        root.innerHTML = `${warNav('analysis')}<div class="page-head"><div><h1 class="page-title">${tr("War analysis")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>
+            <div class="report-grid">${visibleReports.map(r => `<a class="card" href="#/wars/analysis/${r.id}"><div class="report-tile">
                 <span class="report-icon">${r.icon}</span><div><h2 style="font-size:16px;font-weight:700">${r.title}</h2><p>${r.desc}</p></div></div></a>`).join('')}</div>`;
         return;
     }
 
-    root.innerHTML = `${eventSection?'':warSection?warNav('analysis'):memberSection?memberNav(id==='inactive'?'activity':'history'):`<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>`}
+    root.innerHTML = `${eventSection?'':warSection?warNav('analysis'):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
         <div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
         ${eventSection?eventNav(eventSection,eventTab):''}
         <div class="stack" id="reportBody"></div>`;
     const s = (reportState[report.id] ??= {});
-    s.rerender = () => render(root, { id, arg, memberSection, warSection, eventSection, eventTab });
+    s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });
     s.eventTab=eventTab;
     if (arg) s.arg = arg;
     if(id==='inactive'&&arg)s.monitorFilter=arg;

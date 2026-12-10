@@ -40,7 +40,7 @@ A free, self-hosted dashboard for your Clash of Clans clan: wars with live win/d
 | <img src="demo-images/icons/raids.svg" width="20" height="20" alt=""> | **Raid Weekends** | Capital gold, attacks, stars and damage per player; our raids and defenses | See who uses their raid attacks |
 | <img src="demo-images/icons/members.svg" width="20" height="20" alt=""> | **Clan Games** | Every member's points, reward tiers, bonus earned and maxed, past games (worked out from achievements, since the API has no Clan Games endpoint) | Who actually helped reach the top tier |
 | <img src="demo-images/icons/members.svg" width="20" height="20" alt=""> | **Members & player profiles** | Search and sort, the roster on any past date, tenure, donations over time, every war attack | Promotions and kicks backed by history |
-| <img src="demo-images/icons/reports.svg" width="20" height="20" alt=""> | **11 reports, Excel & PDF** | Member war performance, war stats, prediction track record, war-plan violations, CWL scorecard, membership, donations, inactive members, raids, Clan Games, roster composition | Share results in Discord or a spreadsheet in one click |
+| <img src="demo-images/icons/reports.svg" width="20" height="20" alt=""> | **Integrated analysis, Excel & PDF** | Member war performance, war stats, prediction track record, war-plan violations, CWL scorecard, membership, donations, inactive members, raids, Clan Games, roster composition | Share results in Discord or a spreadsheet in one click |
 | <img src="demo-images/icons/account.svg" width="20" height="20" alt=""> | **Shared password** | One password for the entire dashboard and all administrator tools | Private clan management without individual accounts |
 | <img src="demo-images/icons/mobile.svg" width="20" height="20" alt=""> | **Mobile, light/dark, accessible** | Bottom tab bar on phones, theme toggle, keyboard and screen-reader support (WCAG 2.1 AA) | Works for everyone in the clan, on any device |
 | ☁️ | **Free, zero-maintenance hosting** | One Cloudflare Worker + a D1 database, both on the free plan; data collected hourly (every 5 minutes near a war's end) | Nothing to run or pay for; history builds up on its own |
@@ -256,8 +256,8 @@ The API only exposes the current season's group, so CWL history starts from the 
 
 ![CWL scorecard](demo-images/cwl-scorecard.png)
 
-### <img src="demo-images/icons/reports.svg" width="20" height="20" alt=""> Reports
-Pick a report, view it, export it to **Excel or PDF**. Exports are styled like the site: a dark header with the clan's badge, name, tag, level and member count, gold accents and dark table headers (the PDF repeats the header and adds page numbers on every page; every Excel sheet has it above a frozen, filterable table).
+### <img src="demo-images/icons/reports.svg" width="20" height="20" alt=""> Integrated analysis
+Open an analysis in its CW, CWL, Members, Raids or Clan Games section, view it, export it to **Excel or PDF**. Exports are styled like the site: a dark header with the clan's badge, name, tag, level and member count, gold accents and dark table headers (the PDF repeats the header and adds page numbers on every page; every Excel sheet has it above a frozen, filterable table).
 
 | Report | What's in it |
 |---|---|
@@ -272,8 +272,6 @@ Pick a report, view it, export it to **Excel or PDF**. Exports are styled like t
 | Raid Weekends | Capital gold per weekend and a player-by-weekend gold sheet |
 | Clan Games | Clan points, reward tiers reached, participants, bonus earned and maxed per Clan Games, a chart of clan points against the top tier, and every player's points across the last 3, 6, 12 or all tracked Clan Games. Filter by current/former members |
 | Roster composition | Town Hall levels, roles and leagues |
-
-![Reports](demo-images/reports.png)
 
 ![Clan war statistics](demo-images/report-war-stats.png)
 

@@ -16,6 +16,7 @@ import * as cwl from './views/cwl.js';
 import * as raids from './views/raids.js';
 import * as games from './views/games.js';
 import * as reports from './views/reports.js';
+import {legacyReportPath} from './report-routes.js';
 import * as account from './views/account.js';
 import * as memberValue from './views/memberValue.js';
 import * as activity from './views/activity.js';
@@ -27,16 +28,21 @@ const NAV = [
     { path: 'wars', label: 'CW', icon: icons.wars },
     { path: 'cwl', label: tr("CWL"), icon: icons.cwl },
     { path: 'raids', label: tr("Raids"), icon: icons.raids },
-    { path: 'games', label: tr("Games"), icon: icons.games },
-    { path: 'reports', label: tr("Reports"), icon: icons.reports }
+    { path: 'games', label: tr("Games"), icon: icons.games }
 ];
 
 function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(safeDecode);
     const [section = '', a, b, c] = parts;
+    if (section === 'reports') {
+        history.replaceState(null, '', '#/' + legacyReportPath(a, b));
+        return route();
+    }
     switch (section) {
         case 'members':
             if (a === 'assessment') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'inactive', memberSection: true, arg: b } };
+            if (a === 'composition') return { view: reports, section, params: { id: 'roster', memberSection: true } };
+            if (a === 'donations') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'donations', memberSection: true } };
             if (a === 'history') return { view: reports, section, params: { id: 'membership', memberSection: true } };
             if (a === 'value') return { view: canViewMemberValue() ? memberValue : members, section };
             if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a, status: b } };
@@ -56,7 +62,6 @@ function route() {
             return { view: games, section, params: { season: a } };
         // Keep old Management bookmarks working.
         case 'activity': return { view: activity, section: 'members', params: { tab: 'activity' } };
-        case 'reports': return { view: reports, section, params: { id: a, arg: b } };
         case 'account': return { view: account, section, params: { mode: a, arg: b } };
         // Retired Sperrliste bookmarks lead to the roster.
         case 'blacklist': return { view: members, section: 'members' };

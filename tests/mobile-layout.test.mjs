@@ -2,15 +2,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {bottomNavHtml,renderBottomNav,navigationLink} from '../public/js/mobile-nav.js';
-const items=['','members','wars','cwl','raids','games','reports'].map(path=>({path,label:path,icon:'<svg></svg>'}));
+const items=['','members','wars','cwl','raids','games'].map(path=>({path,label:path,icon:'<svg></svg>'}));
 
 test('phone overflow navigation retains every destination and highlights secondary routes',()=>{
-    const html=bottomNavHtml(items,'reports');
+    const html=bottomNavHtml(items,'games');
     for(const n of items)assert.ok(html.includes('href="#/'+n.path+'"'));
-    assert.equal((html.match(/class="nav-secondary"/g)||[]).length,3);
+    assert.equal((html.match(/class="nav-secondary"/g)||[]).length,2);
     assert.match(html,/id="navMore" aria-expanded="false" aria-controls="navMorePanel" data-active="true"/);
     assert.match(html,/id="navMorePanel" hidden/);
-    assert.match(html,/href="#\/reports" aria-current="page"/);
+    assert.match(html,/href="#\/games" aria-current="page"/);
     assert.doesNotMatch(bottomNavHtml(items,'members'),/data-active="true"/);
     assert.match(navigationLink(items[1],'members'),/aria-current="page"/);
 });

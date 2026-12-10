@@ -67,7 +67,7 @@ export function render(root) {
                 </section>
                 <section class="card" aria-labelledby="members-h">
                     <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day")}</p></div>
-                    <a class="btn" href="#/members/history">${tr("Report")}</a></div>
+                    <a class="btn" href="#/members/history">${tr("Details")}</a></div>
                     <div class="chart-box sm"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
                 </section>
             </div>

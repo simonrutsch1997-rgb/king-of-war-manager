@@ -5,8 +5,8 @@ export function navigationLink(n, section, extra='') {
     return `<a href="#/${esc(n.path)}" ${n.path === section ? 'aria-current="page"' : ''}${extra}>${n.icon}<span>${esc(n.label)}</span></a>`;
 }
 
-// Four frequent destinations and a disclosure for the other three on phones.
-// The full seven-item bar is still available on wider tablets.
+// Four frequent destinations and a disclosure for the remaining destinations on phones.
+// The full navigation bar is still available on wider tablets.
 export function bottomNavHtml(items, section) {
     const extra = items.slice(4);
     return items.map((n,i) => navigationLink(n, section, i >= 4 ? ' class="nav-secondary"' : '')).join('') +
