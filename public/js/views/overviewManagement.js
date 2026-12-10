@@ -23,7 +23,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
     const now=Date.now(),roster=members(),joinedAt=store.history?.joinedAt||{},tag=store.clan.tag;
     root.innerHTML=`<div class="overview-management-grid">
-        ${card('Action needed','Current reminders for clan leadership','ovActions','#/members/assessment','Activity and assessment')}
+        ${card('Action needed','Current reminders for clan leadership','ovActions','#/members','Squad')}
         ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
     const historyHtml=`<div class="overview-development-grid">

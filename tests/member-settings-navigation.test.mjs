@@ -19,10 +19,10 @@ test('newest observed members first, unknown and pre-tracking members last',()=>
     const joined={'#OLD':{date:'2026-12-01',beforeTracking:false},'#NEW':{date:'2026-12-09',beforeTracking:false},'#INITIAL':{date:'2026-12-10',beforeTracking:true},'#BAD':{date:'2026-11-31',beforeTracking:false}};
     assert.deepEqual(roster.sort((a,b)=>compareJoinDates(a,b,joined)).map(m=>m.tag),['#NEW','#OLD','#UNKNOWN','#INITIAL','#BAD']);
 });
-test('admin assessment is the first member tab; regular members retain roster entry',()=>{
+test('roster is the first member tab for both roles',()=>{
     store.session={shared:true};
     const admin=memberNav('activity');
-    assert.ok(admin.indexOf('#/members/assessment')<admin.indexOf('#/members/roster'));
+    assert.ok(admin.indexOf('#/members"')<admin.indexOf('#/members/assessment'));
     assert.match(admin,/members\/assessment" aria-current="page"/);
     store.session={shared:false};
     assert.match(memberNav('roster'),/href="#\/members" aria-current="page"/);

@@ -147,8 +147,8 @@ export function renderPlanner(root,seasonParam){
                 'TH'+m.th,
                 `<b class="${stars>=8?'up':''}">${stars} / 8 ★</b>`,
                 earned[m.tag]?.attacks||0,
-                num(100*(p?.usage||0),0)+'%',
-                num(rating(m.tag,m.th,m.th).stars,2),
+                p?.available?num(100*p.usage,0)+'% ('+p.used+'/'+p.available+')':'—',
+                num(rating(m.tag,m.th,m.th).stars,2)+(rating(m.tag,m.th,m.th).n?'':' ~'),
                 c,
                 excluded?`<span class="badge loss">${tr('Excluded · missed attack')}</span> <span class="note">${(misses[m.tag]||[]).map(r=>'R'+r).join(', ')}</span>${sel&&editable()&&rr.some(r=>!r.fixed)?` <button type="button" class="btn" data-reinstate="${esc(m.tag)}">${tr('Reinstate player')}</button>`:''}`:misses[m.tag]?.length?`<span class="badge prep">${tr('Manually reinstated')}</span>`:'—'
             ]};

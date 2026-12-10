@@ -1539,3 +1539,19 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .dashboard-roster .overview-meter { width:100%; margin-top:4px; }
 .dashboard-roster .th-summary-options .chip { font-weight:600; }
 @media(max-width:600px){.dashboard-roster .th-summary-head{flex-wrap:nowrap}.dashboard-roster .th-summary-metrics{display:flex;width:auto;flex:none}.dashboard-roster .th-summary-avg{align-items:flex-end;text-align:right}.dashboard-roster .th-summary-levels{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}.dashboard-roster .th-summary-level img{width:34px;height:34px}.dashboard-roster .th-summary-level strong{font-size:19px}}
+
+/* Roster management: responsive, compact cards and a shared performance view. */
+.member-status-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
+.member-status-button {display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface, transparent);color:inherit;text-align:left;cursor:pointer}
+.member-status-button[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:-2px}
+.member-status-button strong {font-size:24px;font-variant-numeric:tabular-nums}
+.member-performance-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.member-performance-metrics>div {display:flex;flex-direction:column;gap:4px;padding:9px;border:1px solid var(--line);border-radius:6px;min-width:0}
+.member-performance-metrics span {font-size:11px;line-height:1.3}
+.member-performance-metrics strong {font-size:19px;font-variant-numeric:tabular-nums}
+.matrix-plot {position:relative;height:clamp(240px,40vw,400px);margin:12px 0;border:1px solid var(--line);background:linear-gradient(to right,transparent 49.8%,var(--line) 50%,transparent 50.2%),linear-gradient(to top,transparent 49.8%,var(--line) 50%,transparent 50.2%)}
+.matrix-point {position:absolute;transform:translate(-50%,50%);border:1px solid var(--accent);border-radius:50%;width:26px;height:26px;display:grid;place-items:center;background:var(--surface, transparent);font-size:10px;font-weight:700;color:inherit}
+.matrix-point:hover,.matrix-point:focus {z-index:2;outline:2px solid var(--accent)}
+.matrix-axis {font-size:12px}.matrix-x{text-align:right}
+.matrix-player-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:12px 0}
+.matrix-player-list a {display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:12px;overflow-wrap:anywhere}

@@ -8,8 +8,8 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - [x] 7 Reporting in Fachbereiche integrieren (siehe reporting-consolidation.md).
 - [ ] 8 Management-Cockpit (kompakter Header, bedingte Kriegskarten, Teilnahmehinweise und aufklappbarer Kontext umgesetzt; Statistik-UI neu gestaltet, Vergleich dauerhaft geöffnet; visuelle Preview-Abnahme offen): Handlungsbedarf vor laufenden Events, Entwicklung,
   Ergebnissen und Kontext. Direkte Links, Datenstand und Teilnahmeprobleme.
-- [ ] 9 Mitgliederbewertung als Standard (Einstieg, kompakte Tabelle, Suche und Detailmodus umgesetzt): Status, Score, Zuverlässigkeit,
-  Kampfleistung, Trend; Kacheln als Alternative; Filter und Details.
+- [ ] 9 Mitgliederbewertung als Standard (Karten als Einstieg, Statusfilter, Ansichtsmodi und Detailtabelle umgesetzt; visuelle Abnahme offen): Status, Score, Zuverlässigkeit,
+  Kampfleistung, Trend; Karten sind Standard; Filter und Details.
 - [ ] 10 Entwicklung: 30/90/180 Tage, Vergleichszeitraum, CW/CWL, Raids,
   Clanspiele, Kader, Ein-/Austritte, RH, Liga, Rush und Score. Historische
   Snapshots nur bei realer Datenbasis; Datenabdeckung und Lücken kennzeichnen.
@@ -19,7 +19,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
   mobile Darstellung, Nullwerte und fehlende Daten.
 - [ ] 13 Spielerprofil: Managementbewertung, Kampf, Teilnahme, Entwicklung,
   Accountqualität, weitere Daten; einzigartige Charts erhalten.
-- [ ] 14 Kader-Matrix: Kampfleistung getrennt von Zuverlässigkeit.
+- [ ] 14 Kader-Matrix: Kampfleistung getrennt von Zuverlässigkeit, gemeinsame CWL-Prognosebasis umgesetzt; visuelle Abnahme offen.
 - [ ] 15 Operative Tools: aktuelle CW-Angriffsplanung und CWL-Spieltag zuerst,
   Soll/Ist und Prognose trennen, Raids/CG Teilnahme vor Archiv.
 - [ ] 16 Rollen-, Navigations-, Datenkonsistenz- und responsive Tests.

@@ -1,5 +1,22 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Form trend": "Formtrend (letzte 3 vs. vorherige 3)",
+    "Triple rate": "Dreisternequote",
+    "Raid participation": "Überfallteilnahme",
+    "Lifetime points": "Gesamtpunkte",
+
+    "Performance matrix": "Leistungsmatrix",
+    "Detail table": "Detailtabelle",
+    "Expected stars vs same TH": "Ø Prognose gegen gleiches RH",
+    "Expected stars including usage": "Erwartete Sterne inkl. Teilnahme",
+    "Attack reliability": "Angriffszuverlässigkeit",
+    "Matchup samples": "Angriffsdaten",
+    "Matrix explanation": "Gleiche Prognosebasis wie im CWL-Planer. Die horizontale Achse zeigt die Kampfstärke bei ausgeführtem Angriff, die vertikale die geschätzte Angriffszuverlässigkeit. Ohne belastbare Daten separat aufgeführt.",
+    "Current roster only": "Nur aktueller Kader",
+    "Overall": "Gesamt",
+    "Combat": "Kampf",
+    "Development": "Entwicklung",
+
     "Live wars": "Live-Kriege",
     "CWL · Round {0}": "CWL · Spieltag {0}",
     "Our open attacks": "Unsere offenen Angriffe",
