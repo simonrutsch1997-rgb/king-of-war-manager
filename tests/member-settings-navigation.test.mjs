@@ -8,7 +8,7 @@ test('only tool admins see settings navigation; scores are restricted to managem
         store.session=session;
         assert.equal(canViewMemberSettings(),session.shared);
         assert.equal(canViewMemberValue(),session.shared);
-        assert.equal(memberNav('roster').includes('#/members/rules'),true);
+        assert.equal(memberNav('roster').includes('#/members/rules'),session.shared);
         assert.equal(memberNav('roster').includes('#/members/history'),true);
         assert.equal(memberNav('roster').includes('#/members/assessment'),session.shared);
     }
@@ -27,5 +27,12 @@ test('roster is the first member tab for both roles',()=>{
     store.session={shared:false};
     assert.match(memberNav('roster'),/href="#\/members" aria-current="page"/);
     assert.doesNotMatch(memberNav('roster'),/members\/assessment/);
+    store.session=null;
+});
+test('matrix and rules are restricted to management navigation',()=>{
+    for(const shared of [false,true]){
+        store.session={shared};
+        for(const path of ['matrix','rules'])assert.equal(memberNav('roster').includes('#/members/'+path),shared);
+    }
     store.session=null;
 });

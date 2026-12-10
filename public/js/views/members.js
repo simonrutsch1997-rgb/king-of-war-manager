@@ -91,6 +91,14 @@ function performanceMetrics(mode,p,r,profile,admin){
         [['Expected stars vs same TH',display(p?.combat,2)],['Attack reliability',pct(p?.reliability)],['Offense',display(profile?.score,0,'%')],['Attacks',display(p?.attacks)],['Average stars',display(p?.avgStars,2)],['Form trend',display(p?.trend,2,' ★')]];
     return `<div class="member-performance-metrics">${metrics.map(([label,value])=>`<div><span>${tr(label)}</span><strong>${value}</strong></div>`).join('')}</div>`;
 }
+// A separate public renderer never consumes management assessments or thresholds.
+export function sportingCard(m,performance=null,mode='overall'){
+    const identity=card(m,null,null,false,null,null,Date.now(),false,null,false);
+    if(!performance)return identity;
+    const metrics=[['Attacks',display(performance.attacks)],['Average stars',display(performance.avgStars,2)],['Destruction',display(performance.destruction,1,'%')],['Triple rate',pct(performance.triples)]];
+    const visible=mode==='combat'?metrics:metrics.slice(0,2);
+    return identity.replace(/<\/a>\s*$/, '<div class="member-performance-metrics public-member-metrics">'+visible.map(([label,value])=>'<div><span>'+tr(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div></a>');
+}
 const matrixZones=[
     {id:'reliable',title:'Zuverlässig',description:'Kampfstärke ausbauen',tone:'info',criteria:'< 2 ★ · ≥ 90 %'},
     {id:'top',title:'Leistungsträger',description:'Stark und zuverlässig',tone:'good',criteria:'≥ 2 ★ · ≥ 90 %'},
@@ -127,6 +135,8 @@ function bindMatrix(grid,roster,profiles){
 }
 export function render(root,params={}) {
     const showValue=canViewMemberValue();
+    if(!showValue)params={...params,matrix:false};
+    if(!showValue&&!['overall','combat'].includes(state.mode))state.mode='overall';
     state.status='all';state.recommendation='all';
     if(showValue&&params.filter){if(params.filter.startsWith('rec:'))state.recommendation=params.filter.slice(4);else if(statuses[params.filter])state.status=params.filter;}
     if(!showValue&&state.mode==='activity')state.mode='overall';
@@ -146,7 +156,7 @@ export function render(root,params={}) {
             ${memberNav(params.matrix?'matrix':'roster')}
             <div id="memberSummary"></div>
             <div class="controls">
-                ${params.matrix?'':select('mode',tr('View'),[{value:'overall',label:tr('Overall')},{value:'combat',label:tr('Combat')},...(showValue?[{value:'activity',label:tr('Activity')}]:[]),{value:'development',label:tr('Development')}],state.mode)}
+                ${params.matrix?'':select('mode',tr('View'),[{value:'overall',label:tr('Overall')},{value:'combat',label:tr('Combat')},...(showValue?[{value:'activity',label:tr('Activity')}]:[]),...(showValue?[{value:'development',label:tr('Development')}]:[])],state.mode)}
 
                 <label class="field">${tr('Search players')}<input class="input" id="memberSearch" type="search" value="${esc(state.search)}" placeholder="${tr('Name')} / Tag"></label>
                 ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label)}))],state.recommendation):''}
@@ -185,7 +195,7 @@ export function render(root,params={}) {
         const sorter=state.sort==='priority'?(a,b)=>(severity[assessments.get(a.tag)?.recommendation]??6)-(severity[assessments.get(b.tag)?.recommendation]??6)||sorters.name(a,b):state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
         const query=state.search.trim().toLocaleLowerCase();
         const list = all.filter(m=>(role==='all'||m.role===role)&&(!query||m.name.toLocaleLowerCase().includes(query)||m.tag.toLowerCase().includes(query))&&(!current||!showValue||state.status==='all'||assessments.get(m.tag)?.status===state.status)&&(!current||!showValue||state.recommendation==='all'||assessments.get(m.tag)?.recommendation===state.recommendation)).sort(sorter);
-        grid.innerHTML = params.matrix?(state.date===latest?matrixHtml(list,performance):'<p class="note">'+tr('Current roster only')+'</p>'):list.length ? `<div class="member-grid">${list.map(m => card(m, current&&showValue ? assessments.get(m.tag)?.status : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),current&&showValue?assessments.get(m.tag)?.inactivity:null,current&&showValue?assessments.get(m.tag):null,state.mode,current?performance.get(m.tag):null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+        grid.innerHTML = params.matrix?(state.date===latest?matrixHtml(list,performance):'<p class="note">'+tr('Current roster only')+'</p>'):list.length ? `<div class="member-grid">${list.map(m => !showValue?sportingCard(m,current?performance.get(m.tag):null,state.mode):card(m, current&&showValue ? assessments.get(m.tag)?.status : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),current&&showValue?assessments.get(m.tag)?.inactivity:null,current&&showValue?assessments.get(m.tag):null,state.mode,current?performance.get(m.tag):null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         if(params.matrix&&state.date===latest)bindMatrix(grid,list,performance);
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
@@ -212,6 +222,6 @@ export function render(root,params={}) {
         assessments=new Map(result.rows.map(r=>[r.tag,r]));
         if(state.date===latest)draw();
     }).catch(()=>{});
-    loadOffense(members(), data=>{Object.assign(profiles,data);if(state.date===latest)draw();},()=>alive);
+    if(showValue)loadOffense(members(), data=>{Object.assign(profiles,data);if(state.date===latest)draw();},()=>alive);
     return () => { alive = false; };
 }

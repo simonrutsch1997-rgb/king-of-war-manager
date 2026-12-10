@@ -1866,3 +1866,5 @@ main .table-scroll-hint[hidden] {display:none;}
 /* Dashboard without the admin-only clan score: fill the available row. */
 @media(min-width:760px){.dashboard-kpis-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:759px){.dashboard-kpis-three>.kpi:last-child{grid-column:1/-1}}
+.public-member-metrics{border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.public-member-metrics>div{background:var(--surface-2);min-width:0}

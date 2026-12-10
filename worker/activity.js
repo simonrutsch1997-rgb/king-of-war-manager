@@ -17,8 +17,8 @@ export async function handleActivityRules(req,env,ctx) {
     const user = await getSession(req,env);
     const canEdit = user?.shared === true;
     if (!user) return response({error:'Sign in first.'},401);
+    if (!canEdit) return response({error:'Forbidden'},403);
     if (req.method === 'GET') return response({...await read(env),canEdit});
-    if (!canEdit) return response({error:"Read-only access."},403);
     checkCsrf(req);
     const body = await readJson(req);
     const settings = validateRules(body.settings);

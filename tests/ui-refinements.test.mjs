@@ -66,7 +66,7 @@ test('management is now inside members and old bookmarks still work',()=>{
     assert.doesNotMatch(source,/renderAlerts|loadBlacklist/);
 });
 
-test('admins can edit rules and regular members can read the rules without editing', async () => {
+test('admins can edit rules and regular members cannot read them', async () => {
     store.session={tag:'shared-admin',shared:true};
     const settings = defaultRules();
     const calls = [];
@@ -112,7 +112,7 @@ test('admins can edit rules and regular members can read the rules without editi
     globalThis.fetch=async()=>Response.json({settings,revision:1,canEdit:false});
     const cleanupMember=renderActivity(root,{tab:'rules'});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.match(root.innerHTML,/href="#\/members\/rules"/);
-    assert.match(getNode('#activityContent').innerHTML,/<fieldset disabled/);
-    cleanupMember();store.session=null;
+    assert.doesNotMatch(root.innerHTML,/href="#\/members\/rules"/);
+    assert.doesNotMatch(root.innerHTML,/activityRuleForm/);
+    cleanupMember?.();store.session=null;
 });

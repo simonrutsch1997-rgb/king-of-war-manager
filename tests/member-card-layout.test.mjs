@@ -62,3 +62,10 @@ test('login indicator distinguishes confirmed, pending and unknown without revea
         assert.doesNotMatch(render(true,false),/member-signin-badge/);
     }
 });
+test('sporting cards expose only recorded combat metrics, not predicted reliability or assessment',async()=>{
+    const {sportingCard}=await import('../public/js/views/members.js');
+    const html=sportingCard(m,{attacks:7,avgStars:2.5,destruction:90,triples:.5,combat:1.999,reliability:.01},'combat');
+    assert.match(html,/public-member-metrics/);
+    assert.equal((html.match(/<div><span>/g)||[]).length,4);
+    assert.doesNotMatch(html,/1\.999|Rush|Score|activity-status|member-signin|recruitment/);
+});

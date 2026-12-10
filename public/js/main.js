@@ -41,7 +41,7 @@ function route() {
     switch (section) {
         case 'members':
             if (a === 'roster') return { view: members, section, params: {filter:b} };
-            if (a === 'matrix') return {view:members,section,params:{matrix:true}};
+            if (a === 'matrix') return {view:members,section,params:{matrix:canViewMemberSettings()}};
             if (a === 'assessment' && b) return {view:members,section,params:{filter:b}};
             if (a === 'assessment') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'inactive', memberSection: true, arg: b } };
             if (a === 'composition') return { view: reports, section, params: { id: 'roster', memberSection: true } };

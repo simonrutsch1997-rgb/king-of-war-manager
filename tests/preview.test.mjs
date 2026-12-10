@@ -211,7 +211,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     sqlite.prepare('INSERT INTO village_snapshots (tag,exported_at,imported_at,th,data,summary) VALUES (?,?,?,?,?,?)').run('#DEPARTED','2000-01-01','2000-01-01',15,'{}','{}');
     assert.deepEqual(await (await request('member-signins')).json(),{tags:[m.tag]});
     assert.equal((await g('village-history/'+encodeURIComponent(m.tag),'POST')).status,403);
-    assert.equal((await (await g('clan-rules')).json()).canEdit,false);
+    assert.equal((await g('clan-rules')).status,403);
     assert.equal((await g('clan-rules','PUT')).status,403);
     const guestValue=await g('member-value');
     assert.equal(guestValue.status,403);
@@ -223,7 +223,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await g('cwl-plans/2099-01')).status,403);
     assert.equal((await g('cwl-plans/2099-01','PUT')).status,403);
     for (const get of [pg,g]) {
-        for (const path of ['donations','member-activity-evidence','activity-monitor','member-value','village-scores','cwl-plans/2099-01']) {
+        for (const path of ['donations','member-activity-evidence','activity-monitor','member-value','clan-rules','village-scores','cwl-plans/2099-01']) {
             const response=await get(path);
             assert.equal(response.status,403,path);
             assert.match(response.headers.get('Cache-Control'),/no-store/);
