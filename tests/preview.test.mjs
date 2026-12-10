@@ -132,6 +132,12 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(seasonRoster(clan,season).length,30);
     assert.equal(display.find(m=>m.name==='Rusty Recruit').eligible,false);
     assert.equal(plannerDisplayRoster(clan,null).filter(m=>m.eligible).length,50);
+    const {forecastCwlOverview}=await import('../public/js/cwl-overview-forecast.js');
+    const forecast=forecastCwlOverview({clan,season:{...season,wars:[...season.wars,...wars.filter(w=>w.season===season.season).map(w=>({...w,ours:true}))]},historyWars:wars,sims:100});
+    assert.equal(forecast.rounds.length,7);
+    assert.ok(forecast.rounds.every(r=>r.available));
+    assert.ok(forecast.rounds.slice(0,2).every(r=>r.observed));
+    assert.ok(forecast.rounds.slice(2).every(r=>!r.observed&&Number.isFinite(r.us.mean)&&Number.isFinite(r.them.mean)));
     const planned=seasonRounds({...season,wars:[...season.wars,...wars.filter(w=>w.season===season.season).map(w=>({...w,ours:true}))]},preview.CLAN_TAG,15,clan.memberList.map(m=>({tag:m.tag,th:m.townHallLevel})));
     for(const round of planned.slice(4)){
         assert.ok(round.opponent);

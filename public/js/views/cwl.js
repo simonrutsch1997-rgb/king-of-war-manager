@@ -9,7 +9,7 @@ import { t as tr, language } from "../i18n.js";
  */
 import { store } from '../store.js';
 import { clanHref } from '../scouting.js';
-import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase, warResult } from '../util.js';
+import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase, warResult, num, chance } from '../util.js';
 import { seg, bindToggle, select, bindSelect, exportButtons, noDataMessage, mountTable } from '../ui.js';
 import { cwlStandings, warHistory } from '../stats.js';
 import { bindExports, exportExcel, exportPdf } from '../export.js';
@@ -71,7 +71,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
 
     bindSelect(root, 'season', v => go(v, tab));
     const body = root.querySelector('#cwlBody');
-    let exporters;
+    let exporters, forecastWorker, forecast;
 
     if (tab === 'scorecard') {
         body.innerHTML = `<section class="card" aria-labelledby="sc-h"><div class="card-head"><div><h2 class="card-title" id="sc-h">${tr("Member scorecard")}</h2>
@@ -84,20 +84,21 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
             <div class="grid-3" style="margin-top:${live.length ? '16px' : '0'}">
                 <section class="card span-2" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2>
                     <p class="card-sub">${tr("Stars include the +10 bonus for each war won; ties break on total destruction.")}</p></div></div><div id="standings"></div></section>
-                <section class="card" aria-labelledby="rd-h"><div class="card-head"><h2 class="card-title" id="rd-h">${tr("Our rounds")}</h2></div>
+                <section class="card" aria-labelledby="rd-h"><div class="card-head"><div><h2 class="card-title" id="rd-h">${tr("Our rounds")}</h2>${season.state!=='ended'?'<p class="card-sub">'+tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')+'</p>':''}</div></div>
                     <div class="list">${Array.from({ length: (season.group.rounds || []).length || 7 }, (_, i) => {
                         const w = ourWars.find(x => x.round === i + 1);
-                        if (!w) { const scheduled=season.group.schedule?.find(m=>m.round===i+1&&[m.clanTag,m.opponentTag].includes(ourTag)); const opponent=scheduled&&season.group.clans.find(c=>c.tag===(scheduled.clanTag===ourTag?scheduled.opponentTag:scheduled.clanTag)); return `<div class="war-row"><span class="badge">R${i + 1}</span><div class="li-main"><p class="li-title">${opponent?`<a href="${clanHref(opponent.tag,season.season)}">${esc(opponent.name)}</a>`:''}</p><p class="li-sub">${tr("Not started")}</p></div><span></span></div>`; }
+                        if (!w) { const scheduled=season.group.schedule?.find(m=>m.round===i+1&&[m.clanTag,m.opponentTag].includes(ourTag)); const opponent=scheduled&&season.group.clans.find(c=>c.tag===(scheduled.clanTag===ourTag?scheduled.opponentTag:scheduled.clanTag)); return `<div class="war-row cwl-overview-round"><span class="badge">R${i + 1}</span><div class="li-main"><p class="li-title">${opponent?`<a href="${clanHref(opponent.tag,season.season)}">${esc(opponent.name)}</a>`:tr('Opponent not yet known')}</p><p class="li-sub">${tr("Not started")}</p></div><div class="cwl-overview-forecast" ${season.state!=='ended'?'data-cwl-forecast="'+(i+1)+'"':''}>${season.state!=='ended'?tr('Calculating CWL simulation…'):'—'}</div></div>`; }
                         const phase = warPhase(w);
                         // CWL's public war log can contain an anonymous season result.
                         // The individual round is authoritative, just like league standings.
                         const res = phase === 'ended' ? warResult(w) : null;
-                        return `<a class="war-row" href="#/wars/${encodeURIComponent(w.id)}">
+                        return `<a class="war-row cwl-overview-round" href="#/wars/${encodeURIComponent(w.id)}">
                             <span class="badge">R${w.round}</span>
                             <div class="li-main"><p class="li-title">${esc(w.opponent.name)}</p><p class="li-sub">${fmtDay(parseCoc(w.startTime))} · ${tr("{0}/{1} attacks used", w.clan.attacks || 0, w.teamSize)}</p></div>
-                            <div class="result-col"><p class="war-score">${w.clan.stars} – ${w.opponent.stars}</p><div style="margin-top:2px">${res ? resultBadge(res) : phaseBadge(phase)}</div></div></a>`;
+                            <div class="result-col"><p class="war-score">${w.clan.stars} – ${w.opponent.stars}</p><div style="margin-top:2px">${res ? resultBadge(res) : phaseBadge(phase)}</div></div>${phase!=='ended'&&season.state!=='ended'?`<div class="cwl-overview-forecast" data-cwl-forecast="${w.round}">${tr('Calculating CWL simulation…')}</div>`:''}</a>`;
                     }).join('')}</div></section>
-            </div>`;
+            </div>
+`;
         const columns = [
             { key: 'rank', label: '#', num: true, value: r => r.rank, sortable: false },
             { key: 'name', label: 'Clan', value: r => r.name, render: r => `<a class="cell-player scout-clan-link" href="${clanHref(r.tag,season.season)}"><img src="${esc(assetUrl(r.badgeUrls?.small))}" alt=""><span class="${r.tag === ourTag ? 'strong' : ''}" title="${esc(r.name)}">${esc(r.name)}</span></a>` },
@@ -110,14 +111,35 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
         mountTable(body.querySelector('#standings'), { columns, rows, rowClass: r => r.tag === ourTag ? 'highlight' : '', caption: tr("Group standings") });
         const header = [tr("Rank"), 'Clan', 'Level', tr("Wins"), tr("Losses"), tr("Draws"), tr("Stars"), tr("Destruction %")];
         const data = () => rows.map(r => [r.rank, r.name, r.clanLevel, r.win, r.loss, r.draw, r.stars, Math.round(r.destruction)]);
-        const roundsHeader = [tr("Round"), tr("Opponent"), tr("Our stars"), tr("Their stars"), tr("Our destruction %"), tr("Their destruction %"), tr("Attacks used"), 'Status'];
-        const roundsData = () => ourWars.map(w => [w.round, w.opponent.name, w.clan.stars, w.opponent.stars, w.clan.destructionPercentage, w.opponent.destructionPercentage, w.clan.attacks || 0, warPhase(w)]);
+        const roundsHeader = [tr("Round"), tr("Opponent"), tr("Our stars"), tr("Their stars"), tr("Our destruction %"), tr("Their destruction %"), tr("Attacks used"), 'Status',tr('CWL forecast')+' · '+tr('Our stars'),tr('CWL forecast')+' · '+tr('Their stars'),tr('CWL forecast')+' · '+tr('Win')];
+        const roundsData = () => Array.from({length:season.group.rounds?.length||7},(_,i)=>{
+            const w=ourWars.find(w=>w.round===i+1),f=forecast?.rounds?.find(r=>r.round===i+1);
+            const m=season.group.schedule?.find(m=>m.round===i+1&&[m.clanTag,m.opponentTag].includes(ourTag));
+            const opponent=season.group.clans.find(c=>c.tag===(m?.clanTag===ourTag?m?.opponentTag:m?.clanTag));
+            return [i+1,w?.opponent.name||opponent?.name||'',w?.clan.stars??'',w?.opponent.stars??'',w?.clan.destructionPercentage??'',w?.opponent.destructionPercentage??'',w?.clan.attacks??'',w?warPhase(w):tr('Not started'),f?.available&&!f.observed?f.us.mean:'',f?.available&&!f.observed?f.them.mean:'',f?.available&&!f.observed?chance(f.pWin):''];
+        });
         exporters = {
             xlsx: () => exportExcel(tr("CWL standings {0}", season.season), [{ name: tr("Standings"), header, body: data() }, { name: tr("Our rounds"), header: roundsHeader, body: roundsData() }]),
             pdf: () => exportPdf(tr("CWL standings {0}", season.season), fmtSeason(season.season), [{ title: tr("Group standings"), header, body: data() }, { title: tr("Our rounds"), header: roundsHeader, body: roundsData() }])
         };
         fillPredictions(body);
+        if(season.state!=='ended'){
+            const renderForecast=sim=>{
+                forecast=sim;
+                for(const box of body.querySelectorAll('[data-cwl-forecast]')){
+                    const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlForecast));
+                    box.innerHTML=round?.available?`<p class="note">${tr('CWL forecast')} · <b>${num(round.us.mean,1)} – ${num(round.them.mean,1)} ★</b></p><p class="note">${tr('Win')} ${esc(chance(round.pWin))} · ${tr('Draw')} ${esc(chance(round.pDraw))} · ${tr('Loss')} ${esc(chance(round.pLoss))}</p>`:`<p class="note">${tr('Forecast unavailable')}</p>`;
+                }
+            };
+            try{
+                forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
+                forecastWorker.onmessage=({data})=>{renderForecast(data.result);forecastWorker.terminate();};
+                forecastWorker.onerror=()=>{renderForecast(null);forecastWorker.terminate();};
+                forecastWorker.postMessage({overview:true,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars});
+            }catch{renderForecast(null);}
+        }
     }
     bindExports(root, exporters);
-    return startCountdowns(root);
+    const stopCountdowns=startCountdowns(root);
+    return ()=>{forecastWorker?.terminate();stopCountdowns?.();};
 }

@@ -1816,3 +1816,9 @@ main .table-scroll-hint[hidden] {display:none;}
 .scout-card-live,.scout-attack { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; border-top:1px solid var(--line); padding-top:8px; font-size:12px; }
 .scout-player-detail { margin:12px 0; overflow-wrap:anywhere; }
 .scout-current-detail { margin:12px 0; display:grid; gap:8px; }
+
+/* Forecast is a separate line below each CWL round; opponent names retain space. */
+.cwl-overview-round { grid-template-columns:auto minmax(0,1fr) auto; }
+.cwl-overview-round .li-title { white-space:normal; overflow-wrap:anywhere; }
+.cwl-overview-forecast { grid-column:2 / -1; min-width:0; overflow-wrap:anywhere; }
+.cwl-overview-forecast .note { margin:2px 0; white-space:normal; }

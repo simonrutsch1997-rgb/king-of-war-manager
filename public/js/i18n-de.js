@@ -1406,6 +1406,9 @@ export default {
     "No attack recorded": "Noch kein Angriff erfasst",
     "Could not refresh CWL data.": "CWL-Daten konnten nicht aktualisiert werden.",
     "{0} players may not get enough opportunities for eight stars.": "Für {0} Spieler reichen die geplanten Einsätze voraussichtlich nicht für acht Sterne.",
+    "Forecast unavailable": "Prognose nicht verfügbar",
+    "No confirmed CWL team size yet.": "CWL-Kampfgröße noch nicht bestätigt.",
+    "Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.": "Prognose auf Basis der voraussichtlich stärksten spielberechtigten Aufstellung. Tatsächliche Aufstellungen und Ergebnisse haben Vorrang.",
     "Forecasts use historical matchups and likely opponent rosters. Real lineups supersede forecasts.": "Prognosen basieren auf bisherigen TH-Matchups und wahrscheinlichen Gegnerkadern. Tatsächliche Aufstellungen haben Vorrang. Die Empfehlungen aktualisieren sich bei neuen CWL-Daten."
 ,
     "CWL league simulation": "CWL-Ligaprognose",
