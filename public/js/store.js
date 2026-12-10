@@ -11,6 +11,7 @@ async function getJSON(path) {
 
 export const store = {
     clan: null,
+    personalCombatWars: null, // cached evidence for the authenticated player only
     archiveWars: [], // verified external player appearances, never full clan wars
     wars: [],          // tracked wars (regular + CWL), newest first
     raids: [],         // newest first
@@ -110,11 +111,16 @@ export async function loadAll() {
     const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games', 'archiveWars'];
     const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games','api/scouting/archive-evidence'];
     store.session = await loadSession();
+    store.personalCombatWars = null;
     if (!store.session) {
         for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates','archiveWars'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
         resetWarPlans('signedOut'); store.loaded=true; return store;
     }
+    const personalTag=!store.session.shared&&store.session.role!=='guest'?store.session.tag:null;
+    const personalRequest=personalTag?getJSON('api/personal-combat-evidence').catch(()=>null):Promise.resolve(null);
     const results = await Promise.allSettled(paths.map(getJSON));
+    const personalRows=await personalRequest;
+    if(personalTag&&store.session?.tag===personalTag&&Array.isArray(personalRows))store.personalCombatWars=personalRows;
     await loadWarPlans();
     results.forEach((r, i) => {
         store.dataAvailability[keys[i]] = r.status === 'fulfilled';
