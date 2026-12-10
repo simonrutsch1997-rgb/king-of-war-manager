@@ -5,12 +5,23 @@ export function normalizedDate(v){
     return Number.isFinite(t)?new Date(t).toISOString():null;
 }
 export const warKey=w=>[w.tag,normalizedDate(w.date),w.clan,w.enemy,w.kind].join('|');
+// Within a single source, only a known attack order proves duplication.
+function uniqueOrdered(items=[]){
+    const out=[], positions=new Map();
+    for(const a of items||[]){
+        if(a.order==null){out.push(a);continue;}
+        if(!positions.has(a.order)){positions.set(a.order,out.length);out.push(a);continue;}
+        const i=positions.get(a.order);
+        out[i]={...out[i],...Object.fromEntries(Object.entries(a).filter(([,v])=>v!=null))};
+    }
+    return out;
+}
 export function mergeAppearances(...groups){
     const rows=new Map();
     for(const raw of groups.flat()){
         const date=normalizedDate(raw.date);
         if(!date)continue;
-        const row={...raw,date};
+        const row={...raw,date,attacks:uniqueOrdered(raw.attacks),defenses:uniqueOrdered(raw.defenses)};
         const k=warKey(row),old=rows.get(k);
         if(!old){rows.set(k,row);continue;}
         // Preserve recorded attacks missing from either source, while preferring
