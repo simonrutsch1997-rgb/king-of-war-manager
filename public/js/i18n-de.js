@@ -1,5 +1,14 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "War archive": "Kriegshistorie",
+    "War analysis": "Kriegsanalyse",
+    "Season history": "Saisonhistorie",
+    "No active regular war with a plan.": "Kein aktiver Clankrieg mit Kriegsplan.",
+    "No active regular war.": "Kein aktiver Clankrieg.",
+    "Archived CWL log entries": "Archivierte CWL-Kriegslog-Einträge",
+    "No complete season data for these entries.": "Für diese Einträge liegen keine vollständigen Saisondaten vor.",
+    " ({0} past CWL log entries are available in the season history.)": " ({0} ältere CWL-Kriegslog-Einträge sind in der Saisonhistorie verfügbar.)",
+
     "Tool: signed in": "Tool: angemeldet",
     "Tool: pending": "Tool: ausstehend",
     "Tool: unknown": "Tool: —",

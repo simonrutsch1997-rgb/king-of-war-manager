@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {store} from '../public/js/store.js';
+import {warNav,cwlNav} from '../public/js/views/war-nav.js';
+import {render as renderCwl} from '../public/js/views/cwl.js';
+import {render as renderReports} from '../public/js/views/reports.js';
+import {render as renderWars} from '../public/js/views/wars.js';
+
+test('CW navigation and analysis honor management role, retain legacy report access',()=>{
+    store.clan={tag:'#PQL'};store.wars=[];store.history={warlog:[]};store.session={shared:false};
+    const root={innerHTML:'',querySelectorAll:()=>[]};
+    assert.match(warNav('history'),/href="#\/wars\/history" aria-current="page"/);
+    renderReports(root,{warSection:true,id:'predictions'});
+    assert.doesNotMatch(root.innerHTML,/analysis\/(predictions|war-plan)"/);
+    assert.match(root.innerHTML,/analysis\/war-stats"/);
+    store.session={shared:true};
+    renderReports(root,{warSection:true});
+    assert.match(root.innerHTML,/analysis\/predictions"/);
+    assert.match(root.innerHTML,/analysis\/war-plan"/);
+    assert.doesNotMatch(root.innerHTML,/analysis\/inactive"/);
+    const stop=renderWars(root,{tab:'plan'});stop();
+    assert.match(root.innerHTML,/href="#\/wars\/plan" aria-current="page"/);
+});
+test('CWL history keeps captured seasons and anonymous older logs without invented rankings',()=>{
+    store.clan={tag:'#PQL'};store.wars=[];store.session={shared:false};
+    store.cwl=[{season:'2026-12',state:'ended',group:{clans:[{tag:'#PQL'}]},wars:[]}];
+    store.history={warlog:[{endTime:'20261101T120000.000Z',clan:{stars:21},opponent:{stars:20}}]};
+    const root={innerHTML:''};renderCwl(root,{season:'history'});
+    assert.match(root.innerHTML,/href="#\/cwl\/2026-12"/);
+    assert.match(root.innerHTML,/21 – 20/);
+    assert.doesNotMatch(root.innerHTML,/href="#\/cwl\/planner/);
+    store.session={shared:true};
+    assert.match(cwlNav('planner','2026-12'),/href="#\/cwl\/planner\/2026-12" aria-current="page"/);
+});

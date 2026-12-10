@@ -16,7 +16,7 @@ export function planCardHtml(war) {
     return `<section class="card" aria-labelledby="plan-h" data-plan-card>
         <div class="card-head">
             <div><h2 class="card-title" id="plan-h">${tr("War plan")}</h2><p class="card-sub" data-plan-sub></p></div>
-            ${warPhase(war) !== 'preparation' ? `<a class="btn no-print" href="#/reports/war-plan/${encodeURIComponent(war.id)}">${tr("Check violations")}</a>` : ''}
+            ${store.session?.shared===true && warPhase(war) !== 'preparation' ? `<a class="btn no-print" href="#/wars/analysis/war-plan/${encodeURIComponent(war.id)}">${tr("Check violations")}</a>` : ''}
         </div>
         <div class="stack" style="gap:12px" data-plan-body></div>
         <p class="note plan-status" role="status" aria-live="polite" data-plan-status></p>
@@ -56,7 +56,7 @@ export function mountPlanCard(root, war) {
     const member = new Map(ours.map(m => [m.tag, m]));
     // Each member's chances against each enemy base, from the war predictor's member model.
     let odds = null;
-    try { odds = memberOdds(war); } catch (err) { console.warn(tr("War plan odds unavailable"), err); }
+    try { if(store.session?.shared===true) odds = memberOdds(war); } catch (err) { console.warn(tr("War plan odds unavailable"), err); }
     /** How hard enemy base `e` is for member `m`: a label, a tone and the numbers behind it. */
     const fit = (m, e) => {
         const shift = e.mapPosition - m.mapPosition;

@@ -1,3 +1,4 @@
+import {warNav} from './war-nav.js';
 import {memberNav} from './member-nav.js';
 import {renderActivityMonitor} from './activityMonitor.js';
 import { t as tr } from "../i18n.js";
@@ -699,23 +700,23 @@ const REPORTS = [
 
 const reportState = {};
 
-export function render(root, { id, arg, memberSection = false }) {
+export function render(root, { id, arg, memberSection = false, warSection = false }) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
-    const visibleReports=REPORTS.filter(r=>store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id));
+    const visibleReports=REPORTS.filter(r=>(!warSection||['member-performance','attack-usage','war-stats','predictions','war-plan'].includes(r.id))&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));
     const report = visibleReports.find(r => r.id === id);
 
     if (!report) {
-        root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("Reports")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>
-            <div class="report-grid">${visibleReports.map(r => `<a class="card" href="#/reports/${r.id}"><div class="report-tile">
+        root.innerHTML = `${warSection?warNav('analysis'):''}<div class="page-head"><div><h1 class="page-title">${tr(warSection?"War analysis":"Reports")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>
+            <div class="report-grid">${visibleReports.map(r => `<a class="card" href="#/${warSection?'wars/analysis':'reports'}/${r.id}"><div class="report-tile">
                 <span class="report-icon">${r.icon}</span><div><h2 style="font-size:16px;font-weight:700">${r.title}</h2><p>${r.desc}</p></div></div></a>`).join('')}</div>`;
         return;
     }
 
-    root.innerHTML = `${memberSection?memberNav(id==='inactive'?'activity':'history'):`<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>`}
+    root.innerHTML = `${warSection?warNav('analysis'):memberSection?memberNav(id==='inactive'?'activity':'history'):`<a class="back-link" href="#/reports">${icons.back}${tr("Reports")}</a>`}
         <div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
         <div class="stack" id="reportBody"></div>`;
     const s = (reportState[report.id] ??= {});
-    s.rerender = () => render(root, { id, memberSection });
+    s.rerender = () => render(root, { id, arg, memberSection, warSection });
     if (arg) s.arg = arg;
     if(id==='inactive'&&arg)s.monitorFilter=arg;
     const exporters = report.render(root.querySelector('#reportBody'), s);

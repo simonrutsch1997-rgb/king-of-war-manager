@@ -1,3 +1,6 @@
+import {warNav} from './war-nav.js';
+import {planCardHtml,mountPlanCard} from './warPlanCard.js';
+import {planApplies} from '../warPlan.js';
 import { t as tr } from "../i18n.js";
 /**
  * Wars: the current regular war (with prediction) and the regular war history.
@@ -22,26 +25,37 @@ function memberOptions() {
     return [...all.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function render(root) {
+export function render(root, {tab = 'current'} = {}) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Wars")}</h1>${noDataMessage()}`; return; }
     const history = warHistory().filter(e => e.kind !== 'cwl');
     const active = history.filter(e => e.phase === 'preparation' || e.phase === 'inWar');
     const past = history.filter(e => !active.includes(e));
     const rec = record(past);
 
+    if (tab !== 'history') {
+        const planned=active.filter(e=>planApplies(e.war));
+        root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr(tab==='plan'?'War plan':'Current war')}</h1></div>
+            ${warNav(tab)}<div class="stack">${tab==='plan'
+            ? (planned.length?planCardHtml(planned[0].war):`<p class="card empty">${tr('No active regular war with a plan.')}</p>`)
+            : (active.length?active.map(e=>warHero(e.war,{title:tr('Current war')})).join(''):`<p class="card empty">${tr('No active regular war.')}</p>`)}</div>`;
+        if(tab==='plan'&&planned.length) mountPlanCard(root,planned[0].war);
+        fillPredictions(root);
+        return startCountdowns(root);
+    }
+
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Wars")}</h1>
             <p class="page-sub">${rec.total ? tr("{0} wins, {1} losses, {2} draws in {3} recorded wars", rec.win, rec.loss, rec.draw, rec.total) : tr("No finished wars yet")}</p></div>
         </div>
+        ${warNav(tab)}
         <div class="stack">
-            ${active.map(e => warHero(e.war, { title: tr("Current war") })).join('')}
             <div class="kpis five-md">
                 ${kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—', tr("{0} wars", rec.total))}
                 ${kpi(tr("Wins"), rec.win)}
                 ${kpi(tr("Losses"), rec.loss)}
                 ${kpi(tr("Draws"), rec.draw)}
-                ${store.wars.some(w => w.kind !== 'cwl' && w.state === 'warEnded')
+                ${store.session?.shared===true && store.wars.some(w => w.kind !== 'cwl' && w.state === 'warEnded')
                     ? `<div id="trackRecord" aria-live="polite">${kpi(tr("Predictions"), '…', tr("Checking past wars…"))}</div>` : ''}
             </div>
             <section class="card" aria-labelledby="hist-h">
@@ -101,7 +115,7 @@ function fillTrackRecord(box) {
     predictionRecord(store.wars.filter(w => w.kind !== 'cwl'), { cancelled: () => !box.isConnected }).then(rows => {
         if (!rows || !box.isConnected) return;
         const { n, hits } = recordAccuracy(rows);
-        const link = ("<a class=\"player-link\" href=\"#/reports/predictions\">" + tr("Track record") + "</a>");
+        const link = ("<a class=\"player-link\" href=\"#/wars/analysis/predictions\">" + tr("Track record") + "</a>");
         box.innerHTML = n
             ? kpi(tr("Predictions right"), `${hits}/${n}`, `last ${n} war${n === 1 ? '' : 's'} · ${link}`)
             : kpi(tr("Predictions right"), '—', link);

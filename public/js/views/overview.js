@@ -46,7 +46,7 @@ export function render(root) {
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="recent-h">
                     <div class="card-head"><div><h2 class="card-title" id="recent-h">${tr("Recent wars")}</h2><p class="card-sub">${tr("Results include the clan's public war log.")}</p></div>
-                    <a class="btn" href="#/wars">${tr("All wars")}</a></div>
+                    <a class="btn" href="#/wars/history">${tr("All wars")}</a></div>
                     <div class="list">${history.filter(e => e.phase === 'ended' || e.phase === 'unconfirmed').slice(0, 6).map(warRow).join('') || ("<p class=\"empty\">" + tr("No wars recorded yet.") + "</p>")}</div>
                 </section>
                 <section class="card" aria-labelledby="members-h">

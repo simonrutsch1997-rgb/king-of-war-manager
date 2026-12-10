@@ -1,3 +1,4 @@
+import {cwlNav} from './war-nav.js';
 import {t as tr} from '../i18n.js';
 import {store} from '../store.js';
 import {leagueSimulationHtml,roundSimulationHtml} from './cwlSimulation.js';
@@ -87,10 +88,9 @@ export function renderPlanner(root,seasonParam){
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p></div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
-        <div class="stack">${seg('cwl-tab',tr('CWL view'),[{value:'standings',label:tr('Standings & rounds')},{value:'scorecard',label:tr('Member scorecard')},{value:'planner',label:tr('CWL lineup planner')}],'planner',{submenu:true})}
+        <div class="stack">${cwlNav('planner',season)}
         <div id="cwlPlannerContent" class="stack"><p class="note">${tr('Loading…')}</p></div></div>`;
     bindSelect(root,'planner-season',v=>location.hash='#/cwl/planner/'+v);
-    bindToggle(root,'cwl-tab',v=>{if(v!=='planner')location.hash='#/cwl'+(league?'/'+season:'')+(v==='scorecard'&&league?'/scorecard':'');});
     const content=root.querySelector('#cwlPlannerContent');
     const eligible=new Set(roster.map(m=>m.tag));
     const fixedRounds=()=>seasonRounds(league,identity,draft.teamSize,roster);

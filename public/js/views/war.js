@@ -77,7 +77,7 @@ export function render(root, { id }) {
     root.innerHTML = `
         ${war.kind === 'cwl'
             ? `<a class="back-link" href="#/cwl/${encodeURIComponent(war.season)}">${icons.back}${tr("CWL")}</a>`
-            : `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a>`}
+            : `<a class="back-link" href="#/wars${phase==='ended'||phase==='unconfirmed'?'/history':''}">${icons.back}${tr("Wars")}</a>`}
         <div class="page-head">
             <div><h1 class="page-title">${tr("vs {0}", esc(war.opponent.name))}</h1>
             <p class="page-sub">${tr("Battle day {0} – {1}", fmtWhen(parseCoc(war.startTime)), fmtWhen(parseCoc(war.endTime)))} · ${war.kind === 'cwl' ? tr("CWL round {0}", war.round) : tr("Regular war")} · ${war.teamSize} v ${war.teamSize}</p></div>
@@ -157,7 +157,7 @@ export function render(root, { id }) {
         pdf: () => exportPdf(title, `${fmtDate(parseCoc(war.startTime))} · ${war.clan.stars}–${war.opponent.stars} · ${num(war.clan.destructionPercentage, 1)}% vs ${num(war.opponent.destructionPercentage, 1)}%`, [{ header, body: body() }])
     });
 
-    fillPredictions(root, { detailed: true });
+    fillPredictions(root, { detailed: store.session?.shared===true });
     document.title = tr("{0} · Clan Stats", title);
     return startCountdowns(root);
 }

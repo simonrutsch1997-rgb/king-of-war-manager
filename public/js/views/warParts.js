@@ -35,7 +35,7 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
     const res = phase === 'ended' ? scoreResult(war.clan.stars, war.opponent.stars, war.clan.destructionPercentage, war.opponent.destructionPercentage) : null;
     const scoreClass = res === 'win' ? 'up' : res === 'loss' ? 'down' : '';
     const label = phase === 'preparation' ? tr("Battle starts in") : tr("Ends in");
-    const predicted = phase === 'preparation' || phase === 'inWar' || (review && phase === 'ended');
+    const predicted = phase === 'preparation' || phase === 'inWar' || (store.session?.shared===true && review && phase === 'ended');
 
     return `<section class="card war-hero" aria-label="${esc(title || tr("War against {0}", war.opponent.name))}">
         <div class="war-hero-top">

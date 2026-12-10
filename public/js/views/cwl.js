@@ -1,3 +1,4 @@
+import {cwlNav} from './war-nav.js';
 import { t as tr, language } from "../i18n.js";
 /**
  * Clan War League: standings, our rounds, and the member scorecard.
@@ -23,12 +24,23 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     if(seasonParam==='planner'){if(store.session?.shared!==true){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}return renderPlanner(root,tab==='standings'?undefined:tab);}
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("CWL")}</h1>${noDataMessage()}`; return; }
     const seasons = store.cwl;
+    if (seasonParam==='scorecard') { seasonParam=undefined; tab='scorecard'; }
+    if (seasonParam==='history') {
+        const logged=warHistory().filter(e=>e.kind==='cwl'&&!e.war);
+        root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr('Season history')}</h1></div>${cwlNav('history',seasons[0]?.season)}
+            <section class="card"><div class="list">${seasons.map(s=>{
+                const table=cwlStandings(s),rank=table.findIndex(r=>r.tag===store.clan.tag)+1;
+                return `<a class="war-row" href="#/cwl/${esc(s.season)}"><div class="li-main"><p class="li-title">${fmtSeason(s.season)}</p><p class="li-sub">${s.state==='ended'?tr('Finished'):tr('In progress')}</p></div><b>${rank?ordinal(rank)+' / '+table.length:'—'}</b></a>`;
+            }).join('')||`<p class="empty">${tr('No CWL season recorded yet')}</p>`}</div></section>
+            ${logged.length?`<section class="card"><h2 class="card-title">${tr('Archived CWL log entries')}</h2><p class="note">${tr('No complete season data for these entries.')}</p><div class="list">${logged.map(e=>`<div class="war-row"><span>${fmtDay(parseCoc(e.endTime))}</span><span>${e.clanStars??'—'} – ${e.oppStars??'—'}</span></div>`).join('')}</div></section>`:''}`;
+        return;
+    }
     if (!seasons.length) {
         const logged = warHistory().filter(e => e.kind === 'cwl').length;
         root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("Clan War League")}</h1></div></div>
-            ${store.session?.shared===true?`<p><a class="btn btn-primary" href="#/cwl/planner">${tr("CWL lineup planner")}</a></p>`:""}
+            ${cwlNav(tab)}
             <div class="card empty"><strong>${tr("No CWL season recorded yet")}</strong>
-            ${tr("The Clash API only shows the current league group, so CWL is captured every hour during league week. Standings, rounds and the member scorecard appear here from the next CWL onward.")}${logged ? tr(" ({0} past CWL wars appear in the war log on the Wars page.)", logged) : ''}</div>`;
+            ${tr("The Clash API only shows the current league group, so CWL is captured every hour during league week. Standings, rounds and the member scorecard appear here from the next CWL onward.")}${logged ? tr(" ({0} past CWL log entries are available in the season history.)", logged) : ''}</div>`;
         return;
     }
     const season = seasons.find(s => s.season === seasonParam) || seasons[0];
@@ -50,12 +62,11 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
             </div>
         </div>
         <div class="stack">
-            ${seg('tab', tr("CWL view"), [{ value: 'standings', label: tr("Standings & rounds") }, { value: 'scorecard', label: tr("Member scorecard") }, ...(store.session?.shared===true?[{value:'planner',label:tr('CWL lineup planner')}]:[])], tab, { submenu: true })}
+            ${cwlNav(tab,season.season)}
             <div id="cwlBody"></div>
         </div>`;
 
     bindSelect(root, 'season', v => go(v, tab));
-    bindToggle(root, 'tab', v => v==='planner'?(location.hash='#/cwl/planner/'+(season.state==='ended'?'':season.season)):go(season.season,v));
     const body = root.querySelector('#cwlBody');
     let exporters;
 
