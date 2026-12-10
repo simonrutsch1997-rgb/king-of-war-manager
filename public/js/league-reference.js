@@ -8,7 +8,7 @@ export function distributionForTH(reference,th,id){
     let cum=0,median=null;
     for(const r of rows){cum+=r.n;if(median===null&&cum>=total/2)median=r.id;}
     const lower=rows.filter(r=>r.id<id).reduce((s,r)=>s+r.n,0),equal=rows.find(r=>r.id===id).n;
-    return {rows,total,median,lower:100*lower/total,equal:100*equal/total,higher:100*(total-lower-equal)/total,mean:rows.reduce((s,r)=>s+(r.id-105000000)*r.n,0)/total};
+    return {rows,total,median,lower:100*lower/total,equal:100*equal/total,higher:100*(total-lower-equal)/total,top:100*(total-lower)/total,mean:rows.reduce((s,r)=>s+(r.id-105000000)*r.n,0)/total};
 }
 
 /** Reuse the official leagueTier names and icon URLs already present in roster

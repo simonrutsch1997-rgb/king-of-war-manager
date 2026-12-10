@@ -1397,4 +1397,10 @@ export default {
     ,"Select the saved HTML file below.": "Gespeicherte HTML-Datei unten auswählen."
     ,"Browse": "Auswählen"
     ,"Only aggregate statistics are stored.": "Es werden nur zusammengefasste Statistiken gespeichert."
+    ,"Rank within TH {0}": "Platzierung auf RH {0}"
+    ,"Top {0}": "Top {0}"
+    ,"{0} ranked players": "{0} Spieler mit Liga"
+    ,"Share of TH {0}": "Anteil auf RH {0}"
+    ,"Top share includes players in the same or higher league.": "Top-Anteil umfasst Spieler in derselben oder einer höheren Liga."
+    ,"All {0} league tiers": "Alle {0} Ligastufen"
 };
