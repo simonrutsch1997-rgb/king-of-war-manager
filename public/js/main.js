@@ -138,7 +138,7 @@ function updateFreshness() {
         text.textContent = tr(memberLatest ? "Members updated {0}" : "Updated {0}", timeAgo(last));
         if (Date.now() - Date.parse(last) > 2 * 3600000) dot.classList.add('stale');
     }
-    btn.title = store.session?.shared ? tr("Refresh members from Supercell") : tr("Reload the latest data (collected hourly)");
+    btn.title = store.session?.shared ? tr("Refresh clan and current war from Supercell") : tr("Reload the latest data (collected hourly)");
     btn.setAttribute('aria-label', tr("{0}. Reload data", text.textContent));
 }
 
@@ -195,11 +195,12 @@ async function reload() {
     let warning = '';
     try {
         if (store.session?.shared) {
-            progress(tr("Refreshing clan roster…"));
+            progress(tr("Refreshing clan and current war…"));
             const result=await request('api/refresh-members',{});
             if (!result.ok) {
                 warning=tr("Member refresh failed: {0}",tr(result.data?.error || 'Data unavailable'));
             } else {
+                if(result.data.warError) warning=tr("Current war could not be refreshed: {0}",result.data.warError);
                 const tags=result.data.tags || [];
                 let failed=0, gamesMissing=0;
                 for(let i=0;i<tags.length;i+=5) {
@@ -212,7 +213,7 @@ async function reload() {
                         gamesMissing+=res.data.gamesMissing||0;
                     }
                 }
-                if(failed || gamesMissing) warning=tr("Roster updated. {0} profiles and {1} CG readings could not be refreshed.",failed,gamesMissing);
+                if(failed || gamesMissing) warning=[warning,tr("Roster updated. {0} profiles and {1} CG readings could not be refreshed.",failed,gamesMissing)].filter(Boolean).join("\n");
             }
         }
         progress(tr("Loading…"));
