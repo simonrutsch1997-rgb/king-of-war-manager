@@ -1,7 +1,7 @@
 # Data consolidation
 Goal: one best available evidence set per player/war, shared metric definitions; no UI redesign, data loss, permission changes or paid services.
 
-1. Shared combat evidence: merge stored local war snapshots, external war stats and legacy attacks. Prefer confirmed local corrections, fill missing details, retain unknown participation. First migration: personal dashboard, profile archive and opponent endpoint. Pending: canonical war identity across timestamp formats, partial snapshots, conflicting source completeness and consistent coverage metadata.
+1. Shared combat evidence: merge stored local war snapshots, external war stats and legacy attacks. Prefer confirmed local corrections, fill missing details, retain unknown participation. First migration: personal dashboard, profile archive and opponent endpoint. Canonical UTC identity and partial-source merge implemented; real-data identity and coverage audit remains pending.
 2. Shared descriptive metrics: same scope, time range and format => same results. Separate observed metrics from weighted prediction models. Define perfect-war unused attacks and missing evidence explicitly.
 3. Migrate all consumers: overview, member cards, profiles, scouting, reports, management, CW/CWL planning and predictions. Preserve historical forecast cutoff (no future leakage). Reuse cached opponent evidence only for relevant lineups; no background opponent refresh.
 4. Batch database reads for opponent lineups, reuse frontend data by version/session, lazy load large payloads, avoid redundant writes. Preserve authentication and access boundaries.
@@ -13,7 +13,7 @@ Release gates: regression tests for duplicate and partial data, zero attacks ver
 ## Final verification (developer-owned, not delegated to clan admin)
 Before release, run full unit and browser suites, plus integration fixtures through database reads, API response and rendered views. Compare identical player/clan/period/format filters against independently calculated expected values, including local-only, archive-only, overlapping, partial, missing and stale records; zero attacks and perfect wars; first login; opponent lineup access; historical forecast cutoff. Check each consumer, not merely the common helper. Validate current production data read-only if authorized access is available; never copy private production records into public preview or logs. Record expected vs actual values, source coverage, and any unverified paths. Do not claim real-data parity or Free-plan compliance without actual evidence. Keep release blocked for failed tests or unexplained discrepancies.
 
-Progress: opponent requests now use batches of at most two players, sharing one local war history read per batch. For 15 players this reduces local history scans from 15 to 8, not necessarily total D1 reads by the same proportion. Remaining: broader data-selection parity, event metrics, cache and query optimization, cleanup, final verification.
+Progress: opponent requests now use batches of at most two players, sharing one local war history read per batch. For 15 players this reduces local history scans from 15 to 8, not necessarily total D1 reads by the same proportion. Event metrics, cache changes and duplicate cleanup implemented on the test branch. Real-data parity and resource measurements remain pending.
 
 ## Deferred production-data validation (owner at PC)
 - [ ] With Simon, obtain authorized read-only access to production D1 (coc-stats) and Workers usage metrics.
@@ -42,19 +42,78 @@ Progress: opponent requests now use batches of at most two players, sharing one 
 - Only nonnegative safe integer counters are accepted. Preserve original baseline even if a later counter decreases; invalid negative deltas are unknown. Late first readings omit earlier points. A zero delta establishes historical nonparticipation only with a pre-start baseline and a reading at or after the recorded end.
 - Shared gameObservation and gameTotals supply detail, overview, task list and profile/management calculations. Reward thresholds centralized; invalid totals do not display fabricated reward progress. Counts describe recorded players, not all eligible clan members. Participation rate uses confirmed observations and explicit roster scope.
 - Limitations: detected boundaries are approximate, API outages can delay or interrupt observations, points earned in other clans cannot be separated, late baselines undercount, and a lifetime counter reset cannot reconstruct missing points. Thresholds reflect current configured values, not season-specific API metadata. No schema migration or polling frequency increase.
-- Cross-view regression workflow 48646828467 passed function tests; browser and final collector regression pending at documentation time. Close point 05 only after final full workflow passes. Production validation remains deferred.
+- Final regression workflow 48647105949 passed including browser tests. Point 05 technically closed. Production validation remains deferred.
 
-## Sequential closure: 06 — Activity evaluation (in progress)
+## Sequential closure: 06 — Activity evaluation
 - Final point 05 workflow 48647105949 completed successfully including browser tests.
 - Management rule evaluation now uses shared raid and Clan Games evidence. Invalid counters are unknown rather than zero, and an invalid eligible raid prevents a complete participation rate. Activity signals from Clan Games use the observed reading date rather than page-load time; failed games collection prevents an inactivity flag.
-- Remaining: combat evidence parity in management rules, current roster eligibility, collector continuity and final cross-view verification. Production unchanged.
 - Management now merges local and archived CW/CWL appearances with the canonical combat identity, preserving partial attack evidence. Confirmed misses require valid attack values, consistent roster/attack counts or confirmed archive participation. A partial regular lineup cannot establish nonparticipation. Raw missed slots are distinct from rule breaches (one per war/round); the reliability score's perfect-war adjustment remains intentional.
-- Monotonic activity counter resets and invalid stored JSON restart continuous evidence rather than extending an inactivity warning. Tests cover overlap, missing roster details, invalid counters and observation bounds. Production snapshot validation and final browser workflow still pending.
+- Monotonic activity counter resets and invalid stored JSON restart continuous evidence rather than extending an inactivity warning. Tests cover overlap, missing roster details, invalid counters and observation bounds. Production snapshot validation remains pending.
 - Final point 06 workflow 48649031154 passed all 313 unit tests and browser regression. Point 06 technically closed; production verification remains a release gate. Existing administrator-configured value score expiry policy is retained, distinct from evidence-based rule violations.
 
 ## Sequential closure: 07 — Redundant computations
 - Shared warAttackSlots validates nominal team totals and individual lineup independently; overview, admin tasks/reminders, member dashboard and opponent scouting use it. Duplicate tags and inconsistent counts never establish individual obligations. Preparation retains separate lineup availability; perfect-war suppression remains an alert policy, not a change to nominal slots.
 - Historical summary delegates usage and missing-slot aggregates to combatStatistics. Live Clan Games alerts and task list reuse validated game observations, avoiding repeated point calculations. No visual or permission changes.
-- Final unit/browser test and remaining duplicate audit pending.
+- Final regression workflow 48649877852 passed, including 316 function tests and browser tests. Point 07 technically closed.
 - Completed side confirmation now reuses the slot validator and combat attack validator across reports, management, local archive and scouting. Forecasts still require independently verified targets and both rosters. War plan target summaries reuse the shared slot validator.
 - Compact archive payload retains nominal allowance and perfect-war-adjusted allowance separately; prior payload collapsed both into one. This preserves the agreed nominal admin missed-event rule and the adjusted reliability metric without changing stored data.
+
+
+## Sequential closure: 08 — Technical documentation
+
+### Status and sequence
+| Point | Scope | Status |
+| --- | --- | --- |
+| 01 | War collection and evidence | Technically closed |
+| 02 | Database and cache optimization | Technically closed |
+| 03 | Historical data delivery | Technically closed |
+| 04 | Clan capital raids | Technically closed |
+| 05 | Clan games | Technically closed |
+| 06 | Activity evaluation | Technically closed |
+| 07 | Redundant calculations | Technically closed |
+| 08 | Documentation and verification protocol | Documented |
+| 09 | Restricted production snapshot | Deferred; requires verified access and isolation |
+| 10 | Real-data functional verification | Pending |
+| 11 | D1/Worker resource measurements | Pending |
+| 12 | Production release | Pending explicit approval |
+
+Technical closure means synthetic regression passed, not live-data acceptance. Do not mark 09–12 closed on the strength of CI alone.
+
+### Data flow and source map
+Collectors in worker/collect.js, worker/games.js and worker/player-history.js ingest official API observations and separately cached external archive records into D1. worker/index.js authorizes API reads and routes them into worker/api.js or specialist modules. public/js/store.js loads shared data; pure modules below compute view metrics. No view is a new source of historical facts.
+
+| Dataset | D1 tables / source | Read path and shared calculation |
+| --- | --- | --- |
+| Clan and membership | clan_daily, member_daily, meta; official clan roster | /api/clan, /api/members, /api/members/dates, /api/history; stats.js, clan-development.js |
+| CW/CWL | wars, cwl_groups, warlog; official war details and log | /api/wars, /api/cwl; combat-evidence.js, combat-statistics.js, attack-usage.js |
+| Player combat archive | player_archive; war-stats-v2 and legacy attacks | /api/scouting/archive-evidence, /api/personal-combat-evidence, /api/scouting/player-history/:tag; combineCombatEvidence, profileDashboard, completedAttackHistory |
+| Raid weekends | raids, member_daily; official raid data and historical roster | /api/raids, /api/raid-participation; event-evidence.js, worker/raid-participation.js |
+| Clan games | games_players, clan_games_seasons, clan_games; lifetime achievement | /api/clan-games; gameObservation, gameTotals |
+| Development and donations | member_daily, offense_profiles, offense_history | /api/overview-evidence, /api/donations; stats.js and management-assessment.js |
+| Activity and management | player_activity_evidence, clan_rules, member_value_settings, activity_monitor_daily | /api/member-activity-evidence, /api/clan-rules, /api/member-value, /api/activity-monitor; activity-model.js and management-assessment.js |
+| Plans | war_plans, cwl_plans | /api/war-plans/:id, /api/cwl-plans/:season and published CWL plan endpoint; warPlan.js and cwl-planner.js |
+
+### Metric contract
+- Time: UTC timestamps for identities, UTC dates for daily membership. Finished events are filtered by end timestamp, eligibility by event start and applicable membership/grace. Historical forecast inputs must predate the forecast cutoff.
+- War appearance: one player, clan, enemy, format and normalized end timestamp. Explicit attack order identifies overlapping hits. Valid stars are integers 0–3 and destruction 0–100; three stars require 100%. Partial evidence may prove an attack but not an unused slot.
+- Usage: nominal available minus used is the raw unused count. For the admin rule, any unused slot in a confirmed war/round counts once. Reliability and some historical usage metrics adjust allowance for a perfect clan war; retain both fields. Clan attack-rate charts may average per-war rates rather than pool all slots; do not compare these as identical metrics.
+- CWL benching is not a missed attack. Live obligations require a validated lineup and aggregate attack count; preparation roster is not an ended event.
+- Raid participation: positive verified attack count; available slots include unlocked bonus only. Historical clan participation uses the observed start-day roster; management eligibility uses membership/grace rules. Invalid or missing weekend evidence is unknown.
+- Games points: observed lifetime-counter delta. Completed nonparticipation requires pre-start baseline and reading at/after end; ongoing zero can be a reminder, not a confirmed completed breach.
+- Activity: observed gameplay, not last online. A seven-day alert requires overlapping continuous coverage, not merely an old event. Member-value score and its configured expiry rules are a separate policy, not proof of rule violations. Notes/absence affect recommendations, not original scores. Predictions are modeled estimates, not measured performance.
+- Missing values: null means unknown; zero means observed zero. Historical scope, archive cap, coverage, membership, source and period must match before demanding numerical parity.
+
+### Collection, cache and access
+- Production cron every five minutes: full collection on the hour; eligible war-only runs near deadlines/half hours; due games reads on other ticks; archive refresh on eligible quarter-hour ticks (up to three players). Collection leases prevent competing writes. Manual roster refresh shares the lease and has a 30-second cooldown.
+- Cookie-independent statistical read responses are internally cached by origin, route, validated parameters and data version (edge TTL 3600 seconds); clients receive private/no-store. Games version invalidates event reads separately. Frontend session-local cached reads default to 60 seconds, max 100 keys; loadAll and auth changes invalidate cache. No auth, login logs or writes cached.
+- All normal API routes require a session; auth and signed diagnostics are separate. Admin-only rules, private notes, settings, sign-in logs and unpublished CWL plans retain server-side checks. Member/guest read-only restrictions enforced before normal route handlers. Do not infer access permission from visible UI.
+- Demo preview uses a distinct D1 binding and fabricated clan; production collection skipped in demo mode. The production version must not be changed during validation.
+
+### Point 09 preflight (blocking)
+The existing public demo URL uses known synthetic test credentials. It must **not** receive a production snapshot. Use a separate restricted validation deployment/database (or first prove the demo deployment is fully restricted and use a separate synthetic-data deployment). Before copying, verify access controls, binding identity, backups, sanitized table/field allowlist, and that both scheduled collection AND request-triggered bootstrap are disabled. Merely disabling cron or setting PREVIEW_DEMO=0 is insufficient: non-demo requests can bootstrap. Do not reuse production credentials or enable collection. Exclude authentication/session/first-login tables, player-admin grants/audit, login events, private notes, village exports, secrets, and arbitrary meta keys; review embedded JSON and only include required statistics. No real data in GitHub or CI screenshots. Record snapshot time, counts, schema and filters without copying raw records into documentation. If isolation cannot be verified, stop before import.
+
+### Point 10 and 11 acceptance protocol
+Use a fixed UTC evaluation time and identical filters in the independent calculation and UI/API. Record expected, actual, source count, unknown count, and pass/fail for: own CW/CWL overlap, external-only combat, partial and zero attacks, perfect war, benching, raid roster/bonus slots, games baseline/reset, grace/inactivity, historical period comparisons, current roster and first login. Test member and admin boundaries, no future forecast leakage and desktop/mobile rendering. Verify row counts before/after; no private data exported in results. Measure D1 rows read/written, requests, worker CPU and database size over representative comparable intervals (cold/warm cache and scheduled/manual/API actions); record actual limits and usage, not estimates alone. Release requires all discrepancies explained and explicit owner approval.
+
+### Reproducible tests
+From repository root with Node 24: `node --test tests/*.test.mjs`. For browser regression install the pinned Playwright version from .github/workflows/preview-tests.yml, install Chromium and run `node scripts/ui-regression.mjs`. Test files and screenshots use synthetic data only. Latest confirmed code regression: workflow 48649877852, 316 tests plus browser suite. No executable changes in point 08.
