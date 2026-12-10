@@ -1,4 +1,4 @@
-import {confirmedRaidMembers,raidAttackLimit,gameObservation} from './event-evidence.js';
+import {raidTotals,gameObservation} from './event-evidence.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
 
@@ -18,10 +18,8 @@ export function overviewRaid(raids,now=Date.now()){
     const live=valid.find(r=>r.state==='ongoing'&&time(r.endTime)>now);
     const raid=live||valid.filter(r=>r.state==='ended').sort((a,b)=>time(b.startTime)-time(a.startTime))[0];
     if(!raid)return null;
-    const rows=confirmedRaidMembers(raid.members,raid.totalAttacks),known=rows!==null;
-    const active=known?rows.filter(r=>r.attacks>0):null;
-    const limits=known&&rows.every(r=>raidAttackLimit(r)!==null);
-    return {raid,live:!!live,participants:active?.length??null,remaining:limits?rows.reduce((n,r)=>n+raidAttackLimit(r)-r.attacks,0):null};
+    const {participants,remaining}=raidTotals(raid);
+    return {raid,live:!!live,participants,remaining};
 }
 export function overviewGames(seasons,now=Date.now()){
     const valid=(seasons||[]).filter(s=>Number.isFinite(time(s.start))&&time(s.start)<=now);
