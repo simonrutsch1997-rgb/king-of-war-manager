@@ -29,8 +29,19 @@ export async function collect(env, { warOnly = false, bootstrap = false } = {}) 
     }
 }
 
+async function collectCurrentWar(api, db, clanTag, tag) {
+    const war = await api.get(`/clans/${tag}/currentwar`);
+    if (!war || war.state === 'notInWar') return 'not in war';
+    const isCwl = await db.prepare("SELECT 1 FROM wars WHERE kind = 'cwl' AND ours = 1 AND start_time = ?")
+        .bind(war.startTime).first();
+    if (isCwl) return 'cwl war (stored by cwl step)';
+    await carryOver(api, db, `war_${war.startTime}`, war, war.opponent?.tag);
+    await storeWar(db, war, { kind: 'regular', clanTag });
+    return war.state;
+}
+
 /** Manual roster refresh: share the collector lease so an hourly run cannot
- * overwrite a newer roster or race the history rebuild. Never touch war data. */
+ * overwrite newer data or race the history rebuild. Refresh current war too. */
 export async function refreshMembers(env) {
     const db = env.DB;
     const lease = await tryLease(db, 'collect_lease', COLLECT_LEASE_MS);
@@ -38,16 +49,20 @@ export async function refreshMembers(env) {
     try {
         const previous = await getMeta(db, 'last_member_refresh');
         if (previous && Date.now() - Date.parse(previous) < 30_000) return { cooldown: true };
-        const clan = await new CocApi(env).get('/clans/' + encodeTag(env.CLAN_TAG));
+        const api = new CocApi(env), tag = encodeTag(env.CLAN_TAG);
+        const clan = await api.get('/clans/' + tag);
         if (clan?.tag !== env.CLAN_TAG || !Array.isArray(clan.memberList)) throw new Error('Clan roster unavailable');
         await storeClan(db, clan);
+        let warState=null, warError=null;
+        try { warState=await collectCurrentWar(api,db,env.CLAN_TAG,tag); }
+        catch(e){warError=publicReason(e?.message);console.error('manual current war',e?.message);}
         await rebuildHistory(db);
         // Own clan scouting must not keep an older roster for another hour.
         await db.prepare('DELETE FROM scouting_clans WHERE tag=?').bind(env.CLAN_TAG).run();
         const refreshedAt = new Date().toISOString();
         await setMeta(db, 'last_member_refresh', refreshedAt);
         await setMeta(db, 'data_version', refreshedAt);
-        return { tags: clan.memberList.map(m => m.tag), refreshedAt };
+        return { tags: clan.memberList.map(m => m.tag), refreshedAt, warState, warError };
     } finally {
         await lease.release().catch(e => console.error('lease release', e?.message));
     }
@@ -93,16 +108,7 @@ async function run(env, { warOnly, bootstrap }) {
     // CWL first, so the regular-war step can recognise a CWL war in /currentwar.
     await step('cwl', () => collectCwl(api, db, clanTag, tag));
 
-    await step('currentWar', async () => {
-        const war = await api.get(`/clans/${tag}/currentwar`);
-        if (!war || war.state === 'notInWar') return 'not in war';
-        const isCwl = await db.prepare("SELECT 1 FROM wars WHERE kind = 'cwl' AND ours = 1 AND start_time = ?")
-            .bind(war.startTime).first();
-        if (isCwl) return 'cwl war (stored by cwl step)';
-        await carryOver(api, db, `war_${war.startTime}`, war, war.opponent?.tag);
-        await storeWar(db, war, { kind: 'regular', clanTag });
-        return war.state;
-    });
+    await step('currentWar', () => collectCurrentWar(api, db, clanTag, tag));
 
     if (warOnly) {
         // The league group can disappear immediately after its last round.
