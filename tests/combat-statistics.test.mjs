@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {combatStatistics} from '../public/js/combat-statistics.js';
+import {trackedPerformance} from '../public/js/scouting.js';
+import {recordedCombat} from '../public/js/clan-benchmark.js';
+import {scoutingPerformance} from '../worker/player-history.js';
+const tag='#PQL',clan='#YYY',enemy='#QPG',date='2026-12-01T10:00:00.000Z',now=Date.parse('2026-12-10T12:00:00Z');
+const a={stars:3,destruction:100,th:15,target:16,order:1,defender:'#YQL'};
+test('same evidence yields same descriptive metrics across adapters',()=>{
+ const row={tag,clan,enemy,date,kind:'CW',used:1,available:2,usageAvailable:1,attacks:[a],defenses:[]};
+ const w={id:'w',state:'warEnded',kind:'regular',endTime:'20261201T100000.000Z',teamSize:1,attacksPerMember:2,clan:{tag:clan,stars:3,attacks:1,members:[{tag,townhallLevel:15,attacks:[{stars:3,destructionPercentage:100,defenderTag:'#YQL',order:1}]}]},opponent:{tag:enemy,members:[{tag:'#YQL',townhallLevel:16}]}};
+ const local=trackedPerformance([w],clan).get(tag),external=scoutingPerformance([row],tag,now);
+ assert.deepEqual(local,external);
+ const bench=recordedCombat([w],clan,'cw',[],now);
+ assert.equal(bench.stars,external.avgStars);assert.equal(bench.dest,external.avgDestruction);assert.equal(bench.triples,external.tripleRate*100);
+});
+test('unknown participation is distinct from confirmed missed attacks and invalid results',()=>{
+ const unknown=combatStatistics([{attacks:[a,{stars:3,destruction:80}]}]);
+ assert.equal(unknown.used,1);assert.equal(unknown.participation,null);assert.equal(unknown.missed,null);
+ const missed=combatStatistics([{attacks:[],used:0,available:2}]);
+ assert.equal(missed.participation,0);assert.equal(missed.missed,2);assert.equal(missed.avgStars,null);
+});
