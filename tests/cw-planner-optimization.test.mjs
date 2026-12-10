@@ -41,3 +41,12 @@ test('opponent alternatives exclude completed bases and respect open slots and a
  assert.equal(result.length,1);assert.equal(result[0].m.tag,'#A');
  assert.deepEqual(attackerAlternatives(w,{...w.opponent.members[0],bestOpponentAttack:{stars:3}},odds,null),[]);
 });
+
+test('plan score clearly distinguishes assigned targets from the final war prediction',async()=>{
+ const {planComparisonHtml}=await import('../public/js/views/warPlanCard.js');
+ const w={...war,teamSize:2};
+ const html=planComparisonHtml(w,mirrorOwners(w),odds);
+ assert.match(html,/Zielsterne \(ohne Folgeangriffe\)/);
+ assert.match(html,/Endstandprognose/);
+ assert.match(html,/unabhängig von dieser Zielzuordnung/);
+});

@@ -1209,7 +1209,7 @@ export default {
     "Stars the opponent took on our base": "Sterne des Gegners auf unserer Basis",
     "Stars we took on their base": "Unsere Sterne auf der gegnerischen Basis",
     "Score {0} to {1}": "Spielstand: {0} zu {1}",
-    "Projected {0} stars": "Erwarteter Spielstand: {0} Sterne",
+    "Projected {0} stars": "Prognostizierter Endstand: {0} Sterne",
     "Projected {0} · Final {1}": "Prognose: {0} · Endstand: {1}",
     "By signing in you agree to the {0} and {1}.": "Mit deiner Anmeldung akzeptierst du die {0} und die {1}.",
     "In Clash of Clans, open {0} (the gear).": "Öffne in Clash of Clans die {0} (Zahnradsymbol).",
