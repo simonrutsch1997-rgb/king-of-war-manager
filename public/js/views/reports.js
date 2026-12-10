@@ -16,7 +16,7 @@ import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { playerRows,drawParticipation } from './raids.js';
-import { planApplies, effectivePlan, classifyWar, planSummary, VERDICTS } from '../warPlan.js';
+import { planApplies, effectivePlan, classifyWar, planSummary, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
@@ -280,7 +280,7 @@ const REPORTS = [
     },
     {
         id: 'war-plan', icon: icons.plan, title: tr("War plan violations"),
-        desc: "Erster Angriff auf ein zugewiesenes Ziel; zweiter Angriff frei und Pflicht. Fehlende Angriffe werden separat gezählt.",
+        desc: "Angriffe werden anhand der für den jeweiligen Krieg gespeicherten Regeln geprüft. Beide Angriffe sind Pflicht.",
         render(body, s) {
             const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation');
             if (!wars.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No regular wars to check yet") + "</strong>" + tr("The report fills in once battle day starts.") + "</div>"); return null; }
@@ -330,7 +330,7 @@ const REPORTS = [
                     ${one.plan.saved
                         ? `<p class="note">Saved plan${one.plan.updatedBy?.name ? ` by ${esc(one.plan.updatedBy.name)}` : ''}${one.plan.updatedAt ? `, updated ${timeAgo(one.plan.updatedAt)}` : ''}.${one.plan.optedOut.length ? ` Opted out: ${esc(one.plan.optedOut.map(t => nameOf(one.war, t)).join(', '))}.` : ''}</p>`
                         : `<p class="note"><b>${tr("No plan saved for this war")}</b>, so the default mirror plan is used with nobody opted out.</p>`}
-                    <p class="note">Nur der erste Angriff wird auf Zieltreue geprüft. Der zweite Angriff ist frei, aber Pflicht.</p></div>`
+                    <p class="note">${esc(warRuleDescription(one.plan.rules))}</p></div>`
                 : `<h2 class="card-title">${tr("Plans for these wars")}</h2>
                     <p class="note" style="margin-top:6px">${results.length} regular war${results.length === 1 ? '' : 's'}, ${fmtDate(parseCoc(list[list.length - 1].startTime))} to ${fmtDate(parseCoc(list[0].startTime))}. ${!unsaved ? tr("Every war has a saved plan.")
                         : unsaved === results.length ? 'None has a saved plan, so all use the default mirror plan with nobody opted out.'
@@ -724,7 +724,7 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
 
     root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
         ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
-        <div class="stack" id="reportBody"></div>`;
+        <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = (reportState[report.id] ??= {});
     s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });
     s.eventTab=eventTab;

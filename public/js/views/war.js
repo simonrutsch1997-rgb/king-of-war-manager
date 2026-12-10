@@ -98,7 +98,7 @@ export function render(root, { id, current=false }) {
             ${exportButtons()}
         </div>
         ${current?warNav('current'):''}
-        <div class="stack">
+        <div class="stack cw-layout">
             ${warHero(war, { link: false, review: true })}
             ${current?taskCard(warTasks(war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true}):''}
             ${phase !== 'preparation' ? `<div class="kpis five">

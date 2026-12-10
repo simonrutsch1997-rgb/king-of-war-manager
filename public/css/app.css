@@ -2038,3 +2038,40 @@ main .table-scroll-hint[hidden] {display:none;}
     .cw-target-action-row .tf-chip {max-width:100%}
 }
 .cw-target-action-row .tf-chip-text {flex:1 1 auto;display:block}
+
+/* CW: a consistent rhythm for cards, inputs, action rows and the rules panel. */
+.cw-layout {gap:16px;min-width:0}
+.cw-layout .card-head {gap:12px;margin-bottom:12px;min-width:0;align-items:flex-start}
+.cw-layout .card-head > div {min-width:0}
+.cw-layout .card-head .btn {flex:none}
+.cw-layout .card-sub {margin-top:4px;line-height:1.45;overflow-wrap:anywhere}
+.cw-layout .controls,.cw-layout .row-wrap {gap:8px;align-items:center;min-width:0}
+.cw-layout .card-title {line-height:1.3;overflow-wrap:anywhere}
+.cw-layout .note {line-height:1.45;overflow-wrap:anywhere}
+.cw-layout [data-plan-details] {display:grid;gap:12px;min-width:0}
+.cw-layout [data-plan-details] .table-wrap {max-width:100%;min-width:0}
+.cw-layout .cw-plan-metrics .card {display:flex;flex-direction:column;gap:6px;min-width:0}
+.cw-layout .cw-plan-metrics strong {font-size:clamp(18px,2.4vw,25px);line-height:1.2}
+.cw-layout .cw-plan-metrics .btn {align-self:flex-start;margin-top:auto}
+.cw-layout .plan-msg {gap:10px}
+.cw-rules-panel {border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0}
+.cw-rules-panel > summary {cursor:pointer;padding:12px 14px;line-height:1.45}
+.cw-rules-panel > summary .note {margin-left:8px;display:inline}
+.cw-rules-content {display:grid;gap:12px;padding:12px 14px 14px;border-top:1px solid var(--line)}
+.cw-rules-grid {display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cw-rules-field {display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.cw-rules-field label {font-size:13px;font-weight:600;line-height:1.35}
+.cw-rules-field .select {width:100%;min-width:0;max-width:100%}
+.cw-rules-field .btn {align-self:flex-start}
+.cw-rules-content [data-cw-rule-status]:empty,.cw-layout [data-bulk-status]:empty {display:none}
+.cw-report-body {display:grid}
+@media(max-width:680px){
+    .cw-layout {gap:12px}
+    .cw-layout .card-head {gap:8px;margin-bottom:10px;flex-wrap:wrap}
+    .cw-layout .controls {flex-wrap:wrap}
+    .cw-layout .row-wrap .btn {min-height:44px}
+    .cw-rules-grid {grid-template-columns:minmax(0,1fr)}
+    .cw-rules-field .btn,.cw-rules-field .select {min-height:44px}
+    .cw-layout .cw-plan-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .cw-layout .cw-plan-metrics .card {padding:10px}
+}

@@ -39,7 +39,7 @@ export function render(root, {tab = 'current'} = {}) {
     if (tab !== 'history') {
         const planned=active.filter(e=>planApplies(e.war));
         root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr(tab==='plan'?'Edit war plan':'Current war')}</h1></div>
-            ${warNav(tab)}<div class="stack">${tab==='plan'
+            ${warNav(tab)}<div class="stack cw-layout">${tab==='plan'
             ? (planned.length?planCardHtml(planned[0].war):`<p class="card empty">${tr('No active regular war with a plan.')}</p>`)
             : (active.length?active.map(e=>taskCard(warTasks(e.war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:planApplies(e.war)?'#/wars/plan':null,label:'War plan'})+(planApplies(e.war)&&e.phase==='preparation'?'<a class="btn btn-primary" href="#/wars/plan">'+tr('War plan')+'</a>':'')+warHero(e.war,{title:tr('Current war')})).join(''):`<p class="card empty">${tr('No active regular war.')}</p>`)}</div>`;
         if(tab==='plan'&&planned.length) mountPlanCard(root,planned[0].war);
@@ -53,7 +53,7 @@ export function render(root, {tab = 'current'} = {}) {
             <p class="page-sub">${rec.total ? tr("{0} wins, {1} losses, {2} draws in {3} recorded wars", rec.win, rec.loss, rec.draw, rec.total) : tr("No finished wars yet")}</p></div>
         </div>
         ${warNav(tab)}
-        <div class="stack">
+        <div class="stack cw-layout">
             <div class="kpis five-md">
                 ${kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—', tr("{0} wars", rec.total))}
                 ${kpi(tr("Wins"), rec.win)}

@@ -14,7 +14,7 @@
 import { getMeta } from './store.js';
 import { parseCocDate } from './coc.js';
 
-export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true };
+export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free' };
 const MAX_BODY = 16 * 1024;
 const MAX_TARGETS = 2;          // one enemy base per attack
 
@@ -76,7 +76,9 @@ export function validateRules(r) {
     if (typeof hours !== 'number' || !Number.isFinite(hours) || hours < 0 || hours > 24) throw bad('rules.openHoursLeft must be a number of hours from 0 to 24.');
     const cleanup = r.cleanupSecondAttackOnly ?? DEFAULT_RULES.cleanupSecondAttackOnly;
     if (typeof cleanup !== 'boolean') throw bad('rules.cleanupSecondAttackOnly must be true or false.');
-    return { openHoursLeft: hours, cleanupSecondAttackOnly: cleanup };
+    const secondAttack=r.secondAttack??'free';
+    if(!['free','assigned','cleanup'].includes(secondAttack))throw bad('rules.secondAttack must be free, assigned or cleanup.');
+    return { openHoursLeft: hours, cleanupSecondAttackOnly: cleanup, secondAttack };
 }
 
 /**
@@ -160,8 +162,10 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
     const war = JSON.parse(row.data);
     const plan = validatePlan(body, war);
 
-    const current = await db.prepare('SELECT updated_at FROM war_plans WHERE war_id = ?').bind(id).first();
+    const current = await db.prepare('SELECT updated_at, data FROM war_plans WHERE war_id = ?').bind(id).first();
     if ((current?.updated_at ?? null) !== expected) throw conflict();
+    const previous=current?validateRules(JSON.parse(current.data).rules):validateRules((await getDefaults(db)).rules);
+    if(row.state!=='preparation' && plan.rules.secondAttack!==previous.secondAttack)throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
     const saved = { ...plan, updatedAt: nextTimestamp(now, current?.updated_at), updatedBy: { tag: user.tag, name: user.name } };
     // The check above gives a clear answer; the conditional write makes it atomic.
     const r = expected === null
@@ -177,15 +181,15 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
  * Statement that gives every ended regular war without a plan a frozen copy
  * of `rules` (mirror, nobody opted out). Wars that have a plan keep it.
  */
-function freezeStatement(db, rules, now) {
+function freezeStatement(db, rules, now, existing=false) {
     const at = now.toISOString();
     const frozen = { strategy: 'mirror', optedOut: [], assignments: {}, rules, updatedAt: at, updatedBy: null, frozen: true };
     return db.prepare(`INSERT INTO war_plans (war_id, data, updated_at)
         SELECT w.id, ?, ? FROM wars w
-        WHERE w.ours = 1 AND w.kind = 'regular' AND w.state != 'preparation'
-          AND (w.state = 'warEnded' OR w.end_time <= ?)
+        WHERE w.ours = 1 AND w.kind = 'regular'
+          AND (? OR (w.state != 'preparation' AND (w.state = 'warEnded' OR w.end_time <= ?)))
           AND NOT EXISTS (SELECT 1 FROM war_plans p WHERE p.war_id = w.id)`)
-        .bind(JSON.stringify(frozen), at, cocTime(now));
+        .bind(JSON.stringify(frozen), at, existing?1:0, cocTime(now));
 }
 
 /** Freezes the current default rules into every ended war without a plan (run by the collector). Returns how many. */
@@ -198,7 +202,7 @@ export async function freezeEndedWars(db, now = new Date()) {
 /**
  * PUT /api/war-plans/defaults: the clan-wide default rules, body { rules }.
  * Wars that have ended first get the OLD rules frozen in (same batch), so the
- * new defaults only apply to wars that haven't ended.
+ * new defaults only apply to wars not yet tracked. Existing wars retain their old rules.
  */
 export async function putDefaults(db, req, user, now = new Date()) {
     const body = await readJson(req);
@@ -207,7 +211,7 @@ export async function putDefaults(db, req, user, now = new Date()) {
     const old = await getDefaults(db);
     const defaults = { rules, updatedAt: nextTimestamp(now, old.updatedAt), updatedBy: user ? { tag: user.tag, name: user.name } : null };
     await db.batch([
-        freezeStatement(db, validateRules(old.rules), now),
+        freezeStatement(db, validateRules(old.rules), now, true),
         db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').bind('war_plan_defaults', JSON.stringify(defaults))
     ]);
     return defaults;

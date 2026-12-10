@@ -10,7 +10,7 @@ import { t as tr } from "../i18n.js";
  */
 import { store, saveWarPlan, loadWarPlans, reloadWarPlan } from '../store.js';
 import { esc, warPhase, timeAgo, fmtDate, thImg, num } from '../util.js';
-import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS, mirrorOwners } from '../warPlan.js';
+import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS, mirrorOwners, SECOND_ATTACK_LABELS, warRuleDescription } from '../warPlan.js';
 import {bestTargets} from '../cwl-planner.js';
 import { memberOdds } from '../predict.js';
 
@@ -129,10 +129,10 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     if(readOnly||!store.session?.shared){
         const stored=store.warPlans.plans[war.id];
         const body=$('[data-plan-body]');
-        $('[data-plan-sub]').textContent='Freigegebene Erstziele · zweiter Angriff frei und Pflicht';
+        $('[data-plan-sub]').textContent=warRuleDescription(effectivePlan(stored,store.warPlans.defaults).rules);
         if((!stored||stored.frozen)&&!store.session?.shared){body.innerHTML='<p class="note">Noch kein Angriffsplan freigegeben.</p>';return;}
         const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored,store.warPlans.defaults)));
-        if(!stored)$('[data-plan-sub]').textContent='Spiegelvorschlag · noch nicht gespeichert';
+        if(!stored)$('[data-plan-sub]').textContent='Spiegelvorschlag · noch nicht gespeichert · '+warRuleDescription(effectivePlan(null,store.warPlans.defaults).rules);
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
         let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
         
@@ -171,6 +171,20 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     // The editor works on "who has which base" and turns it back into a plan on every change.
     let owners = baseOwners(war, draft);
     let dirty = false;
+    let rulesOpen=false, defaultMode=effectivePlan(null,store.warPlans.defaults).rules.secondAttack, rulesStatus='';
+    const rulesEditable=()=>warPhase(war)==='preparation';
+    const options=(value)=>Object.entries(SECOND_ATTACK_LABELS).map(([v,label])=>`<option value="${v}" ${v===value?'selected':''}>${esc(label)}</option>`).join('');
+    const rulesPanel=()=>`<details class="cw-rules-panel" data-cw-rules ${rulesOpen?'open':''}>
+        <summary><strong>Kriegsregeln</strong><span class="note">${esc(SECOND_ATTACK_LABELS[draft.rules.secondAttack])}</span></summary>
+        <div class="cw-rules-content">
+            <p class="note">Erster Angriff auf ein zugewiesenes Ziel. Beide Angriffe sind Pflicht. Bestätigte Zielverstöße zählen bei Niederlage als verpasster Angriff.</p>
+            <div class="cw-rules-grid">
+                <div class="cw-rules-field"><label for="cw-rule-current">Aktueller Krieg · zweiter Angriff</label><select class="select" id="cw-rule-current" data-cw-rule="current" ${rulesEditable()?'':'disabled'}>${options(draft.rules.secondAttack)}</select><p class="note">${rulesEditable()?'Wird mit dem Kriegsplan gespeichert.':'Nach Beginn des Kampfes sind die Regeln für diesen Krieg gesperrt.'}</p></div>
+                <div class="cw-rules-field"><label for="cw-rule-default">Clanstandard · zweiter Angriff</label><select class="select" id="cw-rule-default" data-cw-rule="default">${options(defaultMode)}</select><button type="button" class="btn" data-plan-act="saveDefaults">Clanstandard speichern</button><p class="note">Gilt für neue Kriege. Bereits bestehende Kriege behalten ihre Regeln.</p></div>
+            </div>
+            <p class="note" role="status" data-cw-rule-status>${esc(rulesStatus)}</p>
+        </div></details>`;
+
     let replaceTarget=null, activeOpener=null;
     let menuFor = null;   // member whose "Add target" menu is open
     // Bulk edits: the selected members, the last checkbox clicked (for Shift-click ranges)
@@ -392,7 +406,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if(live&&!reminder)return '<p class="note">Alle Angriffe erledigt.</p>';
         if(!live&&(!stored||stored.frozen))return '';
         if (!live&&dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
-        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>'@'+m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. Der erste Angriff muss auf ein zugewiesenes Ziel erfolgen. Der zweite Angriff ist frei, aber Pflicht.');
+        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>'@'+m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. '+warRuleDescription(draft.rules));
         return `<div class="plan-msg">
             <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${live?'Erinnerung an offene Angriffe':tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
@@ -412,6 +426,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const strategySummary=()=>planComparisonHtml(war,owners,odds,draft.optedOut)+(warPhase(war)==='preparation'&&odds?'<button type="button" class="btn" data-plan-act="optimize">Zielvorschlag optimieren</button>':'');
     const draw = (focus) => {
         if (!card.isConnected) { stopWatching(); return; }
+        rulesOpen=card.querySelector('[data-cw-rules]')?.open??rulesOpen;
         closeMenu(false);
         // Re-rendering would jump the table back to its left edge and move the page; keep both.
         const sx = card.querySelector('[data-plan-scroll]')?.scrollLeft || 0;
@@ -421,11 +436,12 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         $('[data-plan-body]').innerHTML = `
             ${savedNote()}
             ${strategySummary()}
+            ${editing?rulesPanel():''}
             <section data-plan-details>
                 <h3 class="card-title">${editing ? tr("Edit targets") : tr("Targets")}</h3>
                 <div class="stack" style="gap:12px">
                     ${editing ? `
-                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Wähle einen Positionsbereich oder markiere einzelne Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich. Erster Angriff auf ein zugewiesenes Ziel; zweiter Angriff frei, aber Pflicht.</p>
+                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Wähle einen Positionsbereich oder markiere einzelne Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich. ${esc(warRuleDescription(draft.rules))}</p>
                         ${bulkBar()}<p class="note" role="status" data-bulk-status></p>` : ''}
                     ${targetsTable(editing)}
                     ${editing ? `<div class="row-wrap">
@@ -457,6 +473,11 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     });
     card.addEventListener('change', (e) => {
         const t = e.target;
+        if(t.dataset.cwRule==='current'){
+            if(!rulesEditable())return;
+            draft.rules={...draft.rules,secondAttack:t.value};message=null;commit('[data-cw-rule="current"]');return;
+        }
+        if(t.dataset.cwRule==='default'){defaultMode=t.value;return;}
         if (t.dataset.opt) {
             const tag = t.dataset.opt;
             draft.optedOut = t.checked ? [...draft.optedOut, tag] : draft.optedOut.filter(x => x !== tag);
@@ -523,6 +544,16 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const btn = e.target.closest('[data-plan-act]');
         if (!btn) return;
         const act = btn.dataset.planAct;
+        if(act==='saveDefaults'){
+            btn.disabled=true;
+            try{
+                await saveWarPlan('defaults',{rules:{...effectivePlan(null,store.warPlans.defaults).rules,secondAttack:defaultMode}});
+                await reloadWarPlan(war.id);
+                rulesStatus='Clanstandard gespeichert. Die Regeln dieses Krieges bleiben unverändert.';
+            }catch(err){rulesStatus='Clanstandard konnte nicht bestätigt werden: '+err.message;}
+            $('[data-cw-rule-status]').textContent=rulesStatus;
+            btn.disabled=false;return;
+        }
         const bulk = (fn, label) => {
             const before = new Map(owners);
             const { owners: next, missed } = fn();

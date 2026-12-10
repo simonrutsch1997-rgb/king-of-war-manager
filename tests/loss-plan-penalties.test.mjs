@@ -44,3 +44,33 @@ test('a free second attack never incurs a penalty, even before opponent target i
  w.clan.members[0].attacks.pop();w.clan.attacks=3;
  assert.equal(classifyWar(w,effectivePlan(plan)).members[0].missed,1);
 });
+
+test('stored second attack mode controls violations; legacy plans remain free',async()=>{
+ const {classifyWar,effectivePlan}=await import('../public/js/warPlan.js');
+ const w=make();
+ w.clan.members[0].attacks=[attack('X',1),attack('Y',3)];
+ w.clan.members[1].attacks=[attack('Y',2),attack('X',4)];
+ const assigned={...plan,rules:{secondAttack:'assigned'}},cleanup={...plan,rules:{secondAttack:'cleanup'}};
+ assert.equal(lossPlanPenalties(w,assigned).size,2);
+ assert.equal(lossPlanPenalties(w,cleanup).size,0);
+ assert.equal(effectivePlan(plan,{rules:{secondAttack:'assigned'}}).rules.secondAttack,'free');
+ assert.equal(effectivePlan(null,{rules:{secondAttack:'assigned'}}).rules.secondAttack,'assigned');
+ assert.equal(classifyWar(w,effectivePlan(assigned)).rows[2].verdict,'violation');
+});
+test('default changes preserve existing unsaved wars and validate options',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const {putDefaults,getWarPlans,validateRules}=await import('../worker/plans.js');
+ const {STATEMENTS}=await import('../worker/schema.js');
+ const sqlite=new DatabaseSync(':memory:');
+ for(const sql of STATEMENTS)sqlite.exec(sql);
+ const db={prepare(sql){let args=[];return {bind(...v){args=v;return this;},async first(){return sqlite.prepare(sql).get(...args)??null;},async all(){return {results:sqlite.prepare(sql).all(...args)};},async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}};}};},async batch(stmts){return Promise.all(stmts.map(s=>s.run()));}};
+ const w=make();
+ sqlite.prepare("INSERT INTO wars(id,kind,ours,state,start_time,end_time,data,updated_at) VALUES(?,?,?,?,?,?,?,?)").run(w.id,w.kind,1,'preparation',w.startTime,w.endTime,JSON.stringify(w),start);
+ const req=new Request('https://example.test',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({rules:{secondAttack:'assigned'}})});
+ await putDefaults(db,req,{tag:'A',name:'A'},new Date('2026-12-01T09:00:00Z'));
+ const saved=await getWarPlans(db);
+ assert.equal(saved.defaults.rules.secondAttack,'assigned');
+ assert.equal(saved.plans.w.rules.secondAttack,'free');
+ assert.throws(()=>validateRules({secondAttack:'invalid'}),/secondAttack/);
+ sqlite.close();
+});

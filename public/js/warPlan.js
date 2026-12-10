@@ -18,7 +18,7 @@
 import { parseCoc, warResult } from './util.js';
 import {confirmedWarSide} from './combat-statistics.js';
 
-export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true };
+export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free' };
 
 export const byPos = (list) => [...list].sort((a, b) => a.mapPosition - b.mapPosition);
 
@@ -31,18 +31,24 @@ function cleanRules(r) {
     const hours = r.openHoursLeft == null || r.openHoursLeft === '' ? NaN : Number(r.openHoursLeft);
     return {
         ...r,
+        secondAttack: ['free','assigned','cleanup'].includes(r.secondAttack)?r.secondAttack:'free',
         openHoursLeft: Number.isFinite(hours) ? Math.min(24, Math.max(0, hours)) : DEFAULT_RULES.openHoursLeft,
         cleanupSecondAttackOnly: r.cleanupSecondAttackOnly === true || r.cleanupSecondAttackOnly === 'true'
     };
 }
 
+export const SECOND_ATTACK_LABELS={free:'Freie Zielwahl',assigned:'Nur zugewiesene Ziele',cleanup:'Nur Aufräumangriffe'};
+export function warRuleDescription(rules){
+    const mode=rules?.secondAttack||'free';
+    return 'Erster Angriff auf ein zugewiesenes Ziel. Zweiter Angriff: '+(SECOND_ATTACK_LABELS[mode]||SECOND_ATTACK_LABELS.free)+'; Pflichtangriff.';
+}
 export function effectivePlan(stored, defaults) {
     return {
         strategy: stored?.strategy === 'custom' ? 'custom' : 'mirror',
         optedOut: [...(stored?.optedOut || [])],
         assignments: Object.fromEntries(Object.entries(stored?.assignments || {}).map(([k, v]) => [k, [...v]])),
-        // The clan always plays by the same rules, so stored or default rule settings are ignored.
-        rules: cleanRules({ ...DEFAULT_RULES }),
+        // Existing legacy plans retain the formerly fixed free-second-attack rule.
+        rules: cleanRules({ ...DEFAULT_RULES, ...(stored?stored.rules:defaults?.rules) }),
         saved: !!stored,
         updatedAt: stored?.updatedAt || null
     };
@@ -216,7 +222,19 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         if (out.has(m.tag)) return {verdict:'optedOut',reason:'Spieler war für den Krieg ausgesetzt.'};
         if(!enemy.has(a.defenderTag)||!Number.isInteger(a.order)||a.order<=0||!Number.isInteger(nth)||nth<1||nth>apm)
             return {verdict:'unclear',reason:'Angriffsziel oder Angriffsreihenfolge nicht eindeutig.'};
-        if(nth===2) return {verdict:'free',reason:'Zweiter Angriff: freie Zielwahl, Pflichtangriff erledigt.'};
+        if(nth===2){
+            const mode=plan.rules?.secondAttack||'free';
+            if(mode==='free')return {verdict:'free',reason:'Zweiter Angriff: freie Zielwahl, Pflichtangriff erledigt.'};
+            if(mode==='assigned'){
+                if(!(targets.get(m.tag)||[]).length)return {verdict:'free',reason:'Kein Ziel zugewiesen, freie Zielwahl.'};
+                return ownerTag===m.tag?{verdict:'onTarget',reason:'Zweiter Angriff auf zugewiesenes Ziel.'}:{verdict:'violation',reason:'Zweiter Angriff außerhalb der zugewiesenen Ziele.'};
+            }
+            if(all.some(x=>!Number.isInteger(x.order)||x.order<=0)||new Set(all.map(x=>x.order)).size!==all.length)return {verdict:'unclear',reason:'Angriffsreihenfolge nicht eindeutig.'};
+            const prior=all.filter(x=>x.defenderTag===a.defenderTag&&x.order<a.order);
+            if(prior.length&&prior.every(x=>Number.isInteger(x.stars)&&x.stars>=0&&x.stars<=3)&&Math.max(...prior.map(x=>x.stars))<3)return {verdict:'cleanup',reason:'Zweiter Angriff auf bereits angegriffene, nicht vollständig zerstörte Basis.'};
+            if(!confirmedWarSide(war,war.clan)&&war.state==='warEnded')return {verdict:'unclear',reason:'Aufräumstatus nicht eindeutig.'};
+            return {verdict:'violation',reason:'Zweiter Angriff war kein Aufräumangriff auf eine offene Basis.'};
+        }
         const own=targets.get(m.tag)||[];
         if(!own.length) return {verdict:'free',reason:'Kein Erstziel zugewiesen, freie Zielwahl.'};
         if(ownerTag===m.tag) return {verdict:'onTarget',reason:'Erster Angriff auf ein zugewiesenes Ziel.'};
@@ -268,7 +286,7 @@ export function lossPlanPenalties(war,stored){
     const saved=Date.parse(stored.updatedAt),start=+parseCoc(war.startTime);
     if(!Number.isFinite(saved)||!Number.isFinite(start))return penalties;
     for(const row of classifyWar(war,effectivePlan(stored)).rows){
-        if(row.verdict!=='violation'||row.nth!==1||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
+        if(row.verdict!=='violation'||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
         const window=attackWindow(war,row.attack.order);
         if(saved>start&&(!window||!Number.isFinite(window.from)||saved>window.from))continue;
         penalties.set(row.attacker.tag,1);
