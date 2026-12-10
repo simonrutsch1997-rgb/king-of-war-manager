@@ -1621,3 +1621,37 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
  .matrix-cell-desc,.matrix-cell-criteria {font-size:11px}
  .matrix-quadrants {gap:7px}
 }
+
+/* Compact selected-player cards; the four matrix fields remain unchanged. */
+.matrix-detail-head {margin-bottom:10px}
+.matrix-detail-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
+.matrix-selected-player {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text);text-decoration:none;min-width:0;max-width:100%;overflow:hidden}
+.matrix-selected-player:hover,.matrix-selected-player:focus-visible {border-color:var(--accent)}
+.matrix-player-identity {gap:6px;min-width:0}
+.matrix-player-identity img {width:26px;height:26px}
+.matrix-player-identity strong {font-size:13px;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.matrix-player-values {gap:8px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.matrix-player-values>span {min-width:0;gap:2px;line-height:1.2}
+.matrix-player-values>span>span {display:block;overflow-wrap:anywhere}
+.matrix-player-values b {font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums}
+.matrix-selected-player small {display:block;color:var(--muted);font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:480px){.matrix-detail-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.matrix-selected-player {padding:8px;gap:6px}.matrix-player-values {gap:4px}.matrix-player-values>span>span {font-size:10px}}
+@media(max-width:340px){.matrix-detail-grid {grid-template-columns:minmax(0,1fr)}}
+
+/* Management profile only: consistent separation between summary, rules and notes. */
+#playerManagementAssessment,#playerQuickAssessment {display:flex;flex-direction:column;gap:16px;min-width:0}
+#playerManagementAssessment>.card-head {margin:0;align-items:flex-start}
+#playerManagementAssessment>.kpis {margin:0}
+#playerManagementAssessment .profile-management-rules {display:grid;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
+#playerManagementAssessment .management-rule-list {margin:0;gap:0;min-width:0}
+#playerManagementAssessment .management-rule-row {grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:10px 6px}
+#playerManagementAssessment .management-rule-row>* {min-width:0;overflow-wrap:anywhere}
+#playerManagementAssessment .management-rule-row .badge {max-width:100%;line-height:1.3}
+#playerManagementAssessment .profile-management-notes {padding-top:12px;border-top:1px solid var(--line)}
+#playerManagementAssessment .management-notes {margin:0}
+#playerManagementAssessment .management-notes summary {padding:4px 0}
+#playerManagementAssessment>.note {margin:0;line-height:1.5}
+#playerQuickAssessment {gap:10px}
+#playerQuickAssessment>p {margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#playerQuickAssessment>.btn {align-self:flex-start}
+@media(max-width:480px){#playerManagementAssessment {gap:12px}#playerManagementAssessment .management-rule-row {gap:4px;padding:8px 2px}#playerManagementAssessment .profile-management-rules {padding-top:12px}}
