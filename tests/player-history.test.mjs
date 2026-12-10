@@ -136,3 +136,22 @@ test('forecast feed reuses only cached current roster and active opponent archiv
     const result=await archiveEvidence({DB:db,CLAN_TAG:'#PQL'});
     assert.deepEqual(result.map(w=>w.tag),[tag,enemy]);
 });
+
+import {opponentPerformanceBatch} from '../worker/player-history.js';
+test('opponent batch reads local history once and returns each cached player evidence independently',async()=>{
+    let scans=0;
+    const date=new Date(Date.now()-86400000).toISOString();
+    const row={...archiveWar(warRecord,tag),date};
+    const other='#YYY';
+    const db={prepare(sql){let args=[];return {bind(...a){args=a;return this;},async all(){
+        if(sql.includes('FROM wars')){scans++;return {results:[]};}
+        assert.equal(args[1],'war-stats-v2');
+        return {results:[{source:'war-stats-v2',data:JSON.stringify({items:[{...row,tag:args[0]}]})}]};
+    }}}};
+    const result=await opponentPerformanceBatch({DB:db,PREVIEW_DEMO:'1',CLAN_TAG:'#2PYQ8LUV0'},[tag,other]);
+    assert.equal(scans,1);
+    for(const t of [tag,other]){
+        assert.equal(result[t].stats.used,row.attacks.length);
+        assert.equal(result[t].evidence[0].tag,t);
+    }
+});
