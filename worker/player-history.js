@@ -180,7 +180,7 @@ export async function refreshRosterArchive(env,at=new Date()){
 export function compactCombatEvidence(rows,now=Date.now()){
     const cutoff=new Date(now-730*86400_000).toISOString();
     return mergeAppearances(rows).filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
-        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used,available:w.usageAvailable??w.available,
+        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used??null,available:w.usageAvailable??w.available??null,
         attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
     }));
 }
