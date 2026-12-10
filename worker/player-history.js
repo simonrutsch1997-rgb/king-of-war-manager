@@ -196,16 +196,32 @@ export async function refreshRosterArchive(env,at=new Date()){
     await Promise.all(due.map(tag=>refreshPlayerWars(db,tag)));
     return due.length;
 }
+// Compact evidence shared by prediction and planning. Never fetch externally here.
+export function compactCombatEvidence(rows,now=Date.now()){
+    const cutoff=new Date(now-730*86400_000).toISOString();
+    return rows.filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
+        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used,available:w.usageAvailable??w.available,
+        attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
+    }));
+}
 export async function archiveEvidence(env){
     const db=env.DB;
     const rows=(await db.prepare('SELECT a.tag,a.data FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source=?').bind(WAR_SOURCE).all()).results;
-    // Keep the UI payload bounded; older evidence is negligible after the
-    // existing 90-day half-life, but remains in the player's full archive.
-    const cutoff=new Date(Date.now()-730*86400_000).toISOString();
-    return rows.flatMap(r=>(JSON.parse(r.data).items||[]).filter(w=>w.date>=cutoff).slice(0,150).map(w=>({
-        tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used,available:w.usageAvailable??w.available,
-        attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
-    })));
+    const known=new Set(rows.map(r=>r.tag));
+    const active=(await db.prepare("SELECT data FROM wars WHERE ours=1 AND state IN ('preparation','inWar') ORDER BY start_time DESC LIMIT 10").all()).results;
+    const opponents=new Set();
+    for(const row of active){
+        const w=JSON.parse(row.data);
+        if(Date.parse(String(w.endTime).replace(/^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})/,'$1-$2-$3T$4:$5:$6'))<=Date.now())continue;
+        const side=w.clan?.tag===env.CLAN_TAG?w.opponent:w.opponent?.tag===env.CLAN_TAG?w.clan:null;
+        for(const m of side?.members||[])if(m.tag&&!known.has(m.tag))opponents.add(m.tag);
+    }
+    const tags=[...opponents].slice(0,100);
+    for(let i=0;i<tags.length;i+=40){
+        const batch=tags.slice(i,i+40);
+        rows.push(...(await db.prepare('SELECT tag,data FROM player_archive WHERE source=? AND tag IN ('+batch.map(()=>'?').join(',')+')').bind(WAR_SOURCE,...batch).all()).results);
+    }
+    return rows.flatMap(r=>compactCombatEvidence((JSON.parse(r.data).items||[]).filter(w=>w.tag===r.tag)));
 }
 // Personal dashboard reads persisted evidence by player tag, independently of
 // the current roster snapshot, first sign-in and third-party availability.
@@ -248,7 +264,8 @@ export async function opponentPerformance(env,tag){
     const external=isDemoPreview(env)?JSON.parse((await db.prepare('SELECT data FROM player_archive WHERE tag=? AND source=?').bind(tag,WAR_SOURCE).first())?.data||'{"items":[]}'):await refreshPlayerWars(db,tag);
     const {legacy}=await storedCombatRows(db,tag);
     const local=await storedLocalCombat(db,tag);
-    return {stats:scoutingPerformance(combineCombatEvidence(tag,external.items||[],local,legacy),tag),unavailable:!!(external.unavailable||external.failed),stale:!!external.stale};
+    const evidence=combineCombatEvidence(tag,external.items||[],local,legacy);
+    return {stats:scoutingPerformance(evidence,tag),evidence:compactCombatEvidence(evidence),unavailable:!!(external.unavailable||external.failed),stale:!!external.stale};
 }
 export async function playerHistory(env,tag) {
     const db=env.DB;
