@@ -8,6 +8,6 @@ test('dashboard charts are visible without disclosure, activity card uses shared
     assert.match(dashboard,/id="pd-activity"/);
     assert.match(dashboard,/activityPanelHtml\(data.activity\)/);
     assert.match(profile,/activityBadge\(assessment.activity,true\)/);
-    assert.match(profile,/dashboard.update\(\{activity:assessment\}\)/);
+    assert.match(profile,/dashboard.update\(\{activity:assessment,value:row.value/);
     assert.match(profile,/<details class="card" id="playerTrackingDetails">/);
 });

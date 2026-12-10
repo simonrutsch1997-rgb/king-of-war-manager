@@ -4,11 +4,9 @@ import {memberActivity} from './member-activity.js';
 import {archiveEvidence} from './player-history.js';
 import {villageScores} from './village.js';
 import {offenseScore} from './offense.js';
-import {activityRows} from '../public/js/activity-model.js';
-import {activityAssessment} from '../public/js/member-activity.js';
+import {assessmentRows} from '../public/js/management-assessment.js';
 import {defaultRules,validateRules} from '../public/js/activity-rules.js';
 import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
-import {valueContext,memberValue} from '../public/js/member-value.js';
 import {checkCsrf,readJson} from './auth.js';
 import {normalizeTag} from './coc.js';
 
@@ -29,12 +27,11 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');
     const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
     if(!data.available.clan)return;
-    const context=valueContext(data,settings,now), byTag=new Map(profiles.results.map(p=>[p.tag,offenseScore(JSON.parse(p.data))]));
-    const roster=new Map(data.members.map(m=>[m.tag,m]));
-    const rows=activityRows(data,rules,now).map(r=>{
-        const a=activityAssessment(r.tag,evidence.members[r.tag],data,now),v=memberValue(roster.get(r.tag),byTag.get(r.tag),context);
-        return {tag:r.tag,status:r.status,inactivity:a.activity.state,days:a.daysWithoutEvidence,score:v.score,coverage:v.coverage,provisional:v.provisional};
-    });
+    const profileMap=Object.fromEntries(profiles.results.map(p=>[p.tag,offenseScore(JSON.parse(p.data))]));
+    const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));
+    const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members},now).map(r=>({
+        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional
+    }));
     await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0})).run();
     await db.prepare("DELETE FROM activity_monitor_daily WHERE date<date(?,'-365 days')").bind(date).run();
 }

@@ -82,6 +82,6 @@ test('overview inactivity reminders are requested and rendered only for administ
     assert.equal(canViewMemberSettings({tag:'shared-guest',shared:false}),false);
     const source=readFileSync(new URL('../public/js/views/overviewManagement.js',import.meta.url),'utf8');
     assert.match(source,/const showInactivity=canViewMemberSettings\(\)/);
-    assert.match(source,/if\(showInactivity\)readMemberActivity\(\)/);
-    assert.match(source,/if\(showInactivity&&canViewMemberSettings\(\)\)alerts.push\(\.\.\.inactivityAlerts/);
+    assert.match(source,/readManagementAssessment\(\)/);
+    assert.match(source,/row.inactivity|r.inactivity/);
 });

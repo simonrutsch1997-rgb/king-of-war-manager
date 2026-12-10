@@ -3,16 +3,17 @@ import { t as tr } from "../i18n.js";
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
 import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
-import {readMemberActivity,activityAssessment,activityBadge} from '../member-activity.js';
+import {activityBadge} from '../member-activity.js';
+import {readManagementAssessment} from '../management-data.js';
+import {recommendationLabels,recommendationTones} from '../management-assessment.js';
 import {renderAccountSummary,renderLeagueSummary,renderClanSummary} from './playerSummary.js';
 import {villageHistoryHtml} from './villageHistory.js';
 import {leagueCatalog} from '../league-reference.js';
 import { leagueHistory } from '../player-history-summary.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
-import { readRules, currentActivityRows, statuses } from '../activity-data.js';
+import { statuses } from '../activity-data.js';
 import { renderPlayerArchive } from './playerArchive.js';
-import {readValueSettings,currentValueContext,memberValue} from '../member-value-data.js';
 import {valueDetailsHtml} from './memberValue.js';
 import { loadOffense, offenseDetails } from '../scouting.js';
 import { esc, num, pct, thImg, roleNames, fmtDate, fmtDay, parseCoc, starsHtml, icons } from '../util.js';
@@ -69,13 +70,14 @@ export function render(root, { tag }) {
                     <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
                     <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
-                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
+                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plRecommendation" class="row-wrap"></span><span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
                 ${exportButtons()}
             </div>
             <div class="stack">
                 ${current&&isPrimaryAdmin()?`<details class="card"><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
                 <div id="playerDashboard" class="stack"></div>
+                ${current&&showValue?`<section class="card" id="playerManagementAssessment"><p class="note">${tr("Loading…")}</p></section>`:""}
                 <div id="playerArchive" class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
                 <div class="grid-2"><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
                 <section class="card ps-card" id="playerClanHistory"></section>
@@ -131,28 +133,24 @@ export function render(root, { tag }) {
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
-        if(current&&showValue){
-            const drawActivity=snapshot=>{
-                if(cancelled)return;
-                const assessment=activityAssessment(tag,snapshot,{wars:[...warMap.values()],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status});
-                root.querySelector('#plActivityStatus').innerHTML=activityBadge(assessment.activity,true);
-                dashboard.update({activity:assessment});
-            };
-            readMemberActivity().then(data=>drawActivity(data[tag])).catch(()=>drawActivity(null));
-        }
-        if(current&&showValue)readRules().then(({settings})=>{
+        if(current&&showValue)readManagementAssessment().then(result=>{
             if(cancelled)return;
-            const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
-            if(status)root.querySelector('#plRuleStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
-            dashboard.update({cgTarget:settings.rules.games.enabled?settings.rules.games.value:null});
-        }).catch(()=>{});
-        let valueCtx=null, valueProfile=null;
-        const drawValue=()=>{if(!cancelled&&showValue&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
-        if(current&&showValue)readValueSettings().then(({settings,villageScores})=>{valueCtx=currentValueContext(settings,villageScores);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
+            const row=result.rows.find(r=>r.tag===tag);if(!row)return;
+            const assessment={activity:row.inactivity,daysWithoutEvidence:row.days,lastEvidence:row.lastEvidence};
+            root.querySelector('#plActivityStatus').innerHTML=activityBadge(assessment.activity,true);
+            const status=statuses[row.status];
+            root.querySelector('#plRuleStatus').innerHTML='<span class="badge '+status[0]+'">'+tr(status[1])+'</span>';
+            root.querySelector('#plRecommendation').innerHTML='<span class="badge '+recommendationTones[row.recommendation]+'">'+tr(recommendationLabels[row.recommendation])+'</span>';
+            dashboard.update({activity:assessment,value:row.value,cgTarget:result.doc.settings.rules.games.enabled?result.doc.settings.rules.games.value:null});
+            const fmt=n=>n==null?'—':num(n);
+            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/reports/inactive">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
+
+            root.querySelector('#playerValue').innerHTML=row.value?valueDetailsHtml(row.value):'<p class="note">'+tr('No data')+'</p>';
+        }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});
         void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'));
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
-            const p=data[tag];accountProfile=p;drawAccount();valueProfile=p;dashboard.update({profile:p});drawValue();
+            const p=data[tag];accountProfile=p;drawAccount();dashboard.update({profile:p});
             root.querySelector('#playerOffense').innerHTML=offenseDetails(p);
             if(!current&&p?.name){
                 root.querySelector('#playerName').textContent=p.name;
