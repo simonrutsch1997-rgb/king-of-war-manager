@@ -108,7 +108,7 @@ export function render(root) {
             warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]
         }));
     });
-    cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
+    if(store.session?.shared===true)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());

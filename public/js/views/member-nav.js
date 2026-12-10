@@ -6,7 +6,7 @@ import { canViewMemberValue, canViewMemberSettings } from '../store.js';
 export function memberNav(current) {
     const tabs = [
         ['roster', '#/members', tr("Roster")],
-        ['activity', '#/members/activity', tr("Activity")],
+        ...(canViewMemberSettings() ? [['activity', '#/members/activity', tr("Activity")]] : []),
         ...(canViewMemberSettings() ? [['rules', '#/members/rules', tr("Clan rules")]] : []),
         ...(canViewMemberValue() ? [['value', '#/members/value', tr("Clan value")]] : [])
     ];

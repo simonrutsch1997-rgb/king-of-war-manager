@@ -69,7 +69,7 @@ export function render(root, { tag }) {
                     <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
                     <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
-                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current?`<span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
+                    <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
                 ${exportButtons()}
             </div>
@@ -90,7 +90,7 @@ export function render(root, { tag }) {
                 <details class="card"><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
                 <details class="card"><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>
                 <details class="card"><summary class="card-title">${tr("Local raw records")}</summary><div class="stack">
-                ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
+                ${showValue&&daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
                 <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("Completed attacks only, separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
@@ -129,9 +129,9 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,showValue,showActivity:!!current,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
-        if(current){
+        if(current&&showValue){
             const drawActivity=snapshot=>{
                 if(cancelled)return;
                 const assessment=activityAssessment(tag,snapshot,{wars:[...warMap.values()],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status});
@@ -140,7 +140,7 @@ export function render(root, { tag }) {
             };
             readMemberActivity().then(data=>drawActivity(data[tag])).catch(()=>drawActivity(null));
         }
-        if(current)readRules().then(({settings})=>{
+        if(current&&showValue)readRules().then(({settings})=>{
             if(cancelled)return;
             const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
             if(status)root.querySelector('#plRuleStatus').innerHTML=`<span class="badge ${status[0]}">${tr(status[1])}</span>`;
@@ -186,7 +186,7 @@ export function render(root, { tag }) {
         ];
         if (raids.length) mountTable(root.querySelector('#plRaids'), { columns: raidCols, rows: raids, caption: tr("Raid Weekends"), noun: 'weekends' });
 
-        if (daily.length > 1) {
+        if (showValue&&daily.length > 1) {
             chart(root.querySelector('#plDonations'), lineConfig(daily.map(d => fmtDay(d.date)), daily.map(d => d.donations), { label: tr("Donated"), color: cssVar('--series-1') }));
         }
 
@@ -196,7 +196,7 @@ export function render(root, { tag }) {
                 { name: tr("Attacks"), ...tableData(atkCols, attacks) },
                 { name: tr('Historical TH matchups'), ...tableData(matchCols,matchup) },
                 { name: tr("Raids"), ...tableData(raidCols, raids) },
-                { name: tr("Donations by day"), header: [tr("Date"), tr("Donated"), tr("Received"), tr("Trophies")], body: daily.map(d => [d.date, d.donations, d.donations_received, d.trophies]) }
+                ...(showValue?[{ name: tr("Donations by day"), header: [tr("Date"), tr("Donated"), tr("Received"), tr("Trophies")], body: daily.map(d => [d.date, d.donations, d.donations_received, d.trophies]) }]:[])
             ]),
             pdf: () => exportPdf(title, `${tag} · TH${th}`, [
                 { title: tr("War attacks"), ...tableData(atkCols, attacks) },

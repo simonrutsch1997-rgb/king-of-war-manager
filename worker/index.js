@@ -295,6 +295,7 @@ export default {
                     if (result.cooldown) return withSecurityHeaders(privateJson({error:'Please wait 30 seconds before refreshing again.'},429));
                     return withSecurityHeaders(privateJson(result));
                 }
+                if (!user.shared && (url.pathname.startsWith('/api/cwl-plans/') || url.pathname === '/api/donations')) return withSecurityHeaders(privateJson({error:'Forbidden'},403));
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
                 if (url.pathname === '/api/activity-monitor') return withSecurityHeaders(await handleActivityMonitor(req,env,user));
                 if (url.pathname === '/api/member-value') return withSecurityHeaders(await handleMemberValue(req, env));

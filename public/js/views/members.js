@@ -131,7 +131,7 @@ export function render(root) {
         draw();
     });
     draw();
-    readMemberActivity().then(data=>{if(alive){activityEvidence=data;if(state.date===latest)draw();}}).catch(()=>{});
+    if(showValue)readMemberActivity().then(data=>{if(alive){activityEvidence=data;if(state.date===latest)draw();}}).catch(()=>{});
     if(canSeeSignins())fetchMemberSignins().then(({tags}) => {
         if (!alive) return;
         signedInTags = new Set(tags);
@@ -139,7 +139,7 @@ export function render(root) {
     }).catch(err => console.error('Could not load member sign-in status', err));
     // Always use the same live rule evaluation as Management. Historical
     // snapshots remain neutral, since today's status is not a historical rating.
-    readRules().then(({settings}) => {
+    if(showValue)readRules().then(({settings}) => {
         if (!alive) return;
         statusByTag = new Map(currentActivityRows(settings).map(r => [r.tag, r.status]));
         if (state.date === latest) draw();

@@ -20,13 +20,13 @@ function ordinal(n) {
 }
 
 export function render(root, { season: seasonParam, tab = 'standings' }) {
-    if(seasonParam==='planner')return renderPlanner(root,tab==='standings'?undefined:tab);
+    if(seasonParam==='planner'){if(store.session?.shared!==true){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}return renderPlanner(root,tab==='standings'?undefined:tab);}
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("CWL")}</h1>${noDataMessage()}`; return; }
     const seasons = store.cwl;
     if (!seasons.length) {
         const logged = warHistory().filter(e => e.kind === 'cwl').length;
         root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("Clan War League")}</h1></div></div>
-            <p><a class="btn btn-primary" href="#/cwl/planner">${tr("CWL lineup planner")}</a></p>
+            ${store.session?.shared===true?`<p><a class="btn btn-primary" href="#/cwl/planner">${tr("CWL lineup planner")}</a></p>`:""}
             <div class="card empty"><strong>${tr("No CWL season recorded yet")}</strong>
             ${tr("The Clash API only shows the current league group, so CWL is captured every hour during league week. Standings, rounds and the member scorecard appear here from the next CWL onward.")}${logged ? tr(" ({0} past CWL wars appear in the war log on the Wars page.)", logged) : ''}</div>`;
         return;
@@ -50,7 +50,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
             </div>
         </div>
         <div class="stack">
-            ${seg('tab', tr("CWL view"), [{ value: 'standings', label: tr("Standings & rounds") }, { value: 'scorecard', label: tr("Member scorecard") }, {value:'planner',label:tr('CWL lineup planner')}], tab, { submenu: true })}
+            ${seg('tab', tr("CWL view"), [{ value: 'standings', label: tr("Standings & rounds") }, { value: 'scorecard', label: tr("Member scorecard") }, ...(store.session?.shared===true?[{value:'planner',label:tr('CWL lineup planner')}]:[])], tab, { submenu: true })}
             <div id="cwlBody"></div>
         </div>`;
 

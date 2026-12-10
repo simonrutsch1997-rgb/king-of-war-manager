@@ -700,11 +700,12 @@ const reportState = {};
 
 export function render(root, { id, arg }) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
-    const report = REPORTS.find(r => r.id === id);
+    const visibleReports=REPORTS.filter(r=>store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id));
+    const report = visibleReports.find(r => r.id === id);
 
     if (!report) {
         root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("Reports")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>
-            <div class="report-grid">${REPORTS.map(r => `<a class="card" href="#/reports/${r.id}"><div class="report-tile">
+            <div class="report-grid">${visibleReports.map(r => `<a class="card" href="#/reports/${r.id}"><div class="report-tile">
                 <span class="report-icon">${r.icon}</span><div><h2 style="font-size:16px;font-weight:700">${r.title}</h2><p>${r.desc}</p></div></div></a>`).join('')}</div>`;
         return;
     }
