@@ -20,6 +20,7 @@
  */
 import { CocApi, encodeTag } from './coc.js';
 import { setMeta, tryLease } from './store.js';
+import {playerActivityStatements} from './member-activity.js';
 import { profileStatement, historyStatement } from './offense.js';
 
 export const ACHIEVEMENT = 'Games Champion';
@@ -82,6 +83,7 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
         const at = iso(t);
         const rose = read.some(({ p, value }) => prev.has(p.tag) && value > prev.get(p.tag).value);
         const stmts = profiles.flatMap(p=>[profileStatement(db,p,at),historyStatement(db,p,at)]);
+        stmts.push(...await playerActivityStatements(db,profiles,at));
 
         if (rose && !season) {
             // First points seen: a season starts (re-opened if this month's already ended, e.g. a lull over 36 h).

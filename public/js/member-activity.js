@@ -13,6 +13,7 @@ export function activityState(tag,snapshot,data={},now=Date.now()){
     const from=now-7*DAY;
     let evidence=dateMs(snapshot?.lastEvidence);
     const add=t=>{if(Number.isFinite(t)&&t<=now)evidence=Number.isFinite(evidence)?Math.max(evidence,t):t;};
+    add(dateMs(snapshot?.detail?.lastEvidence));
     const end=s=>{const t=dateMs(s);return Number.isFinite(t)?Math.min(now,t):NaN;};
     for(const w of wars){
         if(!['inWar','warEnded'].includes(w.state))continue;
@@ -29,9 +30,11 @@ export function activityState(tag,snapshot,data={},now=Date.now()){
     if(!snapshot||!Number.isFinite(since)||!Number.isFinite(through)||through>now||now-through>26*3600000||snapshot.days<8||through-since<7*DAY||sourceError||!['wars','raids','games'].every(k=>available[k]===true))return {state:'unknown'};
     // Require seven observed days after the latest positive signal, not just
     // seven days since the browser was opened.
-    const start=Math.max(since,Number.isFinite(evidence)?evidence:-Infinity);
-    if(through-start<7*DAY)return {state:'unknown'};
-    return {state:'flagged',days:Math.floor((through-start)/DAY),since:new Date(start).toISOString()};
+    const detailSince=dateMs(snapshot?.detail?.since),detailThrough=dateMs(snapshot?.detail?.through);
+    if(!Number.isFinite(detailSince)||!Number.isFinite(detailThrough)||detailThrough>now||now-detailThrough>12*3600000)return {state:'unknown'};
+    const start=Math.max(since,detailSince,Number.isFinite(evidence)?evidence:-Infinity),endOfCoverage=Math.min(through,detailThrough);
+    if(endOfCoverage-start<7*DAY)return {state:'unknown'};
+    return {state:'flagged',days:Math.floor((endOfCoverage-start)/DAY),since:new Date(start).toISOString()};
 }
 export function activityBadge(activity,showUnknown=false){
     if(activity?.state==='flagged')return `<span class="badge warn" title="${esc(tr('No observed activity for {0} days. This is not a last-online measurement.',activity.days))}">${tr('No activity observed: {0}d',activity.days)}</span>`;
