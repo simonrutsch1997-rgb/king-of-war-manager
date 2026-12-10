@@ -1,4 +1,4 @@
-import {normalizedDate} from './combat-evidence.js';
+import {normalizedDate,mergeAppearances,warKey} from './combat-evidence.js';
 import {validCombatAttack,combatStatistics} from './combat-statistics.js';
 import { t as tr } from "./i18n.js";
 /**
@@ -83,8 +83,10 @@ export function record(entries) {
 }
 
 /** Per-member attack and defense stats across tracked wars. */
-export function memberWarStats(wars) {
+export function memberWarStats(wars, archiveWars=[]) {
     const map = new Map(), observations = new Map(), seen=new Set();
+    const archiveByKey=new Map();
+    for(const w of mergeAppearances(archiveWars))archiveByKey.set(warKey(w),w);
     const roster = new Map(members().map(m => [m.tag, m]));
     for (const war of wars) {
         const phase = warPhase(war);
@@ -107,7 +109,7 @@ export function memberWarStats(wars) {
             p.wars++;
             const atks = (m.attacks || []).filter(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage}));
             const samples=observations.get(m.tag)||[];
-            samples.push({tag:m.tag,clan:side.tag,enemy:war.opponent?.tag,date:war.endTime,kind:war.kind==='cwl'?'CWL':'CW',attacks:atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag})),used:complete?atks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===war.teamSize*3?Math.max(atks.length,1):null});
+            samples.push({tag:m.tag,clan:side.tag,enemy:war.opponent?.tag,date:war.endTime,kind:war.kind==='cwl'?'CWL':'CW',attacks:atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag,th:m.townhallLevel,target:oppTh.get(a.defenderTag)})),used:complete?atks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===war.teamSize*3?Math.max(atks.length,1):null});
             observations.set(m.tag,samples);
             for(const a of atks){
                 const target=oppTh.get(a.defenderTag);
@@ -117,19 +119,21 @@ export function memberWarStats(wars) {
             map.set(m.tag, p);
         }
     }
-    return [...map.values()].map(p => {const metrics=combatStatistics(observations.get(p.tag));return ({
+    return [...map.values()].map(p => {const local=observations.get(p.tag);
+        const evidence=local.flatMap(w=>{const archived=archiveByKey.get(warKey(w));return archived?mergeAppearances([archived],[w]):[w];});
+        const metrics=combatStatistics(evidence);return ({
         ...p,used:metrics.used,available:metrics.available,missed:metrics.missed,stars:metrics.stars,destruction:metrics.destruction,triples:metrics.triples,zeros:metrics.distribution[0],ones:metrics.distribution[1],twos:metrics.distribution[2],
         avgStars: metrics.avgStars,
         tripleRate: metrics.tripleRate,
         avgDestruction: metrics.avgDestruction,
         usage: metrics.participation,
-        avgThDiff: p.thSamples ? p.thDiff / p.thSamples : null,
+        avgThDiff: (()=>{const a=evidence.flatMap(w=>w.attacks||[]).filter(x=>validCombatAttack(x)&&Number.isInteger(x.th)&&Number.isInteger(x.target));return a.length?a.reduce((n,x)=>n+x.target-x.th,0)/a.length:null;})(),
         avgConceded: p.defended ? p.starsConceded / p.defended : null
     });});
 }
 
 /** Clan-level totals across tracked wars. */
-export function clanWarTotals(wars) {
+export function clanWarTotals(wars, archiveWars=[]) {
     const seen=new Set(),ended=[];
     for(const w of wars){
         if(warPhase(w)!=='ended')continue;
@@ -138,7 +142,7 @@ export function clanWarTotals(wars) {
         if(key)seen.add(key);
         ended.push(w);
     }
-    const rows=memberWarStats(wars), attacks=rows.reduce((n,r)=>n+r.used,0),stars=rows.reduce((n,r)=>n+r.stars,0),triples=rows.reduce((n,r)=>n+r.triples,0),dest=rows.reduce((n,r)=>n+r.destruction,0);
+    const rows=memberWarStats(wars,archiveWars), attacks=rows.reduce((n,r)=>n+r.used,0),stars=rows.reduce((n,r)=>n+r.stars,0),triples=rows.reduce((n,r)=>n+r.triples,0),dest=rows.reduce((n,r)=>n+r.destruction,0);
     const known=rows.filter(r=>r.missed!==null);
     return {wars:ended.length,attacks,stars,triples,avgStars:attacks?stars/attacks:null,tripleRate:attacks?triples/attacks:null,avgDestruction:attacks?dest/attacks:null,
         missed:known.length?known.reduce((n,r)=>n+r.missed,0):null,
