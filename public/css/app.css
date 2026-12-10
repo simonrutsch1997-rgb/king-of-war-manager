@@ -1877,3 +1877,10 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-plan-target{flex-wrap:wrap}
 .member-plan-target .li-main{flex:1;min-width:0;overflow-wrap:anywhere}
 @media(max-width:599px){.member-plan-row{grid-template-columns:minmax(0,1fr)}.member-plan-row>.stack{border-top:1px solid var(--line);padding-top:8px}}
+.live-opponent-dialog{width:min(720px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.live-opponent-dialog::backdrop{background:#0009}
+.opponent-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
+.opponent-levels>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line);min-width:0}
+.opponent-levels span{overflow-wrap:anywhere}
+.opponent-levels strong{white-space:nowrap}
+.opponent-link{border:0;background:none;padding:0;text-align:left;font:inherit;font-weight:600;cursor:pointer;overflow-wrap:anywhere}

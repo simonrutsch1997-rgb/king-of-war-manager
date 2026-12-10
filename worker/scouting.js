@@ -71,3 +71,17 @@ export async function scoutPlayers(env, entries) {
     }
     return result;
 }
+
+// On-demand opponent detail: no profile/history writes, no persistent cache.
+export async function liveOpponent(env, warId, tag, getPlayer = t => new CocApi(env).get('/players/'+encodeTag(t))) {
+    const row=await env.DB.prepare('SELECT data FROM wars WHERE id=? AND ours=1').bind(warId).first();
+    if(!row)return null;
+    const war=JSON.parse(row.data);
+    const enemy=war.opponent?.members?.find(m=>m.tag===tag);
+    if(!enemy)return null;
+    const demo=isDemoPreview(env);
+    const raw=demo?{...demoPlayer(tag,enemy.townhallLevel),name:enemy.name,clan:{tag:war.opponent.tag,name:war.opponent.name}}:await getPlayer(tag);
+    if(!raw||raw.tag!==tag)return null;
+    const p=compactPlayer(raw);
+    return {...p,league:raw.leagueTier?.name||raw.league?.name||null,offense:offenseScore(p),fetchedAt:new Date().toISOString(),demo};
+}

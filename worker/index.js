@@ -20,7 +20,7 @@ import { setMeta, tryLease } from './store.js';
 import * as api from './api.js';
 import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
-import { scoutClan, scoutPlayers } from './scouting.js';
+import { scoutClan, scoutPlayers, liveOpponent } from './scouting.js';
 import {leagueReference,playerLeagueContext} from './league-context.js';
 import {handleClashSpotImport} from './clashspot-import.js';
 import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
@@ -155,6 +155,16 @@ async function handleApi(req, env, url, ctx, meta, user) {
     if (path === 'blacklist' || path.startsWith('blacklist/')) return privateJson({ error: 'not found' }, 404);
     if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
 
+    if (path.startsWith('scouting/live-opponent/')) {
+        if (!user.shared && (!user.tag || user.role==='guest')) return privateJson({error:'Forbidden'},403);
+        const tag=normalizeTag(decodeParam(path.slice('scouting/live-opponent/'.length)));
+        const warId=url.searchParams.get('war');
+        if(!tag||!warId||warId.length>200)throw new BadRequest('Invalid opponent or war.');
+        try {
+            const profile=await liveOpponent(env,warId,tag);
+            return profile?privateJson(profile):privateJson({error:'Opponent unavailable.'},404);
+        } catch {return privateJson({error:'Live profile unavailable.'},502);}
+    }
     if (path.startsWith('scouting/clans/')) {
         const tag = normalizeTag(decodeParam(path.slice('scouting/clans/'.length)));
         if (!tag) throw new BadRequest('Invalid clan tag.');

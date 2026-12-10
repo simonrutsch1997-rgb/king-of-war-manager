@@ -1,3 +1,4 @@
+import {openLiveOpponent} from './liveOpponent.js';
 import {openAttackMessage} from '../operational.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -56,7 +57,7 @@ export function targetDifficulty(m,e,odds=null){
 export function memberPlanHtml(war,targets,odds=null){
     return '<section class="card"><h3 class="card-title">Gesamter Angriffsplan</h3><div class="member-plan-list">'+byPos(war.clan.members).map(m=>{
         const bases=(targets.get(m.tag)||[]).map(id=>war.opponent.members.find(e=>e.tag===id)).filter(Boolean);
-        return `<article class="member-plan-row"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">RH ${m.townhallLevel??'—'}</p></div></div><div class="stack">${bases.map(e=>{const f=targetDifficulty(m,e,odds);return `<div class="member-plan-target"><img class="th-sm" src="${thImg(e.townhallLevel)}" alt=""><div class="li-main"><strong>#${e.mapPosition} · ${esc(e.name)}</strong><p class="note">RH ${e.townhallLevel??'—'}${f.odds?' · '+esc(f.odds):''}</p></div><span class="badge ${f.tone}">${esc(f.label)}</span></div>`;}).join('')||'<span class="note">Kein Ziel zugewiesen</span>'}</div></article>`;
+        return `<article class="member-plan-row"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">RH ${m.townhallLevel??'—'}</p></div></div><div class="stack">${bases.map(e=>{const f=targetDifficulty(m,e,odds);return `<div class="member-plan-target"><img class="th-sm" src="${thImg(e.townhallLevel)}" alt=""><div class="li-main"><button type="button" class="player-link opponent-link" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} · ${esc(e.name)}</button><p class="note">RH ${e.townhallLevel??'—'}${f.odds?' · '+esc(f.odds):''}</p></div><span class="badge ${f.tone}">${esc(f.label)}</span></div>`;}).join('')||'<span class="note">Kein Ziel zugewiesen</span>'}</div></article>`;
     }).join('')+'</div></section>';
 }
 export function targetSummaryHtml(war,own,ids,odds=null){
@@ -70,7 +71,7 @@ export function targetSummaryHtml(war,own,ids,odds=null){
         const complete=Array.isArray(war.clan.members)&&war.clan.members.length===war.teamSize&&war.clan.members.reduce((n,x)=>n+(x.attacks?.length||0),0)===war.clan.attacks;
         const already=own.attacks?.some(a=>a.defenderTag===id);
         const metric=(label,value)=>`<div><span class="note">${label}</span><strong>${value}</strong></div>`;
-        return `<article class="card member-target-card"><div class="row"><img class="th-img" src="${thImg(th)}" alt=""><div class="li-main"><h4 class="card-title">#${m.mapPosition} · ${esc(m.name)}</h4><p class="note">${esc(war.opponent.name||'Gegner')} · RH ${th??'—'}</p></div><a class="btn" href="#/members/${encodeURIComponent(m.tag.slice(1))}">Profil</a></div><div class="member-performance-metrics">${metric('Schwierigkeit',`<span class="badge ${fit.tone}">${esc(fit.label)}</span>${fit.odds?' · '+esc(fit.odds):''}`)}${metric('Rathausvergleich',gap==null?'—':gap===0?'Gleiches RH':(gap>0?'+':'')+gap+' RH')}${metric('Beste Zerstörung',best?num(best.destructionPercentage,0)+'%':complete?'Noch nicht angegriffen':'—')}${metric('Erzielte Sterne',best?num(best.stars)+' / 3':complete?'0 / 3':'—')}${metric('Eigener Angriff',already?'Erledigt':'Nicht erfasst')}</div></article>`;
+        return `<article class="card member-target-card"><div class="row"><img class="th-img" src="${thImg(th)}" alt=""><div class="li-main"><h4 class="card-title">#${m.mapPosition} · ${esc(m.name)}</h4><p class="note">${esc(war.opponent.name||'Gegner')} · RH ${th??'—'}</p></div><button type="button" class="btn" data-live-opponent="${esc(m.tag)}" data-attacker="${esc(own.tag)}">Profil</button></div><div class="member-performance-metrics">${metric('Schwierigkeit',`<span class="badge ${fit.tone}">${esc(fit.label)}</span>${fit.odds?' · '+esc(fit.odds):''}`)}${metric('Rathausvergleich',gap==null?'—':gap===0?'Gleiches RH':(gap>0?'+':'')+gap+' RH')}${metric('Beste Zerstörung',best?num(best.destructionPercentage,0)+'%':complete?'Noch nicht angegriffen':'—')}${metric('Erzielte Sterne',best?num(best.stars)+' / 3':complete?'0 / 3':'—')}${metric('Eigener Angriff',already?'Erledigt':'Nicht erfasst')}</div></article>`;
     }).join('')+'</div>';
 }
 
@@ -99,6 +100,13 @@ export function mountPlanCard(root, war) {
         let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
         const names=ids=>ids.map(id=>war.opponent.members.find(m=>m.tag===id)).filter(Boolean).map(m=>'#'+m.mapPosition+' · '+esc(m.name)).join(', ')||'—';
         body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p>${targetSummaryHtml(war,own,targets.get(tag)||[],odds)}</section>${memberPlanHtml(war,targets,odds)}`;
+        body.onclick=event=>{
+            const button=event.target.closest('[data-live-opponent]');
+            if(!button)return;
+            const enemy=war.opponent.members.find(m=>m.tag===button.dataset.liveOpponent);
+            const attacker=war.clan.members.find(m=>m.tag===button.dataset.attacker);
+            if(enemy)openLiveOpponent(war,enemy.tag,attacker?targetDifficulty(attacker,enemy,odds):null);
+        };
         return;
     }
     const ours = byPos(war.clan.members), theirs = byPos(war.opponent.members);
