@@ -22,3 +22,15 @@ test('raid and games distinguish missing records from known open tasks',()=>{
  assert.doesNotMatch(taskCard(g,{title:'Clan Games tasks',metric:'Points',unit:'points'}),/#\/members\/A|#\/members\/B/);
  assert.match(taskCard(g,{title:'Clan Games tasks',metric:'Points',unit:'points',admin:true,unobserved:true}),/#\/members\/B/);
 });
+
+test('German reminder lists only players with verified open attacks',async()=>{
+    const {openAttackMessage}=await import('../public/js/operational.js');
+    const now=Date.parse('2026-12-10T12:00:00Z');
+    const w={state:'inWar',kind:'regular',teamSize:3,attacksPerMember:2,startTime:'20261210T000000.000Z',endTime:'20261211T000000.000Z',clan:{attacks:3,members:[{name:'Alpha',mapPosition:1,attacks:[{},{}]},{name:'Beta',mapPosition:2,attacks:[{}]},{name:'Gamma',mapPosition:3}]}};
+    const msg=openAttackMessage(w,now);
+    assert.match(msg,/@Beta \(1 Angriff\)/);
+    assert.match(msg,/@Gamma \(2 Angriffe\)/);
+    assert.doesNotMatch(msg,/@Alpha/);
+    assert.equal(openAttackMessage({...w,clan:{...w.clan,attacks:4}},now),null);
+    assert.equal(openAttackMessage({...w,state:'preparation'},now),null);
+});

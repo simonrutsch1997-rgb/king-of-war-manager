@@ -22,3 +22,12 @@ export function gamesTasks(season,roster,target){
     const players=roster.flatMap(m=>{const p=rows.find(p=>p.tag===m.tag);return p&&valid(p)&&p.value-p.startValue<target?[{...m,remaining:target-(p.value-p.startValue)}]:[];});
     return {players,unobserved:roster.filter(m=>!rows.some(p=>p.tag===m.tag&&valid(p))),remaining:rows.length&&rows.every(valid)?Math.max(0,50000-rows.reduce((n,p)=>n+p.value-p.startValue,0)):null};
 }
+
+/** Reminder from verified live attack counts, independent of any saved plan. */
+export function openAttackMessage(w,now=Date.now()){
+    const tasks=warTasks(w,now);
+    if(!tasks||tasks.players===null)return null;
+    if(!tasks.players.length)return '';
+    const players=[...tasks.players].sort((a,b)=>a.mapPosition-b.mapPosition);
+    return 'Bitte macht noch eure offenen Angriffe im Clankrieg: '+players.map(m=>'@'+m.name+' ('+m.remaining+' '+(m.remaining===1?'Angriff':'Angriffe')+')').join(', ')+'. Danke!';
+}

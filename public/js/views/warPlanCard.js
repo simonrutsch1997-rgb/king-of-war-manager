@@ -1,3 +1,4 @@
+import {openAttackMessage} from '../operational.js';
 import { t as tr } from "../i18n.js";
 /**
  * War plan card on the war page: who attacks which enemy base, who sat the war
@@ -298,11 +299,16 @@ export function mountPlanCard(root, war) {
     /** The saved plan as one paragraph for the clan chat, editable before copying. */
     const messageBox = () => {
         const stored = store.warPlans.plans[war.id];
-        if (!stored || stored.frozen || ended()) return '';
-        if (dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
-        const text = message ?? planMessage(war, draft);
+        const live=warPhase(war)==='inWar';
+        const reminder=live?openAttackMessage(war):null;
+        if(ended())return '';
+        if(live&&reminder===null)return '<p class="note">Offene Angriffe können aktuell nicht zuverlässig ermittelt werden.</p>';
+        if(live&&!reminder)return '<p class="note">Alle Angriffe erledigt.</p>';
+        if(!live&&(!stored||stored.frozen))return '';
+        if (!live&&dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
+        const text = message ?? (live?reminder:planMessage(war, draft));
         return `<div class="plan-msg">
-            <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${tr("Message for the clan chat")}</label>
+            <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${live?'Erinnerung an offene Angriffe':tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
             <div class="row-wrap">
                 <button type="button" class="btn btn-primary" data-plan-act="copy">${tr("Copy message")}</button>
