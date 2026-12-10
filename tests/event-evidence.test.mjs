@@ -53,3 +53,21 @@ test('raid district statistics require matching observed hit count',()=>{
  assert.deepEqual(raidHitStatistics(raid,{...member,attacks:3}),{stars:null,damage:null,avgStars:null});
  assert.deepEqual(raidHitStatistics({}, {...member,attacks:0}),{stars:0,damage:0,avgStars:null});
 });
+
+import {gameTotals} from '../public/js/event-evidence.js';
+import {overviewGames} from '../public/js/overview-events.js';
+import {gamesTasks} from '../public/js/operational.js';
+import {playerRows as gamePlayerRows} from '../public/js/views/games.js';
+test('games detail, overview and task totals share observed deltas and reject counter resets',()=>{
+ const season={start,players:[{tag:'#PQL',startValue:100,value:4100},{tag:'#YYY',startValue:100,value:10100},{tag:'#QPG',startValue:100,value:100}]};
+ const totals=gameTotals(season);
+ assert.deepEqual(totals,{points:14000,participants:2,bonus:2,maxed:1,known:3,recorded:3});
+ assert.equal(overviewGames([season],now).points,14000);
+ assert.equal(gamesTasks(season,season.players,4000).remaining,36000);
+ assert.deepEqual(gamePlayerRows(season).map(p=>p.points),[4000,10000,0]);
+ const broken={...season,players:[...season.players,{tag:'#PPP',startValue:100,value:90}]};
+ assert.equal(gameTotals(broken).points,null);
+ assert.equal(overviewGames([broken],now).participants,null);
+ assert.equal(gamesTasks(broken,broken.players,4000).remaining,null);
+ assert.equal(gamePlayerRows(broken).at(-1).points,null);
+});
