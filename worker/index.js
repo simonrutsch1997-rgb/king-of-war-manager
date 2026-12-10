@@ -204,6 +204,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
     const route = publicRoute(path, url, db, previewScenario(env));
     if (!route) return json({ error: 'not found' }, 404);
     let version = meta.data_version || meta.last_success || 'none';
+    if (path === 'cwl') version += '|historical-league-v1';
     // Preview scenario data must never reuse a pre-scenario edge cache entry.
     if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v2-'+previewScenario(env);
     // Clan Games readings land between collections (see games.js).
