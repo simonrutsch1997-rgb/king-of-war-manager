@@ -62,5 +62,5 @@ export function recordedCombat(wars,tag,kind,archiveWars=[],now=Date.now()){
         }
     }
     const stats=attackStatistics(observations);
-    return {attacks:stats.used,stars:stats.avgStars,dest:stats.avgDestruction,triples:stats.tripleRate===null?null:100*stats.tripleRate};
+    return {attacks:stats.used,stars:stats.avgStars,dest:stats.avgDestruction,triples:stats.tripleRate===null?null:100*stats.triples/stats.used};
 }
