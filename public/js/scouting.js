@@ -55,23 +55,27 @@ export async function loadOffense(roster, onBatch, alive=()=>true) {
 export function trackedPerformance(wars, tag, season=null){
     const map=new Map(), seen=new Set();
     for(const w of wars){
-        if(!w.id||seen.has(w.id)||w.state!=='warEnded'||w.finalizedFromWarLog|| (season && w.season!==season))continue;
-        seen.add(w.id);
+        if(!w.id||seen.has(w.id)||w.state!=='warEnded'||(season&&w.season!==season))continue;
         const side=w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
         const other=side===w.clan?w.opponent:w.clan;
-        if(!side?.members?.length||side.members.length!==w.teamSize||!Array.isArray(other?.members)||other.members.length!==w.teamSize)continue;
-        const targets=new Map(other.members.map(m=>[m.tag,m.townhallLevel]));
-        const apm=w.kind==='cwl'?1:(w.attacksPerMember||2);
-        // Missing attacks in an incomplete snapshot must not be interpreted as missed attacks.
-        if(!Number.isFinite(side.attacks)||side.members.reduce((s,m)=>s+(m.attacks||[]).length,0)!==side.attacks)continue;
+        if(!side?.members?.length)continue;
+        seen.add(w.id);
+        const targets=new Map((other?.members||[]).map(m=>[m.tag,m.townhallLevel??m.townHallLevel]));
+        const apm=w.attacksPerMember||(w.kind==='cwl'?1:2);
+        const valid=a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&Number.isFinite(a.destructionPercentage)&&a.destructionPercentage>=0&&a.destructionPercentage<=100&&(a.stars!==3||a.destructionPercentage===100);
+        const complete=!w.finalizedFromWarLog&&side.members.length===w.teamSize&&Number.isFinite(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(valid));
         for(const m of side.members){
-            const r=map.get(m.tag)||{wars:0,available:0,used:0,stars:0,destruction:0,triples:0,matchups:{higher:{n:0,stars:0},same:{n:0,stars:0},lower:{n:0,stars:0}}};
-            r.wars++;r.available+=apm;
-            for(const a of m.attacks||[]){
+            if(!m.tag)continue;
+            const attacks=(m.attacks||[]).filter(valid);
+            if(!complete&&!attacks.length)continue;
+            const r=map.get(m.tag)||{wars:0,available:0,knownUsed:0,used:0,stars:0,destruction:0,triples:0,matchups:{higher:{n:0,stars:0},same:{n:0,stars:0},lower:{n:0,stars:0}}};
+            r.wars++;
+            if(complete){r.available+=apm;r.knownUsed+=attacks.length;}
+            for(const a of attacks){
                 r.used++;r.stars+=a.stars;r.destruction+=a.destructionPercentage;r.triples+=Number(a.stars===3);
-                const target=targets.get(a.defenderTag);
-                if(Number.isFinite(target)&&Number.isFinite(m.townhallLevel)){
-                    const bucket=r.matchups[target>m.townhallLevel?'higher':target<m.townhallLevel?'lower':'same'];
+                const target=targets.get(a.defenderTag),th=m.townhallLevel??m.townHallLevel;
+                if(Number.isFinite(target)&&Number.isFinite(th)){
+                    const bucket=r.matchups[target>th?'higher':target<th?'lower':'same'];
                     bucket.n++;bucket.stars+=a.stars;
                 }
             }
