@@ -1,3 +1,4 @@
+import {applyRushAdjustment} from './rush-matchup.js';
 import {learnedDistribution,matchupEvidence} from './matchup-history.js';
 
 export const PRIOR_SKILL=2.2;
@@ -37,14 +38,14 @@ export function matchupSkill(skill, d) {
 // Single conditional distribution for every matchup consumer. Usage is separate.
 export function attackDistribution(skill,gap,evidence){
     const prior=starDist(matchupSkill(skill,gap));
-    return evidence?learnedDistribution(prior,evidence):prior;
+    return evidence?applyRushAdjustment(learnedDistribution(prior,evidence),evidence.rush):prior;
 }
 export const expectedFromDistribution=p=>p.reduce((sum,v,i)=>sum+i*v,0);
 export const neutralAttackStars=(stars,gap)=>Math.min(3,Math.max(0,stars-thShift(gap)));
 
 /** Conditional odds, independent of whether the attacker shows up. */
-export function estimateMatchup(history,context,clan,tag,level,target,skill=PRIOR_SKILL){
-    const evidence=matchupEvidence(history,context,clan,tag,level,target);
+export function estimateMatchup(history,context,clan,tag,level,target,skill=PRIOR_SKILL,targetTag=null){
+    const evidence=matchupEvidence(history,context,clan,tag,level,target,targetTag);
     const distribution=attackDistribution(skill,level-target,evidence);
     return {distribution,mu:expectedFromDistribution(distribution),p3:distribution[3],n:evidence.personal.n,evidence};
 }

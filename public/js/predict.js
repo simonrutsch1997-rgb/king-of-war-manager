@@ -78,7 +78,7 @@ export function makeSide(attackers, defenders) {
     const cdf = new Float64Array(A * D * 4);
     const gain = new Float64Array(A * D * 4); // expected new stars given the base's current best
     for (let a = 0; a < A; a++) for (let t = 0; t < D; t++) {
-        const evidence = attackers[a].evidence?.get(defenders[t].th);
+        const evidence = (attackers[a].evidence?.get(defenders[t].tag)??attackers[a].evidence?.get(defenders[t].th));
         const p = attackDistribution(attackers[a].skill,attackers[a].th-defenders[t].th,evidence);
         let c = 0;
         for (let k = 0; k < 4; k++) { c += p[k]; cdf[(a * D + t) * 4 + k] = c; }
@@ -111,7 +111,7 @@ export function makeSide(attackers, defenders) {
                 if (bestT < 0) continue;
                 const u = r(), base = (a * D + bestT) * 4;
                 const s = u < cdf[base] ? 0 : u < cdf[base + 1] ? 1 : u < cdf[base + 2] ? 2 : 3;
-                const evidence = attackers[a].destruction?.get(defenders[bestT].th);
+                const evidence = (attackers[a].destruction?.get(defenders[bestT].tag)??attackers[a].destruction?.get(defenders[bestT].th));
                 const random = s===3 ? 0 : r();
                 const d = evidence ? learnedDestruction(s,random,evidence,sampleDestruction) : sampleDestruction(s,random);
                 if (s > best[bestT] || (s === best[bestT] && d > dest[bestT])) { best[bestT] = s; dest[bestT] = d; }
@@ -525,7 +525,7 @@ const EMPTY_LOG=[];
 const remember = (key, fn) => { if (!memo.has(key)) { if(memo.size>=4000)memo.delete(memo.keys().next().value);memo.set(key, fn()); } return memo.get(key); };
 const identities = new WeakMap();let nextIdentity=0;
 const identity = x => {if(!identities.has(x))identities.set(x,++nextIdentity);return identities.get(x);};
-const dataKey = (allWars, warlog) => `${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}`;
+const dataKey = (allWars, warlog) => `${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}`;
 
 /** Uncalibrated pre-war prediction for a past war (what calibration is learned from). */
 function basePrewar(war, allWars, warlog, model, foreignWars) {
@@ -601,19 +601,19 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     if(history) for(const [side,targets] of [[war.clan,theirMembers],[war.opponent,ourMembers]]){
         for(const m of side.members||[]){
             const pairs=new Map(), dest=new Map();
-            for(const targetTh of new Set(targets.map(t=>t.townhallLevel))){
-                const e=matchupEvidence(history,war,side.tag,m.tag,m.townhallLevel,targetTh);
-                if(e.personal.n||e.pool.n){pairs.set(targetTh,e);dest.set(targetTh,destructionEvidence(e));}
+            for(const target of targets){
+                const targetTh=target.townhallLevel,e=matchupEvidence(history,war,side.tag,m.tag,m.townhallLevel,targetTh,target.tag);
+                if(e.personal.n||e.pool.n||e.rush){pairs.set(target.tag,e);dest.set(target.tag,destructionEvidence(e));}
             }
             evidence.set(m.tag,pairs);destruction.set(m.tag,dest);
         }
     }
-    const distribution=(skill,tag,d,targetTh)=>{
-        return attackDistribution(skill,d,evidence.get(tag)?.get(targetTh));
+    const distribution=(skill,tag,d,targetTh,targetTag)=>{
+        return attackDistribution(skill,d,evidence.get(tag)?.get(targetTag)??evidence.get(tag)?.get(targetTh));
     };
     const thOf = new Map([...ourMembers, ...theirMembers].map(m => [m.tag, m.townhallLevel]));
     const inWar = new Map([...ourMembers, ...theirMembers].map(m => [m.tag,
-        (m.attacks || []).map(a => ({ tag: m.tag, stars: a.stars, targetTh: thOf.get(a.defenderTag), d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
+        (m.attacks || []).map(a => ({ tag: m.tag, stars: a.stars, targetTh: thOf.get(a.defenderTag), targetTag:a.defenderTag, d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
     // Attacks in this war refine each attacker's own skill.
     const refine = (base, tag) => {
         const atks = inWar.get(tag), n = atks.length;
@@ -623,8 +623,8 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     // Form: recent wars give the prior; attacks in this war update it.
     const ourPrior = formPrior(ours.draws, cal?.us ?? 0);
     const theirPrior = formPrior(oppClan.draws || [oppClan.skill], cal?.them ?? 0);
-    const ourForm = formPosterior(ourPrior, ourMembers.flatMap(m => inWar.get(m.tag)), (o, L) => clampSkill(L + ours.relative(o.tag)), (o,L)=>distribution(clampSkill(L+ours.relative(o.tag)),o.tag,o.d,o.targetTh));
-    const theirForm = formPosterior(theirPrior, theirMembers.flatMap(m => inWar.get(m.tag)), (o, L) => L, (o,L)=>distribution(L,o.tag,o.d,o.targetTh));
+    const ourForm = formPosterior(ourPrior, ourMembers.flatMap(m => inWar.get(m.tag)), (o, L) => clampSkill(L + ours.relative(o.tag)), (o,L)=>distribution(clampSkill(L+ours.relative(o.tag)),o.tag,o.d,o.targetTh,o.targetTag));
+    const theirForm = formPosterior(theirPrior, theirMembers.flatMap(m => inWar.get(m.tag)), (o, L) => L, (o,L)=>distribution(L,o.tag,o.d,o.targetTh,o.targetTag));
 
     // Usage: the chance an attack not made yet still gets made, per pace
     // scenario (see paceScenarios). Before battle it is the side's usual rate;
@@ -647,7 +647,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     }));
 
     // A base's best result so far is stored on the defender as bestOpponentAttack.
-    const defendersOf = (list) => list.map(m => ({ th: m.townhallLevel, best: m.bestOpponentAttack?.stars ?? 0, bestDest: m.bestOpponentAttack?.destructionPercentage ?? 0 }));
+    const defendersOf = (list) => list.map(m => ({ tag:m.tag, th: m.townhallLevel, best: m.bestOpponentAttack?.stars ?? 0, bestDest: m.bestOpponentAttack?.destructionPercentage ?? 0 }));
     const ourBases = defendersOf(ourMembers), theirBases = defendersOf(theirMembers);
 
     // Each simulation draws both clans' level from their form, which is what
@@ -801,12 +801,12 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
     const thOf = new Map(war.opponent.members.map(m => [m.tag, m.townhallLevel]));
     const own = new Map(war.clan.members.map(m => [m.tag,
         (m.attacks || []).map(a => ({ stars: a.stars, d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
-    return (tag, th, enemyTh) => {
+    return (tag, th, enemyTh,targetTag=null) => {
         let skill = clampSkill(model.ours.clanSkill + model.ours.relative(tag));
         const atks = own.get(tag) || [];
         if (atks.length) skill = clampSkill(skill + (neutralStars(atks) - skill) * atks.length / (atks.length + SHRINK));
         const d = th - enemyTh;
-        const e=estimateMatchup(model.history,war,war.clan.tag,tag,th,enemyTh,war.kind==='cwl'?PRIOR_SKILL:skill);
+        const e=estimateMatchup(model.history,war,war.clan.tag,tag,th,enemyTh,war.kind==='cwl'?PRIOR_SKILL:skill,targetTag);
         return { mu:e.mu,p3:e.p3,d,matchupAttacks:e.n,attacks:(model.counts.get(tag)||0)+atks.length };
     };
 }

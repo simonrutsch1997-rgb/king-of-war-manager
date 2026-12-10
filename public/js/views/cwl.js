@@ -175,7 +175,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
                 forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
                 forecastWorker.onmessage=({data})=>{renderForecast(data.result);forecastWorker.terminate();};
                 forecastWorker.onerror=()=>{renderForecast(null);forecastWorker.terminate();};
-                forecastWorker.postMessage({overview:true,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars});
+                forecastWorker.postMessage({overview:true,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
             }catch{renderForecast(null);}
         }
     }

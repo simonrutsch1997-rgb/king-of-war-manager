@@ -1,3 +1,5 @@
+import {buildRushModel,rushAdjustment} from './rush-matchup.js';
+import {store} from './store.js';
 import {mergeAppearances,normalizedDate} from './combat-evidence.js';
 import {knownParticipation,validCombatAttack} from './combat-statistics.js';
 /** Historical attack evidence for forecasts. All observations must predate the
@@ -62,7 +64,22 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeP
 /** Shared forecast evidence policy: valid observed attacks from incomplete
  * ended wars inform skill; only complete/verified appearances inform usage. */
 export function forecastAttackHistory(wars,before,options={}){
-    return completedAttackHistory(wars,before,{...options,includePartial:true});
+    const history=completedAttackHistory(wars,before,{...options,includePartial:true});
+    const profiles=options.matchupProfiles??store.matchupProfiles;
+    if(!profiles?.length)return history;
+    const observations=[];
+    for(const w of wars){
+        if(!completeWar(w))continue;
+        for(const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]){
+            const targets=new Map(other.members.map(m=>[m.tag,m]));
+            for(const m of side.members)for(const a of m.attacks||[]){
+                const target=targets.get(a.defenderTag);
+                if(!target||!valid(a))continue;
+                observations.push({id:[normalizedDate(w.endTime),side.tag,m.tag,a.defenderTag,a.order??a.stars].join('|'),tag:m.tag,target:target.tag,th:th(m),targetTh:th(target),stars:a.stars,start:w.startTime,end:w.endTime});
+            }
+        }
+    }
+    return {...history,rush:buildRushModel(profiles,observations,before)};
 }
 
 /** Older games, different war format and old TH levels contribute less.
@@ -77,7 +94,7 @@ function weight(row, context, level) {
     return delta>2?0:timeWeight(row,context)*0.5**delta;
 }
 
-export function matchupEvidence(history, context, clan, tag, level, targetLevel) {
+export function matchupEvidence(history, context, clan, tag, level, targetLevel,targetTag=null) {
     const gap=level-targetLevel;
     const pool={n:0,weight:0,counts:[0,0,0,0],dest:[[],[],[],[]]};
     const personal={n:0,weight:0,counts:[0,0,0,0],dest:[[],[],[],[]]};
@@ -88,7 +105,7 @@ export function matchupEvidence(history, context, clan, tag, level, targetLevel)
         const bucket=row.tag===tag?personal:pool;
         bucket.n++;bucket.weight+=w;bucket.counts[row.stars]+=w;bucket.dest[row.stars].push([row.dest,w]);
     }
-    return {personal,pool};
+    return {personal,pool,rush:rushAdjustment(history.rush,tag,level,targetTag,targetLevel)};
 }
 
 /** Pool is shrunk toward the original model, personal evidence toward that

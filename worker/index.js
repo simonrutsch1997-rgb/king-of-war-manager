@@ -1,3 +1,4 @@
+import {matchupProfiles,refreshMatchupOpponents} from './matchup-profiles.js';
 import {handleDiagnostics} from './diagnostics.js';
 import {handleClanBenchmark} from './clan-benchmark.js';
 import {handleActivityMonitor,saveMonitorSnapshot} from './activity-monitor.js';
@@ -108,6 +109,7 @@ function publicRoute(path, url, db, scenario=null,clanTag=null) {
         case 'wars': return { key: '', load: () => api.getWars(db,new Date(),scenario) };
         case 'raids': return { key: '', load: () => api.getRaids(db) };
         case 'raid-participation': return { key: '', load: () => getRaidParticipation(db) };
+        case 'matchup-profiles': return { key: '', load: () => matchupProfiles(db) };
         case 'overview-evidence': return { key: '', load: () => overviewEvidence(db) };
         case 'cwl': return { key: '', load: () => api.getCwl(db,scenario,clanTag) };
         case 'history': return { key: '', load: () => api.getHistory(db) };
@@ -390,6 +392,7 @@ export default {
             }
             const archived=r||at.getUTCMinutes()%15!==0?0:await refreshRosterArchive(env,at).catch(e=>{console.error('archive refresh',e?.message);return 0;});
             if(archived)console.log('ClashKing archive',archived,'players');
+            if(!r&&at.getUTCMinutes()%15===5)await refreshMatchupOpponents(env,at).catch(e=>console.error('matchup profile refresh',e?.message));
         }).catch(e => console.error('scheduled', e?.message)));
     }
 };

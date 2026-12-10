@@ -101,7 +101,7 @@ export function seasonRounds(season,clanTag,teamSize,roster){
         const actualTargets=enemy.length===teamSize?enemy.slice().sort((a,b)=>(a.mapPosition??999)-(b.mapPosition??999)).map(m=>({th:memberTh(m),tag:m.tag,name:m.name,position:m.mapPosition})):null;
         const targets=actualTargets|| (scenarios.length?Array.from({length:teamSize},(_,j)=>{
             const levels=scenarios.map(c=>c.players[j].th);
-            return {th:Math.round(sum(levels)/levels.length),levels};
+            return {th:Math.round(sum(levels)/levels.length),levels,candidates:scenarios.map(c=>c.players[j])};
         }):fallback);
         return {round,fixed,war:w||null,actual:own.map(m=>m.tag),played:own.filter(m=>m.attacks?.length).map(m=>m.tag),
             targets,estimated:!actualTargets,source:scenarios.length?'group':'own',opponent:w?.opponent?.name||other.find(c=>c.tag===scheduledTag)?.name||(scenarios.length===1?scenarios[0].name:null),scenarios};
@@ -109,8 +109,8 @@ export function seasonRounds(season,clanTag,teamSize,roster){
 }
 const targetTh=t=>typeof t==='number'?t:t?.th;
 const targetScore=(rating,m,t)=>{
-    const levels=t?.levels||[targetTh(t)];
-    return sum(levels.map(th=>validTh(th)?rating(m.tag,m.th,th).stars:0))/Math.max(1,levels.length);
+    const candidates=t?.candidates|| (t?.levels||[targetTh(t)]).map(th=>({th,tag:t?.tag}));
+    return sum(candidates.map(x=>validTh(x.th)?rating(m.tag,m.th,x.th,x.tag).stars:0))/Math.max(1,candidates.length);
 };
 /** Identical historical TH-gap evidence and decay to the existing predictor;
  * usage is learned for each player, and shrunk toward the clan's observed rate. */
@@ -130,10 +130,10 @@ export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options=
         const metrics=attackStatistics(attacks.map(a=>({stars:a.stars,destruction:a.dest,th:a.th,target:a.targetTh})));
         profile.set(m.tag,{attacks:metrics.used,avgStars:metrics.avgStars,destruction:metrics.avgDestruction,triples:metrics.tripleRate,trend,available:sum(verifiedAppearances.map(a=>a.available)),used:sum(verifiedAppearances.map(a=>a.used)),usage:learnedUsage(history,context,m.tag,usage)});
     }
-    const rating=(tag,th,target)=>{
-        const key=[tag,th,target].join('|');
+    const rating=(tag,th,target,targetTag=null)=>{
+        const key=[tag,th,target,targetTag].join('|');
         if(!memo.has(key)){
-            const e=estimateMatchup(history,context,clanTag,tag,th,target);
+            const e=estimateMatchup(history,context,clanTag,tag,th,target,PRIOR_SKILL,targetTag);
             const u=profile.get(tag)?.usage??usage;
             memo.set(key,{conditionalStars:e.mu,conditionalP3:e.p3,stars:e.mu*u,p3:e.p3*u,n:e.n,usage:u});
         }
@@ -200,7 +200,7 @@ export function bestTargets(players,targets,rating){
 // A TH-weighted strength proxy incorporates defensive roster strength without
 // pretending to know opponent attack chances or each base's defense levels.
 const DEFENSE_WEIGHT=.12;
-const strengthRating=rating=>(tag,th,target)=>({stars:rating(tag,th,target).stars+DEFENSE_WEIGHT*th});
+const strengthRating=rating=>(tag,th,target,targetTag)=>({stars:rating(tag,th,target,targetTag).stars+DEFENSE_WEIGHT*th});
 export function competitiveBaseline(players,round,teamSize,rating){
     const targets=Array.from({length:teamSize},(_,i)=>round.targets[i]??players[0]?.th??1);
     const strength=strengthRating(rating);

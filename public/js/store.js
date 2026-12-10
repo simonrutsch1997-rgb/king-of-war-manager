@@ -12,6 +12,7 @@ async function getJSON(path) {
 export const store = {
     clan: null,
     personalCombatWars: null, // cached evidence for the authenticated player only
+    matchupProfiles: [], // compact locally measured dated offense profiles
     archiveWars: [], // verified external player appearances, never full clan wars
     wars: [],          // tracked wars (regular + CWL), newest first
     raids: [],         // newest first
@@ -109,16 +110,16 @@ function joinCwl() {
 
 export async function loadAll() {
     invalidateReadCache();
-    const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games', 'archiveWars'];
-    const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games','api/scouting/archive-evidence'];
+    const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games', 'archiveWars','matchupProfiles'];
+    const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games','api/scouting/archive-evidence','api/matchup-profiles'];
     const previousIdentity=JSON.stringify(store.session);
     store.session = await loadSession();
     if(previousIdentity!==JSON.stringify(store.session)){
-        for(const key of keys)store[key]=['wars','raids','cwl','memberDates','archiveWars'].includes(key)?[]:null;
+        for(const key of keys)store[key]=['wars','raids','cwl','memberDates','archiveWars','matchupProfiles'].includes(key)?[]:null;
     }
     store.personalCombatWars = null;
     if (!store.session) {
-        for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates','archiveWars'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
+        for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates','archiveWars','matchupProfiles'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
         resetWarPlans('signedOut'); store.loaded=true; return store;
     }
     const personalTag=!store.session.shared&&store.session.role!=='guest'?store.session.tag:null;

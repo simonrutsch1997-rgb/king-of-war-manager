@@ -55,7 +55,7 @@ function unitMembers(list){return (list||[]).filter(safeTh).map((m,i)=>({...m,to
 function board(side,other){
     const members=unitMembers(side.members),defenders=unitMembers(other.members);
     if(!members.length||!defenders.length)return null;
-    const best=new Map(defenders.map(m=>[m.tag,{th:m.townhallLevel,best:0,bestDest:0}]));
+    const best=new Map(defenders.map(m=>[m.tag,{tag:m.tag,th:m.townhallLevel,best:0,bestDest:0}]));
     for(const m of members)for(const a of m.attacks){
         const b=best.get(a.defenderTag);
         if(!b||!Number.isInteger(a.stars)||a.stars<0||a.stars>3||!Number.isFinite(a.destructionPercentage))return null;
@@ -97,9 +97,9 @@ function sampler(side,other,history,context,form,now,war){
     const {members,bases}=b;
     const evidence=members.map(m=>{
         const ev=new Map(),dest=new Map();
-        for(const th of new Set(bases.map(b=>b.th))){
-            const e=matchupEvidence(history,context,side.tag,m.tag,m.townhallLevel,th);
-            ev.set(th,e);dest.set(th,destructionEvidence(e));
+        for(const b of bases){
+            const e=matchupEvidence(history,context,side.tag,m.tag,m.townhallLevel,b.th,b.tag);
+            ev.set(b.tag,e);dest.set(b.tag,destructionEvidence(e));
         }
         return {ev,dest};
     });
@@ -123,12 +123,12 @@ function result(acc){return acc.n?{us:{...stat(acc.s),dest:sum(acc.d)/acc.n},the
 
 /** Real final wars are always exact; future rounds need real registered
  * player rosters and a complete own planned lineup. No fabricated league. */
-export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],now=Date.now(),sims=1200}){
+export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200}){
     const clans=season?.group?.clans||[];
     if(!clans.some(c=>c.tag===ownTag)||clans.length<2)return {reason:'No opponent group known yet.'};
     const roundCount=season.group.rounds?.length||clans.length-1,tags=clans.map(c=>c.tag);
     const known=dedup(season.wars||[]).filter(w=>w.state!=='notInWar');
-    const cutoff=timeString(now),history=forecastAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars});
+    const cutoff=timeString(now),history=forecastAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars,matchupProfiles});
     const context={kind:'cwl',startTime:cutoff};
     const forms=new Map(tags.map(t=>[t,observedForm(history,t,known)]));
     const r=rng(hash(season.season+'|'+sims+'|'+known.map(w=>w.id+':'+w.clan.stars+':'+w.opponent.stars).join('|')));

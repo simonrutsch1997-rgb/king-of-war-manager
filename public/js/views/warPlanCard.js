@@ -46,7 +46,7 @@ export function targetDifficulty(m,e,odds=null){
         const th = `TH${e.townhallLevel}${d === 0 ? ' (same)' : ` (${Math.abs(d)} ${d > 0 ? 'below' : 'above'} TH${m.townhallLevel})`}`;
         const best = e.bestOpponentAttack;
         const taken = best ? (best.stars === 3 ? 'already 3★' : `${best.stars}★ ${best.destructionPercentage}% so far`) : '';
-        const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel);
+        const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel,e.tag);
         if (!o) {
             const [label, tone] = d >= 0 ? [tr("Fair"), 'prep'] : d === -1 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
             return { label, tone, where, th, taken, odds: '', pct: null, d };

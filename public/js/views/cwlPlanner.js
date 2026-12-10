@@ -85,7 +85,7 @@ export function renderPlanner(root,seasonParam){
             const job=simWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
             job.onmessage=({data})=>{if(!alive||simWorker!==job)return;simResult=data.result||{reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
             job.onerror=()=>{if(!alive||simWorker!==job)return;simResult={reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
-            job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,historyWars:simulationHistory,archiveWars:store.archiveWars,now:Date.now(),sims:1200});
+            job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,historyWars:simulationHistory,archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles,now:Date.now(),sims:1200});
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p>${store.clan.warLeague?`<p class="page-sub league-context">${tr("Current CWL league")}: ${leagueDisplay(store.clan.warLeague,"cwl",32)}</p>`:''}</div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
@@ -257,9 +257,9 @@ export function renderPlanner(root,seasonParam){
         refreshing=true;
         try{
             const refreshArchive=Date.now()-archiveFetchedAt>=300000;
-            const responses=await Promise.all(['api/cwl','api/wars',...(refreshArchive?['api/scouting/archive-evidence']:[])].map(path=>fetch(path,{cache:'no-store'})));
+            const responses=await Promise.all(['api/cwl','api/wars',...(refreshArchive?['api/scouting/archive-evidence','api/matchup-profiles']:[])].map(path=>fetch(path,{cache:'no-store'})));
             if(responses.slice(0,2).some(r=>!r.ok))return;
-            const [seasons,wars,archives]=await Promise.all(responses.map((r,i)=>i===2&&!r.ok?null:r.json()));
+            const [seasons,wars,archives,profiles]=await Promise.all(responses.map((r,i)=>i>=2&&!r.ok?null:r.json()));
             if(Array.isArray(archives))archiveFetchedAt=Date.now();
             if(!alive||saving)return;
             const fresh=seasons.find(s=>s.season===season||s.season.slice(0,7)===season.slice(0,7));
@@ -267,9 +267,11 @@ export function renderPlanner(root,seasonParam){
             const stable=s=>JSON.stringify([s?.state,s?.group,s?.wars?.slice().sort((a,b)=>a.id.localeCompare(b.id))]);
             const archiveChanged=Array.isArray(archives)&&JSON.stringify(archives)!==JSON.stringify(store.archiveWars);
             if(archiveChanged){store.archiveWars=archives;archiveRevision++;}
+            const profilesChanged=Array.isArray(profiles)&&JSON.stringify(profiles)!==JSON.stringify(store.matchupProfiles);
+            if(profilesChanged){store.matchupProfiles=profiles;archiveRevision++;}
             const history=[...wars,...seasons.flatMap(s=>s.wars||[])];
             const historyChanged=warEvidenceSignature(history)!==warEvidenceSignature(simulationHistory);
-            if(stable(fresh)===stable(league)&&!archiveChanged&&!historyChanged)return;
+            if(stable(fresh)===stable(league)&&!archiveChanged&&!profilesChanged&&!historyChanged)return;
             league=fresh;
             store.wars=[...wars].reverse();
             store.cwl=seasons;
