@@ -1,9 +1,10 @@
+import {eventNav} from './event-nav.js';
 import { t as tr } from "../i18n.js";
 /**
  * Raid weekends: per-player summary, our raids on other capitals, and defenses.
  * Route: #/raids or #/raids/<startTime>
  */
-import { store, members, fetchRaidParticipation } from '../store.js';
+import { store, members } from '../store.js';
 import { esc, assetUrl, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -18,7 +19,7 @@ const average = (rows, key) => {
     return { rate: known.length ? known.reduce((n,r) => n+r[key], 0)/known.length : null, count: known.length };
 };
 
-function drawParticipation(body, rows) {
+export function drawParticipation(body, rows) {
     const participation = average(rows, 'participationRate'), usage = average(rows, 'attackUsage');
     body.innerHTML = `
         <div class="kpis">
@@ -77,12 +78,16 @@ const logRows = (log, key) => (log || []).map((c, i) => ({
     done: c.districtsDestroyed >= c.districtCount
 }));
 
-export function render(root, { start }) {
+export function render(root, { start, tab='current' }) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Raids")}</h1>${noDataMessage()}`; return; }
     const raids = store.raids;
-    if (!raids.length) { root.innerHTML = ("<div class=\"page-head\"><h1 class=\"page-title\">" + tr("Raid Weekends") + "</h1></div><div class=\"card empty\"><strong>" + tr("No raid weekends recorded yet") + "</strong></div>"); return; }
+    const combat=tab==='combat';
+    state.tab=combat?(state.tab==='defenses'?'defenses':'attacks'):'summary';
+    if (!raids.length) { root.innerHTML = ("<div class=\"page-head\"><h1 class=\"page-title\">" + tr("Raid Weekends") + "</h1></div>"+eventNav('raids',tab)+"<div class=\"card empty\"><strong>" + tr("No raid weekends recorded yet") + "</strong></div>"); return; }
     const raid = raids.find(r => r.startTime === start) || raids[0];
     const players = playerRows(raid);
+    const knownLimits=players.every(p=>Number.isInteger(p.attacks)&&Number.isInteger(p.limit)&&p.limit>=p.attacks);
+    const remaining=knownLimits?players.reduce((n,p)=>n+p.limit-p.attacks,0):null;
     const label = (r) => `${fmtDate(parseCoc(r.startTime))}${r.state === 'ongoing' ? ' (ongoing)' : ''}`;
 
     root.innerHTML = `
@@ -93,18 +98,16 @@ export function render(root, { start }) {
                 ${exportButtons()}
             </div>
         </div>
+        ${eventNav('raids',tab,raid.startTime)}
         <div class="stack">
             <div class="kpis">
                 ${kpi(tr("Capital gold"), num(raid.capitalTotalLoot), tr("{0} raiders", players.length))}
                 ${kpi(tr("Attacks"), num(raid.totalAttacks), tr("{0} raids completed", num(raid.raidsCompleted)))}
                 ${kpi(tr("Districts destroyed"), num(raid.enemyDistrictsDestroyed))}
                 ${kpi(tr("Gold per raider"), players.length ? num(raid.capitalTotalLoot / players.length) : '—', 'average')}
+                ${kpi(tr("Unused raid attacks"),remaining==null?'—':num(remaining),tr("Recorded raid participants only"))}
             </div>
-            <section class="card">
-                <div class="card-head"><div><h2 class="card-title">${tr('Raid participation over time')}</h2><p class="card-sub">${tr('Participation and attack usage per completed raid weekend.')}</p></div></div>
-                <div id="raidParticipation" class="stack"><p class="note">${tr('Loading…')}</p></div>
-            </section>
-            ${seg('tab', tr("Raid view"), [{ value: 'summary', label: tr("Players") }, { value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true })}
+            ${combat?seg('tab', tr("Raid view"), [{ value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true }):''}
             <section class="card"><div id="raidTable"></div></section>
         </div>`;
 
@@ -135,17 +138,8 @@ export function render(root, { start }) {
         mountTable(root.querySelector('#raidTable'), { columns: v.columns, rows: v.rows, sort: v.sort, caption: v.title, noun: v.noun });
     };
     bindToggle(root, 'tab', v => { state.tab = v; drawTable(); });
-    bindSelect(root, 'weekend', v => { location.hash = `#/raids/${v}`; });
+    bindSelect(root, 'weekend', v => { location.hash = `#/raids/${combat?'combat/':''}${v}`; });
     drawTable();
-
-    let alive = true;
-    const participationBody = root.querySelector('#raidParticipation');
-    fetchRaidParticipation().then(rows => {
-        if (alive && participationBody.isConnected) drawParticipation(participationBody, rows);
-    }).catch(error => {
-        console.error(error);
-        if (alive && participationBody.isConnected) participationBody.textContent = tr('Raid participation could not be loaded.');
-    });
 
     const title = tr("Raid Weekend {0}", parseCoc(raid.startTime).toISOString().slice(0, 10));
     const sheets = () => Object.values(views).map(v => ({ name: v.title, ...tableData(v.columns, v.rows) }));
@@ -153,5 +147,5 @@ export function render(root, { start }) {
         xlsx: () => exportExcel(title, sheets()),
         pdf: () => exportPdf(title, tr("{0} capital gold · {1} attacks", num(raid.capitalTotalLoot), raid.totalAttacks), sheets().map(s => ({ title: s.name, header: s.header, body: s.body })))
     });
-    return () => { alive = false; };
+    return undefined;
 }

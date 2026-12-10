@@ -1,5 +1,16 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Unused raid attacks": "Offene Überfallangriffe",
+    "Recorded raid participants only": "Nur erfasste Überfallteilnehmer",
+    "History": "Historie",
+    "Current weekend": "Aktuelles Wochenende",
+    "Current Clan Games": "Aktuelle Clanspiele",
+    "Player statistics": "Spielerstatistik",
+    "Attacks & defenses": "Angriffe & Verteidigung",
+    "Avg gold per weekend": "Ø Gold pro Wochenende",
+    "Raid player rate uses confirmed historical roster only.": "Die Teilnahmequote berücksichtigt nur Wochenenden mit bestätigtem historischem Kader.",
+    "Clan Games rate uses completed games with a pre-start reading.": "Die Teilnahmequote berücksichtigt abgeschlossene Clanspiele mit Messwert vor Beginn.",
+
     "War archive": "Kriegshistorie",
     "War analysis": "Kriegsanalyse",
     "Season history": "Saisonhistorie",

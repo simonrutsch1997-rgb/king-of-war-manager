@@ -48,8 +48,12 @@ function route() {
             return a ? { view: war, section: a.startsWith('cwl_') ? 'cwl' : section, params: { id: a } } : { view: wars, section };
         case 'clans': return { view: clan, section: b === 'overview' ? '' : (b?.startsWith('cwl_') || /^\d{4}-\d{2}$/.test(b||'') ? 'cwl' : 'wars'), params: { tag: '#'+a, context:b } };
         case 'cwl': return { view: cwl, section, params: { season: a, tab: b } };
-        case 'raids': return { view: raids, section, params: { start: a } };
-        case 'games': return { view: games, section, params: { season: a } };
+        case 'raids':
+            if (['history','players'].includes(a)) return {view:reports,section,params:{id:'raids',eventSection:'raids',eventTab:a}};
+            return { view: raids, section, params: { start: a==='combat'?b:a, tab:a==='combat'?'combat':'current' } };
+        case 'games':
+            if (['history','players'].includes(a)) return {view:reports,section,params:{id:'clan-games',eventSection:'games',eventTab:a}};
+            return { view: games, section, params: { season: a } };
         // Keep old Management bookmarks working.
         case 'activity': return { view: activity, section: 'members', params: { tab: 'activity' } };
         case 'reports': return { view: reports, section, params: { id: a, arg: b } };

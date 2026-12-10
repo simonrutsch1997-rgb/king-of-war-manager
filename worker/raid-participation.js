@@ -15,6 +15,8 @@ export function raidParticipation({ start_time: startTime, member_count, roster_
     row.participants = active.length;
     row.used = used;
     if (completeRoster) {
+        row.rosterTags = [...roster];
+        row.activeTags = active.map(m=>m.tag);
         row.memberParticipants = active.filter(m => roster.has(m.tag)).length;
         row.outside = active.length - row.memberParticipants;
         if (rosterCount > 0) row.participationRate = row.memberParticipants / rosterCount;

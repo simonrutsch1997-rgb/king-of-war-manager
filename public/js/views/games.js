@@ -1,3 +1,4 @@
+import {eventNav} from './event-nav.js';
 import { t as tr, locale } from "../i18n.js";
 /**
  * Clan Games: each member's points per season, read from their Games Champion
@@ -70,7 +71,7 @@ export function render(root, { season: wanted }) {
 
     if (!data.seasons.length) {
         root.innerHTML = `<div class="page-head"><h1 class="page-title">${tr("Clan Games")}</h1></div>
-            <div class="card empty"><strong>${tr("No Clan Games tracked yet")}</strong>${tr("They show up here as soon as a member earns their first points.")}</div>
+            ${eventNav('games','current')}<div class="card empty"><strong>${tr("No Clan Games tracked yet")}</strong>${tr("They show up here as soon as a member earns their first points.")}</div>
             <p class="note" style="margin-top:12px">${howto}</p>`;
         return;
     }
@@ -94,6 +95,7 @@ export function render(root, { season: wanted }) {
                 ${exportButtons()}
             </div>
         </div>
+        ${eventNav('games','current')}
         <div class="stack">
             <div class="kpis">
                 ${kpi(tr("Clan points"), num(total), tr("{0} of {1} tiers", TIERS.filter(t => total >= t).length, TIERS.length))}
