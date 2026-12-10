@@ -111,10 +111,6 @@ export function memberWarStats(wars, archiveWars=[]) {
             const samples=observations.get(m.tag)||[];
             samples.push({tag:m.tag,clan:side.tag,enemy:war.opponent?.tag,date:war.endTime,kind:war.kind==='cwl'?'CWL':'CW',attacks:atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag,th:m.townhallLevel,target:oppTh.get(a.defenderTag)})),used:complete?atks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===war.teamSize*3?Math.max(atks.length,1):null});
             observations.set(m.tag,samples);
-            for(const a of atks){
-                const target=oppTh.get(a.defenderTag);
-                if(Number.isFinite(target)&&Number.isFinite(m.townhallLevel)){p.thDiff+=target-m.townhallLevel;p.thSamples=(p.thSamples||0)+1;}
-            }
             if (m.bestOpponentAttack) { p.defended++; p.starsConceded += m.bestOpponentAttack.stars; }
             map.set(m.tag, p);
         }
@@ -142,7 +138,7 @@ export function clanWarTotals(wars, archiveWars=[]) {
         if(key)seen.add(key);
         ended.push(w);
     }
-    const rows=memberWarStats(wars,archiveWars), attacks=rows.reduce((n,r)=>n+r.used,0),stars=rows.reduce((n,r)=>n+r.stars,0),triples=rows.reduce((n,r)=>n+r.triples,0),dest=rows.reduce((n,r)=>n+r.destruction,0);
+    const rows=memberWarStats(ended,archiveWars), attacks=rows.reduce((n,r)=>n+r.used,0),stars=rows.reduce((n,r)=>n+r.stars,0),triples=rows.reduce((n,r)=>n+r.triples,0),dest=rows.reduce((n,r)=>n+r.destruction,0);
     const known=rows.filter(r=>r.missed!==null);
     return {wars:ended.length,attacks,stars,triples,avgStars:attacks?stars/attacks:null,tripleRate:attacks?triples/attacks:null,avgDestruction:attacks?dest/attacks:null,
         missed:known.length?known.reduce((n,r)=>n+r.missed,0):null,
