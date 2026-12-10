@@ -6,12 +6,14 @@ test('account settings keep primary-admin tools separate from other roles and lo
     const primary=accountOverviewHtml({tag:'shared-admin',shared:true});
     assert.match(primary,/account-layout has-data/);
     assert.match(primary,/id="clashspotImport"/);
+    assert.match(primary,/id="loginHistory"/);
     assert.match(primary,/id="sharedLogoutAll"/);
     assert.doesNotMatch(primary,/shared-login-card/);
     for(const s of [{tag:'shared-guest',shared:false},{tag:'#PYP',shared:true,name:'<img onerror=alert(1)>'},{tag:'#QQQ',shared:false,name:'Member'}]){
         const html=accountOverviewHtml(s);
         assert.doesNotMatch(html,/id="clashspotImport"|id="sharedLogoutAll"|<img onerror/);
         assert.match(html,/id="sharedLogout"/);
+        assert.equal(html.includes('id="loginHistory"'),s.shared);
         if(s.tag.startsWith('#'))assert.match(html,/href="#\/members\//);
     }
 });

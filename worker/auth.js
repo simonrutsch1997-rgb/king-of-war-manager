@@ -2,12 +2,13 @@
  * server-side session. The password itself is configured only as a Worker secret. */
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo } from './preview.js';
-import { CocApi, encodeTag } from './coc.js';
+import { CocApi, encodeTag, normalizeTag } from './coc.js';
 import {parseVillage,VillageError,VILLAGE_LIMIT} from './village.js';
 import {demoVillageData} from './village-score.js';
 
 const COOKIE = '__Host-kow-session';
 const TTL = 7 * 86400000;
+const LOG_TTL=90*86400000;
 const WINDOW = 15 * 60000;
 const encode = new TextEncoder();
 const hex = a => Array.from(new Uint8Array(a), b=>b.toString(16).padStart(2,'0')).join('');
@@ -106,10 +107,13 @@ function response(data,status=200,sessionCookie) {
     if(status===429)headers['Retry-After']='900';
     return Response.json(data,{status,headers});
 }
+function loginEvent(db,user,now){
+    return db.prepare('INSERT INTO login_events (tag,name,access,at) VALUES (?,?,?,?)').bind(user.tag,user.name,user.tag==='shared-admin'?'admin-password':user.tag==='shared-guest'?'guest-password':user.shared?'player-admin-token':'member-token',now);
+}
 export async function handleAuth(req,env,name,now=Date.now()) {
     try {
-        if(!['me','login','member-login','logout','logout-all'].includes(name))return response({error:'Not found.'},404);
-        if(req.method!==(name==='me'?'GET':'POST'))return response({error:'Method not allowed.'},405);
+        if(!['me','login','member-login','logout','logout-all','login-history'].includes(name))return response({error:'Not found.'},404);
+        if(req.method!==(['me','login-history'].includes(name)?'GET':'POST'))return response({error:'Method not allowed.'},405);
         await ensureSchema(env.DB);
         const pass=secret(env);
         if(name==='me'){
@@ -121,6 +125,13 @@ export async function handleAuth(req,env,name,now=Date.now()) {
                 if(demoTag)demoVillage=demoVillageData(demoTag,demo.town_hall);
             }
             return response({user:await getSession(req,env,now),signIn:!!pass,...(demoTag?{demoTag,demoVillage}:{})});
+        }
+        if(name==='login-history'){
+            const user=await getSession(req,env,now);
+            if(!user)throw new HttpError(401,'Sign in first.');
+            if(!canSeeSignins(user))throw new HttpError(403,'Read-only access.');
+            const rows=await env.DB.prepare('SELECT tag,name,access,at FROM login_events WHERE at>=? ORDER BY at DESC,id DESC LIMIT 200').bind(now-LOG_TTL).all();
+            return response({events:rows.results||[]});
         }
         checkCsrf(req);
         if(name==='login'){
@@ -135,8 +146,8 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             if(!adminMatch&&!guestMatch)throw new HttpError(401,'Incorrect password.');
             const old=token(req),fresh=hex(crypto.getRandomValues(new Uint8Array(32)));
             if(old)await clearSession(env,old);
-            await env.DB.prepare('INSERT INTO shared_sessions (id_hash,expires) VALUES (?,?)').bind(await mac(adminMatch?pass:gp,(adminMatch?'session:':'guest-session:')+fresh),now+TTL).run();
             const user=adminMatch?administrator:{...guest,expiresAt:new Date(now+TTL).toISOString()};
+            await env.DB.batch([env.DB.prepare('INSERT INTO shared_sessions (id_hash,expires) VALUES (?,?)').bind(await mac(adminMatch?pass:gp,(adminMatch?'session:':'guest-session:')+fresh),now+TTL),loginEvent(env.DB,user,now)]);
             return response({user,signIn:true},200,cookie(fresh,TTL/1000));
         }
         if(name==='member-login'){
@@ -146,20 +157,23 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             await reserve(env.DB,'member-login-global','global',200,now);
             const body=await readJson(req,VILLAGE_LIMIT);
             if(typeof body.playerToken!=='string'||!body.playerToken.trim()||body.playerToken.length>128)throw new HttpError(400,'Enter your player API token.');
-            const village=parseVillage(body.village,now);
+            const village=body.village==null?null:parseVillage(body.village,now);
+            const tag=body.tag==null||body.tag===''?village?.tag:normalizeTag(body.tag);
+            if(!tag)throw new HttpError(400,'Enter a valid player tag.');
+            if(village&&village.tag!==tag)throw new HttpError(400,'Player tag and village export do not match.');
             let player;
             if(isDemoPreview(env)){
                 await ensurePreviewDemo(env);
                 if(body.playerToken.trim()!=='KOW-Preview-Member')throw new HttpError(401,'Invalid player API token.');
-                const m=await env.DB.prepare('SELECT data FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) AND tag=?').bind(village.tag).first();
+                const m=await env.DB.prepare('SELECT data FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) AND tag=?').bind(tag).first();
                 if(m)player=JSON.parse(m.data);
             }else{
                 try{
                     const api=new CocApi(env);
                     // Token verification establishes ownership; never trust a tag in uploaded JSON alone.
-                    if(await api.verifyPlayerToken(village.tag,body.playerToken.trim())!=='ok')throw new HttpError(401,'Invalid player API token.');
-                    player=await api.get('/players/'+encodeTag(village.tag));
-                    if(player?.tag!==village.tag||player?.clan?.tag!==env.CLAN_TAG)player=null;
+                    if(await api.verifyPlayerToken(tag,body.playerToken.trim())!=='ok')throw new HttpError(401,'Invalid player API token.');
+                    player=await api.get('/players/'+encodeTag(tag));
+                    if(player?.tag!==tag||player?.clan?.tag!==env.CLAN_TAG)player=null;
                 }catch(e){if(e instanceof HttpError)throw e;throw new HttpError(503,'Player verification unavailable. Try again later.');}
             }
             if(!player)throw new HttpError(403,'Only current clan members can sign in.');
@@ -167,13 +181,13 @@ export async function handleAuth(req,env,name,now=Date.now()) {
             const old=token(req);
             if(old)await clearSession(env,old);
             // One timestamp = one snapshot. Repeated login with the same export does not duplicate it.
+            const user=await memberUser(env.DB,tag,player.name||tag,now+TTL);
             await env.DB.batch([
-                env.DB.prepare('INSERT OR IGNORE INTO village_snapshots (tag,exported_at,imported_at,th,data,summary) VALUES (?,?,?,?,?,?)')
-                    .bind(village.tag,village.exportedAt,verifiedAt,player.townHallLevel??null,JSON.stringify(village.data),JSON.stringify(village.summary)),
+                ...(village?[env.DB.prepare('INSERT OR IGNORE INTO village_snapshots (tag,exported_at,imported_at,th,data,summary) VALUES (?,?,?,?,?,?)')
+                    .bind(tag,village.exportedAt,verifiedAt,player.townHallLevel??null,JSON.stringify(village.data),JSON.stringify(village.summary))]:[]),
                 env.DB.prepare('INSERT INTO member_sessions (id_hash,tag,name,expires,verified_at) VALUES (?,?,?,?,?)')
-                    .bind(await mac(pass,'member-session:'+fresh),village.tag,player.name||village.tag,now+TTL,verifiedAt)
+                    .bind(await mac(pass,'member-session:'+fresh),tag,player.name||tag,now+TTL,verifiedAt),env.DB.prepare('INSERT OR IGNORE INTO member_first_signin(tag,at) VALUES (?,?)').bind(tag,now),loginEvent(env.DB,user,now)
             ]);
-            const user=await memberUser(env.DB,village.tag,player.name||village.tag,now+TTL);
             return response({user,signIn:true},200,cookie(fresh,TTL/1000));
         }
         if(name==='logout-all'){
@@ -201,5 +215,6 @@ async function clearSession(env,t){
 export async function cleanupAuth(db,now=Date.now()){
     await db.batch([db.prepare('DELETE FROM shared_sessions WHERE expires<=?').bind(now),
         db.prepare('DELETE FROM member_sessions WHERE expires<=?').bind(now),
+        db.prepare('DELETE FROM login_events WHERE at<?').bind(now-LOG_TTL),
         db.prepare('DELETE FROM auth_limits WHERE win<?').bind(Math.floor(now/WINDOW)-1)]);
 }

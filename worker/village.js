@@ -60,7 +60,7 @@ export async function villageHistory(db,tag){
 export async function memberSignins(db){
     const {results}=await db.prepare(`SELECT m.tag FROM member_daily m
         WHERE m.date=(SELECT MAX(date) FROM member_daily)
-        AND EXISTS(SELECT 1 FROM village_snapshots v WHERE v.tag=m.tag)
+        AND (EXISTS(SELECT 1 FROM village_snapshots v WHERE v.tag=m.tag) OR EXISTS(SELECT 1 FROM member_first_signin l WHERE l.tag=m.tag))
         ORDER BY m.tag`).all();
     return {tags:results.map(r=>r.tag)};
 }

@@ -36,12 +36,23 @@ export function accountOverviewHtml(session){
                 ${primary?`<div class="account-action account-danger"><div><strong>${tr('All sessions')}</strong><p class="note">${tr('End all dashboard sessions. Everyone must sign in again.')}</p></div><button id="sharedLogoutAll" type="button" class="btn btn-danger">${tr('Sign out everyone')}</button></div>`:''}
             </section>
         </div>
+        ${session.shared?'<section class="card account-panel" id="loginHistory"></section>':''}
     </div>`;
 }
 
+export function loginHistoryHtml(events){
+    const labels={'admin-password':'Admin password','guest-password':'Guest password','player-admin-token':'Player API token (administrator)','member-token':'Player API token (member)'};
+    return events.length?events.map(e=>`<div class="account-action"><div><strong>${esc(e.name)}${e.tag.startsWith('#')?' · '+esc(e.tag):''}</strong><p class="note">${esc(tr(labels[e.access]||'Unknown'))}</p></div><time class="note" datetime="${new Date(e.at).toISOString()}">${esc(new Date(e.at).toLocaleString(locale,{dateStyle:'short',timeStyle:'short'}))}</time></div>`).join(''):`<p class="note">${tr('No sign-ins recorded yet.')}</p>`;
+}
+async function mountLoginHistory(root){
+    root.innerHTML=`<h2 class="card-title">${tr('Login history')}</h2><p class="card-sub">${tr('Last 200 successful sign-ins within 90 days. Shared passwords cannot identify individual people.')}</p><div data-events role="status">${tr('Loading…')}</div>`;
+    try{const res=await fetch('api/auth/login-history',{cache:'no-store'});if(!res.ok)throw Error();root.querySelector('[data-events]').innerHTML=loginHistoryHtml((await res.json()).events);}
+    catch{root.querySelector('[data-events]').textContent=tr('Data unavailable');}
+}
 export function render(root) {
     if(store.session){
         root.innerHTML=accountOverviewHtml(store.session);
+        if(store.session.shared)mountLoginHistory(root.querySelector('#loginHistory'));
         if(isPrimaryAdmin()){renderClashSpotImport(root.querySelector('#clashspotImport'));mountClanBenchmarkImport(root.querySelector('#clanBenchmarkImport'));}
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
         root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});
@@ -50,12 +61,13 @@ export function render(root) {
     const configured=store.auth.signIn;
     root.innerHTML=`<section class="card shared-login-card">
         <h1 class="page-title">${tr("King of War Manager")}</h1>
-        <p class="note">${tr("Member sign-in requires a fresh village export and your personal player API token. Access lasts seven days.")}</p>
+        <p class="note">${tr("Sign in with your player tag and personal API token. Village export is optional. Access lasts seven days.")}</p>
         <form id="memberLogin" class="stack">
-            <label class="field"><span>${tr("Village JSON")}</span><textarea id="villageJson" class="input village-json-input" placeholder="${tr('Paste your village export here')}" maxlength="240000" required ${configured?'':'disabled'}></textarea></label>
-            <p class="note">${tr("In-game: Settings → More Settings → Data Export → Copy. Your player tag is read from the export.")}</p>
+            <label class="field"><span>${tr("Player tag")}</span><input id="playerTag" class="input" placeholder="#..." maxlength="20" autocomplete="off" ${configured?'':'disabled'}></label>
+            <label class="field"><span>${tr("Village JSON (optional)")}</span><textarea id="villageJson" class="input village-json-input" placeholder="${tr('Paste your village export here')}" maxlength="240000" ${configured?'':'disabled'}></textarea></label>
+            <p class="note">${tr("In-game: Settings → More Settings → Data Export → Copy. You can also sign in using the tag in your export.")}</p>
             <label class="field"><span>${tr("Player API token")}</span><input id="playerToken" class="input" type="password" maxlength="128" autocomplete="off" required ${configured?'':'disabled'}></label>
-            <p class="note">${tr("Find the token in More Settings. We verify it once and never store it. Your village levels are saved for progress tracking and visible to signed-in users.")}</p>
+            <p class="note">${tr("Find the token in More Settings. We verify it once and never store it. If you provide a village export, its levels are saved for progress tracking.")}</p>
             ${store.auth.demoTag?`<button id="demoVillage" type="button" class="btn">${tr('Fill demo village')}</button>`:''}
             <button type="submit" class="btn btn-primary" ${configured?'':'disabled'}>${icons.logIn}${tr("Sign in as member")}</button>
             <p class="note" role="status" id="memberLoginMessage">${configured?'':tr("Sign-in is not configured.")}</p>
@@ -69,18 +81,19 @@ export function render(root) {
         </form></details><p class="note"><a href="/privacy">${tr('Privacy Policy')}</a></p></section>`;
     const memberForm=root.querySelector('#memberLogin');
     if(memberForm){
-        const village=root.querySelector('#villageJson'),token=root.querySelector('#playerToken'),message=root.querySelector('#memberLoginMessage'),button=memberForm.querySelector('button[type="submit"]');
+        const tag=root.querySelector('#playerTag'),village=root.querySelector('#villageJson'),token=root.querySelector('#playerToken'),message=root.querySelector('#memberLoginMessage'),button=memberForm.querySelector('button[type="submit"]');
         root.querySelector('#demoVillage')?.addEventListener('click',()=>{
+            tag.value=store.auth.demoTag;
             village.value=JSON.stringify({...store.auth.demoVillage,tag:store.auth.demoTag,timestamp:Math.floor(Date.now()/1000)});
             token.value='KOW-Preview-Member';
         });
         memberForm.addEventListener('submit',async e=>{
             e.preventDefault();if(button.disabled)return;
             let data;
-            try{data=JSON.parse(village.value);}catch{message.textContent=tr('Paste a valid village export.');return;}
+            try{if(village.value.trim())data=JSON.parse(village.value);}catch{message.textContent=tr('Paste a valid village export.');return;}
             button.disabled=true;message.textContent=tr('Signing in…');
             const playerToken=token.value;token.value='';
-            const res=await apiPost('api/auth/member-login',{village:data,playerToken});
+            const res=await apiPost('api/auth/member-login',{tag:tag.value.trim(),village:data,playerToken});
             if(res.ok){village.value='';location.hash='#/';location.reload();}
             else{message.textContent=tr(res.data.error||'Could not sign in.');button.disabled=!configured;token.focus();}
         });

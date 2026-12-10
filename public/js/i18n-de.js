@@ -1,5 +1,19 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Login history": "Anmeldeprotokoll",
+    "Last 200 successful sign-ins within 90 days. Shared passwords cannot identify individual people.": "Letzte 200 erfolgreiche Anmeldungen innerhalb von 90 Tagen. Gemeinsame Passwörter lassen keine persönliche Zuordnung zu.",
+    "Admin password": "Admin-Passwort",
+    "Guest password": "Gast-Passwort",
+    "Player API token (administrator)": "Spieler-API-Token · Admin",
+    "Player API token (member)": "Spieler-API-Token · Mitglied",
+    "No sign-ins recorded yet.": "Noch keine Anmeldungen protokolliert.",
+    "Sign in with your player tag and personal API token. Village export is optional. Access lasts seven days.": "Melde dich mit Spielertag und persönlichem API-Token an. Der Dorf-Export ist optional. Der Zugang gilt sieben Tage.",
+    "Village JSON (optional)": "Dorf-JSON (optional)",
+    "In-game: Settings → More Settings → Data Export → Copy. You can also sign in using the tag in your export.": "Im Spiel: Einstellungen → Weitere Einstellungen → Datenexport → Kopieren. Alternativ wird der Spielertag aus dem Export gelesen.",
+    "Find the token in More Settings. We verify it once and never store it. If you provide a village export, its levels are saved for progress tracking.": "Den Token findest du unter Weitere Einstellungen. Er wird einmalig geprüft und nicht gespeichert. Ein optionaler Dorf-Export dient der Fortschrittsmessung.",
+    "Enter a valid player tag.": "Gib einen gültigen Spielertag ein.",
+    "Player tag and village export do not match.": "Spielertag und Dorf-Export stimmen nicht überein.",
+
     "Remove new recruit": "Neumitglied direkt entfernen",
     "Recruitment assessment": "Aufnahmebewertung",
     "Recruitment evidence incomplete": "Aufnahmebewertung: zu wenig Daten",

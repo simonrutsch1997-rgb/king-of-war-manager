@@ -34,6 +34,9 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS war_plans ( war_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL )`,
     // Retired blacklist tables in existing databases are deliberately not dropped.
     // Shared administrator sessions; legacy tables are deliberately left untouched.
+    `CREATE TABLE IF NOT EXISTS member_first_signin (tag TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS login_events (id INTEGER PRIMARY KEY, tag TEXT NOT NULL, name TEXT NOT NULL, access TEXT NOT NULL, at INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS login_events_at ON login_events(at)`,
     `CREATE TABLE IF NOT EXISTS shared_sessions (id_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS shared_sessions_expires ON shared_sessions (expires)`,
     `CREATE TABLE IF NOT EXISTS member_sessions (id_hash TEXT PRIMARY KEY, tag TEXT NOT NULL, name TEXT NOT NULL, expires INTEGER NOT NULL, verified_at TEXT NOT NULL)`,

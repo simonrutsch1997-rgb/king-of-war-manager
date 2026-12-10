@@ -120,3 +120,31 @@ test('member login verifies ownership and live clan, stores weekly snapshots, re
     assert.equal(sqlite.prepare('SELECT count(*) n FROM player_admins').get().n,0);
     sqlite.close();
 });
+
+test('optional village login and admin-only successful login history',async t=>{
+    const {db,sqlite}=database(),env={DB:db,SITE_PASSWORD:'admin-test-password',GUEST_PASSWORD:'guest-test-password',CLAN_TAG:clanTag,COC_API_TOKEN:'mock-token'};
+    t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).endsWith('/verifytoken')?{status:'ok'}:{tag,name:'Test member',clan:{tag:clanTag},townHallLevel:15}));
+    const post=(name,body)=>handleAuth(new Request('https://app.example/api/auth/'+name,{method:'POST',headers:{Origin:'https://app.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify(body)}),env,name,now);
+    const history=async res=>handleAuth(new Request('https://app.example/api/auth/login-history',{headers:{Cookie:res?.headers.get('Set-Cookie')?.split(';')[0]||''}}),env,'login-history',now);
+    assert.equal((await post('member-login',{tag:'#QQQ',village:exportFor(),playerToken:'secret'})).status,400);
+    const member=await post('member-login',{tag,playerToken:'secret'});
+    assert.equal(member.status,200);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM village_snapshots').get().n,0);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM member_first_signin').get().n,1);
+    const guest=await post('login',{password:env.GUEST_PASSWORD});
+    const admin=await post('login',{password:env.SITE_PASSWORD});
+    assert.equal((await history()).status,401);
+    assert.equal((await history(member)).status,403);
+    assert.equal((await history(guest)).status,403);
+    sqlite.prepare('INSERT INTO player_admins(tag,granted_at) VALUES (?,?)').run(tag,new Date(now).toISOString());
+    const delegated=await post('member-login',{tag,playerToken:'secret'});
+    for(const res of [admin,delegated]){
+        const log=await history(res); assert.equal(log.status,200);
+        const {events}=await log.json();
+        assert.deepEqual(events.map(x=>x.access),['player-admin-token','admin-password','guest-password','member-token']);
+        assert.doesNotMatch(JSON.stringify(events),/secret|test-password/);
+    }
+    await cleanupAuth(db,now+91*day);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM login_events').get().n,0);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM member_first_signin').get().n,1);
+});

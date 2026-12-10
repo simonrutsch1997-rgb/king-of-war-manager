@@ -54,3 +54,8 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 ## Reihenfolge
 Zuerst 8/M2 (Rollenpriorisierung), anschließend 9/M3, 10, 11/13/M4,
 12, 14, 15/M1/M5/M6 und 16/M7. Preview vor Produktionsfreigabe.
+
+## CW/CWL-Anmeldung (Opt-in)
+- [ ] M8 / Admin: Anmeldung für CW oder CWL per Klick auf den Member-Dashboards veröffentlichen, getrennt nach Event, mit Frist und Status.
+- [ ] Mitglieder können Teilnahme bestätigen oder ablehnen; nicht beantwortet bleibt ein eigener Status.
+- [ ] Admin sieht Rückmeldungen und kann sie bei der CW/CWL-Aufstellung berücksichtigen; CWL-Kaderberechtigung bleibt anhand der tatsächlichen Spielanmeldung geprüft. Manuelle Übersteuerung und bestehende bestätigte Aufstellungen bleiben erhalten.
