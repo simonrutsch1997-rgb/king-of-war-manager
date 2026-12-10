@@ -11,6 +11,7 @@ import { t as tr } from "../i18n.js";
 import { store, saveWarPlan, loadWarPlans, reloadWarPlan } from '../store.js';
 import { esc, warPhase, timeAgo, fmtDate, thImg, num } from '../util.js';
 import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS } from '../warPlan.js';
+import {bestTargets} from '../cwl-planner.js';
 import { memberOdds } from '../predict.js';
 
 
@@ -41,18 +42,29 @@ export const plansState = () => store.session ? store.warPlansState : 'signedOut
 
 export function targetDifficulty(m,e,odds=null){
         const shift = e.mapPosition - m.mapPosition;
-        const where = shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'down' : 'up'}`;
+        const where = shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'nach unten' : 'nach oben'}`;
         const d = m.townhallLevel - e.townhallLevel;
-        const th = `TH${e.townhallLevel}${d === 0 ? ' (same)' : ` (${Math.abs(d)} ${d > 0 ? 'below' : 'above'} TH${m.townhallLevel})`}`;
+        const th = `TH${e.townhallLevel}${d === 0 ? ' (gleich)' : ` (${Math.abs(d)} ${d > 0 ? 'unter' : 'über'} TH${m.townhallLevel})`}`;
         const best = e.bestOpponentAttack;
-        const taken = best ? (best.stars === 3 ? 'already 3★' : `${best.stars}★ ${best.destructionPercentage}% so far`) : '';
+        const taken = best ? (best.stars === 3 ? 'Bereits 3★' : `${best.stars}★ ${best.destructionPercentage}% bisher`) : '';
         const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel,e.tag);
         if (!o) {
             const [label, tone] = d >= 0 ? [tr("Fair"), 'prep'] : d === -1 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
             return { label, tone, where, th, taken, odds: '', pct: null, d };
         }
         const [label, tone] = o.p3 >= 0.6 ? [tr("Easy"), 'win'] : o.p3 >= 0.3 ? [tr("Fair"), 'prep'] : o.mu >= 1.8 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
-        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ avg`, attacks: o.attacks, matchupAttacks:o.matchupAttacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
+        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ Ø`, attacks: o.attacks, matchupAttacks:o.matchupAttacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
+}
+
+/** First-pass assignment: one target per available player; follow-up attacks stay free. */
+export function optimizeWarTargets(war,optedOut,odds){
+    if(!odds)return null;
+    const players=byPos(war.clan.members).filter(m=>!optedOut.includes(m.tag)).map(m=>({tag:m.tag,th:m.townhallLevel}));
+    const targets=byPos(war.opponent.members).map(m=>({tag:m.tag,th:m.townhallLevel,position:m.mapPosition}));
+    const result=bestTargets(players,targets,(tag,th,target,targetTag)=>({stars:odds(tag,th,target,targetTag)?.mu??0}));
+    const owners=new Map(targets.map(t=>[t.tag,null]));
+    for(const a of result.assignments){const target=targets.find(t=>t.position===a.targetPosition);if(target)owners.set(target.tag,a.tag);}
+    return owners;
 }
 
 export function memberPlanHtml(war,targets,odds=null){
@@ -76,7 +88,7 @@ export function targetSummaryHtml(war,own,ids,odds=null){
     }).join('')+'</div>';
 }
 
-export function mountPlanCard(root, war) {
+export function mountPlanCard(root, war, {readOnly=false}={}) {
     const card = root.querySelector('[data-plan-card]');
     if (!card) return;
     const $ = (s) => card.querySelector(s);
@@ -87,20 +99,21 @@ export function mountPlanCard(root, war) {
         $('[data-plan-signin]').textContent = '';
         // Signed in but not loaded yet (e.g. just signed in): load, then show the plan.
         if (state === 'unloaded' || state === 'loading') {
-            loadWarPlans().then(() => { if (card.isConnected) mountPlanCard(root, war); });
+            loadWarPlans().then(() => { if (card.isConnected) mountPlanCard(root, war,{readOnly}); });
         }
         return;
     }
-    if(!store.session?.shared){
+    if(readOnly||!store.session?.shared){
         const stored=store.warPlans.plans[war.id];
         const body=$('[data-plan-body]');
         $('[data-plan-sub]').textContent='Freigegebene Angriffsziele';
-        if(!stored||stored.frozen){body.innerHTML='<p class="note">Noch kein Angriffsplan freigegeben.</p>';return;}
-        const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored)));
+        if((!stored||stored.frozen)&&!store.session?.shared){body.innerHTML='<p class="note">Noch kein Angriffsplan freigegeben.</p>';return;}
+        const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored,store.warPlans.defaults)));
+        if(!stored)$('[data-plan-sub]').textContent='Spiegelvorschlag · noch nicht gespeichert';
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
         let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
-        const names=ids=>ids.map(id=>war.opponent.members.find(m=>m.tag===id)).filter(Boolean).map(m=>'#'+m.mapPosition+' · '+esc(m.name)).join(', ')||'—';
-        body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p>${targetSummaryHtml(war,own,targets.get(tag)||[],odds)}</section>${memberPlanHtml(war,targets,odds)}`;
+        
+        body.innerHTML=`${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+targetSummaryHtml(war,own,targets.get(tag)||[],odds)+'</section>':''}${store.session?.shared?'<a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a>':''}${memberPlanHtml(war,targets,odds)}`;
         body.onclick=event=>{
             const button=event.target.closest('[data-live-opponent]');
             if(!button)return;
@@ -118,7 +131,7 @@ export function mountPlanCard(root, war) {
     try { if(store.session?.shared===true) odds = memberOdds(war); } catch (err) { console.warn(tr("War plan odds unavailable"), err); }
     /** How hard enemy base `e` is for member `m`: a label, a tone and the numbers behind it. */
     const fit = (m,e) => targetDifficulty(m,e,odds);
-    const fitTitle = (f) => f.odds ? `${tr('Personal matchup attacks: {0}',f.matchupAttacks||0)} · Chances from ${f.attacks ? `${f.attacks} tracked attack${f.attacks === 1 ? '' : 's'} by this member` : 'the clan average (no tracked attacks yet)'} and the Town Hall gap.` : tr("Based on the Town Hall gap only.");
+    const fitTitle = (f) => f.odds ? `${tr('Personal matchup attacks: {0}',f.matchupAttacks||0)} · Grundlage: ${f.attacks||0} erfasste Angriffe und Rathausabstand.` : tr("Based on the Town Hall gap only.");
     // Plans of ended wars: only the Leader may change them (the Worker enforces it too).
     const ended = () => ['ended', 'unconfirmed'].includes(warPhase(war));
     const canEdit = () => store.session?.shared === true;
@@ -133,7 +146,7 @@ export function mountPlanCard(root, war) {
     let draft = effectivePlan(store.warPlans.plans[war.id], store.warPlans.defaults);
     // The editor works on "who has which base" and turns it back into a plan on every change.
     let owners = baseOwners(war, draft);
-    let dirty = false, open = false;
+    let dirty = false;
     let menuFor = null;   // member whose "Add target" menu is open
     // Bulk edits: the selected members, the last checkbox clicked (for Shift-click ranges)
     // and the move controls' values.
@@ -158,8 +171,8 @@ export function mountPlanCard(root, war) {
     /** A chosen target in a member's Targets field; editors get an × to remove it. */
     const targetChip = (m, e, editing) => `<span class="tf-chip" title="#${e.mapPosition} ${esc(e.name)} · TH${e.townhallLevel} · ${esc(fit(m, e).label)}">
             <span class="tf-dot ${fit(m, e).tone}" aria-hidden="true"></span>
-            <span class="tf-chip-text">#${e.mapPosition} ${esc(e.name)}</span>
-            ${editing ? `<button type="button" class="tf-remove" data-remove="${esc(e.tag)}" data-member="${esc(m.tag)}" aria-label="Remove #${e.mapPosition} ${esc(e.name)} from ${esc(m.name)}">×</button>` : ''}
+            <button type="button" class="player-link tf-chip-text" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} ${esc(e.name)}</button>
+            ${editing ? `<button type="button" class="tf-remove" data-remove="${esc(e.tag)}" data-member="${esc(m.tag)}" aria-label="Entferne #${e.mapPosition} ${esc(e.name)} von ${esc(m.name)}">×</button>` : ''}
         </span>`;
 
     const active = () => ours.filter(m => !draft.optedOut.includes(m.tag));
@@ -172,10 +185,10 @@ export function mountPlanCard(root, war) {
         const dis = n ? '' : 'disabled';
         return `<div class="plan-bulk" role="group" aria-label="${tr("Change several members at once")}">
             <div class="plan-bulk-row">
-                <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> selected` : tr("Tick members to change them together")}</span>
+                <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> ausgewählt` : tr("Tick members to change them together")}</span>
                 <span class="plan-bulk-range">
                     <label><span class="sr-only">${tr("Select from position")}</span><select class="select" data-range="from">${posOptions(ours[0]?.mapPosition)}</select></label>
-                    <span class="muted">to</span>
+                    <span class="muted">bis</span>
                     <label><span class="sr-only">${tr("Select to position")}</span><select class="select" data-range="to">${posOptions(ours.at(-1)?.mapPosition)}</select></label>
                     <button type="button" class="btn btn-sm" data-plan-act="range" aria-label="${tr("Select members in this range")}">${tr("Select")}</button>
                 </span>
@@ -184,7 +197,7 @@ export function mountPlanCard(root, war) {
                 <label><span class="sr-only">${tr("Direction")}</span><select class="select" data-move="dir" ${dis}>
                     <option value="up" ${moveDir === 'up' ? 'selected' : ''}>${tr("Move up")}</option>
                     <option value="down" ${moveDir === 'down' ? 'selected' : ''}>${tr("Move down")}</option></select></label>
-                <label class="plan-bulk-by"><span>by</span><input class="input input-num" type="number" min="1" max="${war.teamSize - 1}" step="1" data-move="by" value="${moveBy}" ${dis} aria-label="${tr("Number of bases")}"></label>
+                <label class="plan-bulk-by"><span>um</span><input class="input input-num" type="number" min="1" max="${war.teamSize - 1}" step="1" data-move="by" value="${moveBy}" ${dis} aria-label="${tr("Number of bases")}"></label>
                 <button type="button" class="btn btn-sm" data-plan-act="move" ${dis}>${tr("Apply")}</button>
                 <button type="button" class="btn btn-sm" data-plan-act="mirrorSel" ${dis}>${tr("Reset to mirror")}</button>
             </div>
@@ -199,20 +212,20 @@ export function mountPlanCard(root, war) {
             const mine = (targets.get(m.tag) || []).map(t => enemy.get(t)).sort((a, b) => a.mapPosition - b.mapPosition);
             const isOut = out.has(m.tag);
             const optCell = editing
-                ? `<label class="plan-opt"><input type="checkbox" class="check-input" data-opt="${esc(m.tag)}" ${isOut ? 'checked' : ''} aria-label="${esc(m.name)} opted out"></label>`
+                ? `<label class="plan-opt"><input type="checkbox" class="check-input" data-opt="${esc(m.tag)}" ${isOut ? 'checked' : ''} aria-label="${esc(m.name)} setzt aus"></label>`
                 : isOut ? ("<span class=\"badge warn\">" + tr("Opted out") + "</span>") : '<span class="muted">—</span>';
             const canAdd = editing && !isOut && mine.length < MAX_TARGETS && free.length;
             const field = isOut ? ("<span class=\"muted\">" + tr("Sitting out") + "</span>")
                 : `<div class="tf${editing ? ' editing' : ''}">
                     ${mine.map(e => targetChip(m, e, editing)).join('')}
                     ${!mine.length && !canAdd ? ("<span class=\"down\">" + tr("No target") + "</span>") : ''}
-                    ${canAdd ? `<button type="button" class="tf-add" data-tf-open="${esc(m.tag)}" aria-haspopup="listbox" aria-expanded="${menuFor === m.tag}" aria-label="Add a target for #${m.mapPosition} ${esc(m.name)}">${tr("+ Add target")}</button>` : ''}
+                    ${canAdd ? `<button type="button" class="tf-add" data-tf-open="${esc(m.tag)}" aria-haspopup="listbox" aria-expanded="${menuFor === m.tag}" aria-label="Ziel hinzufügen für #${m.mapPosition} ${esc(m.name)}">${tr("+ Add target")}</button>` : ''}
                 </div>`;
             // One line per target in each detail column, level with its chip.
             const lines = (fn) => `<div class="plan-lines">${mine.map(e => `<div class="plan-line">${fn(e, fit(m, e))}</div>`).join('')}</div>`;
             const thLine = (e, f) => `TH${e.townhallLevel}${f.d ? ` <span class="${f.d < 0 ? 'down' : 'muted'}">(${f.d < 0 ? '+' : '−'}${Math.abs(f.d)})</span>` : ''}`;
             const p3Line = (e, f) => `<span class="plan-p3 ${f.tone}" title="${esc(`${f.label}. ${f.odds || tr("No attack history.")}${f.taken ? ` · ${f.taken}` : ''}. ${fitTitle(f)}`)}">${f.pct == null ? '—' : `${f.pct}%`}</span>`;
-            const selCell = editing ? `<td class="center"><input type="checkbox" class="check-input" data-sel="${esc(m.tag)}" ${selected.has(m.tag) && !isOut ? 'checked' : ''} ${isOut ? 'disabled' : ''} aria-label="Select #${m.mapPosition} ${esc(m.name)}"></td>` : '';
+            const selCell = editing ? `<td class="center"><input type="checkbox" class="check-input" data-sel="${esc(m.tag)}" ${selected.has(m.tag) && !isOut ? 'checked' : ''} ${isOut ? 'disabled' : ''} aria-label="Auswählen #${m.mapPosition} ${esc(m.name)}"></td>` : '';
             return `<tr class="${isOut ? 'plan-out' : ''}${selected.has(m.tag) && !isOut ? ' plan-sel' : ''}">
                 ${selCell}
                 <td class="num plan-pos">${m.mapPosition}</td>
@@ -231,7 +244,7 @@ export function mountPlanCard(root, war) {
                 <caption class="sr-only">${tr("Our line-up and each member's targets")}</caption>
                 <thead><tr>${editing ? (() => {
                     const n = active().filter(m => selected.has(m.tag)).length, all = active().length;
-                    return `<th scope="col" class="center"><input type="checkbox" class="check-input" data-sel-all ${n && n === all ? 'checked' : ''} ${n && n < all ? 'data-mixed' : ''} aria-label="${tr("Select everyone who isn't opted out")}"></th>`;
+                    return `<th scope="col" class="center"><input type="checkbox" class="check-input" data-sel-all ${n && n === all ? 'checked' : ''} ${n && n < all ? 'data-mixed' : ''} aria-label="${tr("Select everyone who isn't setzt aus")}"></th>`;
                 })() : ''}<th scope="col" class="num plan-pos">${tr("Pos")}</th><th scope="col" class="sticky-col">${tr("Name")}</th><th scope="col" class="num plan-th">TH</th><th scope="col" class="center">${tr("Out")}</th><th scope="col">${tr("Targets")}</th><th scope="col" class="plan-c-th">${tr("Their TH")}</th><th scope="col" class="plan-c-shift">${tr("From mirror")}</th><th scope="col" class="num plan-c-p3" title="${tr("Chance of three stars")}">3★</th><th scope="col" class="num plan-c-avg" title="${tr("Average stars expected for this member on this base")}">${tr("Avg ★")}</th><th scope="col" class="plan-c-rate">${tr("Rating")}</th></tr></thead>
                 <tbody>${rows}</tbody>
             </table></div>
@@ -339,7 +352,7 @@ export function mountPlanCard(root, war) {
         if(live&&!reminder)return '<p class="note">Alle Angriffe erledigt.</p>';
         if(!live&&(!stored||stored.frozen))return '';
         if (!live&&dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
-        const text = message ?? (live?reminder:planMessage(war, draft));
+        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. Folgeangriffe nach den Clanregeln.');
         return `<div class="plan-msg">
             <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${live?'Erinnerung an offene Angriffe':tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
@@ -356,6 +369,11 @@ export function mountPlanCard(root, war) {
         if (box) { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; }
     };
 
+    const strategySummary=()=>{
+        const pairs=[...owners].filter(([e,m])=>enemy.has(e)&&member.has(m)).map(([e,m])=>fit(member.get(m),enemy.get(e)));
+        const known=pairs.filter(f=>Number.isFinite(f.mu));
+        return `<div class="kpis"><div class="card"><p class="note">Erwartete Sterne · zugewiesene Ziele</p><strong>${known.length===pairs.length&&known.length?known.reduce((sum,f)=>sum+f.mu,0).toFixed(1):'—'} / ${war.teamSize*3}</strong></div><div class="card"><p class="note">Zugewiesene Basen</p><strong>${pairs.length} / ${war.teamSize}</strong></div><div class="card"><p class="note">Kritische Matchups</p><strong>${pairs.filter(f=>['warn','loss'].includes(f.tone)).length}</strong></div></div><p class="note">Bedingte Sterneerwartung der zugewiesenen Angriffe; keine Gesamtsiegprognose. Folgeangriffe bleiben flexibel.</p>${warPhase(war)==='preparation'&&odds?'<button type="button" class="btn" data-plan-act="optimize">Zielvorschlag optimieren</button>':''}`;
+    };
     const draw = (focus) => {
         if (!card.isConnected) { stopWatching(); return; }
         closeMenu(false);
@@ -363,15 +381,15 @@ export function mountPlanCard(root, war) {
         const sx = card.querySelector('[data-plan-scroll]')?.scrollLeft || 0;
         const y = scrollY;
         const editing = canEdit();
-        $('[data-plan-sub]').textContent = planSummary(war, draft);
+        $('[data-plan-sub]').textContent = (draft.strategy==='custom'?'Individuelle Ziele':'Spiegelstrategie')+' · '+draft.optedOut.length+' ausgesetzt';
         $('[data-plan-body]').innerHTML = `
             ${savedNote()}
-            ${messageBox()}
-            <details class="disclosure" data-plan-details ${open ? 'open' : ''}>
-                <summary>${editing ? tr("Edit targets") : tr("Targets")}</summary>
+            ${strategySummary()}
+            <section data-plan-details>
+                <h3 class="card-title">${editing ? tr("Edit targets") : tr("Targets")}</h3>
                 <div class="stack" style="gap:12px">
                     ${editing ? `
-                        <p class="note">Everyone starts on their mirror base. Ticking “Out” frees that member's base. To move several members at once, tick them (or tick the top box for everyone, Shift-click for a range, or pick a range and press “Select”), then move them up or down by any number, or reset them to their mirror base (tick the top box first to reset everyone). Fine-tune anyone with × and “+ Add target” (up to ${MAX_TARGETS} each). Each target and each choice in “+ Add target” shows that member's chance of three stars and a rating (Easy, Fair, Tough or Too tough), from their past war attacks and the Town Hall gap.</p>
+                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Markiere Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich.</p>
                         ${bulkBar()}` : ''}
                     ${targetsTable(editing)}
                     ${editing ? `<div class="row-wrap">
@@ -379,7 +397,8 @@ export function mountPlanCard(root, war) {
                             ${dirty ? ("<button type=\"button\" class=\"btn\" data-plan-act=\"undo\">" + tr("Undo changes") + "</button>") : ''}
                         </div>` : ''}
                 </div>
-            </details>`;
+            </section>
+            ${messageBox()}`;
         $('[data-plan-signin]').textContent = editing ? tr("Editing as administrator.") : '';
         // Some but not all selected: show the top box as partly ticked.
         const all = card.querySelector('[data-sel-all]');
@@ -392,7 +411,7 @@ export function mountPlanCard(root, war) {
     };
 
     // All controls are re-rendered on change, so listen once on the card.
-    card.addEventListener('toggle', (e) => { if (e.target.matches('[data-plan-details]')) open = e.target.open; }, true);
+
     card.addEventListener('input', (e) => {
         if (!e.target.matches('[data-plan-msg]')) return;
         message = e.target.value;
@@ -418,7 +437,7 @@ export function mountPlanCard(root, war) {
             moveDir = t.value === 'down' ? 'down' : 'up';
         } else if (t.dataset.move === 'by') {
             const v = Number(t.value);
-            if (!Number.isInteger(v) || v < 1 || v >= war.teamSize) { setStatus(`Move by a whole number from 1 to ${war.teamSize - 1}.`, 'down'); return; }
+            if (!Number.isInteger(v) || v < 1 || v >= war.teamSize) { setStatus(`Bitte eine ganze Zahl zwischen 1 und ${war.teamSize - 1} wählen.`, 'down'); return; }
             moveBy = v;
         }
     });
@@ -457,6 +476,8 @@ export function mountPlanCard(root, war) {
             commit(`[data-tf-open="${tag}"], [data-member="${tag}"][data-remove]`);
             return;
         }
+        const profile=e.target.closest('[data-live-opponent]');
+        if(profile){const m=member.get(profile.dataset.attacker),target=enemy.get(profile.dataset.liveOpponent);if(target)openLiveOpponent(war,target.tag,m?fit(m,target):null);return;}
         const btn = e.target.closest('[data-plan-act]');
         if (!btn) return;
         const act = btn.dataset.planAct;
@@ -464,8 +485,9 @@ export function mountPlanCard(root, war) {
             const { owners: next, missed } = fn();
             owners = next;
             commit(`[data-plan-act="${act}"]`);
-            setStatus(missed.length ? `${label}. No free base for ${nameList(missed)}: give them one with “+ Add target”. Not saved yet.` : `${label}. Not saved yet.`, missed.length ? 'down' : '');
+            setStatus(missed.length ? `${label}. Keine freie Basis für ${nameList(missed)}. Bitte Ziel hinzufügen. Noch nicht gespeichert.` : `${label}. Noch nicht gespeichert.`, missed.length ? 'down' : '');
         };
+        if(act==='optimize'){const next=optimizeWarTargets(war,draft.optedOut,odds);if(next){owners=next;commit();setStatus('Optimierter Vorschlag – noch nicht gespeichert.');}return;}
         if (act === 'copy') {
             const box = card.querySelector('[data-plan-msg]');
             const text = box.value;
@@ -474,7 +496,7 @@ export function mountPlanCard(root, war) {
             } catch {
                 // Older browsers or no clipboard permission: copy the selected text instead.
                 box.select();
-                if (!document.execCommand?.('copy')) { setStatus('Couldn\'t copy automatically. The message is selected: copy it from there.', 'down'); return; }
+                if (!document.execCommand?.('copy')) { setStatus('Automatisches Kopieren nicht möglich. Der Text ist markiert.', 'down'); return; }
             }
             setStatus(tr("Message copied. Paste it into the clan chat."), 'up');
             return;
@@ -490,11 +512,11 @@ export function mountPlanCard(root, war) {
             draw('[data-plan-act="range"]');
         } else if (act === 'move') {
             const by = Number(card.querySelector('[data-move="by"]').value);
-            if (!Number.isInteger(by) || by < 1 || by >= war.teamSize) { setStatus(`Move by a whole number from 1 to ${war.teamSize - 1}.`, 'down'); return; }
+            if (!Number.isInteger(by) || by < 1 || by >= war.teamSize) { setStatus(`Bitte eine ganze Zahl zwischen 1 und ${war.teamSize - 1} wählen.`, 'down'); return; }
             moveBy = by;
             moveDir = card.querySelector('[data-move="dir"]').value === 'down' ? 'down' : 'up';
             bulk(() => moveSelected(war, owners, selected, draft.optedOut, moveDir === 'up' ? by : -by),
-                `Moved ${selected.size} ${selected.size === 1 ? 'member' : 'members'} ${moveDir} ${by}`);
+                `${selected.size} Spieler um ${by} Positionen verschoben`);
         } else if (act === 'mirrorSel') {
             bulk(() => mirrorSelected(war, owners, selected, draft.optedOut), tr("Selected members are back on their mirror base"));
         } else if (act === 'undo') {

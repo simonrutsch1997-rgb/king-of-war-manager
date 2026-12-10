@@ -1,3 +1,4 @@
+import {render as renderWar} from './war.js';
 import {warTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {warNav} from './war-nav.js';
@@ -34,6 +35,7 @@ export function render(root, {tab = 'current'} = {}) {
     const past = history.filter(e => !active.includes(e));
     const rec = record(past);
 
+    if(tab==='current'&&active[0]?.war)return renderWar(root,{id:active[0].war.id,current:true});
     if (tab !== 'history') {
         const planned=active.filter(e=>planApplies(e.war));
         root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr(tab==='plan'?'War plan':'Current war')}</h1></div>

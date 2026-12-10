@@ -270,7 +270,9 @@ async function collectWarLog(api, db, tag) {
     const items = log?.items || [];
     if (items.length === 0) return 'empty';
 
-    await db.batch(items.map(item => db.prepare('INSERT OR REPLACE INTO warlog (end_time, result, data) VALUES (?, ?, ?)')
+    await db.batch(items.map(item => db.prepare(`INSERT INTO warlog (end_time, result, data) VALUES (?, ?, ?)
+        ON CONFLICT(end_time) DO UPDATE SET result=excluded.result,data=excluded.data
+        WHERE warlog.result IS NOT excluded.result OR warlog.data IS NOT excluded.data`)
         .bind(item.endTime, item.result || null, JSON.stringify(item))));
 
     const { results } = await db.prepare("SELECT id, data, end_time FROM wars WHERE kind = 'regular' AND state = 'inWar'").all();

@@ -801,12 +801,15 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
     const thOf = new Map(war.opponent.members.map(m => [m.tag, m.townhallLevel]));
     const own = new Map(war.clan.members.map(m => [m.tag,
         (m.attacks || []).map(a => ({ stars: a.stars, d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
+    const enemyTags=new Set(war.opponent.members.map(m=>m.tag));
+    const opponent=opponentClanModel(war,ourWarLogSummary(warlog.filter(e=>e.endTime<war.startTime)),warPhase(war)==='ended'?null:store.clan?.warLeague?.name);
     return (tag, th, enemyTh,targetTag=null) => {
-        let skill = clampSkill(model.ours.clanSkill + model.ours.relative(tag));
+        const enemy=enemyTags.has(tag);
+        let skill = enemy?opponent.skill:clampSkill(model.ours.clanSkill + model.ours.relative(tag));
         const atks = own.get(tag) || [];
         if (atks.length) skill = clampSkill(skill + (neutralStars(atks) - skill) * atks.length / (atks.length + SHRINK));
         const d = th - enemyTh;
-        const e=estimateMatchup(model.history,war,war.clan.tag,tag,th,enemyTh,war.kind==='cwl'?PRIOR_SKILL:skill,targetTag);
+        const e=estimateMatchup(model.history,war,enemy?war.opponent.tag:war.clan.tag,tag,th,enemyTh,war.kind==='cwl'?PRIOR_SKILL:skill,targetTag);
         return { mu:e.mu,p3:e.p3,d,matchupAttacks:e.n,attacks:(model.counts.get(tag)||0)+atks.length };
     };
 }

@@ -1928,3 +1928,10 @@ main .table-scroll-hint[hidden] {display:none;}
     .member-cwl-match-players{grid-template-columns:minmax(0,1fr)}
     .member-cwl-match-players>div+div{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:6px}
 }
+
+/* CW matchup: preserve both sides, with readable metrics at narrow widths. */
+.roster-matchup > div {min-width:0;overflow-wrap:anywhere}
+.roster-matchup > div:last-child > .note {text-align:right}
+.roster-matchup .note {margin:4px 0;white-space:normal}
+.tf-chip-text.player-link {background:none;border:0;padding:0;min-width:0;color:inherit;text-align:left;cursor:pointer}
+@media(max-width:599px){.roster-matchup > div:last-child > .note{text-align:center}.roster-matchup .row{justify-content:center;flex-wrap:wrap}}

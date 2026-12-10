@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {STATEMENTS} from '../worker/schema.js';
+import {storeClan} from '../worker/store.js';
+test('same-day snapshots only write changed members, retain historical days and remove departures',async()=>{
+    const sql=new DatabaseSync(':memory:');
+    for(const statement of STATEMENTS)sql.exec(statement);
+    const db={prepare(statement){let args=[];return {bind(...values){args=values;return this;},async run(){return sql.prepare(statement).run(...args);}};},async batch(stmts){for(const stmt of stmts)await stmt.run();}};
+    sql.exec("CREATE TABLE changes (verb TEXT); CREATE TRIGGER mi AFTER INSERT ON member_daily BEGIN INSERT INTO changes VALUES ('insert'); END; CREATE TRIGGER mu AFTER UPDATE ON member_daily BEGIN INSERT INTO changes VALUES ('update'); END; CREATE TRIGGER md AFTER DELETE ON member_daily BEGIN INSERT INTO changes VALUES ('delete'); END;");
+    const a={tag:'#AAA',name:'A',role:'member',trophies:100},b={tag:'#BBB',name:'B',role:'member',trophies:200};
+    const clan={tag:'#CCC',memberList:[a,b]};
+    await storeClan(db,clan,'2026-12-09');
+    await storeClan(db,clan,'2026-12-10');
+    sql.exec('DELETE FROM changes');
+    await storeClan(db,clan,'2026-12-10');
+    assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM changes').get().n,0);
+    await storeClan(db,{...clan,memberList:[{...a,trophies:101}]},'2026-12-10');
+    assert.deepEqual(sql.prepare('SELECT verb FROM changes ORDER BY verb').all().map(r=>r.verb),['delete','update']);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM member_daily WHERE date='2026-12-09'").get().n,2);
+    assert.equal(sql.prepare("SELECT trophies FROM member_daily WHERE date='2026-12-10'").get().trophies,101);
+    await storeClan(db,{...clan,memberList:[]},'2026-12-10');
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM member_daily WHERE date='2026-12-10'").get().n,0);
+});

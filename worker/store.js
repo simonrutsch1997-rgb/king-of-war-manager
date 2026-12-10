@@ -17,13 +17,20 @@ export async function storeClan(db, clan, date = isoDay()) {
             clan.warWins ?? null, clan.warLosses ?? null, clan.warTies ?? null, clan.warWinStreak ?? null,
             JSON.stringify(clanOnly), now()),
         // Members who left earlier today must not linger in today's roster.
-        db.prepare('DELETE FROM member_daily WHERE date = ?').bind(date)
+        db.prepare('DELETE FROM member_daily WHERE date = ? AND tag NOT IN (SELECT value FROM json_each(?))').bind(date, JSON.stringify(members.map(m => m.tag)))
     ];
     for (const m of members) {
         const { playerHouse, ...slim } = m;
         stmts.push(db.prepare(`INSERT INTO member_daily
             (date, tag, name, role, town_hall, exp_level, trophies, donations, donations_received, data)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(date,tag) DO UPDATE SET name=excluded.name, role=excluded.role,
+            town_hall=excluded.town_hall, exp_level=excluded.exp_level, trophies=excluded.trophies,
+            donations=excluded.donations, donations_received=excluded.donations_received, data=excluded.data
+            WHERE member_daily.data IS NOT excluded.data OR member_daily.name IS NOT excluded.name
+            OR member_daily.role IS NOT excluded.role OR member_daily.town_hall IS NOT excluded.town_hall
+            OR member_daily.exp_level IS NOT excluded.exp_level OR member_daily.trophies IS NOT excluded.trophies
+            OR member_daily.donations IS NOT excluded.donations OR member_daily.donations_received IS NOT excluded.donations_received`).bind(
             date, m.tag, m.name, m.role, m.townHallLevel ?? null, m.expLevel ?? null, m.trophies ?? null,
             m.donations ?? null, m.donationsReceived ?? null, JSON.stringify(slim)));
     }
