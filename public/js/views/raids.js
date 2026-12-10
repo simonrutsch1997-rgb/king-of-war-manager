@@ -1,3 +1,4 @@
+import {leagueDisplay} from '../league-display.js';
 import {eventNav} from './event-nav.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -92,7 +93,7 @@ export function render(root, { start, tab='current' }) {
 
     root.innerHTML = `
         <div class="page-head">
-            <div><h1 class="page-title">${tr("Raid Weekends")}</h1><p class="page-sub">${label(raid)}</p></div>
+            <div><h1 class="page-title">${tr("Raid Weekends")}</h1><p class="page-sub">${label(raid)}</p>${store.clan.capitalLeague?`<p class="page-sub league-context">${tr("Current capital league")}: ${leagueDisplay(store.clan.capitalLeague,"capital",32)} · ${num(store.clan.clanCapitalPoints)} ${tr("Capital trophies")}</p>`:''}</div>
             <div class="controls">
                 ${select('weekend', tr("Weekend"), raids.map(r => ({ value: r.startTime, label: label(r) })), raid.startTime, { hideLabel: true })}
                 ${exportButtons()}

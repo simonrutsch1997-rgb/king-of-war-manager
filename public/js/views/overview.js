@@ -1,3 +1,4 @@
+import {leagueDisplay} from '../league-display.js';
 import { t as tr } from "../i18n.js";
 /**
  * Overview: headline numbers, the current war, recent results and the clan profile.
@@ -35,7 +36,7 @@ export function render(root) {
 
     root.innerHTML = `
         <div class="page-head dashboard-hero">
-            <div class="dashboard-hero-identity"><img src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><p class="page-sub">${esc(c.tag)} · ${esc(c.warLeague ? leagueName(c.warLeague.name) : tr("Unranked"))}</p></div></div><div class="dashboard-hero-form"><span class="note">${tr("Recent form")}</span><div class="dashboard-form-dots">${recent.map(w=>`<span class="form-${esc(w.result)}" title="${esc(tr(w.result))}">${w.result==='win'?'✓':w.result==='loss'?'×':'–'}</span>`).join('')||'—'}</div></div>
+            <div class="dashboard-hero-identity"><img src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><p class="page-sub">${esc(c.tag)} · ${c.warLeague?leagueDisplay(c.warLeague,"cwl",24):tr("Unranked")}</p></div></div><div class="dashboard-hero-form"><span class="note">${tr("Recent form")}</span><div class="dashboard-form-dots">${recent.map(w=>`<span class="form-${esc(w.result)}" title="${esc(tr(w.result))}">${w.result==='win'?'✓':w.result==='loss'?'×':'–'}</span>`).join('')||'—'}</div></div>
         </div>
         <div class="stack overview-dashboard">
             <div class="kpis dashboard-kpis">
@@ -85,8 +86,8 @@ export function render(root) {
                 <section class="card" aria-labelledby="req-h">
                     <h2 class="card-title" id="req-h" style="margin-bottom:12px">${tr("Clan details")}</h2>
                     <dl class="dl">
-                        <div><dt>${tr("War league")}</dt><dd>${esc(c.warLeague ? leagueName(c.warLeague.name) : '—')}</dd></div>
-                        <div><dt>${tr("Capital league")}</dt><dd>${esc(c.capitalLeague ? leagueName(c.capitalLeague.name) : '—')}</dd></div>
+                        <div><dt>${tr("War league")}</dt><dd>${leagueDisplay(c.warLeague,"cwl")}</dd></div>
+                        <div><dt>${tr("Capital league")}</dt><dd>${leagueDisplay(c.capitalLeague,"capital")}</dd></div>
                         <div><dt>${tr("Capital hall")}</dt><dd>Level ${c.clanCapital?.capitalHallLevel ?? '—'}</dd></div>
                         <div><dt>${tr("Clan points")}</dt><dd>${num(c.clanPoints)}</dd></div>
                         <div><dt>${tr("Min. Town Hall")}</dt><dd>TH${c.requiredTownhallLevel ?? '—'}</dd></div>
@@ -132,7 +133,7 @@ export function render(root) {
 function eventRaidCard(info){
     const r=info?.raid;
     const sub=!info?tr(store.dataAvailability?.raids===false?'Data unavailable':'No raid weekends recorded yet'):info.live?tr('Ends in')+' <span data-countdown="'+time(r.endTime)+'">'+countdown(time(r.endTime))+'</span>':tr('Last completed weekend')+' · '+fmtDay(new Date(time(r.startTime)));
-    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Raid Weekends')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/raids">${tr('Details')}</a></div>${info?`<div class="kpis">${kpi(tr('Capital gold'),num(r.capitalTotalLoot))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Attacks'),num(r.totalAttacks))}${info.live?kpi(tr('Unused raid attacks'),num(info.remaining),tr('Recorded raid participants only')):''}</div>`:''}</section>`;
+    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Raid Weekends')}</h2><p class="card-sub">${sub}</p>${store.clan?.capitalLeague?`<p class="card-sub league-context">${leagueDisplay(store.clan.capitalLeague,'capital',24)} · ${num(store.clan.clanCapitalPoints)} ${tr('Capital trophies')}</p>`:''}</div><a class="btn" href="#/raids">${tr('Details')}</a></div>${info?`<div class="kpis">${kpi(tr('Capital gold'),num(r.capitalTotalLoot))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Attacks'),num(r.totalAttacks))}${info.live?kpi(tr('Unused raid attacks'),num(info.remaining),tr('Recorded raid participants only')):''}</div>`:''}</section>`;
 }
 function eventGamesCard(info){
     const sub=!info?tr(store.dataAvailability?.games===false?'Data unavailable':'No Clan Games tracked yet'): (info.live?tr('Live'):tr('Last completed Clan Games'))+' · '+fmtSeason(info.season.season);

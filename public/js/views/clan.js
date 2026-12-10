@@ -1,3 +1,4 @@
+import {leagueDisplay} from '../league-display.js';
 import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
 import { esc, assetUrl, thImg, icons, num, warResult } from '../util.js';
@@ -64,6 +65,8 @@ export function render(root,{tag,context}){
         const rated=rows.filter(m=>profiles[m.tag]?.score!=null);
         const rushed=rated.filter(m=>profiles[m.tag].score<RUSH_GREEN_MIN).length;
         el('scoutKpis').innerHTML=[
+             ...(clan.warLeague?[kpi(tr('War league'),leagueDisplay(clan.warLeague,'cwl',32))]:[]),
+            ...(clan.capitalLeague?[kpi(tr('Capital league'),leagueDisplay(clan.capitalLeague,'capital',32))]:[]),
             kpi(tr('Win rate'),percent(recent?.wars?recent.wins/recent.wars:null),recent?tr('{0} wars',recent.wars):tr('No data')),
             kpi(tr('Attack usage'),percent(recent?.attackUsage),recent?.attackUsageWars!=null?tr('{0} wars',recent.attackUsageWars):''),
             kpi(tr('Avg destruction'),percent(recent?.destruction)),

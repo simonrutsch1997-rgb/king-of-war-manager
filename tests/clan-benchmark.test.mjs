@@ -49,3 +49,17 @@ test('all imported CWL league rows use distinct classic league crests',async()=>
  const html=benchmarkHtml(seed,{tag:'#A',warLeague:{name:'Crystal League III'}},[{townHallLevel:16}],null,'clan',[]);
  assert.match(html,/benchmark-chart-columns/);assert.match(html,/benchmark-attack-grid/);assert.match(html,/benchmark-row is-current/);
 });
+
+test('league display uses distinct player and CWL crests and a capital-specific rank fallback',async()=>{
+ const {leagueDisplay,leagueIconUrl}=await import('../public/js/league-display.js');
+ const c={name:'Crystal League III',id:85000010};
+ assert.equal(leagueIconUrl(c,'capital'),'');
+ assert.match(leagueDisplay(c,'capital'),/capital-rank-mark/);
+ assert.match(leagueDisplay(c,'capital'),/>III<\/text>/);
+ assert.match(leagueDisplay(c,'cwl'),/api-assets\.clashofclans\.com\/leagues/);
+ assert.match(leagueDisplay({id:105000001,name:'Skeleton 1'},'player'),/leaguetiers/);
+ assert.equal(leagueDisplay(null,'capital'),'—');
+ const live={...c,iconUrls:{small:'https://api-assets.clashofclans.com/badges/70/example.png'}};
+ assert.match(leagueDisplay(live,'capital'),/example\.png/);
+ assert.doesNotMatch(leagueDisplay({...c,iconUrls:{small:'https://example.com/evil.png'}},'capital'),/example\.com/);
+});

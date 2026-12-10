@@ -1,3 +1,4 @@
+import {leagueIconHtml} from '../league-display.js';
 import { t as tr } from "../i18n.js";
 /**
  * Members: filterable roster for any snapshot date.
@@ -58,7 +59,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
                 </div>
             </div>
             <div class="league">
-                ${league?.iconUrls?.small ? `<img src="${esc(assetUrl(league.iconUrls.small))}" alt="">` : '<span class="league-icon-gap"></span>'}
+                ${leagueIconHtml(league,"player",24)||'<span class="league-icon-gap"></span>'}
                 <span class="league-name" title="${esc(leagueName(league?.name))}">${esc(leagueName(league?.name))}</span>
                 <span class="league-trophies" aria-label="${tr("{0} trophies", m.trophies)}">${icons.trophy}${num(m.trophies)}</span>
             </div>

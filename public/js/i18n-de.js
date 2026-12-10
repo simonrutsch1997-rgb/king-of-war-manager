@@ -1526,4 +1526,7 @@ export default {
     ,"Recorded CWL attacks": "Erfasste CWL-Angriffe"
     ,"League reference": "Liga-Referenz"
     ,"Own historical attacks and season reference are not necessarily from the same period.": "Eigene historische Angriffe und Saisonreferenz stammen nicht zwingend aus demselben Zeitraum."
+    ,"Current capital league": "Aktuelle Clanstadt-Liga"
+    ,"Capital trophies": "Clanstadt-Trophäen"
+    ,"Current CWL league": "Aktuelle CWL-Liga"
 };

@@ -1,3 +1,4 @@
+import {leagueDisplay} from '../league-display.js';
 import {cwlNav} from './war-nav.js';
 import { t as tr, language } from "../i18n.js";
 /**
@@ -55,7 +56,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Clan War League")}</h1>
-            <p class="page-sub">${fmtSeason(season.season)} · ${esc(stateLabel)}${rank ? tr(" · {0} of {1}", ordinal(rank), table.length) : ''}</p></div>
+            <p class="page-sub">${fmtSeason(season.season)} · ${esc(stateLabel)}${rank ? tr(" · {0} of {1}", ordinal(rank), table.length) : ''}</p>${store.clan.warLeague?`<p class="page-sub league-context">${tr("Current CWL league")}: ${leagueDisplay(store.clan.warLeague,"cwl",32)}</p>`:''}</div>
             <div class="controls">
                 ${select('season', tr("Season"), seasons.map(s => ({ value: s.season, label: fmtSeason(s.season) })), season.season, { hideLabel: true })}
                 ${exportButtons()}

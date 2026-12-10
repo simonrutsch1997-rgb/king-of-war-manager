@@ -1434,3 +1434,10 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .benchmark-attack-track { height:9px; border-radius:4px; background:var(--surface-3); overflow:hidden; }
 .benchmark-attack-track i { display:block; height:100%; border-radius:4px; }
 @media(max-width:700px){.benchmark-attack-grid{grid-template-columns:1fr}}
+
+/* Shared league label, with consistent icon geometry across dashboard, reports and events. */
+.league-display { display:inline-flex; align-items:center; gap:7px; vertical-align:middle; min-width:0; }
+.league-display-icon { flex:none; object-fit:contain; vertical-align:middle; }
+.league-context { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:5px; }
+.league-context .league-display { font-weight:600; color:var(--text); }
+.kpi-value .league-display { font-size:clamp(16px,2vw,24px); }

@@ -1,3 +1,4 @@
+import {leagueDisplay} from '../league-display.js';
 import {eventNav,raidPlayerStats} from './event-nav.js';
 import {warNav} from './war-nav.js';
 import {memberNav} from './member-nav.js';
@@ -691,6 +692,7 @@ const REPORTS = [
             const group = (fn) => { const m = new Map(); for (const x of list) { const k = fn(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
             const th = [...group(m => m.townHallLevel)].sort((a, b) => b[0] - a[0]);
             const roles = [...group(m => m.role)].sort((a, b) => b[1] - a[1]);
+            const leagueByName = new Map(list.map(m=>[leagueName((m.leagueTier||m.league)?.name),m.leagueTier||m.league]));
             const leagues = [...group(m => leagueName((m.leagueTier || m.league)?.name))].sort((a, b) => b[1] - a[1]);
             const max = Math.max(...th.map(x => x[1]), 1);
             body.innerHTML = `<div class="grid-2">
@@ -699,7 +701,7 @@ const REPORTS = [
                         <div class="bar-track" style="flex:1" role="img" aria-label="${n} members"><div class="bar-fill" style="width:${n / max * 100}%"></div></div><b style="width:28px;text-align:right">${n}</b></div>`).join('')}</div></section>
                 <div class="stack">
                     <section class="card"><div class="card-head"><h2 class="card-title">${tr("Roles")}</h2></div><div class="list">${roles.map(([r, n]) => `<div class="list-item"><span class="li-main">${esc(roleNames[r] || r)}</span><b>${n}</b></div>`).join('')}</div></section>
-                    <section class="card"><div class="card-head"><h2 class="card-title">${tr("Leagues")}</h2></div><div class="list">${leagues.map(([l, n]) => `<div class="list-item"><span class="li-main">${esc(l)}</span><b>${n}</b></div>`).join('')}</div></section>
+                    <section class="card"><div class="card-head"><h2 class="card-title">${tr("Leagues")}</h2></div><div class="list">${leagues.map(([l, n]) => `<div class="list-item"><span class="li-main">${leagueByName.get(l)?leagueDisplay(leagueByName.get(l)):esc(l)}</span><b>${n}</b></div>`).join('')}</div></section>
                 </div></div>`;
             const header = [tr("Player"), 'Tag', tr("Role"), tr("Town Hall"), 'XP', tr("League"), tr("Trophies"), tr("Donated"), tr("Received")];
             const rowsOut = () => list.map(m => [m.name, m.tag, roleNames[m.role], m.townHallLevel, m.expLevel, leagueName((m.leagueTier || m.league)?.name), m.trophies, m.donations, m.donationsReceived]);

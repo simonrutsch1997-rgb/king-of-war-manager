@@ -1,3 +1,4 @@
+import {leagueDisplay} from '../league-display.js';
 import {cwlNav} from './war-nav.js';
 import {t as tr} from '../i18n.js';
 import {store} from '../store.js';
@@ -87,7 +88,7 @@ export function renderPlanner(root,seasonParam){
             job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,historyWars:simulationHistory,archiveWars:store.archiveWars,now:Date.now(),sims:1200});
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
-    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p></div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
+    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p>${store.clan.warLeague?`<p class="page-sub league-context">${tr("Current CWL league")}: ${leagueDisplay(store.clan.warLeague,"cwl",32)}</p>`:''}</div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
         <div class="stack">${cwlNav('planner',season)}
         <div id="cwlPlannerContent" class="stack"><p class="note">${tr('Loading…')}</p></div></div>`;
     bindSelect(root,'planner-season',v=>location.hash='#/cwl/planner/'+v);
