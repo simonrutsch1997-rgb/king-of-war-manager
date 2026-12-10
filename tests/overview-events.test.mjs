@@ -16,7 +16,7 @@ test('overview orders battle day before preparation and excludes expired snapsho
 });
 test('raid overview prioritizes ongoing event and preserves unknown attack allowance',()=>{
     const old={startTime:'20261201T070000.000Z',endTime:'20261204T070000.000Z',state:'ended',totalAttacks:0,members:[]};
-    const live={startTime:'20261210T070000.000Z',endTime:'20261213T070000.000Z',state:'ongoing',totalAttacks:4,members:[{attacks:4,attackLimit:5,bonusAttackLimit:1}]};
+    const live={startTime:'20261210T070000.000Z',endTime:'20261213T070000.000Z',state:'ongoing',totalAttacks:4,members:[{tag:'#PQL',attacks:4,attackLimit:5,bonusAttackLimit:1}]};
     const r=overviewRaid([old,live],now);
     assert.equal(r.live,true);assert.equal(r.remaining,2);assert.equal(r.participants,1);
     assert.equal(overviewRaid([{...live,totalAttacks:5}],now).remaining,null);
