@@ -9,3 +9,18 @@ export function distributionForTH(reference,th,id){
     const lower=rows.filter(r=>r.id<id).reduce((s,r)=>s+r.n,0);
     return {rows,total,median,lower:100*lower/total,mean:rows.reduce((s,r)=>s+(r.id-105000000)*r.n,0)/total};
 }
+
+/** Reuse the official leagueTier names and icon URLs already present in roster
+ * and historical snapshots. Never assign an icon from a different tier. */
+export function leagueCatalog(roster=[],daily=[],current){
+    const map=new Map();
+    const add=(id,name,icon)=>{
+        if(!rankedTier(id))return;
+        const old=map.get(id)||{};
+        map.set(id,{id,name:typeof name==='string'&&name.trim()?name:old.name,icon:typeof icon==='string'&&icon.startsWith('https://api-assets.clashofclans.com/')?icon:old.icon});
+    };
+    for(const d of daily)add(d.league_id,d.league_name,d.league_icon);
+    for(const m of roster){const l=m.leagueTier;add(l?.id,l?.name,l?.iconUrls?.small||l?.iconUrls?.medium);}
+    add(current?.id,current?.name,current?.iconUrls?.small||current?.iconUrls?.medium);
+    return map;
+}

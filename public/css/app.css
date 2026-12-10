@@ -1165,7 +1165,11 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .ps-clan > div { flex:1; min-width:0; display:grid; gap:3px; }
 .ps-clan small,.ps-local-leagues small { color:var(--muted); font-size:11px; }
 .ps-local-leagues { display:flex; gap:6px; flex-wrap:wrap; }
-.ps-local-leagues span { display:grid; gap:3px; background:var(--surface-2); padding:6px; border-radius:4px; font-size:12px; }
+.ps-local-leagues > div { display:grid; gap:3px; background:var(--surface-2); padding:6px; border-radius:4px; font-size:12px; }
+.ps-league-mark { display:inline-flex; align-items:center; gap:5px; min-width:0; overflow-wrap:anywhere; }
+.ps-league-mark img { width:22px; height:22px; object-fit:contain; flex:none; }
+.ps-number .ps-league-mark img { width:36px; height:36px; }
+.ps-key .ps-league-mark img { width:18px; height:18px; }
 .ps-disclosure summary,#playerTrackingDetails > summary { cursor:pointer; }
 #playerTrackingDetails[open] > .stack { margin-top:12px; }
 

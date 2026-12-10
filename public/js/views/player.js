@@ -6,6 +6,7 @@ import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings,
 import {readMemberActivity,activityAssessment,activityBadge} from '../member-activity.js';
 import {renderAccountSummary,renderLeagueSummary,renderClanSummary} from './playerSummary.js';
 import {villageHistoryHtml} from './villageHistory.js';
+import {leagueCatalog} from '../league-reference.js';
 import { leagueHistory } from '../player-history-summary.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
@@ -98,9 +99,10 @@ export function render(root, { tag }) {
             </div>`;
 
         let reference,leagueContext,warClans=[],village=null,accountProfile=null;
-        const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name}:null);
+        const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name,iconUrls:{small:last.league_icon}}:null);
+        const catalog=leagueCatalog(members(),daily,league);
         const clan=current?{tag:store.clan?.tag,name:store.clan?.name,joined:joined&&!joined.beforeTracking?joined.date:null}:null;
-        const drawLeague=()=>renderLeagueSummary(root.querySelector('#playerLeagueHistory'),{reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current});
+        const drawLeague=()=>renderLeagueSummary(root.querySelector('#playerLeagueHistory'),{reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current,catalog});
         const drawClan=()=>renderClanSummary(root.querySelector('#playerClanHistory'),leagueContext,clan,warClans);
         const drawAccount=()=>renderAccountSummary(root.querySelector('#playerAccountSummary'),accountProfile,village);
         const get=url=>fetch(url,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);

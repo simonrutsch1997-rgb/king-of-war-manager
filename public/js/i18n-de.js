@@ -1102,6 +1102,8 @@ export default {
     "Clan management": "Clanmanagement",
     "Member activity and shared clan rules": "Member-Aktivität und gemeinsame Clanregeln",
     "Activity": "Aktivität",
+    "Activity evidence unavailable": "Aktivitätsdaten nicht verfügbar",
+    "League {0}": "Liga {0}",
     "Gameplay evidence, not online status": "Spielaktivität, kein Online-Status",
     "Latest activity evidence": "Letzter Aktivitätsnachweis",
     "Continuous days without activity evidence": "Lückenlos erfasste Tage ohne Aktivitätsnachweis",

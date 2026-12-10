@@ -1,5 +1,5 @@
 import {t as tr} from '../i18n.js';
-import {esc,num,fmtDate} from '../util.js';
+import {esc,num,fmtDate,leagueName,assetUrl,BLANK_IMG} from '../util.js';
 import {seg,bindToggle} from '../ui.js';
 import {categoryLabels,clanHref} from '../scouting.js';
 import {distributionForTH,rankedTier} from '../league-reference.js';
@@ -36,22 +36,36 @@ export function renderAccountSummary(root,profile,village){
         ${[[profile,categoryLabels],[v,{defenses:'Defenses',buildings:'Buildings',walls:'Walls',traps:'Traps'}]].map(([p,labels])=>`<div class="ps-category-group">${Object.entries(labels).map(([k,l])=>{const n=p?.categories?.[k]?.score;return `<div class="ps-category"><span>${tr(l)}</span>${bar(n,100,Number.isFinite(n)?n>=95?good:n>=80?neutral:warn:neutral)}<b>${metric(n,'%',0)}</b></div>`;}).join('')}</div>`).join('')}
         ${note(tr('Scores use the previous TH reference, not completion of the current TH.'))}${!v?note(tr('No village exports yet. A snapshot is saved on each member sign-in.')):note(tr('Self-reported village data; not verified by Supercell.'))}`;
 }
-function distributionSvg(d,id){
-    const max=Math.max(...d.rows.map(r=>r.n),1),w=350,step=9.4;
-    return `<svg viewBox="0 0 350 145" role="img" aria-label="${title('League distribution')}">${[0,.5,1].map(x=>`<line x1="20" x2="349" y1="${116-x*90}" y2="${116-x*90}" stroke="currentColor" opacity=".12"/><text x="17" y="${119-x*90}" text-anchor="end" font-size="8" fill="currentColor">${num(max*x/d.total*100,0)}%</text>`).join('')}${d.rows.map((r,i)=>{const h=r.n/max*90,x=21+i*step,c=r.id===id?good:r.id===d.median?warn:neutral;return `<rect x="${x}" y="${116-h}" width="7" height="${h}" rx="1" fill="${c}"><title>${esc(r.name)}: ${num(r.n)} · ${pct(r.n/d.total*100)}</title></rect>${r.id===id?`<path d="M${x+3.5} ${Math.max(5,111-h)} l-3 -5 h6 z" fill="${good}"/>`:''}${(i+1)%5===0||i===0?`<text x="${x+3.5}" y="131" font-size="8" text-anchor="middle" fill="currentColor">${i+1}</text>`:''}`;}).join('')}</svg>`;
+function leagueLabel(id,name,catalog){
+    const known=catalog?.get(id)?.name||name;
+    return known&&known!==String(id)?leagueName(known):rankedTier(id)?tr('League {0}',id-105000000):tr('Unranked');
 }
-function trendSvg(rows){
+function leagueIcon(id,catalog){
+    const url=assetUrl(catalog?.get(id)?.icon);
+    return url===BLANK_IMG?'':url;
+}
+function leagueMark(id,name,catalog){
+    const icon=leagueIcon(id,catalog),label=leagueLabel(id,name,catalog);
+    return `<span class="ps-league-mark">${icon?`<img src="${esc(icon)}" alt="">`:''}<span>${esc(label)}</span></span>`;
+}
+function distributionSvg(d,id,catalog){
+    const max=Math.max(...d.rows.map(r=>r.n),1),step=9.4;
+    return `<svg viewBox="0 0 350 158" role="img" aria-label="${title('League distribution')}">${[0,.5,1].map(x=>`<line x1="20" x2="349" y1="${116-x*90}" y2="${116-x*90}" stroke="currentColor" opacity=".12"/><text x="17" y="${119-x*90}" text-anchor="end" font-size="8" fill="currentColor">${num(max*x/d.total*100,0)}%</text>`).join('')}${d.rows.map((r,i)=>{const h=r.n/max*90,x=21+i*step,c=r.id===id?good:r.id===d.median?warn:neutral,label=leagueLabel(r.id,r.name,catalog),icon=leagueIcon(r.id,catalog);return `<rect x="${x}" y="${116-h}" width="7" height="${h}" rx="1" fill="${c}"><title>${esc(label)}: ${num(r.n)} · ${pct(r.n/d.total*100)}</title></rect>${r.id===id?`<path d="M${x+3.5} ${Math.max(5,111-h)} l-3 -5 h6 z" fill="${good}"/>`:''}${(i+1)%5===0||i===0?`<g><title>${esc(label)}</title>${icon?`<image href="${esc(icon)}" x="${x-4}" y="119" width="15" height="15"/>`:''}<text x="${x+3.5}" y="146" font-size="7" text-anchor="middle" fill="currentColor">${r.id-105000000}</text></g>`:''}`;}).join('')}</svg>`;
+}
+function trendSvg(rows,catalog){
     if(!rows.length)return note(tr('No data'));
-    const low=Math.min(...rows.map(r=>r.id-105000000)),high=Math.max(low+1,...rows.map(r=>r.id-105000000)),start=Number(rows[0].season),end=Number(rows.at(-1).season),span=Math.max(end-start,604800);
-    const x=r=>26+(Number(r.season)-start)/span*304,y=r=>88-(r.id-105000000-low)/(high-low)*64;
-    return `<svg viewBox="0 0 350 113" role="img" aria-label="${title('League history')}">${[low,high].map(v=>`<text x="19" y="${92-(v-low)/(high-low)*64}" text-anchor="end" font-size="10" fill="currentColor">${v}</text>`).join('')}${rows.map((r,i)=>`${i&&Number(r.season)-Number(rows[i-1].season)<=8*86400?`<line x1="${x(rows[i-1])}" y1="${y(rows[i-1])}" x2="${x(r)}" y2="${y(r)}" stroke="${good}" stroke-width="2"/>`:''}<circle cx="${x(r)}" cy="${y(r)}" r="3.5" fill="${good}"><title>${esc(date(Number(r.season)*1000)+' · '+r.name+' · RH'+r.th)}</title></circle>`).join('')}<text x="26" y="108" font-size="9" fill="currentColor">${esc(date(start*1000))}</text><text x="330" y="108" text-anchor="end" font-size="9" fill="currentColor">${esc(date(end*1000))}</text></svg>`;
+    const low=Math.min(...rows.map(r=>r.id)),high=Math.max(...rows.map(r=>r.id)),spanTier=Math.max(high-low,1),start=Number(rows[0].season),end=Number(rows.at(-1).season),span=Math.max(end-start,604800);
+    const x=r=>100+(Number(r.season)-start)/span*230,y=r=>88-(r.id-low)/spanTier*64;
+    const axis=[...new Set([low,high])];
+    return `<svg viewBox="0 0 350 113" role="img" aria-label="${title('League history')}">${axis.map(id=>{const r=rows.find(r=>r.id===id),icon=leagueIcon(id,catalog),yy=y({id});return `<g><title>${esc(leagueLabel(id,r?.name,catalog))}</title>${icon?`<image href="${esc(icon)}" x="0" y="${yy-9}" width="17" height="17"/>`:''}<text x="94" y="${yy+3}" text-anchor="end" font-size="8" fill="currentColor">${esc(leagueLabel(id,r?.name,catalog))}</text></g>`;}).join('')}${rows.map((r,i)=>`${i&&Number(r.season)-Number(rows[i-1].season)<=8*86400?`<line x1="${x(rows[i-1])}" y1="${y(rows[i-1])}" x2="${x(r)}" y2="${y(r)}" stroke="${good}" stroke-width="2"/>`:''}<circle cx="${x(r)}" cy="${y(r)}" r="3.5" fill="${good}"><title>${esc(date(Number(r.season)*1000)+' · '+leagueLabel(r.id,r.name,catalog)+' · RH'+r.th)}</title></circle>`).join('')}<text x="100" y="108" font-size="9" fill="currentColor">${esc(date(start*1000))}</text>${end!==start?`<text x="330" y="108" text-anchor="end" font-size="9" fill="currentColor">${esc(date(end*1000))}</text>`:''}</svg>`;
 }
-export function renderLeagueSummary(root,{reference,context,current,th,local=[],isCurrent=true}){
+export function renderLeagueSummary(root,{reference,context,current,th,local=[],isCurrent=true,catalog=new Map()}){
     const id=current?.id,name=current?.name,ranked=context?.ranked?.items||[],rows=ranked.slice(-8),d=isCurrent?distributionForTH(reference,th,id):null;
-    root.innerHTML=`<h2 class="card-title">${tr('League assessment')}</h2><div class="ps-pair"><div><span class="note">${tr(isCurrent?'Current league':'Last observation')}</span><strong class="ps-number">${esc(name||'—')}</strong><span class="note">RH${esc(th??'—')}</span></div><div><span class="note">${tr('Players in lower leagues')}</span><strong class="ps-number ${d&&d.lower>=50?'up':''}">${d?pct(d.lower):'—'}</strong><span class="note">${tr('Same TH')}</span></div></div>
-        ${d?`<h3 class="ps-subtitle">${tr('League distribution')}</h3>${distributionSvg(d,id)}<div class="ps-key">${legend(warn,tr('Median')+': '+(d.median-105000000))}${legend(good,tr('Player')+': '+(id-105000000))}</div>${note(tr('Mean league: {0} · {1} recorded players',num(d.mean,1),num(d.total)))}${note(tr('Distance from median: {0} leagues',(id-d.median>0?'+':'')+(id-d.median)))}${note(tr('Reference tournament: {0}',date(Number(reference.season)*1000)))}`:note(reference===undefined?tr('Loading…'):!isCurrent||!rankedTier(id)?tr('Ranked comparison not available for this league.'):tr('League distribution incomplete or unavailable.'))}
-        <h3 class="ps-subtitle">${tr('League history')}</h3>${rows.length?trendSvg(rows):local.length?`<div class="ps-local-leagues">${local.slice(0,8).reverse().map(r=>`<span title="${esc(r.league_name+' · '+r.date)}">${esc(r.league_name)}<small>${esc(r.date)}</small></span>`).join('')}</div>${note(tr('Observed ranked tiers in our clan snapshots; gaps are not inferred.'))}`:note(tr('No data'))}
-        ${rows.length?`<div class="ps-pair"><div><span class="note">${tr('Highest recorded league')}</span><b>${Math.max(...ranked.map(r=>r.id-105000000))}</b></div><div><span class="note">${tr('Change across displayed tournaments')}</span><b>${rows.at(-1).id-rows[0].id>0?'+':''}${rows.at(-1).id-rows[0].id}</b></div></div>`:''}
+    const highest=ranked.reduce((best,r)=>!best||r.id>best.id?r:best,null);
+    root.innerHTML=`<h2 class="card-title">${tr('League assessment')}</h2><div class="ps-pair"><div><span class="note">${tr(isCurrent?'Current league':'Last observation')}</span><strong class="ps-number">${id||name?leagueMark(id,name,catalog):'—'}</strong><span class="note">RH${esc(th??'—')}</span></div><div><span class="note">${tr('Players in lower leagues')}</span><strong class="ps-number ${d&&d.lower>=50?'up':''}">${d?pct(d.lower):'—'}</strong><span class="note">${tr('Same TH')}</span></div></div>
+        ${d?`<h3 class="ps-subtitle">${tr('League distribution')}</h3>${distributionSvg(d,id,catalog)}<div class="ps-key"><span class="ps-legend"><i style="background:${warn}"></i>${tr('Median')}: ${leagueMark(d.median,d.rows.find(r=>r.id===d.median)?.name,catalog)}</span><span class="ps-legend"><i style="background:${good}"></i>${tr('Player')}: ${leagueMark(id,name,catalog)}</span></div>${note(tr('Mean league: {0} · {1} recorded players',num(d.mean,1),num(d.total)))}${note(tr('Distance from median: {0} leagues',(id-d.median>0?'+':'')+(id-d.median)))}${note(tr('Reference tournament: {0}',date(Number(reference.season)*1000)))}`:note(reference===undefined?tr('Loading…'):!isCurrent||!rankedTier(id)?tr('Ranked comparison not available for this league.'):tr('League distribution incomplete or unavailable.'))}
+        <h3 class="ps-subtitle">${tr('League history')}</h3>${rows.length?trendSvg(rows,catalog):local.length?`<div class="ps-local-leagues">${local.slice(0,8).reverse().map(r=>`<div title="${esc(leagueLabel(r.league_id,r.league_name,catalog)+' · '+r.date)}">${leagueMark(r.league_id,r.league_name,catalog)}<small>${esc(r.date)}</small></div>`).join('')}</div>${note(tr('Observed ranked tiers in our clan snapshots; gaps are not inferred.'))}`:note(tr('No data'))}
+        ${highest?`<div class="ps-pair"><div><span class="note">${tr('Highest recorded league')}</span><b>${leagueMark(highest.id,highest.name,catalog)}</b></div><div><span class="note">${tr('Change across displayed tournaments')}</span><b>${rows.at(-1).id-rows[0].id>0?'+':''}${rows.at(-1).id-rows[0].id}</b></div></div>`:''}
         ${note(tr('Source: ClashKing · recorded Ranked players, not all accounts.'))}${reference?.demo||context?.demo?note(tr('Demo: no external calls.')):''}${reference?.stale||context?.ranked?.stale?note(tr('Archive only partially refreshed.')):''}`;
 }
 export function clanIntervals(events=[],current,now=Date.now()){

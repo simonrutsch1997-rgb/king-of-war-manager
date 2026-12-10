@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,clanFeed} from '../public/js/overview-management.js';
+import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,inactivityAlerts,clanFeed} from '../public/js/overview-management.js';
 import {overviewEvidence} from '../worker/overview.js';
 import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
@@ -61,4 +61,14 @@ test('weekly performance keeps CWL separate and missing weeks null',()=>{
     const rows=weeklyPerformance(r.cwRows,r.raidRows,now,3,r.cwlRows);
     assert.equal(rows[1].cw,.75);assert.equal(rows[1].cwl,.5);assert.equal(rows[1].cwlCount,1);
     assert.equal(rows[0].cwl,null);assert.equal(rows[2].cwl,null);
+});
+
+test('inactivity reminders link only current members with seven covered days, longest first',()=>{
+    const iso=t=>new Date(t).toISOString(),snapshot=days=>({since:iso(now-days*86400000),through:iso(now),days:days+1,detail:{since:iso(now-days*86400000),through:iso(now)}});
+    const roster=['A','B','C','D'].map(name=>({tag:'#'+name,name}));
+    const evidence={'#A':snapshot(7),'#B':snapshot(10),'#C':snapshot(6),'#LEFT':snapshot(12),'#D':{...snapshot(8),lastEvidence:iso(now-86400000)}};
+    const data={available:{wars:true,raids:true,games:true}};
+    const alerts=inactivityAlerts(roster,evidence,data,now);
+    assert.deepEqual(alerts.map(a=>[a.names[0],a.days,a.href]),[['B',10,'#/members/B'],['A',7,'#/members/A']]);
+    assert.deepEqual(inactivityAlerts(roster,evidence,{available:{}},now),[]);
 });

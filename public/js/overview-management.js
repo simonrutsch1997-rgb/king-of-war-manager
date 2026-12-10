@@ -1,6 +1,7 @@
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
 import {parseCoc,warPhase} from './util.js';
 import {attackUsageRows,averageAttackUsage} from './attack-usage.js';
+import {activityState} from './member-activity.js';
 import {isNewMember} from './member-new.js';
 const DAY=86400000;
 export const time=s=>typeof s==='string'?(/^\d{8}T/.test(s)?+parseCoc(s):Date.parse(s)):NaN;
@@ -42,6 +43,13 @@ export function cgParticipation(season,roster){
         else if(time(p.startAt)<time(season.start)&&time(p.valueAt)>=time(season.end))known++;
     }
     return {rate:known?participated/known:null,participated,known,total:roster.length};
+}
+export function inactivityAlerts(roster,evidence,data,now=Date.now()){
+    if(!evidence)return [];
+    return roster.flatMap(m=>{
+        const a=activityState(m.tag,evidence[m.tag],data,now);
+        return a.state==='flagged'?[{type:'inactive',count:1,names:[m.name],days:a.days,href:'#/members/'+encodeURIComponent(m.tag.replace(/^#/,'')),tone:'warning'}]:[];
+    }).sort((a,b)=>b.days-a.days||a.names[0].localeCompare(b.names[0]));
 }
 export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,clanTag},now=Date.now()){
     const alerts=[];

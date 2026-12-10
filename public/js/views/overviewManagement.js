@@ -1,8 +1,9 @@
 import {t as tr} from '../i18n.js';
-import {store,members,canViewMemberValue,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
+import {store,members,canViewMemberValue,canViewMemberSettings,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
+import {readMemberActivity} from '../member-activity.js';
 import {readRules,currentActivityRows,statuses} from '../activity-data.js';
 import {readValueSettings,currentValueContext,memberValue} from '../member-value-data.js';
-import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
+import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,inactivityAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
 import {esc,num,fmtDay,countdown,icons} from '../util.js';
 import {chart,lineConfig,cssVar} from '../charts.js';
 
@@ -18,6 +19,8 @@ const card=(title,sub,id,link,label)=>`<section class="card overview-management-
 
 export function mountOverviewManagement(root,history){
     const showValue=canViewMemberValue();
+    const showInactivity=canViewMemberSettings();
+    let inactivityEvidence=null,inactivityState=showInactivity?'loading':'hidden';
     let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
     const now=Date.now(),roster=members(),joinedAt=store.history?.joinedAt||{},tag=store.clan.tag;
     root.innerHTML=`<div class="grid-2">
@@ -45,11 +48,12 @@ export function mountOverviewManagement(root,history){
     }
     function drawActions(){
         const alerts=currentAlerts({wars:store.wars,raids:store.raids,members:roster,joinedAt,activity,clanTag:tag},now);
+        if(showInactivity&&canViewMemberSettings())alerts.push(...inactivityAlerts(roster,inactivityEvidence,{wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status},now));
         const names=a=>a.names.length?esc(a.names.slice(0,3).join(', '))+(a.names.length>3?' '+tr('+{0} more',a.names.length-3):''):'';
-        const titles={war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),violation:a=>tr('{0} members with rule violations',a.count),review:a=>tr('{0} members need review',a.count),raid:a=>tr('{0} current members have not raided yet',a.count),new:a=>tr('{0} new members in the last 7 days',a.count)};
-        const iconsByType={war:'wars',violation:'activity',review:'activity',raid:'raids',new:'members'};
+        const titles={inactive:a=>tr('No activity observed: {0}d',a.days),war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),violation:a=>tr('{0} members with rule violations',a.count),review:a=>tr('{0} members need review',a.count),raid:a=>tr('{0} current members have not raided yet',a.count),new:a=>tr('{0} new members in the last 7 days',a.count)};
+        const iconsByType={inactive:'bell',war:'wars',violation:'activity',review:'activity',raid:'raids',new:'members'};
         const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone));
-        el('ovActions').innerHTML=(sorted.length?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}</div>`:rulesState==='ready'?empty('No current reminders'): '')+(rulesState==='loading'?loading():rulesState==='error'?empty('Clan rules unavailable'):'');
+        el('ovActions').innerHTML=(sorted.length?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'');
     }
     function drawTrend(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
@@ -83,6 +87,7 @@ export function mountOverviewManagement(root,history){
         }).join('')}</div>`:empty('No recorded events in the last 30 days'))+(evidenceState==='error'?empty('Town Hall history unavailable'):'');
     }
     drawActivity();drawActions();drawTrend();drawFeed();
+    if(showInactivity)readMemberActivity().then(data=>{inactivityEvidence=data;inactivityState='ready';}).catch(()=>{inactivityState='error';}).finally(()=>{if(alive)drawActions();});
     readRules().then(r=>{if(!alive)return;activity=currentActivityRows(r.settings);rulesState='ready';}).catch(()=>{rulesState='error';}).finally(()=>{if(alive){drawActivity();drawActions();}});
     fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();}});
     fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(async()=>{
