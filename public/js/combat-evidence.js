@@ -1,0 +1,47 @@
+// Canonical identity uses normalized UTC end time and both clan tags.
+export function normalizedDate(v){
+    if(typeof v!=='string')return null;
+    const t=Date.parse(v.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6'));
+    return Number.isFinite(t)?new Date(t).toISOString():null;
+}
+export const warKey=w=>[w.tag,normalizedDate(w.date),w.clan,w.enemy,w.kind].join('|');
+export function mergeAppearances(...groups){
+    const rows=new Map();
+    for(const raw of groups.flat()){
+        const date=normalizedDate(raw.date);
+        if(!date)continue;
+        const row={...raw,date};
+        const k=warKey(row),old=rows.get(k);
+        if(!old){rows.set(k,row);continue;}
+        // Preserve recorded attacks missing from either source, while preferring
+        // the latest local snapshot for overlapping details.
+        const merge=(a,b)=>{
+            const out=[...(a||[])];
+            for(const x of b||[]){
+                const i=out.findIndex(y=>x.order!=null&&y.order!=null?x.order===y.order:
+                    x.defender===y.defender&&x.stars===y.stars&&x.destruction===y.destruction);
+                if(i<0)out.push(x);
+                else out[i]={...out[i],...Object.fromEntries(Object.entries(x).filter(([,v])=>v!=null))};
+            }
+            return out;
+        };
+        rows.set(k,{...old,...Object.fromEntries(Object.entries(row).filter(([,v])=>v!=null)),used:row.used??old.used,available:row.available??old.available,usageAvailable:row.usageAvailable??old.usageAvailable,
+            attacks:merge(old.attacks,row.attacks),defenses:merge(old.defenses,row.defenses)});
+    }
+    return [...rows.values()].sort((a,b)=>b.date.localeCompare(a.date));
+}
+export function combineCombatEvidence(tag,external=[],local=[],legacy=[]){
+    const appearances=mergeAppearances(external.filter(w=>w.tag==null||w.tag===tag).map(w=>({...w,tag})),local.filter(w=>w.tag==null||w.tag===tag).map(w=>({...w,tag})));
+    const byWar=new Map(appearances.map(w=>[warKey(w),w]));
+    for(const a of legacy){
+        if(!a.date||!a.clan||!a.enemy||!['CW','CWL'].includes(a.kind)||!Number.isInteger(a.stars)||a.stars<0||a.stars>3||!Number.isFinite(a.destruction)||a.destruction<0||a.destruction>100||(a.stars===3&&a.destruction!==100))continue;
+        const row={tag,date:a.date,clan:a.clan,enemy:a.enemy,kind:a.kind,attacks:[],defenses:[]};
+        row.date=normalizedDate(row.date);
+        if(!row.date)continue;
+        const k=warKey(row),w=byWar.get(k)||row;
+        if(!w.attacks.some(x=>x.order!=null&&a.order!=null?x.order===a.order:x.defender===a.defender&&x.stars===a.stars&&x.destruction===a.destruction)){
+            byWar.set(k,{...w,attacks:[...w.attacks,a]});
+        }
+    }
+    return [...byWar.values()].sort((a,b)=>b.date.localeCompare(a.date));
+}
