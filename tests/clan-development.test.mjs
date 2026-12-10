@@ -25,3 +25,16 @@ test('rush is based on rated members on a historical day, never unrated members'
     assert.equal(result.current.rush.total,40);
     assert.equal(result.previous.rush.value,null);
 });
+test('score periods use latest recorded score with its own coverage and revision',()=>{
+    const result=developmentPeriods({now,days:30,scores:[
+        {date:'2026-11-01',score:45,rated:5,total:7,coverage:60,revision:1},
+        {date:'2026-11-15',score:55,rated:8,total:9,coverage:70,revision:2},
+        {date:'2026-12-05',score:0,rated:9,total:10,coverage:90,revision:2},
+        {date:'2026-12-09',score:null,rated:0,total:10,revision:2}
+    ]});
+    assert.equal(result.current.score.value,0);
+    assert.equal(result.current.score.date,'2026-12-05');
+    assert.equal(result.current.score.coverage,90);
+    assert.equal(result.previous.score.value,45);
+    assert.equal(result.previous.score.revision,1);
+});

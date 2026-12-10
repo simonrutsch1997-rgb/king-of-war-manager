@@ -10,7 +10,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
   Ergebnissen und Kontext. Direkte Links, Datenstand und Teilnahmeprobleme.
 - [ ] 9 Mitgliederbewertung als Standard (Karten als Einstieg, Statusfilter, Ansichtsmodi und Detailtabelle umgesetzt; visuelle Abnahme offen): Status, Score, Zuverlässigkeit,
   Kampfleistung, Trend; Karten sind Standard; Filter und Details.
-- [ ] 10 Entwicklung: 30/90/180 Tage und gleich lange Vorperiode für CW/CWL, Raids, CG und Kaderdaten umgesetzt; Rush aus tagesgleichen Offensiv-Snapshots; historische Management-Score-Erhebung und visuelle Abnahme offen.
+- [ ] 10 Entwicklung: 30/90/180 Tage und gleich lange Vorperiode für CW/CWL, Raids, CG und Kaderdaten umgesetzt; Rush aus tagesgleichen Offensiv-Snapshots; historische Management-Score-Erhebung aus täglichem Admin-Archiv (360 Tage, Datenabdeckung und Einstellungsrevision) umgesetzt; visuelle Abnahme offen.
   Kader, Ein-/Austritte, RH, Liga, Rush und Score. Historische
   Snapshots nur bei realer Datenbasis; Datenabdeckung und Lücken kennzeichnen.
 - [ ] 11 Doppelungen konsolidieren (Score, Matchups, Feed, Rankings, Spenden,

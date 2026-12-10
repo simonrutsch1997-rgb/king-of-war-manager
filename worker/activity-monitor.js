@@ -3,7 +3,7 @@ import {getClanGames} from './games.js';
 import {memberActivity} from './member-activity.js';
 import {archiveEvidence} from './player-history.js';
 import {villageScores} from './village.js';
-import {offenseScore} from './offense.js';
+import {overviewScores} from './overview.js';
 import {assessmentRows} from '../public/js/management-assessment.js';
 import {defaultRules,validateRules} from '../public/js/activity-rules.js';
 import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
@@ -18,7 +18,7 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const [clan,wars,raids,games,history,memberDates,status,evidence,cwl,archiveWars,villages,rulesDoc,valueDoc,profiles]=await Promise.all([
         api.getClan(db),api.getWars(db),api.getRaids(db),getClanGames(db),api.getHistory(db),api.getMemberDates(db),api.getStatus(db),memberActivity(db,now),api.getCwl(db),archiveEvidence(env),villageScores(db),
         db.prepare('SELECT data,revision FROM clan_rules WHERE id=1').first(),db.prepare('SELECT data,revision FROM member_value_settings WHERE id=1').first(),
-        db.prepare('SELECT tag,data FROM offense_profiles WHERE tag IN (SELECT tag FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily))').all()
+        overviewScores(db)
     ]);
     if(!clan?.memberList?.length||clan.snapshotDate!==date||!status.lastSuccess||now-Date.parse(status.lastSuccess)>3*3600000)return;
     const rules=rulesDoc?validateRules(JSON.parse(rulesDoc.data)):defaultRules();
@@ -27,12 +27,13 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');
     const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
     if(!data.available.clan)return;
-    const profileMap=Object.fromEntries(profiles.results.map(p=>[p.tag,offenseScore(JSON.parse(p.data))]));
+    const profileMap=profiles;
     const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));
     const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members},now).map(r=>({
         tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional
     }));
-    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0})).run();
+    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0})).run();
+    // Retain the existing one-year archive; the longest comparison needs 360 days.
     await db.prepare("DELETE FROM activity_monitor_daily WHERE date<date(?,'-365 days')").bind(date).run();
 }
 
@@ -40,11 +41,18 @@ export async function handleActivityMonitor(req,env,user){
     if(user?.shared!==true)return response({error:'Forbidden'},403);
     const db=env.DB;
     if(req.method==='GET'){
-        const [history,notes]=await Promise.all([
+        const [history,notes,scoreHistory]=await Promise.all([
             db.prepare('SELECT date,data FROM activity_monitor_daily ORDER BY date DESC LIMIT 90').all(),
-            db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at FROM activity_monitor_notes ORDER BY id DESC LIMIT 1000').all()
+            db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at FROM activity_monitor_notes ORDER BY id DESC LIMIT 1000').all(),
+            db.prepare(`SELECT d.date,
+                AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.score') END) AS score,
+                AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.coverage') END) AS coverage,
+                COUNT(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN 1 END) AS rated,
+                COUNT(r.value) AS total, json_extract(d.data,'$.valueRevision') AS revision
+                FROM activity_monitor_daily d JOIN json_each(d.data,'$.rows') r
+                WHERE d.date>=date('now','-359 days') AND COALESCE(json_extract(d.data,'$.scoreComparable'),1)=1 GROUP BY d.date ORDER BY d.date`).all()
         ]);
-        return response({history:history.results.reverse().map(r=>({date:r.date,...JSON.parse(r.data)})),notes:notes.results});
+        return response({history:history.results.reverse().map(r=>({date:r.date,...JSON.parse(r.data)})),notes:notes.results,scoreHistory:scoreHistory.results});
     }
     if(req.method!=='POST')return response({error:'Method not allowed'},405);
     checkCsrf(req);

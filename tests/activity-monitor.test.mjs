@@ -70,3 +70,11 @@ test('daily snapshot uses current roster and records unknown evidence without fa
     assert.equal(r.inactivity,'unknown');assert.equal(r.days,null);assert.equal(r.tag,m.tag);
     sqlite.close();
 });
+test('score archive returns daily clan averages, rated roster and settings revision without exposing older individual rows',async()=>{
+    const {sqlite,db}=memoryDb();
+    const day=new Date().toISOString().slice(0,10);
+    sqlite.prepare('INSERT INTO activity_monitor_daily(date,data) VALUES(?,?)').run(day,JSON.stringify({valueRevision:3,rows:[{tag:'#A',score:80,coverage:90},{tag:'#B',score:0,coverage:50},{tag:'#C',score:null,coverage:0}]}));
+    const result=await (await handleActivityMonitor(new Request('https://example.test/api/activity-monitor'),{DB:db},{shared:true})).json();
+    assert.deepEqual(result.scoreHistory,[{date:day,score:40,coverage:70,rated:2,total:3,revision:3}]);
+    sqlite.close();
+});
