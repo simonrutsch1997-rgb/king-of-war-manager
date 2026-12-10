@@ -16,14 +16,16 @@ const attackValid=validCombatAttack;
 function localRows(wars,tag){
     const rows=[];
     for(const w of wars){
-        if(!completeWar(w))continue;
-        const side=[w.clan,w.opponent].find(s=>s.members.some(m=>m.tag===tag));
+        if(w.state!=='warEnded'||w.finalizedFromWarLog)continue;
+        const full=completeWar(w);
+        const side=[w.clan,w.opponent].find(s=>s?.members?.some(m=>m.tag===tag));
         if(!side)continue;
         const other=side===w.clan?w.opponent:w.clan, m=side.members.find(m=>m.tag===tag);
-        const attacks=(m.attacks||[]).map(a=>({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),target:th(other.members.find(t=>t.tag===a.defenderTag)),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
-        const defenses=other.members.flatMap(x=>(x.attacks||[]).filter(a=>a.defenderTag===tag).map(a=>({date:w.endTime,clan:other.tag,enemy:side.tag,kind:type(w),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:tag})));
+        if(!other?.tag||!side.tag)continue;
+        const attacks=(m.attacks||[]).map(a=>({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),target:th(other.members?.find(t=>t.tag===a.defenderTag)),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
+        const defenses=(other.members||[]).flatMap(x=>(x.attacks||[]).filter(a=>a.defenderTag===tag).map(a=>({date:w.endTime,clan:other.tag,enemy:side.tag,kind:type(w),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:tag})));
         const used=attacks.length, apm=w.attacksPerMember??(type(w)==='CWL'?1:2);
-        rows.push({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),used,available:apm,usageAvailable:side.stars===w.teamSize*3?Math.max(used,1):apm,attacks,defenses,round:w.round,season:w.season});
+        rows.push({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),used:full?used:null,available:full?apm:null,usageAvailable:full?(side.stars===w.teamSize*3?Math.max(used,1):apm):null,attacks,defenses,round:w.round,season:w.season,localComplete:full});
     }
     return rows;
 }
@@ -59,7 +61,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
         const observation=gameObservation(p,s);
         return {date:s.end,eligible,points:eligible&&observation.complete?observation.points:null};
     }).filter(s=>s.eligible).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
-    const benchmark=local.filter(matches); // only verified local wars are suitable for like-for-like comparison
+    const benchmark=local.filter(w=>w.localComplete&&matches(w)); // only verified local wars are suitable for like-for-like comparison
     const peers=[], sameTh=[];
     for(const w of wars){
         if(!completeWar(w)||!matches({date:w.endTime,kind:type(w),clan}))continue;
