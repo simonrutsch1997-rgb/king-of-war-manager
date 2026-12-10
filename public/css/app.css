@@ -1451,3 +1451,25 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 
 .dashboard-hero-meta { align-items:center; }
 .dashboard-hero-league { display:inline-flex; align-items:center; }
+
+/* Management cockpit: concise operational cards, secondary context on demand. */
+.dashboard-hero { padding:14px 18px; border:0; background:transparent; margin-bottom:12px; }
+.dashboard-hero-identity { gap:12px; }
+.dashboard-hero-identity > .dashboard-clan-badge { width:52px; height:52px; }
+.dashboard-hero .page-title { font-size:clamp(23px,3vw,30px); }
+.overview-dashboard { gap:16px; }
+.overview-management-grid { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); align-items:start; }
+@media(min-width:900px){.overview-management-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.overview-management-card .card-head { margin-bottom:12px; }
+.overview-management-card .list-item { padding:10px 0; }
+.overview-war-grid { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+.overview-event-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.overview-event-metrics .kpi { padding:8px 0; background:transparent; border:0; }
+.overview-event-metrics .kpi-value { font-size:20px; }
+.overview-context { padding:14px 16px; }
+.overview-context > summary { cursor:pointer; font-weight:650; }
+.overview-context[open] > summary { margin-bottom:16px; }
+.overview-context .clan-benchmark-card { padding:0; }
+.overview-dashboard .overview-section-head { margin-top:4px; }
+@media(max-width:599px){.dashboard-hero{padding:8px 0}.dashboard-hero-identity > .dashboard-clan-badge{width:44px;height:44px}.dashboard-kpis .kpi{padding:11px}.overview-dashboard{gap:12px}}
+.overview-event-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:12px; }

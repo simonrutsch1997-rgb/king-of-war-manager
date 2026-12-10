@@ -51,8 +51,8 @@ test('unavailable opponent roster falls back to known CW lineup, not a fictional
     stop();
 });
 
-test('overview places our TH card above the scoreboard and opponent card below',()=>{
+test('overview keeps roster context collapsible and opponent details below the active scoreboard',()=>{
     const source=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
-    assert.ok(source.indexOf('id="overviewOwnTH"')<source.indexOf('warHero(w,'));
+    assert.match(source,/roster:'<details class="card overview-context"/);
     assert.ok(source.indexOf('warHero(w,')<source.indexOf('id="overviewEnemyTH'));
 });

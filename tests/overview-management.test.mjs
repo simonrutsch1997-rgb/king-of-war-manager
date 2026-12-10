@@ -85,3 +85,11 @@ test('overview inactivity reminders are requested and rendered only for administ
     assert.match(source,/readManagementAssessment\(\)/);
     assert.match(source,/row.inactivity|r.inactivity/);
 });
+
+test('live Clan Games reminders require verified baseline and observed zero progress',()=>{
+    const now=Date.parse('2026-12-10T12:00:00Z');
+    const members=[{tag:'A',name:'A'},{tag:'B',name:'B'},{tag:'C',name:'C'}];
+    const game={start:'2026-12-09',players:[{tag:'A',startAt:'2026-12-08',valueAt:'2026-12-10',startValue:100,value:100},{tag:'B',startAt:'2026-12-09',valueAt:'2026-12-10',startValue:100,value:100}]};
+    assert.deepEqual(currentAlerts({members,games:[game]},now).find(a=>a.type==='games')?.names,['A']);
+    assert.ok(!currentAlerts({members,games:[{...game,end:'2026-12-10'}]},now).some(a=>a.type==='games'));
+});

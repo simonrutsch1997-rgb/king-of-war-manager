@@ -40,10 +40,10 @@ test('event menu spacing matches desktop and mobile stack and overview renders m
     assert.match(src,/overviewPriority\(\{hasWar:active.length>0,management/);
 });
 
-test('dashboard priority places active wars first, then actionable management and live events',()=>{
+test('dashboard prioritizes management and hides inactive war section',()=>{
  assert.deepEqual(overviewPriority({hasWar:true,management:true,raidLive:true}),['management','wars','liveEvents','development','roster','pastEvents','benchmark']);
- assert.deepEqual(overviewPriority({management:true,gamesLive:true}),['management','wars','liveEvents','development','roster','pastEvents','benchmark']);
- assert.deepEqual(overviewPriority({management:true}),['management','wars','development','roster','pastEvents','benchmark']);
+ assert.deepEqual(overviewPriority({management:true,gamesLive:true}),['management','liveEvents','development','roster','pastEvents','benchmark']);
+ assert.deepEqual(overviewPriority({management:true}),['management','development','roster','pastEvents','benchmark']);
  assert.ok(!overviewPriority({hasWar:true}).includes('management'));
  assert.ok(!overviewPriority({raidLive:true,gamesLive:true}).includes('pastEvents'));
 });
@@ -57,3 +57,5 @@ test('overview header no longer renders a redundant strip of result symbols',()=
  assert.doesNotMatch(src,/dashboard-form-dots|dashboard-hero-form/);
  assert.match(src,/dashboard-hero-league/);
 });
+
+test('no war block for inactive CW or CWL in either role',()=>{for(const management of [true,false])assert.ok(!overviewPriority({management,hasWar:false}).includes('wars'));});

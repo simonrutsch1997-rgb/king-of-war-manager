@@ -40,7 +40,7 @@ export function overviewPriority({hasWar=false,management=false,raidLive=false,g
     const pastEvents=[...(!raidLive?['raid']:[]),...(!gamesLive?['games']:[])];
     return [
         ...(management?['management']:[]),
-        'wars',
+        ...(hasWar?['wars']:[]),
         ...(liveEvents.length?['liveEvents']:[]),
         'development',
         'roster',

@@ -22,9 +22,9 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     let inactivityState=showInactivity?'loading':'hidden';
     let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
     const now=Date.now(),roster=members(),joinedAt=store.history?.joinedAt||{},tag=store.clan.tag;
-    root.innerHTML=`<section class="overview-section-head"><h2 class="card-title">${tr('Management')}</h2></section><div class="grid-2">
-        ${card('Action needed','Current reminders for clan leadership','ovActions','#/members/assessment','Details')}
-        ${card('Clan activity','Current rule status and participation','ovActivity','#/members/assessment','Details')}
+    root.innerHTML=`<div class="overview-management-grid">
+        ${card('Action needed','Current reminders for clan leadership','ovActions','#/members/assessment','Activity and assessment')}
+        ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
     const historyHtml=`<div class="grid-2">
         ${card('Performance trend','Weekly averages · last 12 weeks','ovTrend')}
@@ -40,20 +40,21 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const raidNote=raidState==='loading'?tr('Loading…'):raidState==='error'?tr('Data unavailable'):tr('{0} recorded weekends · 30 days',rates.raid.count);
         const cgNote=cgState==='loading'?tr('Loading…'):cgState==='error'?tr('Data unavailable'):cg?.known?tr('{0}/{1} members verified · latest CG',cg.known,cg.total):tr('No verified CG roster');
         el('ovActivity').innerHTML=status+`<div class="overview-mini-grid">
+            ${tile(tr('CWL attack usage'),pct(rates.cwl.rate),tr('{0} recorded wars · 30 days',rates.cwl.count),'#/cwl/scorecard')}
             ${tile(tr('Avg raid participation'),pct(rates.raid.rate),raidNote,'#/raids/history')}
             ${tile(tr('CG participation (recorded members)'),pct(cg?.rate),cgNote,'#/games')}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
     function drawActions(){
-        const alerts=currentAlerts({wars:store.wars,raids:store.raids,members:roster,joinedAt,activity:null,clanTag:tag},now);
+        const alerts=currentAlerts({wars:store.wars,raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity:null,clanTag:tag},now);
         for(const rec of ['kickReview','warn','watch']){
             const rows=(activity||[]).filter(r=>r.recommendation===rec);
             if(rows.length)alerts.push({type:rec,count:rows.length,names:rows.map(r=>r.name),href:'#/members/assessment/rec:'+rec,tone:rec==='kickReview'?'danger':'warning'});
         }
         for(const row of (activity||[]).filter(r=>r.inactivity?.state==='flagged'&&r.recommendation!=='absence'&&r.status!=='grace'))alerts.push({type:'inactive',count:1,names:[row.name],days:row.inactivity.days,href:playerLink(row.tag),tone:'warning'});
         const names=a=>a.names.length?esc(a.names.slice(0,3).join(', '))+(a.names.length>3?' '+tr('+{0} more',a.names.length-3):''):'';
-        const titles={kickReview:a=>tr(recommendationLabels.kickReview)+' · '+a.count,warn:a=>tr(recommendationLabels.warn)+' · '+a.count,watch:a=>tr(recommendationLabels.watch)+' · '+a.count,inactive:a=>tr('No activity observed: {0}d',a.days),war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),violation:a=>tr('{0} members with rule violations',a.count),review:a=>tr('{0} members need review',a.count),raid:a=>tr('{0} current members have not raided yet',a.count),new:a=>tr('{0} new members in the last 7 days',a.count)};
-        const iconsByType={kickReview:'bell',warn:'activity',watch:'activity',inactive:'bell',war:'wars',violation:'activity',review:'activity',raid:'raids',new:'members'};
+        const titles={kickReview:a=>tr(recommendationLabels.kickReview)+' · '+a.count,warn:a=>tr(recommendationLabels.warn)+' · '+a.count,watch:a=>tr(recommendationLabels.watch)+' · '+a.count,inactive:a=>tr('No activity observed: {0}d',a.days),war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),violation:a=>tr('{0} members with rule violations',a.count),review:a=>tr('{0} members need review',a.count),raid:a=>tr('{0} current members have not raided yet',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>tr('{0} new members in the last 7 days',a.count)};
+        const iconsByType={kickReview:'bell',warn:'activity',watch:'activity',inactive:'bell',war:'wars',violation:'activity',review:'activity',raid:'raids',games:'activity',new:'members'};
         const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone));
         el('ovActions').innerHTML=(sorted.length?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
     }

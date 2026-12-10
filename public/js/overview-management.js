@@ -17,7 +17,7 @@ export function summaryRates(wars,log,tag,raidRows,now=Date.now()){
     const cw=all.filter(r=>r.kind==='regular'),cwl=all.filter(r=>r.kind==='cwl');
     const recent=cw.filter(r=>time(r.endTime)>=now-30*DAY), raids=(raidRows||[]).filter(r=>time(r.startTime)<=now&&knownRate(r.participationRate));
     const recentRaids=raids.filter(r=>time(r.startTime)>=now-30*DAY);
-    return {cw:averageAttackUsage(recent),raid:{rate:mean(recentRaids.map(r=>r.participationRate)),count:recentRaids.length},cwRows:cw,cwlRows:cwl,raidRows:raids};
+    return {cw:averageAttackUsage(recent),cwl:averageAttackUsage(cwl.filter(r=>time(r.endTime)>=now-30*DAY)),raid:{rate:mean(recentRaids.map(r=>r.participationRate)),count:recentRaids.length},cwRows:cw,cwlRows:cwl,raidRows:raids};
 }
 export function weeklyPerformance(cws,raids,now=Date.now(),weeks=12,cwls=[]){
     const first=startWeek(now)-(weeks-1)*7*DAY;
@@ -51,7 +51,7 @@ export function inactivityAlerts(roster,evidence,data,now=Date.now()){
         return a.state==='flagged'?[{type:'inactive',count:1,names:[m.name],days:a.days,href:'#/members/'+encodeURIComponent(m.tag.replace(/^#/,'')),tone:'warning'}]:[];
     }).sort((a,b)=>b.days-a.days||a.names[0].localeCompare(b.names[0]));
 }
-export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,clanTag},now=Date.now()){
+export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag},now=Date.now()){
     const alerts=[];
     for(const w of wars){
         if(w.state!=='inWar'||warPhase(w,now)!=='inWar'||time(w.endTime)<=now)continue;
@@ -70,6 +70,13 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
     if(raid&&Array.isArray(raid.members)&&valid(raid.totalAttacks)&&raid.members.every(m=>valid(m.attacks))&&raid.members.reduce((n,m)=>n+m.attacks,0)===raid.totalAttacks){
         const active=new Set(raid.members.filter(m=>m.attacks>0).map(m=>m.tag)), missing=members.filter(m=>!active.has(m.tag));
         if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:'warning'});
+    }
+    const game=games.find(g=>!g.end&&time(g.start)<=now);
+    if(game&&Array.isArray(game.players)){
+        const byTag=new Map(game.players.map(p=>[p.tag,p]));
+        // Only confirmed, observed zero progress; absent or partial records are unknown.
+        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&valid(p.value)&&valid(p.startValue)&&p.value===p.startValue&&time(p.startAt)<time(game.start)&&time(p.valueAt)>=time(game.start);});
+        if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'warning'});
     }
     const newcomers=members.filter(m=>isNewMember(joinedAt[m.tag],now));
     if(newcomers.length)alerts.push({type:'new',count:newcomers.length,names:newcomers.map(m=>m.name),href:'#/members',tone:'info'});
