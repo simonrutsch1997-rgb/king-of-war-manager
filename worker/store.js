@@ -66,9 +66,12 @@ export async function storeWar(db, rawWar, opts = {}) {
     let war = opts.clanTag ? normalizeWar(rawWar, opts.clanTag) : rawWar;
     if (kind === 'cwl' && opts.ours === false) war = trimCwlWar(war);
     const id = kind === 'cwl' ? `cwl_${opts.warTag.replace('#', '')}` : `war_${war.startTime}`;
-    await db.prepare(`INSERT OR REPLACE INTO wars
+    await db.prepare(`INSERT INTO wars
         (id, kind, ours, season, round, state, start_time, end_time, data, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, ours=excluded.ours, season=excluded.season, round=excluded.round,
+        state=excluded.state, start_time=excluded.start_time, end_time=excluded.end_time, data=excluded.data, updated_at=excluded.updated_at
+        WHERE wars.data IS NOT excluded.data OR wars.kind IS NOT excluded.kind OR wars.ours IS NOT excluded.ours OR wars.season IS NOT excluded.season OR wars.round IS NOT excluded.round OR wars.state IS NOT excluded.state OR wars.start_time IS NOT excluded.start_time OR wars.end_time IS NOT excluded.end_time`).bind(
         id, kind, opts.ours === false ? 0 : 1, opts.season ?? null, opts.round ?? null,
         war.state, war.startTime, war.endTime, JSON.stringify(war), now()).run();
     return id;
