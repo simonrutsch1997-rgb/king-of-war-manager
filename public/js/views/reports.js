@@ -280,7 +280,7 @@ const REPORTS = [
     },
     {
         id: 'war-plan', icon: icons.plan, title: tr("War plan violations"),
-        desc: tr("Every regular-war attack checked against the war plan: on target, allowed (open base or clean-up) or a violation, plus missed attacks."),
+        desc: "Erster Angriff auf ein zugewiesenes Ziel; zweiter Angriff frei und Pflicht. Fehlende Angriffe werden separat gezählt.",
         render(body, s) {
             const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation');
             if (!wars.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No regular wars to check yet") + "</strong>" + tr("The report fills in once battle day starts.") + "</div>"); return null; }
@@ -330,11 +330,11 @@ const REPORTS = [
                     ${one.plan.saved
                         ? `<p class="note">Saved plan${one.plan.updatedBy?.name ? ` by ${esc(one.plan.updatedBy.name)}` : ''}${one.plan.updatedAt ? `, updated ${timeAgo(one.plan.updatedAt)}` : ''}.${one.plan.optedOut.length ? ` Opted out: ${esc(one.plan.optedOut.map(t => nameOf(one.war, t)).join(', '))}.` : ''}</p>`
                         : `<p class="note"><b>${tr("No plan saved for this war")}</b>, so the default mirror plan is used with nobody opted out.</p>`}
-                    ${untimed ? '<p class="note">This war has no hourly timing, so off-target attacks that depend on the time left show as “Can’t tell”.</p>' : ''}</div>`
+                    <p class="note">Nur der erste Angriff wird auf Zieltreue geprüft. Der zweite Angriff ist frei, aber Pflicht.</p></div>`
                 : `<h2 class="card-title">${tr("Plans for these wars")}</h2>
                     <p class="note" style="margin-top:6px">${results.length} regular war${results.length === 1 ? '' : 's'}, ${fmtDate(parseCoc(list[list.length - 1].startTime))} to ${fmtDate(parseCoc(list[0].startTime))}. ${!unsaved ? tr("Every war has a saved plan.")
                         : unsaved === results.length ? 'None has a saved plan, so all use the default mirror plan with nobody opted out.'
-                        : `${unsaved} without a saved plan use the default mirror plan with nobody opted out.`}${untimed ? ` ${untimed === results.length ? 'None has' : `${untimed} ha${untimed === 1 ? 's' : 've'} no`} hourly timing: off-target attacks that depend on the time left show as “Can’t tell” there.` : ''}</p>`;
+                        : `${unsaved} without a saved plan use the default mirror plan with nobody opted out.`}</p>`;
 
             body.innerHTML = `<div class="controls">
                     ${seg('scope', tr("Wars"), [{ value: 'one', label: tr("One war") }, { value: '5', label: tr("Last 5") }, { value: '10', label: tr("Last 10") }, { value: 'all', label: tr("All tracked") }], s.scope)}
@@ -350,9 +350,9 @@ const REPORTS = [
             const made = rows.filter(r => r.attack).length;
             body.querySelector('#wpKpis').innerHTML = [
                 kpi(tr("On target"), count('onTarget'), `of ${made} attack${made === 1 ? '' : 's'}`),
-                kpi(tr("Allowed"), count('open', 'free', 'cleanup'), `${count('open')} open · ${count('free')} free base · ${count('cleanup')} clean-up`),
+                kpi(tr("Allowed"), count('open', 'free', 'cleanup'), 'Freie Zielwahl'),
                 kpi(tr("Violations"), count('violation'), count('optedOut') ? `plus ${count('optedOut')} by opted-out members` : 'attacks against the plan', count('violation') || count('optedOut') ? 'down' : ''),
-                kpi(tr("Can’t tell"), count('unclear'), untimed ? 'timing unknown or possibly early' : 'possibly early'),
+                kpi(tr("Can’t tell"), count('unclear'), 'Angriffsdaten nicht eindeutig'),
                 kpi(tr("Missed attacks"), count('missed'), 'by members not opted out', count('missed') ? 'down' : '')
             ].join('');
 

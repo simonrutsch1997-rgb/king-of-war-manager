@@ -2025,3 +2025,16 @@ main .table-scroll-hint[hidden] {display:none;}
 }
 .cw-opponent-head {flex-wrap:nowrap}
 .cw-opponent-head .card-title {overflow-wrap:anywhere;white-space:normal}
+
+/* Target names must not wrap or force the action buttons out of their row. */
+.cw-plan-target-group {width:100%;min-width:0}
+.cw-target-action-row {width:100%;max-width:100%;min-width:0;flex-wrap:nowrap}
+.cw-target-action-row .tf-chip {flex:0 1 auto;min-width:0;max-width:min(190px,100%);overflow:hidden}
+.plan-table.editing .cw-target-action-row .tf-chip-text {
+    min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;
+}
+.cw-target-action-row .tf-dot,.cw-target-action-row .tf-remove,.cw-target-action-row .cw-target-change {flex:none}
+@media(max-width:680px){
+    .cw-target-action-row .tf-chip {max-width:100%}
+}
+.cw-target-action-row .tf-chip-text {flex:1 1 auto;display:block}

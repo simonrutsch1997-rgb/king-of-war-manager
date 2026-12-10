@@ -9,12 +9,9 @@
  * Each enemy base has at most one assigned attacker; a member may have several bases.
  *
  * Rules checked per attack (2 attacks per member):
- * - the first attack must be on your own base
- * - a base with no assigned attacker (opted out, or never given to anyone) is free for anyone, any time
- * - anyone may hit a base its assigned attacker hasn't attacked once `openHoursLeft` or fewer hours are left
- * - an attack may clean up a base its assigned attacker already hit without three-starring it
- *   (second attacks only, when `cleanupSecondAttackOnly`)
- * - anything else is a violation
+ * - the first attack must be on an assigned target, if one exists
+ * - the second attack is unrestricted but must be made
+ * - a member with no assigned target may choose freely
  * The API gives attacks an order but no time, so timing comes from the war's hourly
  * timeline ({ at, order }); without one, time-dependent cases are reported as unknown.
  */
@@ -23,7 +20,6 @@ import {confirmedWarSide} from './combat-statistics.js';
 
 export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true };
 
-const HOUR = 3600_000;
 export const byPos = (list) => [...list].sort((a, b) => a.mapPosition - b.mapPosition);
 
 /** Plans apply to regular wars with two attacks per member. */
@@ -188,7 +184,7 @@ export function attackWindow(war, order) {
 export const VERDICTS = {
     onTarget: { label: 'On target', tone: 'win' },
     open: { label: 'Allowed: open base', tone: 'prep' },
-    free: { label: 'Allowed: free base', tone: 'prep' },
+    free: { label: 'Freie Zielwahl', tone: 'prep' },
     cleanup: { label: 'Allowed: clean-up', tone: 'prep' },
     violation: { label: 'Violation', tone: 'loss' },
     unclear: { label: "Can't tell", tone: 'warn' },
@@ -196,8 +192,6 @@ export const VERDICTS = {
     missed: { label: 'Missed attack', tone: 'loss' }
 };
 
-const ord = (n) => n === 1 ? 'first' : n === 2 ? 'second' : `#${n}`;
-const hrs = (x) => Math.max(0, x).toFixed(x < 10 ? 1 : 0).replace(/\.0$/, '');
 
 /**
  * Checks every attack of our clan in `war` against `plan` (from effectivePlan).
@@ -206,51 +200,34 @@ const hrs = (x) => Math.max(0, x).toFixed(x < 10 ? 1 : 0).replace(/\.0$/, '');
  * { verdict, reason }; members: per-member counts in map order.
  */
 export function classifyWar(war, plan, { now = Date.now() } = {}) {
-    const rules = plan.rules;
     const owners = baseOwners(war, plan);
     const targets = targetsByAttacker(owners);
     const out = new Set(plan.optedOut);
     const ours = new Map(war.clan.members.map(m => [m.tag, m]));
     const enemy = new Map(war.opponent.members.map(e => [e.tag, e]));
     const end = parseCoc(war.endTime).getTime();
-    const openFrom = end - rules.openHoursLeft * HOUR;
     const ended = war.state === 'warEnded' || now >= end;
     const hasTimeline = !!war.timeline?.length;
     const apm = war.attacksPerMember || 2;
-    const name = (m) => m ? `#${m.mapPosition} ${m.name}` : 'nobody';
 
     const all = war.clan.members.flatMap(m => (m.attacks || []).map(a => ({ ...a, attackerTag: m.tag }))).sort((a, b) => a.order - b.order);
 
-    const judge = (a, m, nth, base, ownerTag) => {
-        const owner = ours.get(ownerTag);
-        const own = targets.get(m.tag) || [];
-        const ownText = own.length ? `their own base (${own.map(t => `#${enemy.get(t)?.mapPosition}`).join(', ')})` : 'their own base (they had none in the plan)';
-        if (out.has(m.tag)) return { verdict: 'optedOut', reason: 'Was opted out of this war but attacked anyway.' };
-        if (ownerTag === m.tag) return { verdict: 'onTarget', reason: `${nth === 1 ? 'First attack' : 'Attack'} on their assigned base.` };
-        if (!ownerTag) return { verdict: 'free', reason: `Base #${base.mapPosition} had no assigned attacker in the plan, so it was free for anyone.` };
-
-        const ownerHits = all.filter(x => x.attackerTag === ownerTag && x.defenderTag === a.defenderTag && x.order < a.order);
-        if (ownerHits.length) {
-            const best = Math.max(...ownerHits.map(x => x.stars));
-            if (best === 3) return { verdict: 'violation', reason: `Base #${base.mapPosition} belonged to ${name(owner)}, who had already three-starred it. The ${ord(nth)} attack should have gone on ${nth === 1 ? ownText : 'another base that needed it'}.` };
-            if (nth === 1 && rules.cleanupSecondAttackOnly) return { verdict: 'violation', reason: `Clean-up of base #${base.mapPosition} (${name(owner)} got ${best} star${best === 1 ? '' : 's'}) with a first attack; the first attack must go on ${ownText}.` };
-            return { verdict: 'cleanup', reason: `Clean-up: ${name(owner)}, assigned to base #${base.mapPosition}, had already hit it for ${best} star${best === 1 ? '' : 's'}.` };
-        }
-
-        // The base's assigned attacker hadn't hit it yet: only allowed once it is open to anyone.
-        const whose = `Base #${base.mapPosition} belonged to ${name(owner)}, who hadn't attacked it yet`;
-        const win = attackWindow(war, a.order);
-        if (!win) return { verdict: 'unclear', reason: `Timing unknown: ${whose.charAt(0).toLowerCase()}${whose.slice(1)}, and it opens to anyone with ${rules.openHoursLeft} h left, but this war has no hourly snapshots to tell when the attack was made.` };
-        const lo = hrs((end - win.to) / HOUR), hi = hrs((end - win.from) / HOUR);
-        const left = `${lo === hi ? lo : `${lo}–${hi}`} h left`;
-        if (win.from >= openFrom) return { verdict: 'open', reason: `${whose}; with ${left} the base was open to anyone (≤${rules.openHoursLeft} h).` };
-        if (win.to < openFrom) return { verdict: 'violation', reason: `${whose}, and it only opens to anyone with ${rules.openHoursLeft} h left; this ${ord(nth)} attack was made with ${left}.${nth === 1 ? ` The first attack must go on ${ownText}.` : ''}` };
-        return { verdict: 'unclear', reason: `Possibly early: ${whose.charAt(0).toLowerCase()}${whose.slice(1)}; the attack was made with ${left}, and the base opens to anyone at ${rules.openHoursLeft} h left.` };
+    const judge = (a,m,nth,base,ownerTag) => {
+        if (out.has(m.tag)) return {verdict:'optedOut',reason:'Spieler war für den Krieg ausgesetzt.'};
+        if(!enemy.has(a.defenderTag)||!Number.isInteger(a.order)||a.order<=0||!Number.isInteger(nth)||nth<1||nth>apm)
+            return {verdict:'unclear',reason:'Angriffsziel oder Angriffsreihenfolge nicht eindeutig.'};
+        if(nth===2) return {verdict:'free',reason:'Zweiter Angriff: freie Zielwahl, Pflichtangriff erledigt.'};
+        const own=targets.get(m.tag)||[];
+        if(!own.length) return {verdict:'free',reason:'Kein Erstziel zugewiesen, freie Zielwahl.'};
+        if(ownerTag===m.tag) return {verdict:'onTarget',reason:'Erster Angriff auf ein zugewiesenes Ziel.'};
+        return {verdict:'violation',reason:`Erster Angriff auf #${base.mapPosition} statt zugewiesenem Ziel ${own.map(t=>'#'+enemy.get(t)?.mapPosition).join(' / ')}.`};
     };
 
     const rows = all.map(a => {
         const m = ours.get(a.attackerTag);
-        const nth = (m.attacks || []).filter(x => x.order <= a.order).length;
+        const mine=m.attacks||[];
+        const validOrder=mine.every(x=>Number.isInteger(x.order)&&x.order>0)&&new Set(mine.map(x=>x.order)).size===mine.length;
+        const nth = validOrder?mine.filter(x=>x.order<=a.order).length:null;
         const base = enemy.get(a.defenderTag) || { mapPosition: '?', name: 'Unknown', tag: a.defenderTag };
         const ownerTag = owners.get(a.defenderTag) ?? null;
         return { war, attacker: m, nth, base, owner: ours.get(ownerTag) || null, attack: a, ...judge(a, m, nth, base, ownerTag) };
@@ -261,7 +238,7 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
             if (out.has(m.tag)) continue;
             for (let nth = (m.attacks || []).length + 1; nth <= apm; nth++) {
                 rows.push({ war, attacker: m, nth, base: null, owner: null, attack: null, verdict: 'missed',
-                    reason: nth === 1 ? `Didn't attack at all (${apm} attacks missed).` : `Didn't use their ${ord(nth)} attack.` });
+                    reason: nth === 1 ? `Kein Angriff ausgeführt (${apm} Angriffe verpasst).` : 'Zweiter Pflichtangriff nicht ausgeführt.' });
             }
         }
     }
@@ -291,7 +268,7 @@ export function lossPlanPenalties(war,stored){
     const saved=Date.parse(stored.updatedAt),start=+parseCoc(war.startTime);
     if(!Number.isFinite(saved)||!Number.isFinite(start))return penalties;
     for(const row of classifyWar(war,effectivePlan(stored)).rows){
-        if(row.verdict!=='violation'||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
+        if(row.verdict!=='violation'||row.nth!==1||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
         const window=attackWindow(war,row.attack.order);
         if(saved>start&&(!window||!Number.isFinite(window.from)||saved>window.from))continue;
         penalties.set(row.attacker.tag,1);
@@ -307,7 +284,7 @@ export const offsetText = (k) => k === 0 ? 'hit your mirror' : `hit ${Math.abs(k
 
 /**
  * The plan as one paragraph to paste into the clan chat, e.g.
- * "Clan War plan: Ann takes enemy #22, Bo takes enemies #24 and #25. Everyone else, hit 2 down, then clean up following the pinned rules."
+ * "Clan War plan: Ann takes enemy #22, Bo takes enemies #24 and #25. Everyone else, hit 2 down, then use the mandatory second attack on any target."
  * Members sharing the most common shift from their own position are "everyone else";
  * anyone else is named with their bases.
  */
@@ -344,7 +321,7 @@ export function planMessage(war, plan) {
     if (named.length) parts.push(`${listText(named)}.`);
     if (sitting.length) parts.push(`${listText(sitting)} ${sitting.length === 1 ? 'is' : 'are'} sitting this war out.`);
     if (free.length) parts.push(`${free.length === 1 ? 'Enemy' : 'Enemies'} ${listText(free)} ${free.length === 1 ? 'has' : 'have'} no assigned attacker, so anyone can hit ${free.length === 1 ? 'it' : 'them'}.`);
-    if (useCommon) parts.push(`${named.length || sitting.length ? 'Everyone else' : 'Everyone'}, ${offsetText(common)}, then clean up following the pinned rules.`);
-    else parts.push('Then clean up following the pinned rules.');
+    if (useCommon) parts.push(`${named.length || sitting.length ? 'Everyone else' : 'Everyone'}, ${offsetText(common)}, then use the mandatory second attack on any target.`);
+    else parts.push('The second attack is mandatory and may target any base.');
     return `Clan War plan: ${parts.join(' ')}`;
 }

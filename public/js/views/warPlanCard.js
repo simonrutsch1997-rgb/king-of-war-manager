@@ -129,7 +129,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     if(readOnly||!store.session?.shared){
         const stored=store.warPlans.plans[war.id];
         const body=$('[data-plan-body]');
-        $('[data-plan-sub]').textContent='Freigegebene Angriffsziele';
+        $('[data-plan-sub]').textContent='Freigegebene Erstziele · zweiter Angriff frei und Pflicht';
         if((!stored||stored.frozen)&&!store.session?.shared){body.innerHTML='<p class="note">Noch kein Angriffsplan freigegeben.</p>';return;}
         const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored,store.warPlans.defaults)));
         if(!stored)$('[data-plan-sub]').textContent='Spiegelvorschlag · noch nicht gespeichert';
@@ -392,7 +392,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if(live&&!reminder)return '<p class="note">Alle Angriffe erledigt.</p>';
         if(!live&&(!stored||stored.frozen))return '';
         if (!live&&dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
-        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>'@'+m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. Folgeangriffe nach den Clanregeln.');
+        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>'@'+m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. Der erste Angriff muss auf ein zugewiesenes Ziel erfolgen. Der zweite Angriff ist frei, aber Pflicht.');
         return `<div class="plan-msg">
             <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${live?'Erinnerung an offene Angriffe':tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
@@ -425,7 +425,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                 <h3 class="card-title">${editing ? tr("Edit targets") : tr("Targets")}</h3>
                 <div class="stack" style="gap:12px">
                     ${editing ? `
-                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Wähle einen Positionsbereich oder markiere einzelne Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich.</p>
+                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Wähle einen Positionsbereich oder markiere einzelne Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich. Erster Angriff auf ein zugewiesenes Ziel; zweiter Angriff frei, aber Pflicht.</p>
                         ${bulkBar()}<p class="note" role="status" data-bulk-status></p>` : ''}
                     ${targetsTable(editing)}
                     ${editing ? `<div class="row-wrap">
