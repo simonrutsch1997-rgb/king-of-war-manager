@@ -16,20 +16,22 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
     const existing=await db.prepare('SELECT data FROM cwl_groups WHERE season=?').bind(season).first();
     if(existing){
         const group=JSON.parse(existing.data);
-        if(!group.previewScenario || group.previewUntil>now)return;
+        if(!group.previewScenario || (group.previewUntil>now && group.schedule?.length===28))return;
     }
     const source=(await db.prepare("SELECT season,data FROM cwl_groups WHERE state='ended' ORDER BY season DESC LIMIT 1").first());
     if(!source)return;
     const group=JSON.parse(source.data);
     const {results}=await db.prepare("SELECT id,ours,round,data FROM wars WHERE kind='cwl' AND season=? ORDER BY round,id").bind(source.season).all();
-    const start3=now-8*3600000;
-    const batch=[];
+    const prior=existing?JSON.parse(existing.data):null;
+    const start3=prior?.previewUntil>now?prior.previewUntil-DAY:now-8*3600000;
+    const batch=[],schedule=[];
     const rounds=Array.from({length:7},()=>({warTags:[]}));
     const roster=new Map(group.clans.map(c=>[c.tag,new Map()]));
     for(const row of results){
         const round=row.round;
         const w=JSON.parse(row.data);
         for(const side of [w.clan,w.opponent])for(const m of side.members||[])roster.get(side.tag)?.set(m.tag,{tag:m.tag,name:m.name,townHallLevel:m.townhallLevel??m.townHallLevel});
+        schedule.push({round,clanTag:w.clan.tag,opponentTag:w.opponent.tag});
         if(round>4)continue;
         const start=start3+(round-3)*DAY, end=start+DAY;
         const state=round<3?'warEnded':round===3?'inWar':'preparation';
@@ -73,7 +75,18 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
     }
     if(!batch.length)return;
     for(const r of rounds)if(!r.warTags.length)r.warTags=['#0','#0','#0','#0'];
-    const scenario={...group,clans:group.clans.map(c=>({...c,members:[...(roster.get(c.tag)?.values()||[])]})),season,state:'inWar',rounds,previewScenario:true,previewUntil:start3+DAY};
+    // Add stable synthetic reserves to each rival's registered roster.
+    const demoNames=['Falcon','Raven','Ember','Atlas','Quartz'];
+    const alphabet='0289PYLQGRJCUV';
+    const clans=group.clans.map((c,i)=>{
+        const members=[...(roster.get(c.tag)?.values()||[])];
+        if(c.tag!=='#2PYQ8LUV0')for(let j=0;j<demoNames.length;j++){
+            const tag='#VVVVVV'+alphabet[i]+alphabet[j];
+            if(!members.some(m=>m.tag===tag))members.push({tag,name:demoNames[j]+' '+i,townHallLevel:14+(i+j)%5});
+        }
+        return {...c,members};
+    });
+    const scenario={...group,clans,schedule,season,state:'inWar',rounds,previewScenario:true,previewUntil:start3+DAY};
     batch.push(db.prepare("INSERT INTO cwl_groups(season,state,data,updated_at) VALUES (?,'inWar',?,?) ON CONFLICT(season) DO UPDATE SET state=excluded.state,data=excluded.data,updated_at=excluded.updated_at").bind(season,JSON.stringify(scenario),iso(now)));
     batch.push(db.prepare("INSERT INTO meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("data_version",JSON.stringify("demo-cwl-"+now)));
     await db.batch(batch);

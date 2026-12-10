@@ -77,13 +77,16 @@ export function seasonRounds(season,clanTag,teamSize,roster){
     const fallback=Array.from({length:teamSize},(_,i)=>ownTH[i]??ownTH.at(-1)??null);
     return Array.from({length:ROUND_COUNT},(_,i)=>{
         const round=i+1,w=knownWars.find(w=>w.ours&&w.round===round&&w.clan?.tag===clanTag);
+        const scheduled=season?.group?.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(clanTag));
+        const scheduledTag=scheduled&&(scheduled.clanTag===clanTag?scheduled.opponentTag:scheduled.clanTag);
         const fixed=season?.state==='ended'||!!(w&&w.state&&w.state!=='notInWar');
         const own=w?.clan?.members||[],enemy=w?.opponent?.members||[];
         // Exclude opponents already assigned elsewhere in the same round and
         // those we have faced (or already have a confirmed matchup against).
         const elsewhere=new Set(knownWars.filter(x=>!x.ours&&x.round===round).flatMap(x=>[x.clan?.tag,x.opponent?.tag]));
-        const candidates=w?.opponent?.tag?other.filter(c=>c.tag===w.opponent.tag):other.filter(c=>!faced.has(c.tag)&&!elsewhere.has(c.tag));
-        const pool=candidates.length?candidates:other.filter(c=>!faced.has(c.tag));
+        const knownTag=w?.opponent?.tag||scheduledTag;
+        const candidates=knownTag?other.filter(c=>c.tag===knownTag):other.filter(c=>!faced.has(c.tag)&&!elsewhere.has(c.tag));
+        const pool=knownTag?candidates:candidates.length?candidates:other.filter(c=>!faced.has(c.tag));
         const scenarios=pool.map(c=>({tag:c.tag,name:c.name,players:forecastOpponent(c,knownWars,teamSize,round).sort((a,b)=>b.th-a.th)})).filter(c=>c.players.length===teamSize);
         const actualTargets=enemy.length===teamSize?enemy.slice().sort((a,b)=>(a.mapPosition??999)-(b.mapPosition??999)).map(m=>({th:memberTh(m),tag:m.tag,name:m.name,position:m.mapPosition})):null;
         const targets=actualTargets|| (scenarios.length?Array.from({length:teamSize},(_,j)=>{
@@ -91,7 +94,7 @@ export function seasonRounds(season,clanTag,teamSize,roster){
             return {th:Math.round(sum(levels)/levels.length),levels};
         }):fallback);
         return {round,fixed,war:w||null,actual:own.map(m=>m.tag),played:own.filter(m=>m.attacks?.length).map(m=>m.tag),
-            targets,estimated:!actualTargets,source:scenarios.length?'group':'own',opponent:w?.opponent?.name||(scenarios.length===1?scenarios[0].name:null),scenarios};
+            targets,estimated:!actualTargets,source:scenarios.length?'group':'own',opponent:w?.opponent?.name||other.find(c=>c.tag===scheduledTag)?.name||(scenarios.length===1?scenarios[0].name:null),scenarios};
     });
 }
 const targetTh=t=>typeof t==='number'?t:t?.th;

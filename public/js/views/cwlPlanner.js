@@ -158,7 +158,7 @@ export function renderPlanner(root,seasonParam){
         const registered=clans.find(c=>c.tag===identity)?.members;
         const summary=roundSummaryHtml({comparison,clans,ownClan:store.clan,ownRoster:registered?.length?registered:chosen,registered:!!registered?.length,usage:summaryUsage,season,teamSize:draft.teamSize,round:active});
         const opponentName=comparison.opponent?.name||comparison.opponent?.tag||tr('Opponent not yet known');
-        const opponentLabel=comparison.opponent?.tag?'<a class="player-link" href="'+esc(clanHref(comparison.opponent.tag))+'">'+esc(opponentName)+'</a>':esc(opponentName);
+        const opponentLabel=comparison.opponent?.tag?'<a class="player-link" href="'+esc(clanHref(comparison.opponent.tag,season))+'">'+esc(opponentName)+'</a>':esc(opponentName);
         const offOptions=chosen.filter(m=>!(active.actual||[]).includes(m.tag)&&!rm.some(x=>x.tag===m.tag)&&!(draft.unavailable[m.tag]||[]).includes(active.round));
         const swapOptions=offOptions.map(x=>`<option value="${esc(x.tag)}">${esc(x.name)} · TH${x.th}${blocked(x.tag,misses)?' · '+tr('Reinstate player'):''}</option>`).join('');
         const activeRows=comparison.rows.map(({position,ours:m,enemy})=>{

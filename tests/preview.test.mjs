@@ -108,6 +108,19 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(active.clan.members.flatMap(m=>m.attacks||[]).length,active.clan.attacks);
     const season=(await (await request('cwl')).json()).find(s=>s.state==='inWar');
     assert.equal(season.group.clans.length,8);
+    assert.equal(season.group.schedule.length,28);
+    const ownSchedule=season.group.schedule.filter(m=>[m.clanTag,m.opponentTag].includes(preview.CLAN_TAG));
+    assert.equal(ownSchedule.length,7);
+    assert.equal(new Set(ownSchedule.map(m=>m.clanTag===preview.CLAN_TAG?m.opponentTag:m.clanTag)).size,7);
+    const {seasonRounds}=await import('../public/js/cwl-planner.js');
+    const planned=seasonRounds({...season,wars:[...season.wars,...wars.filter(w=>w.season===season.season).map(w=>({...w,ours:true}))]},preview.CLAN_TAG,15,clan.memberList.map(m=>({tag:m.tag,th:m.townHallLevel})));
+    for(const round of planned.slice(4)){
+        assert.ok(round.opponent);
+        assert.equal(round.fixed,false);
+        assert.equal(round.estimated,true);
+        assert.equal(round.scenarios.length,1);
+        assert.equal(round.scenarios[0].players.length,15);
+    }
     assert.equal(season.wars.filter(w=>w.round===3&&w.state==='inWar').length,3);
     assert.equal(wars.filter(w=>w.season===season.season&&w.state==='warEnded').length,2);
     assert.equal(wars.find(w=>w.season===season.season&&w.round===4).state,'preparation');

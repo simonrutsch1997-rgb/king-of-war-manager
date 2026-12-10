@@ -132,7 +132,8 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
     const forms=new Map(tags.map(t=>[t,observedForm(history,t,known)]));
     const r=rng(hash(season.season+'|'+sims+'|'+known.map(w=>w.id+':'+w.clan.stars+':'+w.opponent.stars).join('|')));
     const schedules=[];
-    for(let i=0;i<24;i++){const s=sampleSchedule(tags,known,roundCount,r);if(s)schedules.push(s);}
+    const scheduleEvidence=[...known,...(season.group.schedule||[]).filter(m=>!known.some(w=>w.round===m.round&&pair(w.clan.tag,w.opponent.tag)===pair(m.clanTag,m.opponentTag))).map(m=>({round:m.round,clan:{tag:m.clanTag},opponent:{tag:m.opponentTag}}))];
+    for(let i=0;i<24;i++){const s=sampleSchedule(tags,scheduleEvidence,roundCount,r);if(s)schedules.push(s);}
     if(!schedules.length)return {reason:'CWL schedule incomplete or inconsistent.'};
     const knownByPair=new Map(known.map(w=>[pair(w.clan.tag,w.opponent.tag),w]));
     const rosterByTag=new Map(roster.map(m=>[m.tag,m]));

@@ -87,7 +87,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
                 <section class="card" aria-labelledby="rd-h"><div class="card-head"><h2 class="card-title" id="rd-h">${tr("Our rounds")}</h2></div>
                     <div class="list">${Array.from({ length: (season.group.rounds || []).length || 7 }, (_, i) => {
                         const w = ourWars.find(x => x.round === i + 1);
-                        if (!w) return `<div class="war-row"><span class="badge">R${i + 1}</span><div class="li-main"><p class="li-sub">${tr("Not started")}</p></div><span></span></div>`;
+                        if (!w) { const scheduled=season.group.schedule?.find(m=>m.round===i+1&&[m.clanTag,m.opponentTag].includes(ourTag)); const opponent=scheduled&&season.group.clans.find(c=>c.tag===(scheduled.clanTag===ourTag?scheduled.opponentTag:scheduled.clanTag)); return `<div class="war-row"><span class="badge">R${i + 1}</span><div class="li-main"><p class="li-title">${opponent?`<a href="${clanHref(opponent.tag,season.season)}">${esc(opponent.name)}</a>`:''}</p><p class="li-sub">${tr("Not started")}</p></div><span></span></div>`; }
                         const phase = warPhase(w);
                         // CWL's public war log can contain an anonymous season result.
                         // The individual round is authoritative, just like league standings.
