@@ -23,7 +23,7 @@ import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers, liveOpponent } from './scouting.js';
 import {leagueReference,playerLeagueContext} from './league-context.js';
 import {handleClashSpotImport} from './clashspot-import.js';
-import { playerHistory, archiveEvidence, personalCombatEvidence, refreshRosterArchive, opponentPerformance } from './player-history.js';
+import { playerHistory, archiveEvidence, personalCombatEvidence, refreshRosterArchive, opponentPerformance, opponentPerformanceBatch } from './player-history.js';
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
@@ -195,6 +195,16 @@ async function handleApi(req, env, url, ctx, meta, user) {
         const tag=normalizeTag(decodeParam(path.slice('scouting/player-history/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
         return privateJson(await playerHistory(env,tag));
+    }
+    if(path==='scouting/opponent-performance'){
+        const tags=(url.searchParams.get('tags')||'').split(',').map(normalizeTag);
+        if(tags.length>2||tags.some(t=>!t)||new Set(tags).size!==tags.length)throw new BadRequest('Provide 1–2 unique player tags.');
+        const row=await db.prepare("SELECT data FROM wars WHERE id=? AND ours=1").bind(url.searchParams.get('war')||'').first();
+        const war=row?JSON.parse(row.data):null;
+        const own=normalizeTag(env.CLAN_TAG);
+        const opponent=war?.clan?.tag===own?war.opponent:war?.opponent?.tag===own?war.clan:null;
+        if(!opponent||!tags.every(t=>opponent.members?.some(m=>m.tag===t)))return privateJson({error:'Not in opponent lineup'},403);
+        return privateJson(await opponentPerformanceBatch(env,tags));
     }
     if(path.startsWith('scouting/opponent-performance/')){
         const tag=normalizeTag(decodeParam(path.slice('scouting/opponent-performance/'.length)));
