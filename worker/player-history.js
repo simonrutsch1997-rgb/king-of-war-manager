@@ -5,7 +5,7 @@ export {mergeAppearances,combineCombatEvidence};
  */
 import { combatStatistics, confirmedWarSide } from '../public/js/combat-statistics.js';
 import { normalizeTag } from './coc.js';
-import { isDemoPreview, isSnapshotPreview } from './preview.js';
+import { isDemoPreview, isSnapshotPreview, previewClanTag } from './preview.js';
 import { offenseScore, demoPlayer } from './offense.js';
 
 const ROOT='https://api.clashk.ing/v2/player/';
@@ -187,7 +187,7 @@ export async function archiveEvidence(env){
     const opponents=new Set();
     for(const row of active){
         const w=JSON.parse(row.data);
-        const end=normalizedDate(w.endTime),own=normalizeTag(env.CLAN_TAG);
+        const end=normalizedDate(w.endTime),own=normalizeTag(previewClanTag(env));
         if(!end||Date.parse(end)<=Date.now())continue;
         const side=w.clan?.tag===own?w.opponent:w.opponent?.tag===own?w.clan:null;
         for(const m of side?.members||[])if(m.tag&&!known.has(m.tag))opponents.add(m.tag);

@@ -32,9 +32,10 @@ import { warPhase, parseCoc, warResult } from './util.js';
 import { t as tr } from './i18n.js';
 import { store } from './store.js';
 import { ourWarLogSummary } from './stats.js';
-import { completeWar, completedAttackHistory, matchupEvidence, learnedDistribution, destructionEvidence, learnedDestruction, learnedUsage } from './matchup-history.js';
+import { completeWar, forecastAttackHistory, matchupEvidence, destructionEvidence, learnedDestruction, learnedUsage } from './matchup-history.js';
 
-const PRIOR_SKILL = 2.2;      // league-average expected stars vs. an equal TH
+import {PRIOR_SKILL,attackDistribution,estimateMatchup,neutralAttackStars} from './matchup-model.js';
+export {starDist,matchupSkill} from './matchup-model.js';
 const SHRINK = 5;             // pseudo-attacks pulling a member toward their clan average
 const USAGE_SHRINK = 4;
 // Prior chance a clan does most of its attacking at the last minute (ours: we
@@ -45,39 +46,6 @@ const CALIBRATION_WARS = 20;
 const FORM_BANDWIDTH = 0.12;
 const LEVELS = Array.from({ length: 55 }, (_, i) => Math.round((0.3 + i * 0.05) * 100) / 100);
 const clampSkill = (x) => Math.max(0.3, Math.min(3, x));
-
-/* P(0..3 stars) anchored by expected stars; linear in between. */
-const ANCHORS = [
-    [0.0, [1, 0, 0, 0]],
-    [0.6, [0.45, 0.5, 0.05, 0]],
-    [1.2, [0.15, 0.5, 0.33, 0.02]],
-    [1.8, [0.05, 0.2, 0.65, 0.1]],
-    [2.2, [0.02, 0.08, 0.56, 0.34]],
-    [2.6, [0.01, 0.03, 0.28, 0.68]],
-    [3.0, [0, 0, 0, 1]]
-];
-
-export function starDist(mu) {
-    const m = Math.min(3, Math.max(0, mu));
-    for (let i = 1; i < ANCHORS.length; i++) {
-        const [x1, p1] = ANCHORS[i];
-        if (m <= x1) {
-            const [x0, p0] = ANCHORS[i - 1];
-            const t = (m - x0) / (x1 - x0);
-            return p0.map((p, k) => p + (p1[k] - p) * t);
-        }
-    }
-    return ANCHORS[ANCHORS.length - 1][1];
-}
-
-/** Linear Town Hall effect; d = attacker TH - defender TH. */
-const thShift = (d) => d > 0 ? 0.25 * Math.min(d, 3) : 0.6 * d;
-
-/** Expected stars for a matchup, with hard caps when attacking well above own TH. */
-export function matchupSkill(skill, d) {
-    const cap = d >= -1 ? 3 : d === -2 ? 2.4 : d === -3 ? 2.0 : 1.6;
-    return Math.max(0.05, Math.min(cap, skill + thShift(d)));
-}
 
 function rng(seed) {
     let a = seed >>> 0;
@@ -110,9 +78,8 @@ export function makeSide(attackers, defenders) {
     const cdf = new Float64Array(A * D * 4);
     const gain = new Float64Array(A * D * 4); // expected new stars given the base's current best
     for (let a = 0; a < A; a++) for (let t = 0; t < D; t++) {
-        const base = starDist(matchupSkill(attackers[a].skill, attackers[a].th - defenders[t].th));
         const evidence = attackers[a].evidence?.get(defenders[t].th);
-        const p = evidence ? learnedDistribution(base,evidence) : base;
+        const p = attackDistribution(attackers[a].skill,attackers[a].th-defenders[t].th,evidence);
         let c = 0;
         for (let k = 0; k < 4; k++) { c += p[k]; cdf[(a * D + t) * 4 + k] = c; }
         for (let b = 0; b < 4; b++) {
@@ -219,7 +186,7 @@ export function skillDraws(rates, usage) {
 /** Attack-weighted average of TH-neutralised stars. */
 function neutralStars(attacks) {
     if (!attacks.length) return null;
-    return attacks.reduce((s, a) => s + Math.min(3, Math.max(0, a.stars - thShift(a.d))), 0) / attacks.length;
+    return attacks.reduce((s, a) => s + neutralAttackStars(a.stars,a.d), 0) / attacks.length;
 }
 
 /** Every attack in a war, both sides, in the order they were made. */
@@ -542,7 +509,7 @@ function formPrior(draws, offset) {
 }
 
 /** Re-weights each level by how likely the attacks already made in this war are at that level. */
-function formPosterior(prior, observed, skillAt, distribution = (o,L)=>starDist(matchupSkill(skillAt(o,L),o.d))) {
+function formPosterior(prior, observed, skillAt, distribution = (o,L)=>attackDistribution(skillAt(o,L),o.d)) {
     if (!observed.length) return prior;
     const logw = LEVELS.map((L, i) => observed.reduce((ll, o) =>
         // A small floor: even a top clan sometimes fails an "easy" attack.
@@ -629,7 +596,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
 
     const ourMembers = war.clan.members || [];
     const theirMembers = war.opponent.members || [];
-    const history = model==='learned'?completedAttackHistory([...prior,...foreignWars],war.startTime,{archiveWars:store.archiveWars}):null;
+    const history = model==='learned'?forecastAttackHistory([...prior,...foreignWars],war.startTime,{archiveWars:store.archiveWars}):null;
     const evidence = new Map(), destruction = new Map();
     if(history) for(const [side,targets] of [[war.clan,theirMembers],[war.opponent,ourMembers]]){
         for(const m of side.members||[]){
@@ -642,8 +609,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
         }
     }
     const distribution=(skill,tag,d,targetTh)=>{
-        const base=starDist(matchupSkill(skill,d)), e=evidence.get(tag)?.get(targetTh);
-        return e?learnedDistribution(base,e):base;
+        return attackDistribution(skill,d,evidence.get(tag)?.get(targetTh));
     };
     const thOf = new Map([...ourMembers, ...theirMembers].map(m => [m.tag, m.townhallLevel]));
     const inWar = new Map([...ourMembers, ...theirMembers].map(m => [m.tag,
@@ -830,7 +796,7 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
         const ours = ourMemberModel(prior.filter(completeWar), ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime)));
         const counts = new Map();
         for (const w of prior.filter(completeWar)) for (const m of w.clan.members || []) counts.set(m.tag, (counts.get(m.tag) || 0) + (m.attacks || []).length);
-        return { ours, counts, history:completedAttackHistory([...prior,...foreignHistory()],war.startTime,{archiveWars:store.archiveWars}) };
+        return { ours, counts, history:forecastAttackHistory([...prior,...foreignHistory()],war.startTime,{archiveWars:store.archiveWars}) };
     });
     const thOf = new Map(war.opponent.members.map(m => [m.tag, m.townhallLevel]));
     const own = new Map(war.clan.members.map(m => [m.tag,
@@ -840,8 +806,7 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
         const atks = own.get(tag) || [];
         if (atks.length) skill = clampSkill(skill + (neutralStars(atks) - skill) * atks.length / (atks.length + SHRINK));
         const d = th - enemyTh;
-        const evidence=matchupEvidence(model.history,war,war.clan.tag,tag,th,enemyTh);
-        const p=learnedDistribution(starDist(matchupSkill(skill,d)),evidence);
-        return { mu:p.reduce((s,v,i)=>s+v*i,0), p3:p[3], d, matchupAttacks:evidence.personal.n, attacks: (model.counts.get(tag) || 0) + atks.length };
+        const e=estimateMatchup(model.history,war,war.clan.tag,tag,th,enemyTh,war.kind==='cwl'?PRIOR_SKILL:skill);
+        return { mu:e.mu,p3:e.p3,d,matchupAttacks:e.n,attacks:(model.counts.get(tag)||0)+atks.length };
     };
 }

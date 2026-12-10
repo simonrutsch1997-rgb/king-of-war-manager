@@ -59,6 +59,12 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeP
     return {attacks,appearances,byGap};
 }
 
+/** Shared forecast evidence policy: valid observed attacks from incomplete
+ * ended wars inform skill; only complete/verified appearances inform usage. */
+export function forecastAttackHistory(wars,before,options={}){
+    return completedAttackHistory(wars,before,{...options,includePartial:true});
+}
+
 /** Older games, different war format and old TH levels contribute less.
  * 90-day half life, other format 35%, adjacent TH 50%, no borrowing >2 TH.
  */

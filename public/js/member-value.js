@@ -1,7 +1,7 @@
 import {raidPlayerEvidence,gameObservation,confirmedRaidMembers} from './event-evidence.js';
 import {parseCoc} from './util.js';
-import {completedAttackHistory,completeWar,matchupEvidence,learnedDistribution} from './matchup-history.js';
-import {starDist,matchupSkill} from './predict.js';
+import {forecastAttackHistory,completeWar,matchupEvidence} from './matchup-history.js';
+import {attackDistribution,expectedFromDistribution} from './matchup-model.js';
 import {defaultValueSettings,validateValueSettings,VALUE_KEYS} from './member-value-settings.js';
 
 const DAY=86400000;
@@ -25,7 +25,7 @@ export function valueContext(data,config,now=Date.now()){
     const targetCounts=new Map();
     for(const level of targets.length?targets:fallback)targetCounts.set(level,(targetCounts.get(level)||0)+1);
     const context={startTime:new Date(now).toISOString().replace(/[-:]/g,''),kind:'regular',equalFormats:true};
-    const evidence=completedAttackHistory([...wars,...(data.foreignWars||[])],context.startTime,{archiveWars:has('archiveWars')?data.archiveWars||[]:[]});
+    const evidence=forecastAttackHistory([...wars,...(data.foreignWars||[])],context.startTime,{archiveWars:has('archiveWars')?data.archiveWars||[]:[]});
     return {data,settings,now,from,clan,has,complete,targetCounts,context,evidence};
 }
 
@@ -53,12 +53,8 @@ function combat(m,profile,c,activeFrom){
         let sum=0,total=0,quality=0;
         for(const [target,count] of c.targetCounts){
             const e=matchupEvidence(history,c.context,c.clan,m.tag,level,target);
-            const prior=starDist(matchupSkill(skill,level-target));
-            // The prior retains strength for unobserved matchups, but shrinks
-            // faster as individual evidence accumulates (3 vs. 6 pseudo-attacks).
-            const pooled=learnedDistribution(prior,{...e,personal:{...e.personal,counts:[0,0,0,0],weight:0}});
-            const d=pooled.map((v,i)=>(3*v+e.personal.counts[i])/(3+e.personal.weight));
-            const stars=d.reduce((s,x,i)=>s+x*i,0);
+            const d=attackDistribution(skill,level-target,e);
+            const stars=expectedFromDistribution(d);
             // Destruction is a tie-breaker within each star band, never worth
             // more than 0.25 stars. Three stars always retain the full value.
             const q=d.reduce((s,x,i)=>{

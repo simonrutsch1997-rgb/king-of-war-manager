@@ -21,7 +21,7 @@ import { loadOffense, offenseDetails } from '../scouting.js';
 import { esc, num, pct, thImg, roleNames, fmtDate, fmtDay, parseCoc, starsHtml, icons } from '../util.js';
 import { kpi, mountTable, exportButtons, tableData } from '../ui.js';
 import { memberWarStats } from '../stats.js';
-import { completedAttackHistory, matchupRows } from '../matchup-history.js';
+import { forecastAttackHistory, matchupRows } from '../matchup-history.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 export function render(root, { tag }) {
@@ -55,7 +55,7 @@ export function render(root, { tag }) {
         }
         attacks.sort((a, b) => b.date - a.date || b.order - a.order);
 
-        const historical=completedAttackHistory([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],new Date().toISOString().replace(/[-:]/g,''),{archiveWars:store.archiveWars});
+        const historical=forecastAttackHistory([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],new Date().toISOString().replace(/[-:]/g,''),{archiveWars:store.archiveWars});
         const matchup=matchupRows(historical,tag);
         const raids = store.raids.map(r => ({ raid: r, m: (r.members || []).find(x => x.tag === tag) })).filter(x => x.m);
         const leagueRows=leagueHistory(daily);

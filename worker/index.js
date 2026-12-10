@@ -201,7 +201,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
         if(tags.length>2||tags.some(t=>!t)||new Set(tags).size!==tags.length)throw new BadRequest('Provide 1–2 unique player tags.');
         const row=await db.prepare("SELECT data FROM wars WHERE id=? AND ours=1").bind(url.searchParams.get('war')||'').first();
         const war=row?JSON.parse(row.data):null;
-        const own=normalizeTag(env.CLAN_TAG);
+        const own=normalizeTag(previewClanTag(env));
         const opponent=war?.clan?.tag===own?war.opponent:war?.opponent?.tag===own?war.clan:null;
         if(!opponent||!tags.every(t=>opponent.members?.some(m=>m.tag===t)))return privateJson({error:'Not in opponent lineup'},403);
         return privateJson(await opponentPerformanceBatch(env,tags));
@@ -212,7 +212,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
         const id=url.searchParams.get('war')||'';
         const row=await db.prepare("SELECT data FROM wars WHERE id=? AND ours=1").bind(id).first();
         const war=row?JSON.parse(row.data):null;
-        const opponent=war?.clan?.tag===env.CLAN_TAG?war.opponent:war?.opponent?.tag===env.CLAN_TAG?war.clan:null;
+        const opponent=war?.clan?.tag===previewClanTag(env)?war.opponent:war?.opponent?.tag===previewClanTag(env)?war.clan:null;
         if(!opponent?.members?.some(m=>m.tag===tag))return privateJson({error:'Not in opponent lineup'},403);
         return privateJson(await opponentPerformance(env,tag));
     }

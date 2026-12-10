@@ -37,3 +37,22 @@ test('stored partial war attacks are visible without inventing missed attacks or
     assert.equal(performanceProfiles([war],'#CLAN',cutoff,roster).get('#A').reliability,null);
     assert.equal(performanceProfiles([war],'#CLAN',cutoff,roster,archive).get('#A').attacks,1);
 });
+
+test('partial evidence is identical in matrix, lineup rating and conditional matchup odds',async()=>{
+    const {memberOdds}=await import('../public/js/predict.js');
+    const roster=[{tag:'#A',th:16}];
+    const cutoff='20261210T000000.000Z';
+    const old={id:'partial',state:'warEnded',kind:'cwl',teamSize:15,startTime:'20261204T120000.000Z',endTime:'20261205T120000.000Z',clan:{tag:'#CLAN',members:[{tag:'#A',townhallLevel:16,attacks:[{defenderTag:'#B',stars:3,destructionPercentage:100}]}]},opponent:{tag:'#ENEMY',members:[{tag:'#B',townhallLevel:16}]}};
+    const future={...old,id:'future',startTime:'20261211T120000.000Z',endTime:'20261212T120000.000Z'};
+    const current={...old,id:'current',startTime:cutoff,state:'preparation',clan:{...old.clan,members:[{tag:'#A',townhallLevel:16}]}};
+    const {rating,profile}=makeCwlRating([old,future],'#CLAN',cutoff,roster);
+    const matrix=performanceProfiles([old,future],'#CLAN',cutoff,roster).get('#A');
+    const odds=memberOdds(current,[old,future],[])('#A',16,16);
+    const r=rating('#A',16,16);
+    assert.equal(matrix.combat,r.conditionalStars);
+    assert.equal(odds.mu,r.conditionalStars);
+    assert.equal(odds.p3,r.conditionalP3);
+    assert.equal(odds.matchupAttacks,1);
+    assert.equal(profile.get('#A').available,0);
+    assert.equal(matrix.reliability,null);
+});

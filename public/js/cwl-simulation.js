@@ -3,7 +3,8 @@
  * simulated once per league run and contributes its stars and win bonus to
  * both sides. Reuses the CW predictor's attack, TH, destruction and pace model. */
 import {makeSide,paceScenarios} from './predict.js';
-import {completeWar,completedAttackHistory,matchupEvidence,destructionEvidence,learnedUsage} from './matchup-history.js';
+import {PRIOR_SKILL,neutralAttackStars} from './matchup-model.js';
+import {completeWar,forecastAttackHistory,matchupEvidence,destructionEvidence,learnedUsage} from './matchup-history.js';
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {parseCoc,scoreResult} from './util.js';
 const sum=a=>a.reduce((s,n)=>s+n,0);
@@ -66,7 +67,7 @@ function board(side,other){
 }
 function observedForm(history,tag,known){
     const attacks=history.attacks.filter(a=>!a.external&&a.clan===tag);
-    const neutral=a=>clamp(a.stars-(a.gap>0?.25*Math.min(a.gap,3):.6*a.gap),0,3);
+    const neutral=a=>neutralAttackStars(a.stars,a.gap);
     const groups=new Map();
     for(const a of attacks){const row=groups.get(a.end)||[];row.push(neutral(a));groups.set(a.end,row);}
     const recent=attacks.slice().sort((a,b)=>b.end.localeCompare(a.end)).slice(0,180);
@@ -82,7 +83,7 @@ function observedForm(history,tag,known){
         skillSum+=n*clamp(side.stars/side.attacks,0,3);skillWeight+=n;
         if(w.state==='warEnded'){extraUsed+=side.attacks;extraSlots+=w.teamSize||side.attacks;}
     }
-    const skill=(skillSum+12*2.2)/(skillWeight+12);
+    const skill=(skillSum+12*PRIOR_SKILL)/(skillWeight+12);
     const daily=[...groups.values()].filter(a=>a.length>=4).map(a=>sum(a)/a.length);
     const variance=daily.length>1?sum(daily.map(x=>(x-skill)**2))/daily.length:.04;
     const spread=clamp(Math.sqrt(variance),.10,.35);
@@ -127,7 +128,7 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
     if(!clans.some(c=>c.tag===ownTag)||clans.length<2)return {reason:'No opponent group known yet.'};
     const roundCount=season.group.rounds?.length||clans.length-1,tags=clans.map(c=>c.tag);
     const known=dedup(season.wars||[]).filter(w=>w.state!=='notInWar');
-    const cutoff=timeString(now),history=completedAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars});
+    const cutoff=timeString(now),history=forecastAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars});
     const context={kind:'cwl',startTime:cutoff};
     const forms=new Map(tags.map(t=>[t,observedForm(history,t,known)]));
     const r=rng(hash(season.season+'|'+sims+'|'+known.map(w=>w.id+':'+w.clan.stars+':'+w.opponent.stars).join('|')));

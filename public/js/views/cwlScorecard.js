@@ -8,7 +8,7 @@ import { esc, thImg, starsHtml, fmtSeason, prefs } from '../util.js';
 import { mountTable } from '../ui.js';
 import { cwlAttackRows, cwlSummary, defaultWeights, weightLabels, scoreRow } from '../stats.js';
 import { exportExcel, exportPdf, XLSX_FIRST_ROW } from '../export.js';
-import { matchupSkill } from '../predict.js';
+import { PRIOR_SKILL, attackDistribution, expectedFromDistribution } from '../matchup-model.js';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -20,9 +20,9 @@ const signed1 = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(round1(n))
  * expects about 0.4 stars, so 2 stars there is +1.6; hitting three levels down
  * expects nearly 3, so even a three-star earns little.
  */
-const AVERAGE_SKILL = 2.2;
+
 /** Expected stars when attacking `thDiff` Town Hall levels up (negative: down). */
-export const expectedStars = (thDiff) => matchupSkill(AVERAGE_SKILL, -(thDiff || 0));
+export const expectedStars = (thDiff) => expectedFromDistribution(attackDistribution(PRIOR_SKILL, -(thDiff || 0)));
 
 /** Adds each attack's expected stars and stars versus expected; totals them per member. */
 function withMatchups(rows, summary) {

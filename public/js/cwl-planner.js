@@ -1,8 +1,8 @@
 import {attackStatistics} from './combat-statistics.js';
 /** A CWL lineup plans opportunities, not performed attacks. All fixed rounds
  * are immutable; the optimizer protects competitive team strength before allocating reward opportunities. */
-import { completedAttackHistory, matchupEvidence, learnedDistribution, learnedUsage } from './matchup-history.js';
-import { matchupSkill, starDist } from './predict.js';
+import { forecastAttackHistory, learnedUsage } from './matchup-history.js';
+import { PRIOR_SKILL, estimateMatchup, neutralAttackStars } from './matchup-model.js';
 
 export const ROUND_COUNT=7;
 export const nextSeason=(now=new Date())=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString().slice(0,7);
@@ -74,9 +74,9 @@ export function forecastOpponent(clan,wars,size,beforeRound=8){
         for(const [w,side] of samples){
             const recency=0.8**Math.max(0,beforeRound-w.round-1),p=side.members.find(x=>x.tag===m.tag);
             weight+=recency;
-            if(p){appearances+=recency;for(const a of p.attacks||[]){stars+=recency*a.stars;attacks+=recency;}}
+            if(p){appearances+=recency;for(const a of p.attacks||[]){const other=w.clan?.tag===clan.tag?w.opponent:w.clan;const target=other?.members?.find(x=>x.tag===a.defenderTag);if(validTh(memberTh(p))&&validTh(memberTh(target))&&Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3){stars+=recency*neutralAttackStars(a.stars,memberTh(p)-memberTh(target));attacks+=recency;}}}
         }
-        const th=memberTh(m),frequency=(appearances+1)/(weight+2),performance=(stars+4*2.2)/(attacks+4);
+        const th=memberTh(m),frequency=(appearances+1)/(weight+2),performance=(stars+4*PRIOR_SKILL)/(attacks+4);
         return {tag:m.tag,name:m.name||m.tag,th,frequency,score:th*.75+frequency*4+performance*.5};
     }).sort((a,b)=>b.score-a.score||b.th-a.th||a.tag.localeCompare(b.tag)).slice(0,size);
 }
@@ -116,7 +116,7 @@ const targetScore=(rating,m,t)=>{
  * usage is learned for each player, and shrunk toward the clan's observed rate. */
 export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options={}){
     const context={kind:'cwl',startTime:cutoff};
-    const history=completedAttackHistory(wars,cutoff,{includeLive:true,archiveWars,...options});
+    const history=forecastAttackHistory(wars,cutoff,{includeLive:true,archiveWars,...options});
     const own=history.appearances.filter(a=>!a.external&&a.clan===clanTag);
     const usage=(sum(own.map(a=>a.used))+8*.9)/(sum(own.map(a=>a.available))+8);
     const memo=new Map(), profile=new Map();
@@ -133,10 +133,9 @@ export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options=
     const rating=(tag,th,target)=>{
         const key=[tag,th,target].join('|');
         if(!memo.has(key)){
-            const evidence=matchupEvidence(history,context,clanTag,tag,th,target);
-            const p=learnedDistribution(starDist(matchupSkill(2.2,th-target)),evidence);
+            const e=estimateMatchup(history,context,clanTag,tag,th,target);
             const u=profile.get(tag)?.usage??usage;
-            memo.set(key,{conditionalStars:sum(p.map((x,i)=>x*i)),stars:sum(p.map((x,i)=>x*i))*u,p3:p[3]*u,n:evidence.personal.n,usage:u});
+            memo.set(key,{conditionalStars:e.mu,conditionalP3:e.p3,stars:e.mu*u,p3:e.p3*u,n:e.n,usage:u});
         }
         return memo.get(key);
     };

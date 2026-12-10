@@ -73,8 +73,8 @@ Progress: opponent requests now use batches of at most two players, sharing one 
 | 07 | Redundant calculations | Technically closed |
 | 08 | Documentation and verification protocol | Documented |
 | 09 | Restricted production snapshot | Snapshot imported into separate preview database; owner verified row counts |
-| 10 | Real-data functional verification | API and numerical checks complete; browser acceptance pending |
-| 11 | Consolidate forecast, matchup and rating algorithms | Pending |
+| 10 | Real-data functional verification | Owner accepted API, numerical and desktop admin checks; member/mobile deferred to point 19 |
+| 11 | Consolidate forecast, matchup and rating algorithms | Core refactor tested; deployment and remaining model parity audit pending |
 | 12 | Database relevance audit (tables, fields, collectors) | Pending |
 | 13 | Database redundancy audit | Pending |
 | 14 | D1/Worker resource measurements | Pending |
@@ -132,3 +132,9 @@ From repository root with Node 24: `node --test tests/*.test.mjs`. For browser r
 - Previous numerical checks: 50 management rows, 50 performance rows; 64 verified CW attacks and 336 CWL attacks in checked scope; no conflicting merged stars; historical daily coverage is three days by design, prior-period unknowns remain unknown.
 - Browser acceptance remains open: local Chromium wrapper exists but executable is missing. Owner verified the preview loads and the real data appears; formal route-by-route desktop/mobile check still required. No live changes.
 - Point 11 audit lead: matrix calls makeCwlRating with includePartial:true whereas planner and overview omit it. Compare same cutoff/format/roster before changing policy; partial observed attacks may inform skill but may not establish missed slots. Check prediction, planner and difficulty paths independently.
+
+## Point 11 — shared matchup model
+- Central conditional star distribution, TH adjustment and neutral stars in matchup-model.js; shared evidence policy accepts verified partial ended-war attacks without asserting missed slots. Strict complete-war checks remain for participation/board/calibration.
+- CWL matrix, planner and per-player matchup use the same conditional estimate for identical cutoff and format; optimizer separately multiplies by usage. Scorecard uses average prior, member value retains its distinct defensive and policy weighting. Clan simulation retains context-specific form and calibration; these are not identical to an individual matchup.
+- Local 317 regression tests passed; snapshot 50 roster rows and 1836 archive appearances, zero matrix/planner expected-score differences or invalid probabilities. CW preparation simulation with calibration disabled, 500 draws: 78.4% win, 1.6% draw, 20% loss. This is not a calibrated forecast comparison.
+- Desktop admin accepted; member/mobile UI deferred to point 19 by owner. Snapshot encoding and header freshness label noted for later UI/data quality review.

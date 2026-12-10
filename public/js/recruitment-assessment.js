@@ -2,7 +2,7 @@
  * No removal recommendation from missing evidence or town hall alone. */
 import {isNewMember} from './member-new.js';
 import {makeCwlRating,memberTh} from './cwl-planner.js';
-import {completedAttackHistory} from './matchup-history.js';
+import {forecastAttackHistory} from './matchup-history.js';
 import {benchmarkComparison} from './clan-benchmark.js';
 import {parseCoc} from './util.js';
 
@@ -17,7 +17,7 @@ export function recruitmentAssessments(data,reference,now=Date.now()){
     const known=roster.filter(m=>!isNewMember(joined[m.tag],now)&&Number.isInteger(memberTh(m)));
     const wars=[...new Map([...(data.foreignWars||[]),...(data.activityWars||data.wars||[])].filter(w=>w.id).map(w=>[w.id,w])).values()];
     const cutoff=new Date(now).toISOString().replace(/[-:]/g,'');
-    const history=completedAttackHistory(wars,cutoff,{archiveWars:data.archiveWars||[]});
+    const history=forecastAttackHistory(wars,cutoff,{archiveWars:data.archiveWars||[]});
     const {rating,profile}=makeCwlRating(wars,data.clan?.tag,cutoff,roster.map(m=>({...m,th:memberTh(m)})),data.archiveWars||[]);
     const ref=reference?.reference||reference, actual=benchmarkComparison(ref,data.clan?.warLeague?.name,known).actual;
     const next=actual&&(ref?.leagues||[]).filter(r=>r.order>actual.order).sort((a,b)=>a.order-b.order)[0];
