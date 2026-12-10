@@ -35,3 +35,15 @@ test('CG baseline and post-event readings required; only comparable Rush referen
     const r=profileDashboard(data,{now});assert.equal(r.cg[0].points,4000);assert.equal(r.snapshots.length,2);
     s.players[0].valueAt='2026-11-25T00:00:00Z';assert.equal(profileDashboard(data,{now}).cg[0].points,null);
 });
+
+test('partial local war contributes observed attacks but cannot establish missed attacks',()=>{
+ const w={id:'partial',state:'warEnded',kind:'regular',teamSize:15,endTime:'20261204T100000.000Z',
+ clan:{tag:own,stars:20,attacks:15,members:[{tag,townhallLevel:16,attacks:[{defenderTag:'#B',stars:2,destructionPercentage:80,order:1}]}]},
+ opponent:{tag:'#ENEMY',members:[{tag:'#B',townhallLevel:17}]}};
+ const result=profileDashboard({...base,wars:[w]},{now});
+ assert.equal(result.attacks.length,1);assert.equal(result.avgStars,2);assert.equal(result.avgDestruction,80);
+ assert.equal(result.known.length,0);assert.equal(result.available,0);
+ const archived=archiveWar('2026-12-04T10:00:00Z','CW',own,{used:1,available:2,attacks:[attack(2,{destruction:80,th:16,target:17})]});
+ const combined=profileDashboard({...base,wars:[w],archive:{appearances:[archived]}},{now});
+ assert.equal(combined.attacks.length,1);assert.equal(combined.known.length,1);assert.equal(combined.available,2);
+});
