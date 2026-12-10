@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import ref from '../worker/offense-reference.json' with {type:'json'};
 import {offenseScore,compactPlayer,demoPlayer,MAX_REFERENCE_TH} from '../worker/offense.js';
 import {trimCwlWar,trimCwlGroup} from '../worker/store.js';
-import {trackedPerformance,rushBadge} from '../public/js/scouting.js';
+import {trackedPerformance,rushBadge,offenseScoreColor} from '../public/js/scouting.js';
 import {clanWarProfile} from '../worker/opponent.js';
 
 function fresh(th) {
@@ -95,4 +95,11 @@ test('opponent profile renders the lineup, switches to the current roster, and o
     assert.match(getNode('#scoutTable').innerHTML,/Current member/);
     assert.doesNotMatch(getNode('#scoutTable').innerHTML,/Opponent One/);
     cleanup();
+});
+
+test('Rush green starts at exactly 85 percent even for cached classifications',()=>{
+    for(const [score,c] of [[84.9,'warn'],[85,'win'],[100,'win'],[60,'warn'],[59.9,'loss']]) assert.match(rushBadge({score,status:'light'}),new RegExp('badge '+c));
+    assert.equal(offenseScoreColor(85),'var(--good)');
+    assert.equal(offenseScoreColor(84.9),'var(--warn)');
+    assert.match(rushBadge({score:null}),/Rush —/);
 });

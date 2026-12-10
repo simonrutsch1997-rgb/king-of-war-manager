@@ -4,7 +4,7 @@ import {seg,bindToggle,kpi} from '../ui.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {activityPanelHtml} from '../member-activity.js';
 import {profileDashboard,dateMs} from '../player-dashboard.js';
-import {categoryLabels,rushBadge} from '../scouting.js';
+import {categoryLabels,rushBadge,RUSH_GREEN_MIN} from '../scouting.js';
 
 const labelDate=s=>fmtDay(new Date(dateMs(s)));
 const dateTitle=s=>fmtDate(new Date(dateMs(s)));
@@ -124,7 +124,7 @@ export function mountPlayerDashboard(root,data){
         if(showValue)set('pd-donations',line(d.donations.map(r=>labelDate(r.date)),d.donations.map(r=>r.donations??null),{label:tr('Donated'),second:{label:tr('Received'),data:d.donations.map(r=>r.donations_received??null),color:p.b},tooltipTitle:title(d.donations)}),d.donations.some(r=>r.donations!=null||r.donations_received!=null),text(tr('Donations by day')));
         el('pd-current-rush').innerHTML=rushBadge(data.profile);
         el('pd-categories').innerHTML=data.profile?.categories?Object.entries(categoryLabels).map(([k,label])=>{
-            const v=data.profile.categories[k]?.score, known=Number.isFinite(v), color=known?(v>=95?p.good:v>=60?p.warn:p.bad):p.muted;
+            const v=data.profile.categories[k]?.score, known=Number.isFinite(v), color=known?(v>=RUSH_GREEN_MIN?p.good:v>=60?p.warn:p.bad):p.muted;
             return `<div class="player-dashboard-bar"><span>${tr(label)}</span><div class="atk-bar"><span style="width:${known?Math.min(100,Math.max(0,v)):0}%;background:${color}"></span></div><b>${metric(v,'%')}</b></div>`;
         }).join(''):'<p class="note">'+tr('No offense data available.')+'</p>';
         if(showValue)el('pd-weighted').innerHTML=data.value?`<div class="row-wrap"><b>${data.value.score==null?'—':num(data.value.score,1)+'/100'}</b><span class="badge ${data.value.provisional?'warn':''}">${tr('Data coverage: {0}%',num(data.value.coverage,0))}</span></div>`+data.value.details.filter(x=>x.weight>0).map(x=>`<div class="player-dashboard-bar"><span>${tr(({combat:'Combat strength',reliability:'Attack reliability',participation:'CW and CWL participation',raids:'Raid weekends',games:'Clan Games'})[x.key])}</span><div class="atk-bar"><span style="width:${100*x.points/x.weight}%;background:${x.metric?p.a:p.muted}"></span></div><b>${num(x.points,1)}/${x.weight}${x.metric?'':' ~'}</b></div>`).join(''):'<p class="note">'+tr('No data')+'</p>';

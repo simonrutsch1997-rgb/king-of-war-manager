@@ -1,7 +1,7 @@
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,leagueName,assetUrl,BLANK_IMG} from '../util.js';
 import {seg,bindToggle} from '../ui.js';
-import {categoryLabels,clanHref} from '../scouting.js';
+import {categoryLabels,clanHref,offenseScoreColor} from '../scouting.js';
 import {distributionForTH,rankedTier,comparisonTier,visibleLeagueRows} from '../league-reference.js';
 import {leagueAssets} from '../league-assets.js';
 const DAY=86400000;
@@ -27,14 +27,14 @@ export function renderWarSummary(root,summary,source={}){
     const draw=()=>{const rows=matchups.filter(r=>r.kind===kind);root.querySelector('#ps-matchups').innerHTML=rows.length?rows.map(r=>`<div class="ps-metric"><div class="ps-meta"><b>${r.gap===0?tr('Same TH'):'RH '+(r.gap>0?'+':'')+r.gap}</b><span class="note">${tr('{0} attacks',r.n)}</span><b>${metric(r[key],key==='stars'?' ★':'%',key==='stars'?2:1)}</b></div>${bar(r[key],key==='stars'?3:100,r.gap===0?good:neutral)}</div>`).join(''):note(tr('No data'));};
     bindToggle(root,'ps-war',v=>{kind=v;draw();});bindToggle(root,'ps-metric',v=>{key=v;draw();});draw();
 }
-function gauge(n,label){
+function gauge(n,label,offense=false){
     const known=Number.isFinite(n),v=known?Math.min(100,Math.max(0,n)):0;
-    return `<div class="ps-gauge"><svg viewBox="0 0 120 76" role="img" aria-label="${esc(label+' '+metric(n,'%'))}"><path d="M12 64 A48 48 0 0 1 108 64" fill="none" stroke="var(--surface-3)" stroke-width="9" stroke-linecap="round"/><path d="M12 64 A48 48 0 0 1 108 64" fill="none" stroke="${known?(v>=95?good:warn):neutral}" stroke-width="9" pathLength="100" stroke-dasharray="${v} 100"/><text x="60" y="56" text-anchor="middle" fill="currentColor" font-size="24" font-weight="600">${metric(n,'%',0)}</text></svg><b>${esc(label)}</b></div>`;
+    return `<div class="ps-gauge"><svg viewBox="0 0 120 76" role="img" aria-label="${esc(label+' '+metric(n,'%'))}"><path d="M12 64 A48 48 0 0 1 108 64" fill="none" stroke="var(--surface-3)" stroke-width="9" stroke-linecap="round"/><path d="M12 64 A48 48 0 0 1 108 64" fill="none" stroke="${offense?offenseScoreColor(n):known?(v>=95?good:warn):neutral}" stroke-width="9" pathLength="100" stroke-dasharray="${v} 100"/><text x="60" y="56" text-anchor="middle" fill="currentColor" font-size="24" font-weight="600">${metric(n,'%',0)}</text></svg><b>${esc(label)}</b></div>`;
 }
 export function renderAccountSummary(root,profile,village){
     const v=village?.snapshots?.[0]?.progress;
-    root.innerHTML=`<h2 class="card-title">${tr('Account quality')}</h2><div class="ps-pair">${gauge(profile?.score,tr('Offense'))}${gauge(v?.score,tr('Village progress'))}</div>
-        ${[[profile,categoryLabels],[v,{defenses:'Defenses',buildings:'Buildings',walls:'Walls',traps:'Traps'}]].map(([p,labels])=>`<div class="ps-category-group">${Object.entries(labels).map(([k,l])=>{const n=p?.categories?.[k]?.score;return `<div class="ps-category"><span>${tr(l)}</span>${bar(n,100,Number.isFinite(n)?n>=95?good:n>=80?neutral:warn:neutral)}<b>${metric(n,'%',0)}</b></div>`;}).join('')}</div>`).join('')}
+    root.innerHTML=`<h2 class="card-title">${tr('Account quality')}</h2><div class="ps-pair">${gauge(profile?.score,tr('Offense'),true)}${gauge(v?.score,tr('Village progress'))}</div>
+        ${[[profile,categoryLabels],[v,{defenses:'Defenses',buildings:'Buildings',walls:'Walls',traps:'Traps'}]].map(([p,labels])=>`<div class="ps-category-group">${Object.entries(labels).map(([k,l])=>{const n=p?.categories?.[k]?.score;return `<div class="ps-category"><span>${tr(l)}</span>${bar(n,100,labels===categoryLabels?offenseScoreColor(n):Number.isFinite(n)?n>=95?good:n>=80?neutral:warn:neutral)}<b>${metric(n,'%',0)}</b></div>`;}).join('')}</div>`).join('')}
         ${note(tr('Scores use the previous TH reference, not completion of the current TH.'))}${!v?note(tr('No village exports yet. A snapshot is saved on each member sign-in.')):note(tr('Self-reported village data; not verified by Supercell.'))}`;
 }
 function leagueLabel(id,name,catalog){

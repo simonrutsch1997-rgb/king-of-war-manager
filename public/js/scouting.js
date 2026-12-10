@@ -7,12 +7,14 @@ export const offenseColors = {healthy:'win',light:'warn',rushed:'warn',severe:'l
 export const categoryLabels = {heroes:'Heroes',troops:'Troops & siege machines',spells:'Spells',pets:'Pets',equipment:'Hero equipment'};
 export const scoreText = n => Number.isFinite(n) ? num(n,0)+'%' : '—';
 // Same score bands as the overall Rush badge; incomplete values stay neutral.
-export const offenseScoreColor = n => !Number.isFinite(n) ? 'var(--muted)' : n>=95 ? 'var(--good)' : n>=60 ? 'var(--warn)' : 'var(--bad)';
+export const RUSH_GREEN_MIN = 85;
+export const offenseScoreColor = n => !Number.isFinite(n) ? 'var(--muted)' : n>=RUSH_GREEN_MIN ? 'var(--good)' : n>=60 ? 'var(--warn)' : 'var(--bad)';
 
 export function rushBadge(profile, th) {
-    if (!profile || profile.score == null || (th && profile.th !== th)) return `<span class="badge" title="${esc(tr('Offense: no data'))}">Rush —</span>`;
-    const detail = [tr(offenseLabels[profile.status]||'Unknown'), tr('Offense compared with TH {0}',profile.target), ...(profile.stale ? [tr('Outdated')] : [])].join(' · ');
-    return `<span class="badge ${offenseColors[profile.status]||''}" title="${esc(detail)}">Rush ${num(profile.score,0)} %</span>`;
+    if (!profile || !Number.isFinite(profile.score) || (th && profile.th !== th)) return `<span class="badge" title="${esc(tr('Offense: no data'))}">Rush —</span>`;
+    const status = profile.score >= RUSH_GREEN_MIN ? 'healthy' : profile.score >= 80 ? 'light' : profile.score >= 60 ? 'rushed' : 'severe';
+    const detail = [tr(offenseLabels[status]||'Unknown'), tr('Offense compared with TH {0}',profile.target), ...(profile.stale ? [tr('Outdated')] : [])].join(' · ');
+    return `<span class="badge ${offenseColors[status]||''}" title="${esc(detail)}">Rush ${num(profile.score,0)} %</span>`;
 }
 
 export function offenseDetails(profile) {

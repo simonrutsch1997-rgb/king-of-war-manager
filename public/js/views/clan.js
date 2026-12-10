@@ -3,7 +3,7 @@ import { store } from '../store.js';
 import { esc, assetUrl, thImg, icons, num, warResult } from '../util.js';
 import { chart, lineConfig } from '../charts.js';
 import { kpi, seg, bindToggle, mountTable } from '../ui.js';
-import { fetchClanProfile, loadOffense, rushBadge, offenseDetails, trackedPerformance } from '../scouting.js';
+import { fetchClanProfile, loadOffense, rushBadge, RUSH_GREEN_MIN, offenseDetails, trackedPerformance } from '../scouting.js';
 
 const percent=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
 const normalize=m=>({...m,townHallLevel:m.townHallLevel??m.townhallLevel});
@@ -62,7 +62,7 @@ export function render(root,{tag,context}){
         el('scoutBadge').src=assetUrl(clan.badgeUrls?.small);
         el('scoutSubtitle').textContent=tag+' · '+tr('Level {0}',clan.clanLevel??'—')+(clan.memberList?.length?' · '+tr('{0} members',clan.memberList.length):'')+(clan.rosterIsSample?' · '+tr('Demo roster'):'');
         const rated=rows.filter(m=>profiles[m.tag]?.score!=null);
-        const rushed=rated.filter(m=>profiles[m.tag].score<95).length;
+        const rushed=rated.filter(m=>profiles[m.tag].score<RUSH_GREEN_MIN).length;
         el('scoutKpis').innerHTML=[
             kpi(tr('Win rate'),percent(recent?.wars?recent.wins/recent.wars:null),recent?tr('{0} wars',recent.wars):tr('No data')),
             kpi(tr('Attack usage'),percent(recent?.attackUsage),recent?.attackUsageWars!=null?tr('{0} wars',recent.attackUsageWars):''),
