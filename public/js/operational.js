@@ -1,3 +1,4 @@
+import {raidAttackLimit,gameObservation} from './event-evidence.js';
 import {warPhase} from './util.js';
 import {openWarAttacks,overviewRaid} from './overview-events.js';
 
@@ -13,14 +14,15 @@ export function raidTasks(raid,roster,now=Date.now()){
     const info=overviewRaid([raid],now);
     if(!info?.live)return null;
     const rows=raid.members||[];
-    return {remaining:info.remaining,players:info.remaining==null?null:rows.map(m=>({...m,remaining:m.attackLimit+m.bonusAttackLimit-m.attacks})).filter(m=>m.remaining>0),unobserved:info.participants==null?null:roster.filter(m=>!rows.some(r=>r.tag===m.tag&&r.attacks>0))};
+    return {remaining:info.remaining,players:info.remaining==null?null:rows.map(m=>({...m,remaining:raidAttackLimit(m)-m.attacks})).filter(m=>m.remaining>0),unobserved:info.participants==null?null:roster.filter(m=>!rows.some(r=>r.tag===m.tag&&r.attacks>0))};
 }
 export function gamesTasks(season,roster,target){
     if(!season||season.end)return null;
     const rows=Array.isArray(season.players)?season.players:[];
-    const valid=p=>Number.isFinite(p.value)&&Number.isFinite(p.startValue)&&p.value>=p.startValue;
-    const players=roster.flatMap(m=>{const p=rows.find(p=>p.tag===m.tag);return p&&valid(p)&&p.value-p.startValue<target?[{...m,remaining:target-(p.value-p.startValue)}]:[];});
-    return {players,unobserved:roster.filter(m=>!rows.some(p=>p.tag===m.tag&&valid(p))),remaining:rows.length&&rows.every(valid)?Math.max(0,50000-rows.reduce((n,p)=>n+p.value-p.startValue,0)):null};
+    const points=p=>gameObservation(p,season).points;
+    const valid=p=>points(p)!==null;
+    const players=roster.flatMap(m=>{const p=rows.find(p=>p.tag===m.tag);return p&&valid(p)&&points(p)<target?[{...m,remaining:target-points(p)}]:[];});
+    return {players,unobserved:roster.filter(m=>!rows.some(p=>p.tag===m.tag&&valid(p))),remaining:rows.length&&rows.every(valid)?Math.max(0,50000-rows.reduce((n,p)=>n+points(p),0)):null};
 }
 
 /** Reminder from verified live attack counts, independent of any saved plan. */
