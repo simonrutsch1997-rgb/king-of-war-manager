@@ -26,3 +26,16 @@ export function raidTotals(raid){
     const available=active.every(m=>raidAttackLimit(m)!==null)?active.reduce((n,m)=>n+raidAttackLimit(m),0):null;
     return {participants:active.length,used:raid.totalAttacks,available,remaining:available===null?null:available-raid.totalAttacks};
 }
+
+// Detailed district hits are a separate observation from the member totals.
+// A missing or incomplete hit log cannot establish zero stars or damage.
+export function raidHitStatistics(raid,member){
+    const hits=[];
+    for(const clan of raid.attackLog||[])for(const district of clan.districts||[])for(const a of district.attacks||[]){
+        if(a.attacker?.tag===member.tag)hits.push(a);
+    }
+    const known=count(member.attacks)&&hits.length===member.attacks&&hits.every(a=>count(a.stars)&&a.stars<=3&&Number.isFinite(a.destructionPercent)&&a.destructionPercent>=0&&a.destructionPercent<=100);
+    if(!known)return {stars:null,damage:null,avgStars:null};
+    const stars=hits.reduce((n,a)=>n+a.stars,0),damage=hits.reduce((n,a)=>n+a.destructionPercent,0);
+    return {stars,damage,avgStars:hits.length?stars/hits.length:null};
+}
