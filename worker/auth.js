@@ -19,7 +19,7 @@ const guestSecret = env => {
 const guest = {tag:'shared-guest',name:'Guest',role:'guest',shared:false};
 const administrator = {tag:'shared-admin',name:'Admin',role:'leader',shared:true};
 export const isPrimaryAdmin=user=>user?.shared===true&&user.tag==='shared-admin';
-export const canSeeSignins=user=>user?.shared===true||user?.tag==='shared-guest';
+export const canSeeSignins=user=>user?.shared===true;
 async function memberUser(db,tag,name,expires){
     const admin=await db.prepare('SELECT tag FROM player_admins WHERE tag=?').bind(tag).first();
     return {tag,name,role:admin?'leader':'member',shared:!!admin,expiresAt:new Date(expires).toISOString()};

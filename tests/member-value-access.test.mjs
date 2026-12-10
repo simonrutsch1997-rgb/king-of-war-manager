@@ -9,8 +9,8 @@ import {mountPlayerDashboard} from '../public/js/views/playerDashboard.js';
 test('value access requires a recognized authenticated session',()=>{
     for(const session of [null,{}, {shared:false,role:'guest'}, {role:'leader'}, {shared:'true'}])assert.equal(canViewMemberValue(session),false);
     assert.equal(canViewMemberValue({shared:true}),true);
-    assert.equal(canViewMemberValue({tag:'shared-guest',role:'guest',shared:false}),true);
-    assert.equal(canViewMemberValue({tag:'#TEST',role:'member',shared:false}),true);
+    assert.equal(canViewMemberValue({tag:'shared-guest',role:'guest',shared:false}),false);
+    assert.equal(canViewMemberValue({tag:'#TEST',role:'member',shared:false}),false);
 });
 
 test('unrecognized sessions cannot load score settings or open the score screen',async()=>{
@@ -42,10 +42,10 @@ test('unrecognized sessions cannot load score settings or open the score screen'
     }finally{store.session=prior;store.clan=priorClan;store.memberDates=priorDates;globalThis.fetch=priorFetch;}
 });
 
- test('external guest can fetch score settings without edit permission',async()=>{
+ test('external guest cannot fetch score settings',async()=>{
     const prior=store.session,oldFetch=globalThis.fetch;
     try{store.session={tag:'shared-guest',role:'guest',shared:false};
         globalThis.fetch=async path=>Response.json(path==='api/member-value'?{settings:{periodDays:30,cwTarget:4,cgTarget:4000,weights:{combat:35,reliability:25,participation:15,raids:15,games:10}},revision:0,canEdit:false}:{});
-        assert.equal((await readValueSettings()).canEdit,false);
+        await assert.rejects(readValueSettings(),/Forbidden/);
     }finally{store.session=prior;globalThis.fetch=oldFetch;}
 });

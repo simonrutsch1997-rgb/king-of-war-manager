@@ -30,8 +30,8 @@ export const store = {
     loaded: false
 };
 
-export const canViewMemberValue = (session = store.session) => session?.shared===true||session?.tag==='shared-guest'||(session?.role==='member'&&typeof session.tag==='string'&&session.tag.startsWith('#'));
-export const canSeeSignins = (session = store.session) => session?.shared===true||session?.tag==='shared-guest';
+export const canViewMemberValue = (session = store.session) => session?.shared===true;
+export const canSeeSignins = (session = store.session) => session?.shared===true;
 export const canViewMemberSettings = (session = store.session) => session?.shared===true;
 export const isPrimaryAdmin = (session = store.session) => session?.shared===true&&session?.tag==='shared-admin';
 

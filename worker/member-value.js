@@ -7,6 +7,7 @@ export async function handleMemberValue(req,env){
     const user=await getSession(req,env);
     if(!user)return response({error:'Sign in first.'},401);
     const canEdit=user.shared===true;
+    if(!canEdit)return response({error:'Forbidden'},403);
     if(req.method==='PUT'&&!canEdit)return response({error:'Forbidden'},403);
     if(req.method==='GET'){
         const row=await env.DB.prepare('SELECT data,revision,updated_at FROM member_value_settings WHERE id=1').first();
