@@ -75,7 +75,7 @@ const REPORTS = [
                     kpi(tr("Wars"), t.wars, rangeLabel(s.range)),
                     kpi(tr("Avg stars"), fix(t.avgStars), tr("{0} attacks", num(t.attacks))),
                     kpi(tr("3-star rate"), pctCell(t.tripleRate), tr("{0} triples", t.triples)),
-                    kpi(tr("Missed attacks"), t.missed, t.wars ? tr("{0} per war", (t.missed / t.wars).toFixed(1)) : '', t.missed ? 'down' : ''),
+                    kpi(tr("Missed attacks"), t.missed??"—", t.wars&&t.missed!=null ? tr("{0} per war", (t.missed / t.wars).toFixed(1)) : '', t.missed ? 'down' : ''),
                     kpi(tr("Avg destruction"), t.avgDestruction == null ? '—' : `${t.avgDestruction.toFixed(1)}%`)
                 ].join('');
                 if (!table) table = mountTable(body.querySelector('#mpTable'), { columns: visibleColumns, rows, sort: { key: 'stars', dir: 'desc' }, caption: tr("Member war performance"), noun: 'members' });
