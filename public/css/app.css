@@ -1168,3 +1168,5 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .ps-local-leagues span { display:grid; gap:3px; background:var(--surface-2); padding:6px; border-radius:4px; font-size:12px; }
 .ps-disclosure summary,#playerTrackingDetails > summary,#pd-trends > summary { cursor:pointer; }
 #playerTrackingDetails[open] > .stack,#pd-trends[open] > .stack { margin-top:12px; }
+
+.ps-bar.ps-missed { background:var(--bad); }

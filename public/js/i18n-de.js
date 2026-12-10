@@ -817,6 +817,8 @@ export default {
     "Sort": "Sortierung",
     "Sort by": "Sortieren nach",
     "Newest members": "Neue Spieler zuerst",
+    "Distance from median: {0} leagues": "Abstand zum Median: {0} Ligen",
+    "Source: own war records and ClashKing (Creator Code: ClashKing).": "Quelle: eigene Kriegsdaten und ClashKing (Creator Code: ClashKing).",
     "Detailed statistics and archives": "Detailauswertungen & Archive",
     "Detailed dashboard charts": "Detaillierte Dashboard-Diagramme",
     "League assessment": "Ligaeinschätzung",

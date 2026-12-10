@@ -23,7 +23,8 @@ export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{},
     const history=attacks.items, names=new Map(clans.map(c=>[c.tag,c.name]));
     const {formats,matchups}=historySummary(history,appearances);
     const raw=(id,title,sub='')=>`<details class="card"><summary class="card-title">${tr(title)}</summary>${sub?`<p class="note">${tr(sub)}</p>`:''}<div id="${id}"></div></details>`;
-    renderWarSummary(root,{formats,matchups},attacks);
+    if(detailsRoot===root){root.innerHTML='<div id="archiveVisualSummary"></div><div id="archiveVisualDetails" class="stack"></div>';detailsRoot=root.querySelector('#archiveVisualDetails');renderWarSummary(root.querySelector('#archiveVisualSummary'),{formats,matchups},attacks);}
+    else renderWarSummary(root,{formats,matchups},attacks);
     detailsRoot.innerHTML=`
         ${raw('archiveCwl','Historical CWL seasons','ClashKing season archive; recorded coverage may be incomplete.')}
         ${raw('archiveAttacks','Public CW/CWL attack archive','Dates are war end dates, not exact attack times.')}
