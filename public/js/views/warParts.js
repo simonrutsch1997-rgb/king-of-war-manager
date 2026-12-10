@@ -30,7 +30,7 @@ export function resultBadge(result) {
  */
 export function warHero(war, { link = true, title = '', review = false } = {}) {
     const phase = warPhase(war);
-    const total = war.teamSize * (war.attacksPerMember || 2);
+    const total = war.teamSize * (war.attacksPerMember ?? (war.kind==='cwl'?1:2));
     const target = phase === 'preparation' ? parseCoc(war.startTime) : phase === 'inWar' ? parseCoc(war.endTime) : null;
     const res = phase === 'ended' ? scoreResult(war.clan.stars, war.opponent.stars, war.clan.destructionPercentage, war.opponent.destructionPercentage) : null;
     const scoreClass = res === 'win' ? 'up' : res === 'loss' ? 'down' : '';
@@ -45,7 +45,7 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
         <div class="scoreboard">
             <div class="team">
                 <img src="${esc(assetUrl(war.clan.badgeUrls?.small))}" alt="">
-                <div class="min-w-0"><p class="team-name">${esc(war.clan.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.clan.attacks || 0, total)}</p></div>
+                <div class="min-w-0"><p class="team-name">${esc(war.clan.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.clan.attacks ?? '—', total)}</p></div>
             </div>
             <div class="score">
                 <p class="score-num ${scoreClass}" aria-label="${tr("Score {0} to {1}", war.clan.stars, war.opponent.stars)}">${war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${war.opponent.stars}</p>
@@ -54,7 +54,7 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
             </div>
             <a class="team right scout-clan-link" href="${clanHref(war.opponent.tag,war.id)}" title="${tr("Open clan profile")}">
                 <img src="${esc(assetUrl(war.opponent.badgeUrls?.small))}" alt="">
-                <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.opponent.attacks || 0, total)}</p></div>
+                <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.opponent.attacks ?? '—', total)}</p></div>
             </a>
         </div>
         ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}"><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}

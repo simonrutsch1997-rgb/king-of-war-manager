@@ -1,5 +1,16 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Live wars": "Live-Kriege",
+    "CWL · Round {0}": "CWL · Spieltag {0}",
+    "Our open attacks": "Unsere offenen Angriffe",
+    "Opponent open attacks": "Offene Gegnerangriffe",
+    "No active CW or CWL recorded.": "Aktuell kein laufender CW oder CWL erfasst.",
+    "Clan events": "Clan-Events",
+    "Clan development": "Clanentwicklung",
+    "Last completed weekend": "Letztes abgeschlossenes Wochenende",
+    "Last completed Clan Games": "Letzte abgeschlossene Clanspiele",
+    "{0} points to top tier": "Noch {0} Punkte bis zur höchsten Stufe",
+
     "Unused raid attacks": "Offene Überfallangriffe",
     "Recorded raid participants only": "Nur erfasste Überfallteilnehmer",
     "History": "Historie",

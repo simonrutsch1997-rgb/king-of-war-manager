@@ -3,7 +3,7 @@ import { t as tr } from "../i18n.js";
  * Overview: headline numbers, the current war, recent results and the clan profile.
  */
 import { store, members } from '../store.js';
-import { esc, assetUrl, num, signed, warPhase, fmtDay, leagueName } from '../util.js';
+import { esc, assetUrl, num, signed, fmtDay, fmtSeason, leagueName, countdown } from '../util.js';
 import { kpi, noDataMessage } from '../ui.js';
 import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
@@ -12,6 +12,9 @@ import { mountTownHallSummary } from './townHallSummary.js';
 import { recentCWUsage } from '../attack-usage.js';
 import { clanHref } from '../scouting.js';
 import { mountOverviewManagement } from './overviewManagement.js';
+import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames} from '../overview-events.js';
+import {TIERS} from './games.js';
+import {time} from '../overview-management.js';
 
 export function render(root) {
     const c = store.clan;
@@ -19,11 +22,14 @@ export function render(root) {
 
     const history = warHistory();
     // Battle day first (during CWL the next round's preparation overlaps it).
-    const active = store.wars.filter(w => ['preparation', 'inWar'].includes(warPhase(w))).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const now=Date.now();
+    const active=activeOverviewWars(store.wars,now);
+    const raidInfo=overviewRaid(store.raids,now),gamesInfo=overviewGames(store.games?.seasons,now);
+    const management=store.session?.shared===true;
     const recent = history.filter(e => e.result).slice(0, 10);
     const form = record(recent);
     const md = membershipDelta(30);
-    const raid = store.raids.find(r => r.state === 'ended') || store.raids[0];
+    const raid = raidInfo?.raid;
     const total = (c.warWins || 0) + (c.warLosses || 0) + (c.warTies || 0);
 
     root.innerHTML = `
@@ -39,9 +45,15 @@ export function render(root) {
             </div>
 
             <div id="overviewOwnTH"></div>
-            ${active.map((w,i) => `<div class="stack">${warHero(w, { title: tr("Current war") })}<div id="overviewEnemyTH${i}"></div></div>`).join('')}
-
-            <div id="overviewManagement"></div>
+            <section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2><div class="row-wrap"><a class="btn" href="#/wars">CW</a><a class="btn" href="#/cwl">CWL</a></div></section>
+            ${active.map((w,i) => `<div class="stack"><div class="overview-war-label"><h3 class="card-title">${w.kind==='cwl'?tr('CWL · Round {0}',w.round??'—'):tr('Current war')} · ${esc(w.opponent?.name||'—')}</h3></div>${warHero(w, { title: tr("Current war") })}<div class="card overview-war-attacks"><div><span class="note">${tr('Our open attacks')}</span><strong>${num(openWarAttacks(w))}</strong></div><div><span class="note">${tr('Opponent open attacks')}</span><strong>${num(openWarAttacks(w,'opponent'))}</strong></div></div><div id="overviewEnemyTH${i}"></div></div>`).join('')||`<p class="card empty">${tr(store.dataAvailability?.wars===false?"Data unavailable":"No active CW or CWL recorded.")}</p>`}
+            ${management?'<div id="overviewManagement"></div>':''}
+            <section class="overview-section-head"><h2 class="card-title">${tr("Clan events")}</h2></section>
+            <div class="grid-2">
+                ${eventRaidCard(raidInfo)}
+                ${eventGamesCard(gamesInfo)}
+            </div>
+            <section class="overview-section-head"><h2 class="card-title">${tr("Clan development")}</h2></section>
 
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="recent-h">
@@ -51,7 +63,7 @@ export function render(root) {
                 </section>
                 <section class="card" aria-labelledby="members-h">
                     <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day")}</p></div>
-                    <a class="btn" href="#/reports/membership">${tr("Report")}</a></div>
+                    <a class="btn" href="#/members/history">${tr("Report")}</a></div>
                     <div class="chart-box sm"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
                 </section>
             </div>
@@ -108,8 +120,20 @@ export function render(root) {
             warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]
         }));
     });
-    if(store.session?.shared===true)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
+    if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());
+}
+
+function eventRaidCard(info){
+    const r=info?.raid;
+    const sub=!info?tr(store.dataAvailability?.raids===false?'Data unavailable':'No raid weekends recorded yet'):info.live?tr('Ends in')+' <span data-countdown="'+time(r.endTime)+'">'+countdown(time(r.endTime))+'</span>':tr('Last completed weekend')+' · '+fmtDay(new Date(time(r.startTime)));
+    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Raid Weekends')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/raids">${tr('Details')}</a></div>${info?`<div class="kpis">${kpi(tr('Capital gold'),num(r.capitalTotalLoot))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Attacks'),num(r.totalAttacks))}${info.live?kpi(tr('Unused raid attacks'),num(info.remaining),tr('Recorded raid participants only')):''}</div>`:''}</section>`;
+}
+function eventGamesCard(info){
+    const sub=!info?tr(store.dataAvailability?.games===false?'Data unavailable':'No Clan Games tracked yet'): (info.live?tr('Live'):tr('Last completed Clan Games'))+' · '+fmtSeason(info.season.season);
+    const reached=info?.points==null?null:TIERS.filter(t=>info.points>=t).length;
+    const target=TIERS.at(-1), progress=info?.points==null?null:Math.min(100,100*info.points/target);
+    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Clan Games')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/games">${tr('Details')}</a></div>${info?`<div class="kpis">${kpi(tr('Clan points'),num(info.points))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Reward tiers'),reached==null?'—':reached+' / '+TIERS.length)}</div>${progress==null?'':`<div class="bar-track" role="progressbar" aria-label="${esc(tr('Clan points'))}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${progress}%"></div></div><p class="note">${tr('{0} points to top tier',num(Math.max(0,target-info.points)))}</p>`}`:''}</section>`;
 }
