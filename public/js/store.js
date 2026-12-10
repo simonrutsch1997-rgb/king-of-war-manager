@@ -111,7 +111,11 @@ export async function loadAll() {
     invalidateReadCache();
     const keys = ['clan', 'wars', 'raids', 'cwl', 'history', 'status', 'memberDates', 'games', 'archiveWars'];
     const paths = ['api/clan', 'api/wars', 'api/raids', 'api/cwl', 'api/history', 'api/status', 'api/members/dates', 'api/clan-games','api/scouting/archive-evidence'];
+    const previousIdentity=JSON.stringify(store.session);
     store.session = await loadSession();
+    if(previousIdentity!==JSON.stringify(store.session)){
+        for(const key of keys)store[key]=['wars','raids','cwl','memberDates','archiveWars'].includes(key)?[]:null;
+    }
     store.personalCombatWars = null;
     if (!store.session) {
         for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates','archiveWars'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
@@ -155,6 +159,7 @@ export async function loadSession() {
  * Worker's CSRF check requires. Resolves { ok, status, data } (never throws on HTTP errors).
  */
 export async function apiPost(path, body = {}) {
+    if(path.startsWith('api/auth/'))invalidateReadCache();
     let res;
     try {
         res = await fetch(path, {
@@ -178,7 +183,7 @@ let readIdentity=null;
 export function invalidateReadCache(){readCache.clear();readIdentity=null;}
 export function cachedRead(path,ttl=60000){
     const session=store.session;
-    if(!session)return getJSON(path);
+    if(!session){invalidateReadCache();return getJSON(path);}
     const identity=JSON.stringify([session.tag,session.role,session.shared]);
     if(identity!==readIdentity){readCache.clear();readIdentity=identity;}
     const now=Date.now(),entry=readCache.get(path);
