@@ -1,3 +1,4 @@
+import {attackStatistics,validCombatAttack} from './combat-statistics.js';
 import {parseCoc} from './util.js';
 const canonical=s=>String(s??'').trim().toLowerCase().replace(/\s+league\s+/,' ').replace(/\b3\b/g,'iii').replace(/\b2\b/g,'ii').replace(/\b1\b/g,'i');
 export function meanTH(roster){
@@ -19,9 +20,9 @@ export function latestCwlLineup(wars,clanTag){
     return eligible[0]||null;
 }
 export function recordedCombat(wars,tag,kind,archiveWars=[],now=Date.now()){
-    let attacks=0,stars=0,dest=0,triples=0;
-    const valid=(s,d)=>Number.isInteger(s)&&s>=0&&s<=3&&Number.isFinite(d)&&d>=0&&d<=100&&(s!==3||d===100);
-    const add=(s,d)=>{if(!valid(s,d))return;attacks++;stars+=s;dest+=d;triples+=s===3?1:0;};
+    const observations=[];
+    const valid=(s,d)=>validCombatAttack({stars:s,destruction:d});
+    const add=(s,d)=>{if(valid(s,d))observations.push({stars:s,destruction:d});};
     const key=(enemy,end)=>enemy&&Number.isFinite(end)?enemy+'|'+Math.floor(end/1000):null;
     const local=new Map(), seen=new Set(), appearances=new Map();
     for(const w of wars||[]){
@@ -60,5 +61,6 @@ export function recordedCombat(wars,tag,kind,archiveWars=[],now=Date.now()){
             add(a.stars,a.destruction);
         }
     }
-    return {attacks,stars:attacks?stars/attacks:null,dest:attacks?dest/attacks:null,triples:attacks?100*triples/attacks:null};
+    const stats=attackStatistics(observations);
+    return {attacks:stats.used,stars:stats.avgStars,dest:stats.avgDestruction,triples:stats.tripleRate===null?null:100*stats.tripleRate};
 }
