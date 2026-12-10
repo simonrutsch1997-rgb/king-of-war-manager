@@ -1,4 +1,4 @@
-import {confirmedRaidMembers,raidAttackLimit} from '../public/js/event-evidence.js';
+import {confirmedRaidMembers,raidTotals} from '../public/js/event-evidence.js';
 /** Confirmed completed raids and their recorded start-day roster. No estimates from today's roster. */
 const valid = n => Number.isInteger(n) && n >= 0;
 export function raidParticipation({ start_time: startTime, member_count, roster_tags, raid_members, total_attacks }) {
@@ -20,10 +20,8 @@ export function raidParticipation({ start_time: startTime, member_count, roster_
         row.outside = active.length - row.memberParticipants;
         if (rosterCount > 0) row.participationRate = row.memberParticipants / rosterCount;
     }
-    if (active.every(m=>raidAttackLimit(m)!==null)) {
-        row.available = active.reduce((n, m) => n + raidAttackLimit(m), 0);
-        if (row.available) row.attackUsage = used / row.available;
-    }
+    row.available=raidTotals({members,totalAttacks:used}).available;
+    if(row.available)row.attackUsage=used/row.available;
     return row;
 }
 
