@@ -1,12 +1,13 @@
+import {renderActivityMonitor} from './activityMonitor.js';
 import { t as tr } from "../i18n.js";
 /**
  * Reports: a catalog of focused reports, each with its own controls and
  * Excel/PDF export. Routes: #/reports and #/reports/<id>.
  */
 import { store, members, fetchMembersOn, fetchDonations } from '../store.js';
-import { esc, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, prefs, timeAgo, starsHtml } from '../util.js';
+import { esc, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, timeAgo, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
-import { inRange, rangeOptions, rangeStartDay, addDays, daysBetween, memberWarStats, clanWarTotals, warHistory, record, recordByMonth, weekStart, donationGain } from '../stats.js';
+import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, record, recordByMonth, weekStart } from '../stats.js';
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -25,12 +26,6 @@ const playerCell = (r) => `<div class="cell-player"><img src="${thImg(r.th)}" al
 const memo = {};
 const warKinds = [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }];
 const kindLabel = (k) => k === 'all' ? tr("all wars") : k === 'cwl' ? tr("CWL wars") : tr("regular wars");
-
-/* Inactive members: signals, their default thresholds (donations per 30 days) and labels. */
-const inactiveDefaults = { missed: 2, donated: 100, received: 50 };
-const thresholdLabels = { missed: tr("Missed at least (attacks)"), donated: tr("Donated under (per 30 days)"), received: tr("Received under (per 30 days)") };
-const signalNames = { missed: tr("Missed war attacks"), donated: tr("Low donations"), received: tr("Low troops received") };
-const PER_DAYS = 30;
 
 /* ---------------- Report definitions ---------------- */
 
@@ -528,162 +523,9 @@ const REPORTS = [
         }
     },
     {
-        id: 'inactive', icon: icons.clock, title: tr("Inactive members"),
-        desc: tr("Current members who missed war attacks or donated or received few troops, with thresholds you set."),
-        render(body, s) {
-            s.range ??= '30d'; s.kind ??= 'regular';
-            const limits = { ...inactiveDefaults, ...prefs.get('inactiveThresholds', inactiveDefaults) };
-            const signals = Object.keys(inactiveDefaults);
-            body.innerHTML = `<div class="controls">
-                    ${seg('range', tr("Time range"), rangeOptions, s.range)}
-                    ${chips('kind', tr("War type"), warKinds, s.kind)}
-                </div>
-                <details class="disclosure no-print" open>
-                    <summary>${tr("Thresholds")}</summary>
-                    <div class="stack" style="gap:12px">
-                        <p class="note">${tr("A member is listed for missing at least this many attacks in ended wars they were in the line-up for, or for donating or receiving fewer troops than these amounts. Donations are summed from daily roster snapshots (a season reset counts as a fresh start) and the limits are scaled to the days counted, which is shorter for members who joined during the range. 0 turns a signal off. Saved in this browser.")}</p>
-                        <div class="weights">${signals.map(k => `<label>${esc(thresholdLabels[k])}
-                            <input class="input input-num" type="number" min="0" step="1" inputmode="numeric" data-threshold="${k}" value="${esc(Number(limits[k]) || 0)}"></label>`).join('')}</div>
-                        <div><button type="button" class="btn" data-reset-thresholds>${tr("Reset to defaults")}</button></div>
-                    </div>
-                </details>
-                <div class="kpis" id="inKpis"></div>
-                ${signals.map(k => `<section class="card"><div class="card-head"><div><h2 class="card-title">${signalNames[k]}</h2><p class="card-sub" id="inSub-${k}"></p></div></div>
-                    <div id="inTable-${k}"><p class="empty">${tr("Loading donation history…")}</p></div></section>`).join('')}`;
-            const tenure = (r) => r.since ? Math.round((Date.now() - Date.parse(r.since)) / 86400000) : null;
-            const bad = (text) => `<b class="down">${text}</b>`;
-            const member = [
-                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: playerCell },
-                { key: 'role', label: tr("Role"), value: r => roleNames[r.role] },
-                { key: 'th', label: 'TH', num: true, value: r => r.th, hidden: true },
-                { key: 'since', label: tr("Member since"), value: r => r.since, title: 'Join date (and days in the clan since joining)', render: r => r.since ? `${r.before ? 'before ' : ''}${fmtDate(r.since)}${r.before ? '' : ` <span class="muted">(${tenure(r)}d)</span>`}${r.isNew ? (" <span class=\"badge prep\">" + tr("New") + "</span>") : ''}` : '—', exportValue: r => r.since ? `${r.before ? 'before ' : ''}${r.since}` : '' },
-                { key: 'days', label: tr("Days in clan"), num: true, value: tenure, hidden: true }
-            ];
-            const counted = { key: 'counted', label: tr("Days counted"), num: true, title: tr("Days of donation snapshots counted in the range"), value: r => r.counted };
-            const limitCol = (k) => ({ key: 'limit', label: tr("Limit"), num: true, title: tr("Threshold scaled to the days counted"), value: r => Math.round(limits[k] * r.counted / PER_DAYS) });
-            // Per signal: its columns, worst-first sort and empty message.
-            const tables = {
-                missed: {
-                    columns: [...member,
-                        { key: 'wars', label: tr("Wars in line-up"), num: true, title: tr("Ended wars in the line-up"), value: r => r.wars },
-                        { key: 'missed', label: tr("Missed"), num: true, title: tr("Attacks not used in those wars"), value: r => r.missed, render: r => bad(r.missed) },
-                        { key: 'usage', label: tr("Usage"), num: true, value: r => r.usage, render: r => pctCell(r.usage), exportValue: r => r.usage == null ? '' : +(r.usage * 100).toFixed(1) }],
-                    sort: { key: 'missed', dir: 'desc' },
-                    empty: () => tr("Nobody missed {0}+ attacks", limits.missed)
-                },
-                donated: {
-                    columns: [...member, { key: 'donated', label: tr("Donated"), num: true, value: r => r.donated, render: r => bad(num(r.donated)) }, limitCol('donated'), counted],
-                    sort: { key: 'donated', dir: 'asc' },
-                    empty: () => tr("Nobody donated under {0} per {1} days", num(limits.donated), PER_DAYS)
-                },
-                received: {
-                    columns: [...member, { key: 'received', label: tr("Received"), num: true, value: r => r.received, render: r => bad(num(r.received)) }, limitCol('received'), counted],
-                    sort: { key: 'received', dir: 'asc' },
-                    empty: () => tr("Nobody received under {0} per {1} days", num(limits.received), PER_DAYS)
-                }
-            };
-            const visible = (k) => tables[k].columns.filter(c => !c.hidden);
-            const mounted = {};
-            let donations = null, failed = false, seq = 0, current = { wars: [], rows: [], lists: { missed: [], donated: [], received: [] } };
-
-            const data = () => {
-                const start = rangeStartDay(s.range);
-                const wars = inRange(store.wars, s.range).filter(w => warPhase(w) === 'ended' && (s.kind === 'all' || w.kind === s.kind));
-                const stats = new Map(memberWarStats(wars).map(p => [p.tag, p]));
-                const joined = store.history?.joinedAt || {};
-                const rows = members().map(m => {
-                    const j = joined[m.tag];
-                    const isNew = !!j && !j.beforeTracking && (!start || j.date >= start);
-                    // Baseline: the snapshot the day before the range, or the join day for newer members.
-                    const base = isNew ? j.date : start && addDays(start, -1);
-                    const g = donationGain((donations?.players[m.tag] || []).filter(d => !base || d[0] >= base));
-                    const days = g.from ? daysBetween(g.from, g.to) : 0;
-                    const w = stats.get(m.tag);
-                    return {
-                        tag: m.tag, name: m.name, th: m.townHallLevel, role: m.role, since: j?.date, before: j?.beforeTracking, isNew,
-                        wars: w?.wars ?? 0, missed: w?.missed ?? 0, usage: w?.usage ?? null, counted: days, from: g.from, to: g.to,
-                        donated: days ? g.donated : null, received: days ? g.received : null
-                    };
-                });
-                const scale = (r) => r.counted / PER_DAYS;
-                // Pre-sorted for ties (the tables' sort is stable): lowest usage, longest stretch counted.
-                const lists = {
-                    missed: limits.missed > 0 ? rows.filter(r => r.missed >= limits.missed).sort((a, b) => (a.usage ?? 0) - (b.usage ?? 0)) : [],
-                    donated: rows.filter(r => r.counted > 0 && r.donated < limits.donated * scale(r)).sort((a, b) => b.counted - a.counted),
-                    received: rows.filter(r => r.counted > 0 && r.received < limits.received * scale(r)).sort((a, b) => b.counted - a.counted)
-                };
-                return { wars, rows, lists };
-            };
-            const draw = () => {
-                current = data();
-                const { wars, rows, lists } = current;
-                const flagged = new Set(signals.flatMap(k => lists[k].map(r => r.tag))).size;
-                const sub = (k, text) => limits[k] > 0 ? text : tr("Signal off");
-                body.querySelector('#inKpis').innerHTML = [
-                    kpi(tr("Flagged"), flagged, tr("of {0} members", rows.length), flagged ? 'down' : ''),
-                    kpi(signalNames.missed, lists.missed.length, sub('missed', tr("{0}+ missed in {1} wars", limits.missed, wars.length))),
-                    kpi(signalNames.donated, lists.donated.length, sub('donated', tr("under {0} per {1} days", num(limits.donated), PER_DAYS))),
-                    kpi(signalNames.received, lists.received.length, sub('received', tr("under {0} per {1} days", num(limits.received), PER_DAYS)))
-                ].join('');
-                const froms = rows.map(r => r.from).filter(Boolean).sort(), tos = rows.map(r => r.to).filter(Boolean).sort();
-                const span = failed ? tr("Could not load donation history") : froms.length ? tr("donations {0} – {1}", fmtDate(froms[0]), fmtDate(tos.at(-1))) : 'no donation snapshots yet';
-                const subs = {
-                    missed: `${limits.missed}+ attacks missed in ${wars.length} ended ${s.kind === 'all' ? 'wars' : kindLabel(s.kind)}`,
-                    donated: tr("Under {0} per {1} days · {2}", num(limits.donated), PER_DAYS, span),
-                    received: tr("Under {0} per {1} days · {2}", num(limits.received), PER_DAYS, span)
-                };
-                for (const k of signals) {
-                    body.querySelector(`#inSub-${k}`).textContent = limits[k] > 0 ? subs[k] : tr("Signal off: set a threshold above 0");
-                    const el = body.querySelector(`#inTable-${k}`);
-                    if (!lists[k].length) {
-                        delete mounted[k];
-                        el.innerHTML = `<p class="empty">${limits[k] > 0 ? esc(tables[k].empty()) : tr("Signal off")}</p>`;
-                    } else if (!mounted[k]) {
-                        mounted[k] = mountTable(el, { columns: visible(k), rows: lists[k], sort: tables[k].sort, caption: signalNames[k], noun: 'members' });
-                    } else mounted[k].setRows(lists[k]);
-                }
-            };
-            // Donation history is fetched per range (from the day before it starts, as the baseline).
-            const load = async () => {
-                const start = rangeStartDay(s.range);
-                const from = start && addDays(start, -1);
-                const key = `donations:${from || 'all'}`;
-                const req = ++seq;
-                try { donations = await (memo[key] ??= fetchDonations(from)); failed = false; }
-                catch (e) { console.error(e); delete memo[key]; donations = null; failed = true; }
-                if (req === seq) draw();
-            };
-
-            bindToggle(body, 'range', v => { s.range = v; load(); });
-            bindToggle(body, 'kind', v => { s.kind = v; draw(); });
-            body.querySelectorAll('[data-threshold]').forEach(input => input.addEventListener('input', () => {
-                const v = parseInt(input.value, 10);
-                if (Number.isNaN(v)) return;
-                limits[input.dataset.threshold] = Math.max(0, v);
-                prefs.set('inactiveThresholds', limits);
-                draw();
-            }));
-            body.querySelector('[data-reset-thresholds]').addEventListener('click', () => {
-                Object.assign(limits, inactiveDefaults);
-                prefs.set('inactiveThresholds', limits);
-                body.querySelectorAll('[data-threshold]').forEach(i => { i.value = limits[i.dataset.threshold]; });
-                draw();
-            });
-            load();
-
-            const rules = () => `missed ${limits.missed}+ attacks, donated under ${limits.donated} or received under ${limits.received} per ${PER_DAYS} days`;
-            const sorted = (k) => mounted[k] ? mounted[k].getSorted() : current.lists[k];
-            return {
-                xlsx: () => exportExcel(tr("Inactive members"), [
-                    ...signals.map(k => ({ name: signalNames[k], ...tableData(tables[k].columns, sorted(k)) })),
-                    { name: tr("Thresholds"), header: ['Setting', tr("Value")], cols: [36, 16], body: [
-                        [tr("Time range"), rangeLabel(s.range)], [tr("War type"), kindLabel(s.kind)],
-                        ...signals.map(k => [thresholdLabels[k], limits[k]])] }
-                ], { subtitle: `${rangeLabel(s.range)} · ${kindLabel(s.kind)} · ${rules()}` }),
-                pdf: () => exportPdf(tr("Inactive members"), `${rangeLabel(s.range)} · ${kindLabel(s.kind)} · ${rules()}`,
-                    signals.map(k => ({ title: `${signalNames[k]}${sorted(k).length ? '' : limits[k] > 0 ? ': nobody' : ': signal off'}`, ...tableData(visible(k), sorted(k)) })))
-            };
-        }
+        id: 'inactive', icon: icons.clock, title: tr("Activity monitoring"),
+        desc: tr("Clan rules, inactivity, donations and clan value in one report."),
+        render: renderActivityMonitor
     },
     {
         id: 'raids', icon: icons.raids, title: tr("Raid Weekends"),

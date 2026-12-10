@@ -1303,3 +1303,19 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
     .ps-league-current .ps-league-icon { width:30px; height:30px; }
     .ps-league-tier-list { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Activity monitoring report */
+.monitor-heat-scroll {overflow-x:auto;max-width:100%;margin-bottom:12px}
+.monitor-heat {border-collapse:separate;border-spacing:3px;white-space:nowrap;width:max-content;min-width:100%}
+.monitor-heat th {text-align:left;font-size:11px;font-weight:500;color:var(--muted)}
+.monitor-heat tbody th {position:sticky;left:0;background:var(--surface);padding-right:10px;z-index:1}
+.monitor-heat thead th:not(:first-child) {text-align:center}
+.monitor-cell {display:block;width:16px;height:16px;border-radius:3px;background:var(--surface-3)}
+.monitor-active {background:var(--good)}
+.monitor-review {background:var(--warn)}
+.monitor-violation {background:var(--bad)}
+.monitor-unknown,.monitor-unrated,.monitor-grace {background:var(--muted)}
+.monitor-missing {background:transparent;border:1px solid var(--line)}
+.monitor-note {border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+#monitorAbsence[hidden] {display:none}
+#monitorTable tbody tr td:first-child {border-left:3px solid var(--activity-status-color,var(--line))}

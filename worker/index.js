@@ -1,3 +1,4 @@
+import {handleActivityMonitor,saveMonitorSnapshot} from './activity-monitor.js';
 import {memberActivity} from './member-activity.js';
 import { overviewEvidence } from './overview.js';
 import { getRaidParticipation } from './raid-participation.js';
@@ -295,6 +296,7 @@ export default {
                     return withSecurityHeaders(privateJson(result));
                 }
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
+                if (url.pathname === '/api/activity-monitor') return withSecurityHeaders(await handleActivityMonitor(req,env,user));
                 if (url.pathname === '/api/member-value') return withSecurityHeaders(await handleMemberValue(req, env));
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);
@@ -324,6 +326,7 @@ export default {
             const r = onTheHour ? await collect(env)
                 : recentCwl || await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
             if (r) console.log('collect', r.skipped || JSON.stringify(r.steps));
+            if (onTheHour && r && !r.skipped) await saveMonitorSnapshot(env).catch(e=>console.error('activity monitor',e?.message));
             if (!onTheHour) {
                 const g = await refreshGames(env, at).catch(e => `error: ${e?.message}`);
                 if (g) console.log('clan games', g);
