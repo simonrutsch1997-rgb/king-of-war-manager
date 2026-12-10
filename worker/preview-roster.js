@@ -68,3 +68,24 @@ export async function ensurePreviewRoster(db,now=Date.now()){
 function insertMember(db,date,m){
     return db.prepare('INSERT OR IGNORE INTO member_daily(date,tag,name,role,town_hall,exp_level,trophies,donations,donations_received,data) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(date,m.tag,m.name,m.role,m.townHallLevel,m.expLevel,m.trophies,m.donations,m.donationsReceived,JSON.stringify(m));
 }
+
+// Expand only the synthetic league registration; preserve every actual lineup.
+export async function expandPreviewCwlRoster(db,now=Date.now()){
+    const row=await db.prepare("SELECT season,data FROM cwl_groups WHERE state='inWar' ORDER BY season DESC LIMIT 1").first();
+    if(!row)return;
+    const group=JSON.parse(row.data);
+    if(!group.previewScenario)return;
+    const own=group.clans.find(c=>c.tag==='#2PYQ8LUV0');
+    if(!own||own.members.length>=30)return;
+    const {results}=await db.prepare("SELECT tag,name,town_hall FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily) ORDER BY town_hall DESC,tag").all();
+    const seen=new Set(own.members.map(m=>m.tag));
+    for(const m of results){
+        if(own.members.length>=30)break;
+        if(seen.has(m.tag)||m.tag===WEAK_DEMO_TAG)continue;
+        own.members.push({tag:m.tag,name:m.name,townHallLevel:m.town_hall});seen.add(m.tag);
+    }
+    await db.batch([
+        db.prepare('UPDATE cwl_groups SET data=? WHERE season=?').bind(JSON.stringify(group),row.season),
+        db.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES ('data_version',?)").bind(JSON.stringify('demo-cwl-roster-'+now))
+    ]);
+}

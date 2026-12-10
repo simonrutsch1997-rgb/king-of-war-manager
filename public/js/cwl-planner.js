@@ -13,6 +13,15 @@ export function seasonRoster(clan,season){
     const registered=season?.group?.clans?.find(c=>c.tag===clan?.tag)?.members;
     return (registered?.length?registered:clan?.memberList||[]).map(m=>({tag:m.tag,name:m.name||m.tag,th:memberTh(m),role:m.role})).filter(m=>m.tag&&validTh(m.th));
 }
+// The clan overview is broader than the roster eligible for CWL planning.
+export function plannerDisplayRoster(clan,season){
+    const eligible=seasonRoster(clan,season);
+    const current=seasonRoster(clan,null);
+    const currentTags=new Set(current.map(m=>m.tag));
+    const all=new Map(eligible.map(m=>[m.tag,{...m,eligible:true,current:currentTags.has(m.tag)}]));
+    for(const m of current)if(!all.has(m.tag))all.set(m.tag,{...m,eligible:false,current:true});
+    return [...all.values()];
+}
 export const REWARD_STARS=8;
 export function seasonProgress(season,clanTag){
     const progress={};

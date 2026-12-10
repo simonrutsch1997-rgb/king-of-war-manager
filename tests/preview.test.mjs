@@ -125,7 +125,13 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const ownSchedule=season.group.schedule.filter(m=>[m.clanTag,m.opponentTag].includes(preview.CLAN_TAG));
     assert.equal(ownSchedule.length,7);
     assert.equal(new Set(ownSchedule.map(m=>m.clanTag===preview.CLAN_TAG?m.opponentTag:m.clanTag)).size,7);
-    const {seasonRounds}=await import('../public/js/cwl-planner.js');
+    const {seasonRounds,seasonRoster,plannerDisplayRoster}=await import('../public/js/cwl-planner.js');
+    const display=plannerDisplayRoster(clan,season);
+    assert.equal(display.filter(m=>m.current).length,50);
+    assert.equal(display.filter(m=>m.eligible).length,30);
+    assert.equal(seasonRoster(clan,season).length,30);
+    assert.equal(display.find(m=>m.name==='Rusty Recruit').eligible,false);
+    assert.equal(plannerDisplayRoster(clan,null).filter(m=>m.eligible).length,50);
     const planned=seasonRounds({...season,wars:[...season.wars,...wars.filter(w=>w.season===season.season).map(w=>({...w,ours:true}))]},preview.CLAN_TAG,15,clan.memberList.map(m=>({tag:m.tag,th:m.townHallLevel})));
     for(const round of planned.slice(4)){
         assert.ok(round.opponent);

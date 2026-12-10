@@ -1,5 +1,5 @@
 // Synthetic preview only; never clear or reseed a populated database.
-import {ensurePreviewRoster} from './preview-roster.js';
+import {ensurePreviewRoster,expandPreviewCwlRoster} from './preview-roster.js';
 import statements from './preview-fixtures.json' with { type: 'json' };
 
 export function isDemoPreview(env) {
@@ -104,6 +104,7 @@ export async function ensurePreviewDemo(env) {
             if (!existing) await db.batch(statements.map(sql => db.prepare(sql)));
             await ensurePreviewCwl(db);
             await ensurePreviewRoster(db);
+            await expandPreviewCwlRoster(db);
         })().catch(error => { ready = undefined; checkedUntil=0; throw error; });
     }
     await ready;
