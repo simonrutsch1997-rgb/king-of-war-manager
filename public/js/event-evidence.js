@@ -1,0 +1,19 @@
+const count=n=>Number.isInteger(n)&&n>=0;
+const time=s=>typeof s==='string'?Date.parse(s.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6')):NaN;
+export function confirmedRaidMembers(members,total){
+    return Array.isArray(members)&&count(total)&&members.every(m=>m&&typeof m.tag==='string'&&m.tag&&count(m.attacks))&&new Set(members.map(m=>m.tag)).size===members.length&&members.reduce((n,m)=>n+m.attacks,0)===total?members:null;
+}
+export function raidAttackLimit(m){
+    return m&&count(m.attacks)&&count(m.attackLimit)&&m.attackLimit>0&&count(m.bonusAttackLimit)&&m.attacks<=m.attackLimit+m.bonusAttackLimit?m.attackLimit+m.bonusAttackLimit:null;
+}
+export function raidPlayerEvidence(raid,tag,eligible){
+    const members=confirmedRaidMembers(raid.members,raid.totalAttacks);
+    if(!members)return null;
+    const m=members.find(m=>m.tag===tag),participated=!!m&&m.attacks>0;
+    return {eligible,participated,used:m?.attacks??(eligible?0:null),available:raidAttackLimit(m),gold:m?.capitalResourcesLooted??(eligible&&!m?0:null)};
+}
+export function gameObservation(p,season){
+    const points=p&&count(p.value)&&count(p.startValue)&&p.value>=p.startValue?p.value-p.startValue:null;
+    const complete=points!==null&&time(p.startAt)<time(season.start)&&time(p.valueAt)>=time(season.end);
+    return {points,complete,participated:points>0?true:complete?false:null};
+}
