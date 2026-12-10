@@ -31,14 +31,14 @@ function attackCell(a, targets, apm, attackerTh) {
     </div>`;
 }
 
-function rosterRow(m, targets, apm) {
+function rosterRow(m, targets, apm, enemy=false) {
     const atks = m.attacks || [];
     const total = atks.reduce((s, a) => s + a.stars, 0);
     const cells = Array.from({ length: apm }, (_, i) => attackCell(atks[i], targets, apm, m.townhallLevel)).join('');
     return `<div class="roster-row">
         <span class="pos">#${m.mapPosition}</span>
         <div class="row min-w-0"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-            <div class="min-w-0"><p class="li-title">${esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel}${m.bestOpponentAttack ? tr(" · conceded {0} star{1}", m.bestOpponentAttack.stars, m.bestOpponentAttack.stars === 1 ? '' : 's') : ''}</p></div></div>
+            <div class="min-w-0"><p class="li-title">${enemy?`<button type="button" class="player-link cw-player-name" data-enemy-profile="${esc(m.tag)}">${esc(m.name)}</button>`:esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel}${m.bestOpponentAttack ? tr(" · conceded {0} star{1}", m.bestOpponentAttack.stars, m.bestOpponentAttack.stars === 1 ? '' : 's') : ''}</p></div></div>
         <div class="attacks" style="--apm:${apm}">${cells}</div>
         <div class="roster-total"><b>${total}</b><p class="li-sub">${tr("Stars")}</p></div>
     </div>`;
@@ -49,7 +49,7 @@ export function matchupRow(ours, theirs, odds=null) {
 
     const cell = (m, side) => m ? `<div class="row min-w-0" style="${side === 'r' ? 'flex-direction:row-reverse;text-align:right' : ''}">
         <img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-        <div class="min-w-0"><p class="li-title">${side==='r'?`<button type="button" class="player-link" data-enemy-profile="${esc(m.tag)}" data-own="${esc(ours?.tag||'')}">${esc(m.name)}</button>`:`<a class="player-link" href="#/members/${encodeURIComponent(m.tag.replace(/^#/,''))}">${esc(m.name)}</a>`}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : tr("not attacked")}</p></div></div>` : '<div></div>';
+        <div class="min-w-0"><p class="li-title">${side==='r'?`<button type="button" class="player-link cw-player-name" data-enemy-profile="${esc(m.tag)}" data-own="${esc(ours?.tag||'')}">${esc(m.name)}</button>`:`<a class="player-link" href="#/members/${encodeURIComponent(m.tag.replace(/^#/,''))}">${esc(m.name)}</a>`}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : tr("not attacked")}</p></div></div>` : '<div></div>';
     return `<div class="roster-row roster-matchup" style="grid-template-columns:34px minmax(0,1fr) auto auto minmax(0,1fr)">
         <span class="pos">#${(ours || theirs).mapPosition}</span>
         ${`<div>${cell(ours,'l')}${fit(ours,theirs)}</div>`}
@@ -141,7 +141,7 @@ export function render(root, { id, current=false }) {
             .sort(state.sort === 'stars' ? (x, y) => stars(y) - stars(x) || x.mapPosition - y.mapPosition
                 : state.sort === 'th' ? (x, y) => y.townhallLevel - x.townhallLevel || x.mapPosition - y.mapPosition
                 : (x, y) => x.mapPosition - y.mapPosition);
-        roster.setItems(rows.map(m => rosterRow(m, targets, apm)));
+        roster.setItems(rows.map(m => rosterRow(m, targets, apm,state.side==='them')));
     };
     bindToggle(root, 'side', v => { state.side = v; draw(); });
     bindToggle(root, 'filter', v => { state.filter = v; draw(); });

@@ -83,9 +83,9 @@ export async function liveOpponent(env, warId, tag, getPlayer = t => new CocApi(
     const enemy=war.opponent?.members?.find(m=>m.tag===tag);
     if(!enemy)return null;
     const demo=isDemoPreview(env);
-    const cached=isSnapshotPreview(env)?await env.DB.prepare('SELECT data FROM offense_profiles WHERE tag=?').bind(tag).first():null;
+    const cached=isSnapshotPreview(env)?await env.DB.prepare('SELECT data, fetched_at FROM offense_profiles WHERE tag=?').bind(tag).first():null;
     const raw=isSnapshotPreview(env)?(cached?JSON.parse(cached.data):null):demo?{...demoPlayer(tag,enemy.townhallLevel),name:enemy.name,clan:{tag:war.opponent.tag,name:war.opponent.name}}:await getPlayer(tag);
     if(!raw||raw.tag!==tag)return null;
     const p=compactPlayer(raw);
-    return {...p,league:raw.leagueTier?.name||raw.league?.name||null,offense:offenseScore(p),fetchedAt:new Date().toISOString(),demo};
+    return {...p,league:raw.leagueTier?.name||raw.league?.name||null,offense:offenseScore(p),fetchedAt:isSnapshotPreview(env)?cached?.fetched_at??null:new Date().toISOString(),demo,snapshot:isSnapshotPreview(env)};
 }

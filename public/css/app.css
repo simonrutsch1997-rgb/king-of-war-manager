@@ -1935,3 +1935,20 @@ main .table-scroll-hint[hidden] {display:none;}
 .roster-matchup .note {margin:4px 0;white-space:normal}
 .tf-chip-text.player-link {background:none;border:0;padding:0;min-width:0;color:inherit;text-align:left;cursor:pointer}
 @media(max-width:599px){.roster-matchup > div:last-child > .note{text-align:center}.roster-matchup .row{justify-content:center;flex-wrap:wrap}}
+
+/* Shared CW player links and opponent detail: no button chrome around names. */
+.cw-player-name,.tf-chip-text.player-link,.member-plan-target .opponent-link {
+    appearance:none;background:none;border:0;border-radius:0;padding:0;
+    font:inherit;font-weight:600;color:var(--text);text-align:inherit;cursor:pointer;
+    max-width:100%;white-space:normal;overflow-wrap:anywhere;box-shadow:none
+}
+.cw-player-name:hover,.tf-chip-text.player-link:hover,.member-plan-target .opponent-link:hover {color:var(--accent);text-decoration:underline}
+.cw-player-name:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.cw-profile-section{display:grid;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-width:0}
+.cw-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.cw-profile-metric{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
+.cw-profile-metric strong{font-size:16px;line-height:1.35}
+.cw-profile-attack{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.cw-profile-levels{padding:10px;min-width:0}
+.live-opponent-dialog .card-head>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:599px){.cw-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cw-profile-attack{flex-wrap:wrap}.cw-profile-section{gap:10px}}

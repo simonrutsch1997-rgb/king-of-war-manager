@@ -29,3 +29,12 @@ test('overview renders personal target inside each war group, not as detached li
  assert.match(view,/tasks\.filter\(t=>t.id===warId\)/);
  assert.match(view,/querySelectorAll\('\.member-dashboard-targets'\)/);
 });
+test('opponent battle context distinguishes matchup estimates from observed history and unknown defense',async()=>{
+ const {opponentWarContextHtml}=await import('../public/js/views/liveOpponent.js');
+ const enemy={tag:'#PYP',name:'Enemy',townhallLevel:15,mapPosition:1};
+ const war={id:'w',state:'preparation',teamSize:1,attacksPerMember:2,clan:{tag:'#AAA',members:[]},opponent:{tag:'#BBB',members:[enemy]}};
+ const html=opponentWarContextHtml(war,enemy,{tone:'warn',label:'Schwer',pct:20,mu:1.5,d:-1});
+ assert.match(html,/Dreisternechance/);assert.match(html,/20%/);assert.match(html,/Keine belastbare Historie/);
+ assert.match(html,/Beste erlittene Sterne<\/span><strong>—/);
+ assert.match(html,/Verbleibende Angriffe<\/span><strong>2/);
+});
