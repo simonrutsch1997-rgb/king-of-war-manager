@@ -176,7 +176,7 @@ async function trimStoredCwl(db) {
  *   rule), so the violations report knows which attacks came before it
  */
 export async function warDeadlineSoon(db, now = new Date()) {
-    const { results } = await db.prepare(`SELECT w.end_time, p.data AS plan FROM wars w
+    const { results } = await db.prepare(`SELECT w.start_time, w.end_time, w.state, p.data AS plan FROM wars w
         LEFT JOIN war_plans p ON p.war_id = w.id WHERE w.ours = 1 AND w.state IN ('preparation', 'inWar')`).all();
     if (!results.length) return false;
     const defaults = await db.prepare("SELECT value FROM meta WHERE key = 'war_plan_defaults'").first();
@@ -186,8 +186,20 @@ export async function warDeadlineSoon(db, now = new Date()) {
         const end = parseCocDate(r.end_time)?.getTime();
         if (!end) return false;
         const open = end - Number(hoursOf(r.plan) ?? hoursOf(defaults?.value) ?? 8) * 3600_000;
+        const start = parseCocDate(r.start_time)?.getTime();
+        if(r.state==='preparation'&&start&&t>=start&&t<start+15*MIN)return true;
         return (t >= end - 30 * MIN && t <= end + 120 * MIN) || (t >= open - 10 * MIN && t <= open);
     });
+}
+
+// The hourly collection already covers preparation. Half-hour ticks discover
+// new wars and refresh battles, without fetching every player profile.
+export async function halfHourWarDue(db, at) {
+    if(at.getUTCMinutes()!==30)return false;
+    const {results}=await db.prepare("SELECT state,start_time,end_time FROM wars WHERE ours=1 AND state IN ('preparation','inWar')").all();
+    const t=+at;
+    const active=results.filter(w=>+parseCocDate(w.end_time)>t);
+    return !active.length||active.some(w=>w.state==='inWar'||+parseCocDate(w.start_time)<=t);
 }
 
 export async function collectCwl(api, db, clanTag, tag) {
