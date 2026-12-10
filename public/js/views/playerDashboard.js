@@ -2,6 +2,7 @@ import {t as tr} from '../i18n.js';
 import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
 import {seg,bindToggle,kpi} from '../ui.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
+import {activityPanelHtml} from '../member-activity.js';
 import {profileDashboard,dateMs} from '../player-dashboard.js';
 import {categoryLabels,rushBadge} from '../scouting.js';
 
@@ -45,7 +46,8 @@ export function mountPlayerDashboard(root,data){
             <p class="note">${tr(showValue?'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status, Rush and clan value use their own settings.':'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status and Rush use their own settings.')}</p>
         </div>
         <div class="kpis${showValue?' five-md':''}" id="profileDashboardKpis"></div>
-        <details class="card" id="pd-trends"><summary class="card-title">${tr('Detailed dashboard charts')}</summary><div class="stack"><h2 class="card-title player-section-title">${tr('Combat performance')}</h2>
+        ${data.showActivity?'<section class="card ps-card" id="pd-activity"></section>':''}
+        <h2 class="card-title player-section-title">${tr('Combat performance')}</h2>
         <div class="grid-2">
             ${panel('pd-stars','Stars over time','Average stars per completed war; known attacks only.')}
             ${panel('pd-dist','Star distribution','Distribution of recorded attack results.')}
@@ -66,7 +68,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-donations','Donation history','Recorded season totals; counters reset each season.')}
             ${showValue?`<section class="card"><div class="card-head"><div><h3 class="card-title">${tr('Clan value')}</h3><p class="card-sub">${tr('Current weighted evaluation')}</p></div></div><div id="pd-weighted"></div></section>`:''}
         </div>
-        <p id="pd-archive-note" class="note"></p></div></details>`;
+        <p id="pd-archive-note" class="note"></p>`;
     const el=id=>root.querySelector('#'+id);
     const set=(id,config,has,summary)=>{
         const c=el(id);
@@ -86,7 +88,7 @@ export function mountPlayerDashboard(root,data){
             kpi(tr('Current Rush'),data.profile?.score==null?'—':num(data.profile.score,0)+'%',data.profile?.target?tr('Reference: previous TH {0}',data.profile.target):''),
             ...(showValue?[kpi(tr('Clan value'),data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[])
         ].join('');
-        if(!el('pd-trends').open)return;
+        if(data.showActivity)el('pd-activity').innerHTML=activityPanelHtml(data.activity);
         const groups=new Map();
         for(const a of d.attacks){const k=[a.date,a.clan,a.enemy].join('|');const g=groups.get(k)||{date:a.date,attacks:[]};g.attacks.push(a);groups.set(k,g);}
         const trend=[...groups.values()].sort((a,b)=>dateMs(a.date)-dateMs(b.date));
@@ -129,7 +131,6 @@ export function mountPlayerDashboard(root,data){
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
     el('pd-details').addEventListener('click',()=>{const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;target.scrollIntoView({block:'start'});}});
-    el('pd-trends').addEventListener('toggle',()=>{if(el('pd-trends').open)draw();});
     for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindToggle(root,name,v=>{filters[key]=v;draw();});
     draw();
     return {update:patch=>{Object.assign(data,patch);draw();}};

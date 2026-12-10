@@ -1170,3 +1170,12 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 #playerTrackingDetails[open] > .stack,#pd-trends[open] > .stack { margin-top:12px; }
 
 .ps-bar.ps-missed { background:var(--bad); }
+
+/* Profile activity: seven completed observation days, not a login calendar. */
+.ps-activity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.ps-activity-grid > div { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.ps-activity-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; height:12px; }
+.ps-activity-days i { background:var(--surface-3); border-radius:3px; border:1px solid var(--line); }
+.ps-activity-days i.filled { background:var(--muted); border-color:transparent; }
+.ps-activity-days.flagged i.filled { background:var(--warn); }
+@media (max-width:599px) { .ps-activity-grid { grid-template-columns:1fr; } }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {snapshotActivity,nextPlayerEvidence} from '../worker/member-activity.js';
-import {activityState} from '../public/js/member-activity.js';
+import {activityState,activityAssessment,activityPanelHtml} from '../public/js/member-activity.js';
 const now=Date.parse('2026-12-10T12:00:00Z');
 const rows=Array.from({length:8},(_,i)=>({date:'2026-12-'+String(i+3).padStart(2,'0'),updated_at:'2026-12-'+String(i+3).padStart(2,'0')+'T12:00:00Z',town_hall:17,exp_level:200,donations:10}));
 const data={available:{wars:true,raids:true,games:true}};
@@ -34,4 +34,22 @@ test('player polling reuses active counters, ignores passive defense and resets 
     assert.equal(farm.last_evidence,'2026-12-01T12:00:00Z');
     const gap=nextPlayerEvidence(farm,p,'2026-12-02T06:00:00Z');
     assert.equal(gap.continuous_since,'2026-12-02T06:00:00Z');
+});
+
+test('profile activity graphic counts only overlapping observed days and shares the existing flag',()=>{
+    const full=detailed(snapshotActivity(rows,now));
+    const a=activityAssessment('#A',full,data,now);
+    assert.equal(a.activity.state,'flagged');assert.equal(a.daysWithoutEvidence,7);assert.equal(a.lastEvidence,null);
+    assert.equal((activityPanelHtml(a).match(/class="filled"/g)||[]).length,7);
+    const short=detailed(snapshotActivity(rows.slice(1),now));
+    const b=activityAssessment('#A',short,data,now);
+    assert.equal(b.activity.state,'unknown');assert.equal(b.daysWithoutEvidence,6);
+    assert.equal((activityPanelHtml(b).match(/class="filled"/g)||[]).length,6);
+    const missing=activityAssessment('#A',full,{available:{wars:false,raids:true,games:true}},now);
+    assert.equal(missing.daysWithoutEvidence,null);assert.equal(missing.activity.state,'unknown');
+    const gap=activityAssessment('#A',{...full,detail:{...full.detail,since:rows[6].updated_at}},data,now);
+    assert.equal(gap.daysWithoutEvidence,1);assert.equal(gap.activity.state,'unknown');
+    const active=activityAssessment('#A',{...full,lastEvidence:rows[7].updated_at},data,now);
+    assert.equal(active.daysWithoutEvidence,0);assert.equal(active.activity.state,'observed');assert.equal(active.lastEvidence,rows[7].updated_at.replace('Z','.000Z'));
+    assert.equal(activityAssessment('#A',{...full,lastEvidence:'2026-12-11T00:00:00Z'},data,now).lastEvidence,null);
 });

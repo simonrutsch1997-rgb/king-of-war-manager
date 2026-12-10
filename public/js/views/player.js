@@ -3,7 +3,7 @@ import { t as tr } from "../i18n.js";
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
 import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
-import {readMemberActivity,activityState,activityBadge} from '../member-activity.js';
+import {readMemberActivity,activityAssessment,activityBadge} from '../member-activity.js';
 import {renderAccountSummary,renderLeagueSummary,renderClanSummary} from './playerSummary.js';
 import {villageHistoryHtml} from './villageHistory.js';
 import { leagueHistory } from '../player-history-summary.js';
@@ -127,9 +127,17 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,showValue,showActivity:!!current,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
-        if(current)readMemberActivity().then(data=>{if(!cancelled)root.querySelector('#plActivityStatus').innerHTML=activityBadge(activityState(tag,data[tag],{wars:[...warMap.values()],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status}),true);}).catch(()=>{});
+        if(current){
+            const drawActivity=snapshot=>{
+                if(cancelled)return;
+                const assessment=activityAssessment(tag,snapshot,{wars:[...warMap.values()],raids:store.raids,games:store.games,available:store.dataAvailability,status:store.status});
+                root.querySelector('#plActivityStatus').innerHTML=activityBadge(assessment.activity,true);
+                dashboard.update({activity:assessment});
+            };
+            readMemberActivity().then(data=>drawActivity(data[tag])).catch(()=>drawActivity(null));
+        }
         if(current)readRules().then(({settings})=>{
             if(cancelled)return;
             const row=currentActivityRows(settings).find(r=>r.tag===tag), status=statuses[row?.status];
