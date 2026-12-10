@@ -45,7 +45,7 @@ export function mountPlayerDashboard(root,data){
             <p class="note">${tr(showValue?'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status, Rush and clan value use their own settings.':'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status and Rush use their own settings.')}</p>
         </div>
         <div class="kpis${showValue?' five-md':''}" id="profileDashboardKpis"></div>
-        <h2 class="card-title player-section-title">${tr('Combat performance')}</h2>
+        <details class="card" id="pd-trends"><summary class="card-title">${tr('Detailed dashboard charts')}</summary><div class="stack"><h2 class="card-title player-section-title">${tr('Combat performance')}</h2>
         <div class="grid-2">
             ${panel('pd-stars','Stars over time','Average stars per completed war; known attacks only.')}
             ${panel('pd-dist','Star distribution','Distribution of recorded attack results.')}
@@ -66,7 +66,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-donations','Donation history','Recorded season totals; counters reset each season.')}
             ${showValue?`<section class="card"><div class="card-head"><div><h3 class="card-title">${tr('Clan value')}</h3><p class="card-sub">${tr('Current weighted evaluation')}</p></div></div><div id="pd-weighted"></div></section>`:''}
         </div>
-        <p id="pd-archive-note" class="note"></p>`;
+        <p id="pd-archive-note" class="note"></p></div></details>`;
     const el=id=>root.querySelector('#'+id);
     const set=(id,config,has,summary)=>{
         const c=el(id);
@@ -127,7 +127,8 @@ export function mountPlayerDashboard(root,data){
         if(showValue)el('pd-weighted').innerHTML=data.value?`<div class="row-wrap"><b>${data.value.score==null?'—':num(data.value.score,1)+'/100'}</b><span class="badge ${data.value.provisional?'warn':''}">${tr('Data coverage: {0}%',num(data.value.coverage,0))}</span></div>`+data.value.details.filter(x=>x.weight>0).map(x=>`<div class="player-dashboard-bar"><span>${tr(({combat:'Combat strength',reliability:'Attack reliability',participation:'CW and CWL participation',raids:'Raid weekends',games:'Clan Games'})[x.key])}</span><div class="atk-bar"><span style="width:${100*x.points/x.weight}%;background:${x.metric?p.a:p.muted}"></span></div><b>${num(x.points,1)}/${x.weight}${x.metric?'':' ~'}</b></div>`).join(''):'<p class="note">'+tr('No data')+'</p>';
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
-    el('pd-details').addEventListener('click',()=>document.getElementById('playerTrackingDetails')?.scrollIntoView({block:'start'}));
+    el('pd-details').addEventListener('click',()=>{const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;target.scrollIntoView({block:'start'});}});
+    el('pd-trends').addEventListener('toggle',()=>{if(el('pd-trends').open)draw();});
     for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindToggle(root,name,v=>{filters[key]=v;draw();});
     draw();
     return {update:patch=>{Object.assign(data,patch);draw();}};

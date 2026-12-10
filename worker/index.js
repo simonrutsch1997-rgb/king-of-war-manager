@@ -18,6 +18,7 @@ import * as api from './api.js';
 import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers } from './scouting.js';
+import {leagueReference,playerLeagueContext} from './league-context.js';
 import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
@@ -164,6 +165,12 @@ async function handleApi(req, env, url, ctx, meta) {
         const tag=normalizeTag(decodeParam(path.slice('village-history/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
         return privateJson(await villageHistory(db,tag));
+    }
+    if(path==='scouting/league-reference')return privateJson(await leagueReference(env));
+    if(path.startsWith('scouting/player-context/')){
+        const tag=normalizeTag(decodeParam(path.slice('scouting/player-context/'.length)));
+        if(!tag)return privateJson({error:'Invalid player tag'},400);
+        return privateJson(await playerLeagueContext(env,tag));
     }
     if (path.startsWith('scouting/player-history/')) {
         const tag=normalizeTag(decodeParam(path.slice('scouting/player-history/'.length)));

@@ -1136,3 +1136,35 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .village-json-input { min-height:108px; height:auto; resize:vertical; padding:12px; font:inherit; font-size:14px; color:inherit; }
 .admin-login { margin-top:20px; border-top:1px solid var(--line); padding-top:16px; }
 .admin-login summary { cursor:pointer; font-weight:600; }
+
+/* Compact player overview; existing theme tokens and responsive grid. */
+.ps-card { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.ps-card .card-title,.ps-card .card-sub { margin:0; }
+.ps-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.ps-pair > div { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.ps-number { font-size:clamp(20px,2.4vw,28px); font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ps-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; font-size:12px; }
+.ps-bar { height:9px; border-radius:4px; background:var(--surface-3); overflow:hidden; min-width:0; }
+.ps-bar i { display:block; height:100%; border-radius:4px; }
+.ps-bar-row { display:grid; grid-template-columns:minmax(0,1fr) 65px; align-items:center; gap:8px; font-size:12px; }
+.ps-bar-row > span { text-align:right; font-variant-numeric:tabular-nums; }
+.ps-metric { display:grid; gap:5px; font-size:13px; margin-bottom:5px; }
+.ps-key { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; }
+.ps-legend { display:inline-flex; align-items:center; gap:5px; }
+.ps-legend i,.ps-clan > i { display:block; width:9px; height:9px; border-radius:2px; flex:none; }
+.ps-gauge { align-items:center; text-align:center; font-size:13px; }
+.ps-gauge svg { width:min(100%,140px); }
+.ps-category-group { display:grid; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
+.ps-category { display:grid; grid-template-columns:minmax(90px,1fr) minmax(30px,1fr) 43px; align-items:center; gap:8px; font-size:12px; }
+.ps-category b { text-align:right; font-variant-numeric:tabular-nums; }
+.ps-card > svg { width:100%; max-height:190px; }
+.ps-subtitle { font-size:13px; margin:4px 0 0; }
+.ps-timeline { height:20px; position:relative; background:var(--surface-3); border-radius:4px; overflow:hidden; }
+.ps-timeline i { position:absolute; top:0; bottom:0; }
+.ps-clan { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--line); font-size:13px; }
+.ps-clan > div { flex:1; min-width:0; display:grid; gap:3px; }
+.ps-clan small,.ps-local-leagues small { color:var(--muted); font-size:11px; }
+.ps-local-leagues { display:flex; gap:6px; flex-wrap:wrap; }
+.ps-local-leagues span { display:grid; gap:3px; background:var(--surface-2); padding:6px; border-radius:4px; font-size:12px; }
+.ps-disclosure summary,#playerTrackingDetails > summary,#pd-trends > summary { cursor:pointer; }
+#playerTrackingDetails[open] > .stack,#pd-trends[open] > .stack { margin-top:12px; }

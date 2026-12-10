@@ -4,11 +4,12 @@ import { t as tr } from "../i18n.js";
  */
 import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
 import {readMemberActivity,activityState,activityBadge} from '../member-activity.js';
+import {renderAccountSummary,renderLeagueSummary,renderClanSummary} from './playerSummary.js';
+import {villageHistoryHtml} from './villageHistory.js';
 import { leagueHistory } from '../player-history-summary.js';
 import { newMemberBadge } from '../member-new.js';
 import { mountPlayerDashboard } from './playerDashboard.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
-import {renderVillageHistory} from './villageHistory.js';
 import { renderPlayerArchive } from './playerArchive.js';
 import {readValueSettings,currentValueContext,memberValue} from '../member-value-data.js';
 import {valueDetailsHtml} from './memberValue.js';
@@ -72,11 +73,12 @@ export function render(root, { tag }) {
                 ${exportButtons()}
             </div>
             <div class="stack">
-                ${current&&isPrimaryAdmin()?`<section class="card"><h2 class="card-title">${tr("Administrator role")}</h2><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></section>`:""}
+                ${current&&isPrimaryAdmin()?`<details class="card"><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
                 <div id="playerDashboard" class="stack"></div>
                 <div id="playerArchive" class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('League history')}</h2><p class="card-sub">${tr('Observed ranked tiers in our clan snapshots; gaps are not inferred.')}</p></div></div><div id="playerLeagueHistory"></div><p class="note">${tr('Global TH league percentile is unavailable without a verified distribution.')}</p></section>
-                <h2 class="card-title player-section-title" id="playerTrackingDetails">${tr("Account quality")}</h2>
+                <div class="grid-2"><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
+                <section class="card ps-card" id="playerClanHistory"></section>
+                <details class="card" id="playerTrackingDetails"><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
                 <details class="card"><summary class="card-title">${tr('Detailed tracking data')}</summary><div class="kpis">
                     ${kpi(tr("War attacks"), stats ? `${stats.used}<span class="muted" style="font-size:16px"> / ${stats.available}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) : tr("No tracked wars"), stats?.missed ? 'down' : '')}
                     ${kpi(tr("Avg stars"), stats?.avgStars != null ? num(stats.avgStars, 2) : '—', stats?.used ? tr("{0} three-stars", pct(stats.triples, stats.used)) : '')}
@@ -84,18 +86,28 @@ export function render(root, { tag }) {
                     ${kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received)))}
                 </div></details>
                 ${current&&showValue?`<details class="card"><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
-                <section class="card"><div class="card-head"><h2 class="card-title">${tr("Offense")}</h2></div><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
-                <section class="card"><div class="card-head"><h2 class="card-title">${tr("Village progress")}</h2></div><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></section>
+                <details class="card"><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
+                <details class="card"><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>
                 <details class="card"><summary class="card-title">${tr("Local raw records")}</summary><div class="stack">
                 ${daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
                 <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("Completed attacks only, separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
-                </div></details>
+                </div></details></div></details>
             </div>`;
 
-        mountTable(root.querySelector('#playerLeagueHistory'),{rows:leagueRows,columns:[{key:'date',label:tr('First observation'),value:r=>r.date,render:r=>fmtDate(r.date)},{key:'last',label:tr('Last observation'),value:r=>r.last,render:r=>fmtDate(r.last)},{key:'th',label:'TH',value:r=>r.th},{key:'league',label:tr('League'),value:r=>r.league_name}],limit:8,sort:{key:'last',dir:'desc'}});
+        let reference,leagueContext,warClans=[],village=null,accountProfile=null;
+        const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name}:null);
+        const clan=current?{tag:store.clan?.tag,name:store.clan?.name,joined:joined&&!joined.beforeTracking?joined.date:null}:null;
+        const drawLeague=()=>renderLeagueSummary(root.querySelector('#playerLeagueHistory'),{reference,context:leagueContext,current:league,th,local:leagueRows});
+        const drawClan=()=>renderClanSummary(root.querySelector('#playerClanHistory'),leagueContext,clan,warClans);
+        const drawAccount=()=>renderAccountSummary(root.querySelector('#playerAccountSummary'),accountProfile,village);
+        const get=url=>fetch(url,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);
+        drawLeague();drawClan();drawAccount();
+        get('api/scouting/league-reference').then(r=>{if(!cancelled){reference=r;drawLeague();}});
+        get('api/scouting/player-context/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){leagueContext=r;drawLeague();drawClan();}});
+        get('api/village-history/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){village=r;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=r?villageHistoryHtml(r):'<p class="note">'+tr('Village history unavailable.')+'</p>'; }});
         const roleBox=root.querySelector('#playerAdminRole');
         if(roleBox){
             const url='api/player-admin/'+encodeURIComponent(tag);
@@ -114,7 +126,6 @@ export function render(root, { tag }) {
                 }catch{if(!cancelled)roleBox.textContent=tr('Could not load administrator role.');}
             };void loadRole();
         }
-        void renderVillageHistory(root.querySelector('#playerVillageHistory'),tag,()=>!cancelled);
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
@@ -128,10 +139,10 @@ export function render(root, { tag }) {
         let valueCtx=null, valueProfile=null;
         const drawValue=()=>{if(!cancelled&&showValue&&current&&valueCtx){const value=memberValue(current,valueProfile,valueCtx);root.querySelector('#playerValue').innerHTML=valueDetailsHtml(value);dashboard.update({value});}};
         if(current&&showValue)readValueSettings().then(({settings,villageScores})=>{valueCtx=currentValueContext(settings,villageScores);drawValue();}).catch(()=>{if(!cancelled)root.querySelector('#playerValue').innerHTML='<p class="note">'+tr('No data')+'</p>';});
-        void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>dashboard.update({archive}));
+        void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'));
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
-            const p=data[tag];valueProfile=p;dashboard.update({profile:p});drawValue();
+            const p=data[tag];accountProfile=p;drawAccount();valueProfile=p;dashboard.update({profile:p});drawValue();
             root.querySelector('#playerOffense').innerHTML=offenseDetails(p);
             if(!current&&p?.name){
                 root.querySelector('#playerName').textContent=p.name;
