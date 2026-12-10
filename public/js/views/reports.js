@@ -716,15 +716,14 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
         return;
     }
     if (!report) {
-        root.innerHTML = `${warNav('analysis')}<div class="page-head"><div><h1 class="page-title">${tr("War analysis")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>
+        root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("War analysis")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>${warNav('analysis')}
             <div class="report-grid">${visibleReports.map(r => `<a class="card" href="#/wars/analysis/${r.id}"><div class="report-tile">
-                <span class="report-icon">${r.icon}</span><div><h2 style="font-size:16px;font-weight:700">${r.title}</h2><p>${r.desc}</p></div></div></a>`).join('')}</div>`;
+                <span class="report-icon">${r.icon}</span><div><h2 class="card-title">${r.title}</h2><p>${r.desc}</p></div></div></a>`).join('')}</div>`;
         return;
     }
 
-    root.innerHTML = `${warSection?warNav('analysis'):''}
-        <div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
-        ${eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
+    root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
+        ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
         <div class="stack" id="reportBody"></div>`;
     const s = (reportState[report.id] ??= {});
     s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });

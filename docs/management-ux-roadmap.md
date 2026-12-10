@@ -13,10 +13,10 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - [ ] 10 Entwicklung: 30/90/180 Tage und gleich lange Vorperiode für CW/CWL, Raids, CG und Kaderdaten umgesetzt; Rush aus tagesgleichen Offensiv-Snapshots; historische Management-Score-Erhebung aus täglichem Admin-Archiv (360 Tage, Datenabdeckung und Einstellungsrevision) umgesetzt; visuelle Abnahme offen.
   Kader, Ein-/Austritte, RH, Liga, Rush und Score. Historische
   Snapshots nur bei realer Datenbasis; Datenabdeckung und Lücken kennzeichnen.
-- [ ] 11 Doppelungen konsolidieren (Score, Matchups, Feed, Rankings, Spenden,
-  Kaderzusammensetzung); eindeutige Zeiträume und Links. Gemeinsame Score-Ranglistenquelle, eine gewichtete Profilbewertung, ein Spendenchart, Matchup-Detailverlinkung und Kader-/Score-Direktlinks umgesetzt; Feed enthält bereits nur Kaderereignisse und RH-Aufstiege. Visuelle Abnahme und verbleibende fachbereichsübergreifende Ranking-Prüfung offen.
+- [x] 11 Doppelungen konsolidieren (Score, Matchups, Feed, Rankings, Spenden,
+  Kaderzusammensetzung); eindeutige Zeiträume und Links. Gemeinsame Score-Ranglistenquelle, eine gewichtete Profilbewertung, ein Spendenchart, Matchup-Detailverlinkung und Kader-/Score-Direktlinks umgesetzt; Feed enthält bereits nur Kaderereignisse und RH-Aufstiege. Ranking-Prüfung: Management-Score, CWL-Spielerwertung und Saisonspenden bleiben fachlich getrennt; die Änderungen wurden vom Nutzer akzeptiert.
 - [ ] 12 Einheitliche UI: Titel, Tabs, KPI, Status, Icons, Filter, Tabellen,
-  mobile Darstellung, Nullwerte und fehlende Daten.
+  mobile Darstellung, Nullwerte und fehlende Daten. Gemeinsam genutzte Komponenten überarbeitet: Header, Tabs, KPIs, Filter, Status-Badges, Tabellen-Scrollhinweise und Zahlenformatierung; visuelle Prüfung der Fachbereiche offen.
 - [ ] 13 Spielerprofil: Managementbewertung, Kampf, Teilnahme, Entwicklung,
   Accountqualität, weitere Daten; einzigartige Charts erhalten.
 - [ ] 14 Kader-Matrix: Kampfleistung getrennt von Zuverlässigkeit, gemeinsame CWL-Prognosebasis umgesetzt; visuelle Abnahme offen.

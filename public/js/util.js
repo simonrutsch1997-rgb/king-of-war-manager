@@ -49,8 +49,9 @@ export const fmtDate = dateFmt({ month: 'short', day: 'numeric', year: 'numeric'
 export const fmtMonth = (ym) => new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(locale, { month: 'short', year: '2-digit', timeZone: 'UTC' });
 export const fmtSeason = (ym) => new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-export const num = (n, digits = 0) => n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-export const pct = (n, d, digits = 0) => d ? `${num(n / d * 100, digits)}%` : '—';
+export const hasNumber = n => (typeof n === 'number' || typeof n === 'string' && n.trim() !== '') && Number.isFinite(Number(n));
+export const num = (n, digits = 0) => !hasNumber(n) ? '—' : Number(n).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const pct = (n, d, digits = 0) => hasNumber(n) && hasNumber(d) && Number(d) > 0 ? `${num(n / d * 100, digits)}%` : '—';
 /**
  * A predicted chance as a percentage. Only a result no remaining attack can
  * change (`decided`) is shown as 100% or 0%; anything else stays ">99%" / "<1%".
