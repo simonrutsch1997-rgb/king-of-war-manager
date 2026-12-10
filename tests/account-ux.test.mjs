@@ -29,3 +29,15 @@ test('import UI distinguishes empty, available and stale reference and shows dat
     assert.equal(importHistoryHtml([]),'');
     assert.match(importHistoryHtml([{fetched_at:c.importedAt,total:c.total}]),/<details/);
 });
+test('personal account tasks only show for matching verified player',async()=>{
+    const {store}=await import('../public/js/store.js');
+    const before=store.clan;
+    try{
+        store.clan={tag:'#CLAN',name:'Clan'};
+        const member={tag:'#QQQ',name:'Player'};
+        assert.match(accountOverviewHtml({tag:'#QQQ',shared:false,role:'member'},member),/Meine aktuellen Aufgaben/);
+        for(const session of [{tag:'#OTHER',shared:false},{tag:'shared-guest',shared:false},{tag:'#QQQ',shared:true}]){
+            assert.doesNotMatch(accountOverviewHtml(session,member),/Meine aktuellen Aufgaben/);
+        }
+    }finally{store.clan=before;}
+});

@@ -1868,3 +1868,5 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:759px){.dashboard-kpis-three>.kpi:last-child{grid-column:1/-1}}
 .public-member-metrics{border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
 .public-member-metrics>div{background:var(--surface-2);min-width:0}
+
+.account-personal-tasks{margin-bottom:16px}

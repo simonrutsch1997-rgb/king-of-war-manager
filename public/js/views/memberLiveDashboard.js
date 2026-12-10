@@ -14,11 +14,11 @@ function taskHtml(t){
     const tone=t.selected===false||t.selected==null||t.remaining==null?'':t.remaining===0?'win':'warn';
     return `<a class="member-live-task" href="${href}"><div><strong>${title}</strong><p class="note">${targets}</p></div><div class="member-live-task-status"><span class="badge ${tone}">${desc}</span>${deadline(t.end)}</div></a>`;
 }
-export function memberTasksHtml(member,now=Date.now()){
+export function memberTasksHtml(member,now=Date.now(),{compact=false}={}){
     if(!member)return '';
     const tasks=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,raids:store.raids,games:store.games,plans:store.warPlans.plans,plansState:store.warPlansState,now});
     const incomplete=['wars','raids','games'].some(k=>store.dataAvailability[k]===false);
-    return `<section class="card member-live-card"><div class="card-head"><div><p class="note">MEIN DASHBOARD</p><h2 class="card-title">Hallo, ${esc(member.name)}</h2><p class="card-sub">RH ${value(member.townHallLevel)} · ${leagueDisplay(member.leagueTier||member.league,'player',22)}</p></div><a class="btn" href="${profile(member.tag)}">Mein Profil</a></div><h3 class="card-title">Meine aktuellen Aufgaben</h3><div class="member-live-tasks">${tasks.length?tasks.map(taskHtml).join(''):'<p class="note">'+(incomplete?'Eventdaten teilweise nicht verfügbar.':'Aktuell keine laufenden Clan-Events erfasst.')+'</p>'}</div>${incomplete?'<p class="note">Einige Eventdaten sind nicht verfügbar.</p>':''}</section>`;
+    return `<section class="card member-live-card">${compact?'':`<div class="card-head"><div><p class="note">MEIN DASHBOARD</p><h2 class="card-title">Hallo, ${esc(member.name)}</h2><p class="card-sub">RH ${value(member.townHallLevel)} · ${leagueDisplay(member.leagueTier||member.league,'player',22)}</p></div><a class="btn" href="${profile(member.tag)}">Mein Profil</a></div>`}<h3 class="card-title">Meine aktuellen Aufgaben</h3><div class="member-live-tasks">${tasks.length?tasks.map(taskHtml).join(''):'<p class="note">'+(incomplete?'Eventdaten teilweise nicht verfügbar.':'Aktuell keine laufenden Clan-Events erfasst.')+'</p>'}</div>${incomplete?'<p class="note">Einige Eventdaten sind nicht verfügbar.</p>':''}</section>`;
 }
 export function memberPerformanceHtml(member,now=Date.now()){
     if(!member)return '';

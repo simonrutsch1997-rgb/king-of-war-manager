@@ -35,14 +35,14 @@ const ports=new Map();
 /** Existing cards and chart tokens, one filter for the historical dashboard.
  * Current rules, current offense and member value intentionally remain unfiltered. */
 export function mountPlayerDashboard(root,data){
-    const showValue=data.showValue===true;
+    const showValue=data.showValue===true, personal=showValue||data.ownProfile===true;
     const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'};
     ports.set(data.tag,filters);
     root.innerHTML=`
         <div class="card player-dashboard-controls" data-profile-section="overview combat activity development">
             <div class="card-head"><div><h2 class="card-title">${tr('Member dashboard')}</h2><p class="card-sub">${tr('Observed performance and activity at a glance')}</p></div><div class="row-wrap"><button type="button" class="btn" id="pd-details">${tr('Tracking details')}</button>${showValue?`<a class="btn" href="#/members/value">${tr('Clan value ranking')}</a>`:''}</div></div>
             <div class="profile-filter-grid"><div>${seg('profileRange',tr('Time range'),rangeOptions,filters.days)}</div><div data-profile-section="overview combat activity">${seg('profileKind',tr('War type'),kindOptions,filters.kind)}</div><div data-profile-section="overview combat activity">${seg('profileScope',tr('Clan'),scopeOptions,filters.scope)}</div></div>
-            <p class="note">${tr(showValue?'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status, Rush and clan value use their own settings.':'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status and Rush use their own settings.')}</p>
+            <p class="note">${tr(showValue?'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status, Rush and clan value use their own settings.':'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan.')}</p>
         </div>
         <div class="kpis${showValue?' five-md':''}" id="profileDashboardKpis" data-profile-section="overview"></div>
         ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
@@ -68,7 +68,7 @@ export function mountPlayerDashboard(root,data){
 
             </div>
         ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Recorded season totals; counters reset each season.')}</div>`:''}
-        <section class="card" data-profile-section="overview combat" id="pd-prediction"></section>
+        ${showValue?'<section class="card" data-profile-section="overview combat" id="pd-prediction"></section>':''}
         <p id="pd-archive-note" class="note"></p>`;
     const el=id=>root.querySelector('#'+id);
     const set=(id,config,has,summary)=>{
@@ -84,13 +84,13 @@ export function mountPlayerDashboard(root,data){
         const previous=filters.days==='all'?null:profileDashboard(data,{...filters,now:Date.now()-Number(filters.days)*86400000});
         const delta=(a,b,unit='')=>a==null||b==null?'': ' · '+tr('Previous period')+': '+(a-b>=0?'+':'')+num(a-b,2)+unit;
         const model=data.performance;
-        el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi(tr('Attack reliability'),metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
+        if(showValue)el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi(tr('Attack reliability'),metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
         const text=(s)=>`<span class="note">${esc(s)}</span>`;
         el('profileDashboardKpis').innerHTML=[
             kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),tr('{0} attacks',d.attacks.length)+delta(d.avgStars,previous?.avgStars,' ★')),
             kpi(tr('Attack usage'),share(d.used,d.available),d.available?`${d.used}/${d.available} · ${tr('{0} missed',d.available-d.used)}`:tr('No data')),
             kpi(tr('Avg destruction'),metric(d.avgDestruction,'%',1),tr('{0} recorded wars',d.appearances.length)),
-            kpi(tr('Current Rush'),data.profile?.score==null?'—':num(data.profile.score,0)+'%',data.profile?.target?tr('Reference: previous TH {0}',data.profile.target):''),
+            personal?kpi(tr('Current Rush'),data.profile?.score==null?'—':num(data.profile.score,0)+'%',data.profile?.target?tr('Reference: previous TH {0}',data.profile.target):''):kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length)),
             ...(showValue?[kpi(tr('Clan value'),data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[])
         ].join('');
         el('pd-combat-kpis').innerHTML=kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length))+kpi(tr('Avg destruction'),metric(d.avgDestruction,'%',1))+kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),delta(d.avgStars,previous?.avgStars,' ★'));
