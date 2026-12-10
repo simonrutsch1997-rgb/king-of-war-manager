@@ -1,3 +1,4 @@
+import {confirmedRaidMembers,raidAttackLimit} from '../event-evidence.js';
 import {raidTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
@@ -71,7 +72,7 @@ export function playerRows(raid) {
     }
     return (raid.members || []).map(m => {
         const x = extra.get(m.tag) || { stars: 0, damage: 0, hits: 0 };
-        return { ...m, th: th.get(m.tag), limit: m.attackLimit + m.bonusAttackLimit, stars: x.stars, damage: x.damage, avgStars: x.hits ? x.stars / x.hits : null };
+        return { ...m, th: th.get(m.tag), limit: raidAttackLimit(m), stars: x.stars, damage: x.damage, avgStars: x.hits ? x.stars / x.hits : null };
     });
 }
 
@@ -89,7 +90,7 @@ export function render(root, { start, tab='current' }) {
     if (!raids.length) { root.innerHTML = ("<div class=\"page-head\"><h1 class=\"page-title\">" + tr("Raid Weekends") + "</h1></div>"+eventNav('raids',tab)+"<div class=\"card empty\"><strong>" + tr("No raid weekends recorded yet") + "</strong></div>"); return; }
     const raid = raids.find(r => r.startTime === start) || raids[0];
     const players = playerRows(raid);
-    const knownLimits=players.every(p=>Number.isInteger(p.attacks)&&Number.isInteger(p.limit)&&p.limit>=p.attacks);
+    const knownLimits=confirmedRaidMembers(raid.members,raid.totalAttacks)!==null&&players.every(p=>p.limit!==null);
     const tasks=!combat?raidTasks(raid,members()):null;
     const remaining=knownLimits?players.reduce((n,p)=>n+p.limit-p.attacks,0):null;
     const label = (r) => `${fmtDate(parseCoc(r.startTime))}${r.state === 'ongoing' ? ' (ongoing)' : ''}`;
@@ -118,7 +119,7 @@ export function render(root, { start, tab='current' }) {
 
     const playerCols = [
         { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player">${r.th ? `<img src="${thImg(r.th)}" alt="TH${r.th}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
-        { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => `${r.attacks}/${r.limit}` },
+        { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => r.limit==null?`${num(r.attacks)}/—`:`${r.attacks}/${r.limit}` },
         { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalResourcesLooted, render: r => `<b>${num(r.capitalResourcesLooted)}</b>` },
         { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
         { key: 'damage', label: tr("Damage"), num: true, value: r => r.damage, render: r => `${num(r.damage)}%` },
