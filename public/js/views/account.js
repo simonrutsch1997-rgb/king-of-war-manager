@@ -1,7 +1,3 @@
-import {memberTasksHtml} from './memberLiveDashboard.js';
-import {personalMember} from '../member-live-dashboard.js';
-import {members} from '../store.js';
-import {startCountdowns} from './warParts.js';
 import { t as tr } from '../i18n.js';
 import { icons, esc } from '../util.js';
 import { locale } from '../i18n.js';
@@ -16,8 +12,7 @@ export async function signOut(all=false) {
     location.reload();
 }
 
-export function accountOverviewHtml(session,member=null){
-    member=personalMember(session,member?[member]:[]);
+export function accountOverviewHtml(session){
     const primary=isPrimaryAdmin(session),guest=session.tag==='shared-guest',player=typeof session.tag==='string'&&session.tag.startsWith('#');
     const role=tr(primary?'Primary administrator':session.shared?'Administrator':guest?'Guest access':'Member access');
     const name=player?(session.name||session.tag):role;
@@ -25,7 +20,6 @@ export function accountOverviewHtml(session,member=null){
     const description=tr(primary?'Manage the dashboard, reference data and all sessions.':session.shared?'Manage clan settings and shared dashboard data.':guest?'You have read-only access to the shared dashboard.':'Your personal access to the clan dashboard.');
     return `<div class="account-page">
         <header class="page-head"><div><h1 class="page-title">${tr('Your account')}</h1><p class="page-sub">${tr('Access, data and session settings')}</p></div></header>
-        ${member?'<div class="account-personal-tasks">'+memberTasksHtml(member,Date.now(),{compact:true})+'</div>':''}
         <div class="account-layout${primary?' has-data':''}">
             <section class="card account-panel account-identity" aria-labelledby="accountIdentityTitle">
                 <div class="account-section-head"><span class="account-section-icon">${icons.user}</span><div><h2 class="card-title" id="accountIdentityTitle">${tr('Account information')}</h2><p class="card-sub">${tr('Current access')}</p></div></div>
@@ -47,11 +41,11 @@ export function accountOverviewHtml(session,member=null){
 
 export function render(root) {
     if(store.session){
-        root.innerHTML=accountOverviewHtml(store.session,personalMember(store.session,members()));
+        root.innerHTML=accountOverviewHtml(store.session);
         if(isPrimaryAdmin()){renderClashSpotImport(root.querySelector('#clashspotImport'));mountClanBenchmarkImport(root.querySelector('#clanBenchmarkImport'));}
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
         root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});
-        return startCountdowns(root);
+        return;
     }
     const configured=store.auth.signIn;
     root.innerHTML=`<section class="card shared-login-card">

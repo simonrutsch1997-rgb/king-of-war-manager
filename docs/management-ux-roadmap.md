@@ -40,7 +40,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - [ ] M3 Mitglieder (neutrale Sportkarten, Matrix und Bewertungsregeln nur Admin, visuelle Abnahme offen): sportliches Verzeichnis mit RH, Liga, Rolle und öffentlich
   freigegebener Kampfleistung; kein Managementranking, keine Regelverstöße,
   Inaktivitätsbewertung, Admin-Score oder Login-Information anderer.
-- [ ] M4 Mein Konto / Spielerprofil (persönliche Aufgaben auf eigenem Profil und Konto; Managementprognose nur Admin; visuelle Abnahme offen): eigene Leistung, Teilnahme, Entwicklung,
+- [ ] M4 Mein Konto / Spielerprofil (eigene Statistik im Profil; Aufgaben ausschließlich im Dashboard; Konto für Einstellungen und Sitzungen; Managementprognose nur Admin; visuelle Abnahme offen): eigene Leistung, Teilnahme, Entwicklung,
   Accountqualität und persönliche Aufgaben; private Bewertungsdaten anderer
   nicht anzeigen. Bestehende Authentifizierungsgrenzen beibehalten.
 - [ ] M5 CW/CWL: lesbare freigegebene Aufstellungen und eigene Zuweisungen,

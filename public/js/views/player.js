@@ -1,5 +1,3 @@
-import {memberTasksHtml} from './memberLiveDashboard.js';
-import {startCountdowns} from './warParts.js';
 import {performanceProfiles} from '../member-performance.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -30,8 +28,7 @@ export function render(root, { tag }) {
     const showValue = canViewMemberValue();
     const current = members().find(m => m.tag === tag);
     root.innerHTML = `<a class="back-link" href="#/members">${icons.back}${tr("Members")}</a><p class="empty">${tr("Loading player…")}</p>`;
-    let cancelled = false, stopCountdowns=()=>{};
-    const ownProfile=store.session?.tag===tag&&!store.session?.shared;
+    let cancelled = false;
 
     fetchPlayer(tag).then(({ daily }) => {
         if (cancelled) return;
@@ -82,7 +79,6 @@ export function render(root, { tag }) {
             <div class="stack player-profile-sections">
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
                 ${current&&showValue?'<section class="card" data-profile-section="overview" id="playerQuickAssessment"><p class="note">'+tr('Loading…')+'</p></section>':''}
-                ${current&&ownProfile?'<div data-profile-section="overview activity">'+memberTasksHtml(current,Date.now(),{compact:true})+'</div>':''}
                 <div id="playerDashboard" class="stack"></div>
                 <section id="playerLeagueRank" data-profile-section="overview" class="card player-league-rank"></section>
                 <div id="playerArchive" data-profile-section="history" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
@@ -106,7 +102,6 @@ export function render(root, { tag }) {
                 ${current&&isPrimaryAdmin()?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
             </div>`;
 
-        if(current&&ownProfile)stopCountdowns=startCountdowns(root);
         let reference,leagueContext,warClans=[],village=null,accountProfile=null;
         const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name,iconUrls:{small:last.league_icon}}:null);
         const catalog=leagueCatalog(members(),daily,league);
@@ -218,6 +213,6 @@ export function render(root, { tag }) {
         document.title = tr("{0} · Clan Stats", name);
     }).catch(()=>{if(!cancelled)root.innerHTML=`<a class="back-link" href="#/members">${icons.back}${tr('Members')}</a><p class="empty">${tr('No data')}</p>`;});
 
-    return () => { stopCountdowns(); cancelled = true; };
+    return () => { cancelled = true; };
 }
 
