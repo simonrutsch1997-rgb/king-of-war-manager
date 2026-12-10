@@ -72,10 +72,18 @@ Progress: opponent requests now use batches of at most two players, sharing one 
 | 06 | Activity evaluation | Technically closed |
 | 07 | Redundant calculations | Technically closed |
 | 08 | Documentation and verification protocol | Documented |
-| 09 | Restricted production snapshot | Deferred; requires verified access and isolation |
-| 10 | Real-data functional verification | Pending |
-| 11 | D1/Worker resource measurements | Pending |
-| 12 | Production release | Pending explicit approval |
+| 09 | Restricted production snapshot | Snapshot imported into separate preview database; owner verified row counts |
+| 10 | Real-data functional verification | API and numerical checks complete; browser acceptance pending |
+| 11 | Consolidate forecast, matchup and rating algorithms | Pending |
+| 12 | Database relevance audit (tables, fields, collectors) | Pending |
+| 13 | Database redundancy audit | Pending |
+| 14 | D1/Worker resource measurements | Pending |
+| 15 | CW planner redesign | Pending |
+| 16 | Admin dashboard UX audit | Pending |
+| 17 | Member dashboard UX audit | Pending |
+| 18 | Application-wide UI finalization | Pending |
+| 19 | Final functional and responsive verification | Pending |
+| 20 | Production release | Pending explicit approval |
 
 Technical closure means synthetic regression passed, not live-data acceptance. Do not mark 09–12 closed on the strength of CI alone.
 
@@ -117,3 +125,10 @@ Use a fixed UTC evaluation time and identical filters in the independent calcula
 
 ### Reproducible tests
 From repository root with Node 24: `node --test tests/*.test.mjs`. For browser regression install the pinned Playwright version from .github/workflows/preview-tests.yml, install Chromium and run `node scripts/ui-regression.mjs`. Test files and screenshots use synthetic data only. Latest confirmed code regression: workflow 48649877852, 316 tests plus browser suite. No executable changes in point 08.
+
+## Snapshot acceptance (points 09–10)
+- Owner confirmed separate preview D1 identity and import counts (wars 29, warlog 114, member_daily 149, player_archive 203, clan_daily 3); temporary write token revoked. Snapshot mode suppresses synthetic seeding and scheduled collection; owner accepted weak demo credentials for this statistics-only preview. Never import sessions, notes, credentials or grants.
+- Local in-memory real-export API check: admin, member and guest login succeeded; 50 current members and 29 wars; no external calls; anonymous data reads rejected; member cannot access admin settings, activity evidence or sign-in logs. Personal combat route correctly rejects shared admin and guest sessions. No raw export committed.
+- Previous numerical checks: 50 management rows, 50 performance rows; 64 verified CW attacks and 336 CWL attacks in checked scope; no conflicting merged stars; historical daily coverage is three days by design, prior-period unknowns remain unknown.
+- Browser acceptance remains open: local Chromium wrapper exists but executable is missing. Owner verified the preview loads and the real data appears; formal route-by-route desktop/mobile check still required. No live changes.
+- Point 11 audit lead: matrix calls makeCwlRating with includePartial:true whereas planner and overview omit it. Compare same cutoff/format/roster before changing policy; partial observed attacks may inform skill but may not establish missed slots. Check prediction, planner and difficulty paths independently.
