@@ -1,4 +1,4 @@
-import {attackStatistics,validCombatAttack} from './combat-statistics.js';
+import {attackStatistics,validCombatAttack,combatStatistics} from './combat-statistics.js';
 import { t as tr } from "./i18n.js";
 /**
  * Aggregations shared by views and reports.
@@ -88,7 +88,9 @@ export function memberWarStats(wars) {
     for (const war of wars) {
         const phase = warPhase(war);
         if (phase === 'preparation') continue;
-        const apm = war.attacksPerMember || 2;
+        const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
+        const side=war.clan;
+        const complete=phase==='ended'&&!war.finalizedFromWarLog&&side.members?.length===war.teamSize&&Number.isInteger(side.attacks)&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks&&side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
         const oppTh = new Map((war.opponent.members || []).map(m => [m.tag, m.townhallLevel]));
         for (const m of war.clan.members || []) {
             const p = map.get(m.tag) || {
@@ -101,29 +103,23 @@ export function memberWarStats(wars) {
             p.wars++;
             const atks = (m.attacks || []).filter(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage}));
             const samples=observations.get(m.tag)||[];
-            samples.push(...atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage})));
+            samples.push({attacks:atks.map(a=>({stars:a.stars,destruction:a.destructionPercentage})),used:complete?atks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===war.teamSize*3?Math.max(atks.length,1):null});
             observations.set(m.tag,samples);
-            p.used += atks.length;
-            // Unused attacks only count as missed once the war has ended.
-            if (phase === 'ended') { p.available += apm; p.missed += apm - atks.length; }
-            else p.available += atks.length;
-            for (const a of atks) {
-                p.stars += a.stars;
-                p.destruction += a.destructionPercentage;
-                if (a.stars === 3) p.triples++; else if (a.stars === 2) p.twos++; else if (a.stars === 1) p.ones++; else p.zeros++;
-                p.thDiff += (oppTh.get(a.defenderTag) || m.townhallLevel) - m.townhallLevel;
+            for(const a of atks){
+                const target=oppTh.get(a.defenderTag);
+                if(Number.isFinite(target)&&Number.isFinite(m.townhallLevel)){p.thDiff+=target-m.townhallLevel;p.thSamples=(p.thSamples||0)+1;}
             }
             if (m.bestOpponentAttack) { p.defended++; p.starsConceded += m.bestOpponentAttack.stars; }
             map.set(m.tag, p);
         }
     }
-    return [...map.values()].map(p => {const metrics=attackStatistics(observations.get(p.tag));return ({
-        ...p,
+    return [...map.values()].map(p => {const metrics=combatStatistics(observations.get(p.tag));return ({
+        ...p,used:metrics.used,available:metrics.available,missed:metrics.missed,stars:metrics.stars,destruction:metrics.destruction,triples:metrics.triples,zeros:metrics.distribution[0],ones:metrics.distribution[1],twos:metrics.distribution[2],
         avgStars: metrics.avgStars,
         tripleRate: metrics.tripleRate,
         avgDestruction: metrics.avgDestruction,
-        usage: p.available ? p.used / p.available : null,
-        avgThDiff: p.used ? p.thDiff / p.used : null,
+        usage: metrics.participation,
+        avgThDiff: p.thSamples ? p.thDiff / p.thSamples : null,
         avgConceded: p.defended ? p.starsConceded / p.defended : null
     });});
 }
