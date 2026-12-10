@@ -71,3 +71,25 @@ test('new archive source bypasses failed legacy cache and records safe error rea
     assert.equal(result.unavailable,true);assert.equal(result.reason,'Archive HTTP 503');
     assert.equal(persisted[1],'war-stats-v2');
 });
+
+import {personalCombatEvidence} from '../worker/player-history.js';
+import {memberCombatPeriods} from '../public/js/member-live-dashboard.js';
+test('first login reads previously stored CW/CWL evidence without a roster or login record',async()=>{
+    const cwl=archiveWar(warRecord,tag);
+    const cw=archiveAttack({...sample,warEndTime:'2026-08-01T10:00:00Z'},tag);
+    const overlap={...cwl.attacks[0],date:cwl.date,clan:cwl.clan,enemy:cwl.enemy,kind:cwl.kind};
+    const db={prepare(sql){
+        assert.doesNotMatch(sql,/member_daily|signins|session/);
+        return {bind(t){assert.equal(t,tag);return this;},async all(){
+            return {results:sql.includes('player_archive')?[
+                {source:'war-stats-v2',data:JSON.stringify({items:[cwl,{...cwl,tag:'#YYY'}]})},
+                {source:'attacks',data:JSON.stringify({items:[cw,overlap]})}
+            ]:[]};
+        }};
+    }};
+    const evidence=await personalCombatEvidence(db,tag);
+    const [regular,league]=memberCombatPeriods({tag,clanTag:'#PQL',archiveWars:evidence,now:Date.parse('2026-12-10T12:00:00Z')});
+    assert.equal(regular.previous.attacks,1);
+    assert.equal(league.current.attacks,1);
+    assert.equal(league.current.stars,2);
+});
