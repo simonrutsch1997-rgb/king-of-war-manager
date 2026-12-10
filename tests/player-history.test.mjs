@@ -102,3 +102,22 @@ test('opponent statistics use 90 days, deduplicate wars and preserve unknown par
  const result=scoutingPerformance([row,row,partial,{...row,date:'2026-01-01T12:00:00Z'}],'#PQL',now);
  assert.equal(result.wars,2);assert.equal(result.used,2);assert.equal(result.stars,5);assert.equal(result.available,2);assert.equal(result.knownUsed,1);assert.equal(result.matchups.higher.n,2);
 });
+
+import {combineCombatEvidence} from '../worker/player-history.js';
+test('shared evidence prefers local corrections, fills missing details and retains legacy attacks without inventing participation',()=>{
+    const external=archiveWar(warRecord,tag);
+    const local={...external,attacks:[{...external.attacks[0],stars:3,destruction:100,target:null}]};
+    const legacy={...external.attacks[0],date:'2026-11-01T10:00:00.000Z',clan:external.clan,enemy:external.enemy,kind:'CWL'};
+    const rows=combineCombatEvidence(tag,[external,{...external,tag:'#YYY'}],[local],[legacy,legacy,external.attacks[0]]);
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].attacks.length,1);
+    assert.equal(rows[0].attacks[0].stars,3);
+    assert.equal(rows[0].attacks[0].target,17);
+    assert.equal(rows[1].attacks.length,1);
+    assert.equal(rows[1].available,undefined);
+    assert.equal(external.attacks[0].stars,2);
+    const stats=scoutingPerformance(rows,tag,Date.parse('2026-12-10T12:00:00Z'));
+    assert.equal(stats.used,2);
+    assert.equal(stats.stars,5);
+    assert.equal(stats.available,1);
+});
