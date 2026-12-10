@@ -34,6 +34,11 @@ const PARALLEL = 5;
 
 const iso = (t) => new Date(t).toISOString();
 const seasonOf = (t) => iso(t).slice(0, 7);
+export const validGamesCounter=value=>Number.isSafeInteger(value)&&value>=0;
+export function gamesBaseline(before,value,at){
+    return before&&validGamesCounter(before.value)&&Number.isFinite(Date.parse(before.value_at))&&Date.parse(before.value_at)<Date.parse(at)
+        ?{value:before.value,at:before.value_at}:{value,at};
+}
 
 /** The running season ({ season, started_at, last_change_at }) or null; ends it first if it has gone quiet. */
 async function activeSeason(db, t) {
@@ -41,6 +46,7 @@ async function activeSeason(db, t) {
     if (!s) return null;
     if (t - Date.parse(s.last_change_at) < QUIET_END) return s;
     await db.prepare('UPDATE clan_games_seasons SET ended_at = last_change_at WHERE season = ?').bind(s.season).run();
+    await setMeta(db,'games_version',iso(t));
     return null;
 }
 
@@ -76,18 +82,20 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
                 if (r.status==='fulfilled' && r.value?.tag===due[i+j]) profiles.push(r.value);
                 else { failed++; if (r.status==='rejected') console.error('games player',r.reason?.message); continue; }
                 const value = r.value?.achievements?.find(a => a.name === ACHIEVEMENT)?.value;
-                if (Number.isFinite(value)) read.push({ p: r.value, value });
+                if (validGamesCounter(value)) read.push({ p: r.value, value });
             }
         }
         if (!profiles.length) return manual ? {updated:0, failed, gamesMissing:0} : `${failed} failed`;
         const at = iso(t);
-        const rose = read.some(({ p, value }) => prev.has(p.tag) && value > prev.get(p.tag).value);
+        const rose = read.some(({ p, value }) => validGamesCounter(prev.get(p.tag)?.value) && value > prev.get(p.tag).value);
         const stmts = profiles.flatMap(p=>[profileStatement(db,p,at),historyStatement(db,p,at)]);
         stmts.push(...await playerActivityStatements(db,profiles,at));
 
         if (rose && !season) {
             // First points seen: a season starts (re-opened if this month's already ended, e.g. a lull over 36 h).
-            season = { season: seasonOf(t), started_at: at, last_change_at: at };
+            const key=seasonOf(t);
+            const previous=await db.prepare('SELECT started_at FROM clan_games_seasons WHERE season=?').bind(key).first();
+            season = { season: key, started_at: previous?.started_at??at, last_change_at: at };
             stmts.push(db.prepare(`INSERT INTO clan_games_seasons (season, started_at, last_change_at, ended_at) VALUES (?, ?, ?, NULL)
                 ON CONFLICT (season) DO UPDATE SET last_change_at = excluded.last_change_at, ended_at = NULL`)
                 .bind(season.season, at, at));
@@ -101,13 +109,13 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
                 .bind(p.tag, p.name ?? null, p.townHallLevel ?? null, value, at));
             if (!season) continue;
             // Baseline: the reading from before the season (a member read during it already has a row).
-            const before = prev.get(p.tag);
+            const baseline = gamesBaseline(prev.get(p.tag),value,at);
             stmts.push(db.prepare(`INSERT INTO clan_games (season, tag, name, town_hall, start_value, start_at, value, value_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (season, tag) DO UPDATE SET name = excluded.name, town_hall = excluded.town_hall,
                     value = excluded.value, value_at = excluded.value_at`)
                 .bind(season.season, p.tag, p.name ?? null, p.townHallLevel ?? null,
-                    before ? Math.min(before.value, value) : value, before ? before.value_at : at, value, at));
+                    baseline.value, baseline.at, value, at));
         }
         await db.batch(stmts);
         // Cached /api/clan-games responses are keyed by this.
