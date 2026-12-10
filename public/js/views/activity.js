@@ -11,7 +11,7 @@ const labels = {
     games: () => tr("Clan Games points per event"),
     raids: () => tr("Raid weekend participation (%)"),
     cw: () => tr("CW + CWL appearances per 30 days"),
-    missed: () => tr("Maximum missed attacks in period"),
+    missed: () => tr("Maximum wars with missed attacks in period"),
     stars: () => tr("Minimum average stars per attack")
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
@@ -111,7 +111,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             {key:'raids',label:tr("Raid weekends"),num:true,value:r=>r.raidRate,render:raidCell,exportValue:raidCell},
             {key:'cw',label:'CW',num:true,value:r=>r.cw,render:r=>numberCell(r.cw)},
             {key:'cwl',label:'CWL',num:true,value:r=>r.cwl,render:r=>numberCell(r.cwl)},
-            {key:'missed',label:tr("Missed"),num:true,value:r=>r.missed,render:r=>assessedCell(r,'missed',r.missed)},
+            {key:'missed',label:tr("Wars with missed attacks"),num:true,value:r=>r.missedEvents,render:r=>assessedCell(r,'missed',r.missedEvents)},
             {key:'stars',label:tr("Avg stars"),num:true,value:r=>r.avgStars,render:r=>assessedCell(r,'stars',r.avgStars,2),title:tr("Average of attacks actually made in completed CW and CWL wars.")},
             {key:'reasons',label:tr("Rule details"),value:r=>r.assessments.map(reason).filter(Boolean).join('; '),className:'wrap',render:r=>`<div class="activity-reasons">${r.assessments.map(reason).filter(Boolean).map(esc).join('<br>')}</div>`,sortable:false}
         ];

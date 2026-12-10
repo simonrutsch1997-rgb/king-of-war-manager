@@ -1,6 +1,6 @@
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,parseCoc} from '../util.js';
-const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Missed war attacks',stars:'Avg stars'};
+const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Wars with missed attacks',stars:'Avg stars'};
 const status={pass:['win','Rule met'],fail:['loss','Rule not met'],unknown:['draw','Insufficient data'],grace:['prep','Grace period']};
 function value(rule,n){return Number.isFinite(n)?num(n,rule==='stars'?2:rule==='raids'?1:0)+(rule==='raids'?'%':''):'—';}
 export function ruleDetailsHtml(row,settings){

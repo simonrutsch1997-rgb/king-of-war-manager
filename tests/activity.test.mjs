@@ -103,12 +103,12 @@ test('sole enabled rule breaches are red; multiple enabled rules keep yellow and
     settings.graceDays=0;
     settings.rules.games={enabled:true,value:4000};
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
-    settings.rules.missed={enabled:true,value:8};
+    settings.rules.missed={enabled:true,value:4};
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'review');
-    settings.rules.missed.value=7;
+    settings.rules.missed.value=3;
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
     settings.rules.games.enabled=false;
-    settings.rules.missed.value=8;
+    settings.rules.missed.value=4;
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'active');
 });
 test('missed attacks evaluation still excludes ongoing wars, prior memberships and grace',()=>{
@@ -283,4 +283,19 @@ test('archived own-clan CWL counts in current roster statistics and minimum part
     assert.equal(row.attackCount,10);
     assert.equal(row.assessments[0].value,6);
     assert.equal(row.assessments[0].status,'pass');
+});
+
+test('one missed event per CW or CWL round regardless of missed attack count',()=>{
+    const data=fixture(),settings=defaultRules();
+    settings.graceDays=0;
+    settings.rules.missed={enabled:true,value:2};
+    data.wars[0].clan.members[1].attacks=[{stars:2}];
+    data.wars[1].clan.members[1].attacks=[{stars:2},{stars:3}];
+    data.wars[2].clan.members[1].attacks=[{stars:1},{stars:1}];
+    data.wars[4].clan.members.push({tag:'B'});
+    const row=byTag(activityRows(data,settings,NOW)).B;
+    assert.equal(row.missed,4); // 1 + 2 + 1
+    assert.equal(row.missedEvents,3);
+    assert.deepEqual(row.assessments[0],{rule:'missed',status:'fail',value:3,limit:2});
+    assert.deepEqual(row.missedWars.map(w=>w.missing),[1,2,1]);
 });

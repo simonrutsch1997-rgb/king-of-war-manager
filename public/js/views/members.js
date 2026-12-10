@@ -87,7 +87,7 @@ function performanceMetrics(mode,p,r,profile,admin){
     const metrics=mode==='combat'?
         [['Expected stars vs same TH',display(p?.combat,2)],['Expected stars including usage',display(p?.matchupSamples?p.expected:null,2)],['Attack reliability',pct(p?.reliability)],['Matchup samples',display(p?.matchupSamples)],['Attacks',display(p?.attacks)],['Average stars',display(p?.avgStars,2)],['Destruction',display(p?.destruction,0,'%')],['Triple rate',pct(p?.triples)],['Form trend',display(p?.trend,2,' ★')]]:
         mode==='activity'&&admin?
-        [['CW',display(r?.cw)],['CWL',display(r?.cwl)],['Attacks',display(r?.attackCount)],['Missed attacks',display(r?.missed)],['Raid participation',display(r?.raidRate,0,'%')],['Clan Games',display(r?.currentPoints)+(r?.gamesPartial?' ~':'')],['Lifetime points',display(r?.lifetimePoints)],['Attack reliability',pct(p?.reliability)]]:
+        [['CW',display(r?.cw)],['CWL',display(r?.cwl)],['Attacks',display(r?.attackCount)],['Wars with missed attacks',display(r?.missedEvents)],['Missed attacks',display(r?.missed)],['Raid participation',display(r?.raidRate,0,'%')],['Clan Games',display(r?.currentPoints)+(r?.gamesPartial?' ~':'')],['Lifetime points',display(r?.lifetimePoints)],['Attack reliability',pct(p?.reliability)]]:
         [['Expected stars vs same TH',display(p?.combat,2)],['Attack reliability',pct(p?.reliability)],['Offense',display(profile?.score,0,'%')],['Attacks',display(p?.attacks)],['Average stars',display(p?.avgStars,2)],['Form trend',display(p?.trend,2,' ★')]];
     return `<div class="member-performance-metrics">${metrics.map(([label,value])=>`<div><span>${tr(label)}</span><strong>${value}</strong></div>`).join('')}</div>`;
 }

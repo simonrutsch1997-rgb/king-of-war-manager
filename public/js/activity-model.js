@@ -88,7 +88,9 @@ export function activityRows(data, settings, now = Date.now()) {
         const confirmedLineup=({w})=>!w.finalizedFromWarLog&&(!Number.isInteger(w.teamSize)||w.clan.members.length===w.teamSize)&&(!Number.isInteger(w.clan.attacks)||w.clan.members.reduce((n,m)=>n+(m.attacks?.length||0),0)===w.clan.attacks);
         const countMissed = entries => entries.filter(confirmedLineup).reduce((sum,{w,m}) => sum + Math.max(0, (w.attacksPerMember ?? (w.kind === 'cwl' ? 1 : 2)) - (m.attacks?.length ?? 0)), 0);
         const archiveMisses=a=>Number.isInteger(a.used)&&Number.isInteger(a.available)&&a.used>=0&&a.available>=a.used?a.available-a.used:null;
-        const missed = countMissed(eligibleAttackWars)+archiveEligible.reduce((n,a)=>n+(archiveMisses(a)??0),0);
+        // One rule violation per war or CWL round, regardless of unused attacks.
+        const missed = eligibleAttackWars.filter(e=>countMissed([e])>0).length+archiveEligible.filter(a=>archiveMisses(a)>0).length;
+        const missedEvents=ownWars.filter(e=>countMissed([e])>0).length+archived.filter(a=>archiveMisses(a)>0).length;
         const allMissed = countMissed(ownWars)+archived.reduce((n,a)=>n+(archiveMisses(a)??0),0);
         const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
         // Recorded lineups prove participation even before daily roster tracking.
@@ -179,6 +181,7 @@ export function activityRows(data, settings, now = Date.now()) {
             raidRate, cw: has('wars') && (cwCount || sufficient) ? cwCount : null, cwl: has('wars') && (cwlCount || sufficient) ? cwlCount : null,
             attackCount: has('wars') && (ownWars.length || archived.length || sufficient) ? validAttacks.length : null,
             missed: has('wars') && (ownWars.some(confirmedLineup)||archived.some(a=>archiveMisses(a)!==null)) ? allMissed : null,
+            missedEvents: has('wars') && (ownWars.some(confirmedLineup)||archived.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
             avgStars, assessments, failures, unknown, status
         };
     });

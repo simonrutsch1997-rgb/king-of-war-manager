@@ -10,7 +10,7 @@ import {kpi,mountTable,tableData,select,bindSelect} from '../ui.js';
 import {exportExcel,exportPdf} from '../export.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 
-const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Missed war attacks',stars:'Avg stars'};
+const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Wars with missed attacks',stars:'Avg stars'};
 const noteKinds={warning:'Warning',note:'Internal note',absence:'Absence'};
 const title=()=>tr('Activity and assessment');
 const fmt=(n,d=0)=>Number.isFinite(n)?num(n,d):'—';
@@ -61,7 +61,7 @@ export function renderActivityMonitor(body,s){
             {key:'failures',label:tr('Rule violations'),num:true,value:r=>r.failures,render:r=>r.failures?badge('loss',r.failures):'0'},
             {key:'cw',label:'CW',num:true,value:r=>r.cw,render:r=>display(r,'cw',r.cw)},
             {key:'cwl',label:'CWL',num:true,value:r=>r.cwl},
-            {key:'missed',label:tr('Missed'),num:true,value:r=>r.missed,render:r=>display(r,'missed',r.missed)},
+            {key:'missed',label:tr('Wars with missed attacks'),num:true,value:r=>r.missedEvents,render:r=>display(r,'missed',r.missedEvents)},
             {key:'stars',label:tr('Avg stars'),num:true,value:r=>r.avgStars,render:r=>display(r,'stars',r.avgStars,2)},
             {key:'raids',label:tr('Raid weekends'),num:true,value:r=>r.raidRate,render:r=>r.raidEligible?`${r.raided}/${r.raidEligible}`:'—'},
             {key:'games',label:tr('Clan Games'),num:true,value:r=>r.currentPoints,render:r=>r.currentPoints==null?'—':(r.gamesPartial?'≥':'')+fmt(r.currentPoints)},

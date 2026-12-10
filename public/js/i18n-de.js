@@ -1612,5 +1612,7 @@ export default {
     "Current reading": "Aktuelle Berechnung",
     "Promotion": "Aufstieg",
     "League confirmed by clan leadership; detailed round data unavailable.": "Liga durch Clanleitung bestätigt; keine detaillierten Rundendaten verfügbar.",
-    "Confirmed season result": "Bestätigtes Saisonergebnis"
+    "Confirmed season result": "Bestätigtes Saisonergebnis",
+    "Wars with missed attacks": "Kriege mit verpassten Angriffen",
+    "Maximum wars with missed attacks in period": "Max. Kriege mit verpassten Angriffen im Zeitraum"
 };
