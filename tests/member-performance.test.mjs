@@ -27,3 +27,13 @@ test('four equally weighted visual fields retain the planner thresholds and no d
     assert.match(html,/Alpha/);
     assert.match(html,/keine lineare Skala/);
 });
+
+test('stored partial war attacks are visible without inventing missed attacks or double counting archive',()=>{
+    const roster=[{tag:'#A',name:'Alpha',th:16}];
+    const cutoff='20261210T000000.000Z';
+    const war={id:'w',state:'warEnded',kind:'cwl',teamSize:15,endTime:'20261205T120000.000Z',clan:{tag:'#CLAN',members:[{tag:'#A',townhallLevel:16,attacks:[{defenderTag:'#B',stars:3,destructionPercentage:100}]}]},opponent:{tag:'#ENEMY',members:[{tag:'#B',townhallLevel:16}]}};
+    const archive=[{tag:'#A',clan:'#CLAN',enemy:'#ENEMY',kind:'CWL',date:'2026-12-05T12:00:00Z',used:1,available:1,attacks:[{th:16,target:16,stars:3,destruction:100,defender:'#B'}]}];
+    assert.equal(performanceProfiles([war],'#CLAN',cutoff,roster).get('#A').attacks,1);
+    assert.equal(performanceProfiles([war],'#CLAN',cutoff,roster).get('#A').reliability,null);
+    assert.equal(performanceProfiles([war],'#CLAN',cutoff,roster,archive).get('#A').attacks,1);
+});

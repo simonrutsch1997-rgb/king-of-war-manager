@@ -19,15 +19,16 @@ export function completeWar(w) {
         validSide(w.clan,w.opponent) && validSide(w.opponent,w.clan));
 }
 
-export function completedAttackHistory(wars, before, {includeLive=false,archiveWars=[]}={}) {
-    const seen = new Set(), localAppearances=new Set(), attacks = [], appearances = [];
+export function completedAttackHistory(wars, before, {includeLive=false,includePartial=false,archiveWars=[]}={}) {
+    const seen = new Set(), localAppearances=new Set(), localAttackKeys=new Set(), attacks = [], appearances = [];
     const appearanceKey=(tag,clan,enemy,end)=>[tag,clan,enemy,end.slice(0,15)].join('|');
     for (const w of wars) {
         const finished=!!(w.endTime&&w.endTime<before&&completeWar(w));
         // A live CWL forecast may learn from already observed attacks in
         // parallel games, but not count unplayed slots as missed attacks.
         const live=includeLive&&w.kind==='cwl'&&w.state==='inWar'&&w.startTime<before&&w.endTime>=before;
-        if(!w.id||seen.has(w.id)||(!finished&&!live))continue;
+        const partial=includePartial&&w.state==='warEnded'&&w.endTime&&w.endTime<before&&!finished;
+        if(!w.id||seen.has(w.id)||(!finished&&!live&&!partial))continue;
         seen.add(w.id);
         for (const [side,other] of [[w.clan,w.opponent],[w.opponent,w.clan]]) {
             if(!side?.tag||!other?.tag)continue;
@@ -42,7 +43,8 @@ export function completedAttackHistory(wars, before, {includeLive=false,archiveW
                 for (const a of m.attacks||[]) {
                     const target=targets.get(a.defenderTag);
                     if (!validTh(th(target)) || !valid(a)) continue;
-                    attacks.push({tag:m.tag,clan:side.tag,kind:kind(w),end:finished?w.endTime:before,
+                    localAttackKeys.add([appearanceKey(m.tag,side.tag,other.tag,w.endTime),a.defenderTag,a.stars,a.destructionPercentage].join('|'));
+                    attacks.push({tag:m.tag,clan:side.tag,kind:kind(w),end:finished||partial?w.endTime:before,
                         th:th(m),targetTh:th(target),gap:th(m)-th(target),stars:a.stars,dest:a.destructionPercentage});
                 }
             }
@@ -61,7 +63,7 @@ export function completedAttackHistory(wars, before, {includeLive=false,archiveW
         const seenAttacks=new Set();
         for(const a of w.attacks||[]){
             const attackKey=[a.order,a.defender,a.stars,a.destruction].join('|');
-            if(seenAttacks.has(attackKey)||!validTh(a.th)||!validTh(a.target)||!valid({stars:a.stars,destructionPercentage:a.destruction}))continue;
+            if(seenAttacks.has(attackKey)||localAttackKeys.has([key,a.defender,a.stars,a.destruction].join('|'))||!validTh(a.th)||!validTh(a.target)||!valid({stars:a.stars,destructionPercentage:a.destruction}))continue;
             seenAttacks.add(attackKey);
             attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,external:true});
         }

@@ -22,7 +22,7 @@ export async function readRules() {
 
 export function currentActivityRows(settings) {
     return activityRows({
-        members: members(), wars: store.wars, raids: store.raids, games: store.games,
+        clan:store.clan, archiveWars:store.archiveWars, members: members(), wars: store.wars, raids: store.raids, games: store.games,
         history: store.history, memberDates: store.memberDates, available: store.dataAvailability
     }, settings);
 }

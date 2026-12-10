@@ -267,3 +267,20 @@ test('stored CWL participation before roster tracking is shown and can satisfy t
     settings.rules.cw.value=8;
     assert.deepEqual(byTag(activityRows(data,settings,NOW)).A.assessments[0],{rule:'cw',status:'unknown',value:7,limit:8});
 });
+
+test('archived own-clan CWL counts in current roster statistics and minimum participation without duplicating official wars',()=>{
+    const data=fixture(),settings=defaultRules();
+    data.clan={tag:'#CLAN'};
+    data.wars[4].opponent={tag:'#ENEMY'};
+    data.archiveWars=[
+        {tag:'A',clan:'#CLAN',enemy:'#ENEMY',kind:'CWL',date:at(4),attacks:[{stars:3}]},
+        {tag:'A',clan:'#CLAN',enemy:'#OTHER',kind:'CWL',date:at(3),attacks:[{stars:2}]},
+        {tag:'A',clan:'#PAST',enemy:'#OTHER',kind:'CWL',date:at(2),attacks:[{stars:0}]}
+    ];
+    settings.rules.cw={enabled:true,value:6};
+    const row=byTag(activityRows(data,settings,NOW)).A;
+    assert.equal(row.cwl,2);
+    assert.equal(row.attackCount,10);
+    assert.equal(row.assessments[0].value,6);
+    assert.equal(row.assessments[0].status,'pass');
+});
