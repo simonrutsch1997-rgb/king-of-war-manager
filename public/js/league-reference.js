@@ -15,12 +15,12 @@ export function distributionForTH(reference,th,id){
 export function leagueCatalog(roster=[],daily=[],current){
     const map=new Map();
     const add=(id,name,icon)=>{
-        if(!rankedTier(id))return;
+        if(!Number.isInteger(id)||id<=0)return;
         const old=map.get(id)||{};
         map.set(id,{id,name:typeof name==='string'&&name.trim()?name:old.name,icon:typeof icon==='string'&&icon.startsWith('https://api-assets.clashofclans.com/')?icon:old.icon});
     };
     for(const d of daily)add(d.league_id,d.league_name,d.league_icon);
-    for(const m of roster){const l=m.leagueTier;add(l?.id,l?.name,l?.iconUrls?.small||l?.iconUrls?.medium);}
+    for(const m of roster){const l=m.leagueTier||m.league;add(l?.id,l?.name,l?.iconUrls?.small||l?.iconUrls?.medium);}
     add(current?.id,current?.name,current?.iconUrls?.small||current?.iconUrls?.medium);
     return map;
 }

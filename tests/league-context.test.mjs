@@ -39,3 +39,11 @@ test('league summary uses existing official tier names and matching icon assets'
     renderLeagueSummary(root,{current:{id:105000030,name:'30'},th:17,catalog,local:[{league_id:id,league_name:'31',date:'2026-12-01'}]});
     assert.match(root.innerHTML,/Dragon 30/);assert.match(root.innerHTML,/Electro 31/);assert.doesNotMatch(root.innerHTML,/NaN/);
 });
+
+test('current non-ranked leagues can reuse their own icon without entering ranked comparisons',()=>{
+    const icon='https://api-assets.clashofclans.com/leagues/legend.png',id=105000036;
+    const catalog=leagueCatalog([{leagueTier:{id,name:'Legend League',iconUrls:{small:icon}}}]);
+    assert.equal(catalog.get(id).icon,icon);
+    const root={innerHTML:''};renderLeagueSummary(root,{current:{id,name:'Legend League'},catalog,th:18,reference:null});
+    assert.ok(root.innerHTML.includes(icon));assert.match(root.innerHTML,/Legend/);
+});
