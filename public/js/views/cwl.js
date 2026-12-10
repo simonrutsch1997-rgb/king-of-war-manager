@@ -13,7 +13,7 @@ import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase, warResult, num, c
 import { seg, bindToggle, select, bindSelect, exportButtons, noDataMessage, mountTable } from '../ui.js';
 import { cwlStandings, warHistory } from '../stats.js';
 import { bindExports, exportExcel, exportPdf } from '../export.js';
-import { warHero, phaseBadge, resultBadge, fillPredictions, startCountdowns } from './warParts.js';
+import { warHero, futureCwlHero, futureCwlProbabilityHtml, phaseBadge, resultBadge, fillPredictions, startCountdowns } from './warParts.js';
 import {renderPlanner} from './cwlPlanner.js';
 import { scorecardHtml, mountScorecard } from './cwlScorecard.js';
 
@@ -52,6 +52,12 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     const table = cwlStandings(season);
     const rank = table.findIndex(r => r.tag === ourTag) + 1;
     const live = ourWars.filter(w => ['preparation', 'inWar'].includes(warPhase(w)));
+    const scheduledOpponent=round=>{
+        const m=season.group.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(ourTag));
+        return m&&season.group.clans.find(c=>c.tag===(m.clanTag===ourTag?m.opponentTag:m.clanTag));
+    };
+    const future=season.state==='ended'?[]:Array.from({length:season.group.rounds?.length||7},(_,i)=>i+1).filter(r=>!ourWars.some(w=>w.round===r));
+    const teamSize=ourWars.find(w=>[15,30].includes(w.teamSize))?.teamSize;
     const stateLabel = { preparation: tr("Preparation"), inWar: tr("In progress"), ended: tr("Finished") }[season.state] || season.state;
     const go = (s, t) => { location.hash = `#/cwl/${s}${t && t !== 'standings' ? `/${t}` : ''}`; };
 
@@ -80,8 +86,8 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
         exporters = mountScorecard(body, season, { summaryFirst: true });
     } else {
         body.innerHTML = `
-            ${live.length ? `<div class="stack">${live.map(w => taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?'#/cwl/planner/'+encodeURIComponent(season.season):null,label:'CWL lineup planner'})+warHero(w, { title: tr("Round {0}", w.round) })).join('')}</div>` : ''}
-            <div class="grid-3" style="margin-top:${live.length ? '16px' : '0'}">
+            ${live.length||future.length ? `<div class="stack">${live.map(w => taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?'#/cwl/planner/'+encodeURIComponent(season.season):null,label:'CWL lineup planner'})+warHero(w, { title: tr("Round {0}", w.round) })).join('')}${future.map(round=>futureCwlHero({round,clan:store.clan,opponent:scheduledOpponent(round),teamSize,season:season.season})).join('')}</div>` : ''}
+            <div class="grid-3" style="margin-top:${(live.length||future.length) ? '16px' : '0'}">
                 <section class="card span-2" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2>
                     <p class="card-sub">${tr("Stars include the +10 bonus for each war won; ties break on total destruction.")}</p></div></div><div id="standings"></div></section>
                 <section class="card" aria-labelledby="rd-h"><div class="card-head"><div><h2 class="card-title" id="rd-h">${tr("Our rounds")}</h2>${season.state!=='ended'?'<p class="card-sub">'+tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')+'</p>':''}</div></div>
@@ -126,9 +132,21 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
         if(season.state!=='ended'){
             const renderForecast=sim=>{
                 forecast=sim;
+                for(const box of body.querySelectorAll('[data-cwl-hero-score]')){
+                    const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlHeroScore));
+                    box.textContent=round?.available?num(round.us.mean,1)+' – '+num(round.them.mean,1):'— – —';
+                }
+                for(const box of body.querySelectorAll('[data-cwl-hero-dest]')){
+                    const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlHeroDest));
+                    box.textContent=round?.available?num(round.us.dest,1)+'% · '+num(round.them.dest,1)+'%':'—';
+                }
+                for(const box of body.querySelectorAll('[data-cwl-hero-prob]')){
+                    const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlHeroProb));
+                    box.innerHTML=futureCwlProbabilityHtml(round);
+                }
                 for(const box of body.querySelectorAll('[data-cwl-forecast]')){
                     const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlForecast));
-                    box.innerHTML=round?.available?`<p class="note">${tr('CWL forecast')} · <b>${num(round.us.mean,1)} – ${num(round.them.mean,1)} ★</b></p><p class="note">${tr('Win')} ${esc(chance(round.pWin))} · ${tr('Draw')} ${esc(chance(round.pDraw))} · ${tr('Loss')} ${esc(chance(round.pLoss))}</p>`:`<p class="note">${tr('Forecast unavailable')}</p>`;
+                    box.innerHTML=round?.available?`<p class="note">${tr('CWL forecast')} · <b>${num(round.us.mean,1)} – ${num(round.them.mean,1)} ★</b></p>`:`<p class="note">${tr('Forecast unavailable')}</p>`;
                 }
             };
             try{

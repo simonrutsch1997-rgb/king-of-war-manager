@@ -62,6 +62,25 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
     </section>`;
 }
 
+/** Future CWL matchup: same scoreboard layout, without invented live war data. */
+export function futureCwlHero({round,clan,opponent,teamSize,season}){
+    return `<section class="card war-hero cwl-future-hero" aria-label="${esc(tr('Round {0}',round))} · ${esc(tr('CWL forecast'))}">
+        <div class="war-hero-top"><div class="row-wrap"><span class="badge gold">CWL · ${tr('Round {0}',round)}</span><span class="badge prep">${tr('CWL forecast')}</span></div><span class="countdown">${tr('Not started')}</span></div>
+        <div class="scoreboard">
+            <div class="team"><img src="${esc(assetUrl(clan.badgeUrls?.small))}" alt=""><div class="min-w-0"><p class="team-name">${esc(clan.name)}</p><p class="team-sub">${tr('Estimated lineup')}</p></div></div>
+            <div class="score"><p class="score-num" data-cwl-hero-score="${round}">— – —</p><p class="score-sub">${tr('Expected final score')}</p><p class="score-sub" data-cwl-hero-dest="${round}">—</p><p class="score-sub">${teamSize?teamSize+' v '+teamSize:''}</p></div>
+            ${opponent?`<a class="team right scout-clan-link" href="${esc(clanHref(opponent.tag,season))}" title="${tr('Open clan profile')}"><img src="${esc(assetUrl(opponent.badgeUrls?.small))}" alt=""><div class="min-w-0"><p class="team-name">${esc(opponent.name)}</p><p class="team-sub">${tr('Estimated lineup')}</p></div></a>`:`<div class="team right"><p class="team-name">${tr('Opponent not yet known')}</p></div>`}
+        </div>
+        <div class="prob" data-cwl-hero-prob="${round}"><p class="note">${tr('Calculating CWL simulation…')}</p></div>
+    </section>`;
+}
+export function futureCwlProbabilityHtml(r){
+    if(!r?.available)return `<p class="note">${tr('Forecast unavailable')}</p>`;
+    const outcome=[['win',r.pWin],['draw',r.pDraw],['loss',r.pLoss]].sort((a,b)=>b[1]-a[1])[0][0];
+    const p={...r,outcome};
+    return `${probHead(p)}${probBar(p)}${probLegend(p)}<p class="prob-stats">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p><p class="note">${tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')}</p>`;
+}
+
 /**
  * Fills [data-prediction] placeholders after first paint (the simulation takes a moment).
  * Live wars get the current prediction plus the one made before battle day;

@@ -1822,3 +1822,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .cwl-overview-round .li-title { white-space:normal; overflow-wrap:anywhere; }
 .cwl-overview-forecast { grid-column:2 / -1; min-width:0; overflow-wrap:anywhere; }
 .cwl-overview-forecast .note { margin:2px 0; white-space:normal; }
+/* Future scoreboards have decimal estimates rather than integer live scores. */
+@media(max-width:600px){
+    .cwl-future-hero .score-num {font-size:clamp(17px,5vw,26px);}
+}
