@@ -1843,3 +1843,9 @@ main .table-scroll-hint[hidden] {display:none;}
 .cwl-league-transition .league-display {margin:0}
 .development-values strong .league-display {font-size:clamp(13px,1.5vw,17px);gap:5px;max-width:100%}
 .development-values strong .league-display-icon {width:26px;height:26px}
+
+.recruitment-policy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:12px 0}
+.recruitment-policy-grid .kpi{min-width:0;overflow-wrap:anywhere}
+.recruitment-policy-grid .kpi-value{font-size:clamp(17px,2.1vw,24px)}
+.recruitment-policy-grid .league-display{max-width:100%;white-space:normal}
+.recruitment-policy .card-head{flex-wrap:wrap}

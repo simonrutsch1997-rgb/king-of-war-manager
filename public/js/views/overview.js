@@ -16,6 +16,7 @@ import { mountOverviewManagement } from './overviewManagement.js';
 import {activeOverviewWars,overviewRaid,overviewGames,overviewPriority} from '../overview-events.js';
 import {TIERS} from './games.js';
 import {mountClanBenchmark} from './clanBenchmark.js';
+import {recruitmentPolicyHtml} from './recruitmentPolicy.js';
 import {time,summaryRates} from '../overview-management.js';
 
 export function render(root) {
@@ -76,6 +77,7 @@ export function render(root) {
 
             ${priority.filter(key=>['pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
             ${blocks.benchmark}
+            ${management?'<div id="overviewRecruitment">'+recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[])+'</div>':''}
             <details class="card overview-context"><summary>${tr("Clan details")}</summary><div class="grid-3">
                 <section class="card span-2" aria-labelledby="about-h">
                     <h2 class="card-title" id="about-h" style="margin-bottom:10px">${tr("About {0}", esc(c.name))}</h2>
@@ -122,7 +124,7 @@ export function render(root) {
     })];
     active.forEach((w,i)=>{if(w.opponent?.tag)cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{clan:w.opponent,roster:[],href:clanHref(w.opponent.tag,w.id),remote:true,usage:recentCWUsage(store.wars,store.history?.warlog||[],w.opponent.tag),warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]}));});
     if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),onScore:(value,state)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?tr('{0}/{1} members · {2}% coverage',value.count,members().length,num(value.coverage,0)):tr(state==='loading'?'Loading…':'Data unavailable');}}));
-    cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark')));
+    cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark'),reference=>{const el=root.querySelector('#overviewRecruitment');if(el)el.innerHTML=recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[],reference);}));
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());
