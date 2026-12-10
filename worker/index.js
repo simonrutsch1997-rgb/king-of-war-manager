@@ -19,6 +19,7 @@ import * as plans from './plans.js';
 import { normalizeTag } from './coc.js';
 import { scoutClan, scoutPlayers } from './scouting.js';
 import {leagueReference,playerLeagueContext} from './league-context.js';
+import {handleClashSpotProbe} from './clashspot-probe.js';
 import { playerHistory, archiveEvidence, refreshRosterArchive } from './player-history.js';
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
@@ -267,6 +268,7 @@ export default {
                 if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname === '/api/diagnostics/clashspot') return withSecurityHeaders(await handleClashSpotProbe(req,env,user));
                 if (url.pathname === '/api/member-signins' && !canSeeSignins(user)) return withSecurityHeaders(privateJson({error:'Forbidden'},403));
                 if (url.pathname.startsWith('/api/player-admin/')) return withSecurityHeaders(await handlePlayerAdmin(req,env,user,url.pathname.slice('/api/player-admin/'.length)));
                 if (url.pathname === '/api/refresh-members' || url.pathname === '/api/refresh-members/profiles') {
