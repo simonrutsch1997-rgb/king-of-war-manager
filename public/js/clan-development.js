@@ -18,7 +18,7 @@ export function developmentDaily(history=[],enrichment=[],clan=null,profiles={})
     }
     return [...rows.values()];
 }
-export function developmentPeriods({days=30,now=Date.now(),cw=[],cwl=[],raids=[],games=[],daily=[],scores=[],events=[],trackingSince=null}={}){
+export function developmentPeriods({days=30,now=Date.now(),cw=[],cwl=[],raids=[],games=[],daily=[],scores=[],events=[],trackingSince=null,leagueHistory=[]}={}){
     const end=Math.floor(now/DAY)*DAY+DAY;
     const window=(start,finish,isCurrent=false)=>{
         const within=t=>finite(t)&&t>=start&&t<finish&&t<=now;
@@ -30,6 +30,17 @@ export function developmentPeriods({days=30,now=Date.now(),cw=[],cwl=[],raids=[]
         const first=snapshots[0],last=snapshots.at(-1);
         const snapshot=key=>{const valid=snapshots.filter(r=>finite(r[key])),latest=valid.at(-1);return {value:latest?.[key]??null,count:valid.length,date:latest?.date};};
         const leagueRows=snapshots.filter(r=>r.league),leagueLast=leagueRows.at(-1);
+        // Season outcomes are month-granular evidence, not daily snapshots.
+        // Fall back to the latest confirmed season intersecting this window;
+        // never imply an exact promotion date or inflate daily coverage.
+        const season=leagueHistory.filter(r=>{
+            const t=time(r.season+'-01');
+            if(!finite(t)||!r.resultLeague?.name)return false;
+            const next=new Date(t);next.setUTCMonth(next.getUTCMonth()+1);
+            return t<finish&&t<=now&&+next>start;
+        }).sort((a,b)=>b.season.localeCompare(a.season))[0];
+        const league=leagueLast?{value:leagueLast.league,date:leagueLast.date,count:leagueRows.length}:
+            season?{value:season.resultLeague.name,season:season.season,count:0,source:'admin-confirmed'}:{value:null,count:0};
         const tracked=finite(time(trackingSince))&&time(trackingSince)<=start;
         const changes=events.filter(r=>within(time(r.date)));
         const complete=tracked&&snapshots.length===days;
@@ -39,7 +50,7 @@ export function developmentPeriods({days=30,now=Date.now(),cw=[],cwl=[],raids=[]
         const cgRows=games.filter(r=>within(time(r.end))&&r.participation?.known>0);
         const cg={value:mean(cgRows.map(r=>r.participation.rate)),count:cgRows.length,known:cgRows.reduce((n,r)=>n+r.participation.known,0),total:cgRows.reduce((n,r)=>n+r.participation.total,0)};
         return {start,finish,snapshots:snapshots.length,cw:rate(cw,'endTime','rate'),cwl:rate(cwl,'endTime','rate'),raid:rate(raids,'startTime','participationRate'),cg,
-            members:snapshot('member_count'),th:snapshot('avg_th'),league:{value:leagueLast?.league||null,date:leagueLast?.date,count:leagueRows.length},
+            members:snapshot('member_count'),th:snapshot('avg_th'),league,
             joins:{value:complete||isCurrent&&snapshots.length>1?changes.filter(r=>r.type==='join').length:null,count:snapshots.length,partial:!complete},
             leaves:{value:complete||isCurrent&&snapshots.length>1?changes.filter(r=>r.type==='leave').length:null,count:snapshots.length,partial:!complete},
             growth:{value:complete&&finite(first?.member_count)&&finite(last?.member_count)?last.member_count-first.member_count:null,count:snapshots.length},

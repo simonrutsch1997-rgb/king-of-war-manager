@@ -1611,5 +1611,6 @@ export default {
     ,"Rush suspicion": "Rush-Verdacht",
     "Current reading": "Aktuelle Berechnung",
     "Promotion": "Aufstieg",
-    "League confirmed by clan leadership; detailed round data unavailable.": "Liga durch Clanleitung bestätigt; keine detaillierten Rundendaten verfügbar."
+    "League confirmed by clan leadership; detailed round data unavailable.": "Liga durch Clanleitung bestätigt; keine detaillierten Rundendaten verfügbar.",
+    "Confirmed season result": "Bestätigtes Saisonergebnis"
 };

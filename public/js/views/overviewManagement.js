@@ -1,3 +1,4 @@
+import {confirmedCwlHistory} from '../cwl-confirmed-history.js';
 import {leagueDisplay} from '../league-display.js';
 import {developmentPeriods,developmentDaily} from '../clan-development.js';
 import {t as tr} from '../i18n.js';
@@ -6,7 +7,7 @@ import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels} from '../management-assessment.js';
 import {statuses} from '../activity-data.js';
 import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,inactivityAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
-import {esc,num,fmtDay,countdown,icons} from '../util.js';
+import {esc,num,fmtDay,fmtSeason,countdown,icons} from '../util.js';
 import {chart,lineConfig,cssVar} from '../charts.js';
 
 const pct=v=>v==null?'—':num(v*100,1)+'%';
@@ -39,11 +40,11 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const daily=developmentDaily(store.history?.clanDaily||[],evidence?.development||[],store.clan,evidence?.scores||{});
         const scores=liveScore?[...scoreHistory.filter(r=>r.date!==liveScore.date),liveScore]:scoreHistory;
-        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,scores,daily,events:store.history?.events,trackingSince:store.history?.trackingSince});
+        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,scores,daily,events:store.history?.events,trackingSince:store.history?.trackingSince,leagueHistory:confirmedCwlHistory(tag)});
         const fields=[['cw','CW attack usage','#/wars/history','pct'],['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid','Raid participation','#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct'],['members','Members','#/members/history','number'],['th','Avg Town Hall','#/members/history','decimal'],['league','War league','#/cwl','text'],['joins','Join','#/members/history','number'],['leaves','Leave','#/members/history','number'],['growth','Net roster growth','#/members/history','number'],['score','Clan score','#/members','decimal'],['rush','Rush suspicion','#/members','pct']];
         const format=(row,type)=>row.value==null?'—':type==='pct'?pct(row.value):type==='text'?leagueDisplay({name:row.value},'cwl',30):(row.partial?'≥ ':'')+num(row.value,type==='decimal'?1:0);
         const dateRange=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
-        const coverage=(row,key)=>key==='score'?(row.date?(row.live?tr('Current reading')+' · ':'')+esc(row.date)+' · '+row.rated+'/'+row.total+' · '+tr('{0}% coverage',num(row.coverage,0)):tr(scoreHistoryState==='loading'?'Loading…':scoreHistoryState==='error'?'Data unavailable':'No historical snapshots')):key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
+        const coverage=(row,key)=>key==='league'&&row.season?fmtSeason(row.season)+' · '+tr('Confirmed season result'):key==='score'?(row.date?(row.live?tr('Current reading')+' · ':'')+esc(row.date)+' · '+row.rated+'/'+row.total+' · '+tr('{0}% coverage',num(row.coverage,0)):tr(scoreHistoryState==='loading'?'Loading…':scoreHistoryState==='error'?'Data unavailable':'No historical snapshots')):key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
         el('ovComparison').innerHTML=`<div class="development-window"><span>${tr('Current period')}: <strong>${dateRange(current)}</strong> · ${current.snapshots}/${period} ${tr('Days')}</span><span>${tr('Previous period')}: <strong>${dateRange(previous)}</strong> · ${previous.snapshots}/${period} ${tr('Days')}</span></div><div class="development-metrics">${fields.map(([key,label,href,type])=>{
             const a=current[key],b=previous[key],differentRevision=key==='score'&&a.value!=null&&b.value!=null&&(a.revision==null||b.revision==null||a.revision!==b.revision),delta=!differentRevision&&!a.partial&&!b.partial&&typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
             return `<a class="development-metric" href="${href}"><span class="development-label">${tr(label)}</span><div class="development-values"><div><span class="note">${tr('Current period')}</span><strong>${format(a,type)}</strong><small>${coverage(a,key)}</small></div><div><span class="note">${tr('Previous period')}</span><strong>${format(b,type)}</strong><small>${coverage(b,key)}</small></div></div><span class="development-delta">${differentRevision?tr('Score settings changed'):delta==null?'—':(delta>0?'+':'')+num(delta,type==='number'?0:1)+(type==='pct'?' pp':'')}</span></a>`;

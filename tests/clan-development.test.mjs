@@ -53,3 +53,19 @@ test('latest available data fills dated current roster, score and rush without c
     assert.equal(r.previous.th.value,14);
     assert.equal(r.previous.score.value,null);
 });
+
+test('confirmed CWL outcomes fill prior league without inventing daily roster history',async()=>{
+    const {confirmedCwlHistory}=await import('../public/js/cwl-confirmed-history.js');
+    const leagueHistory=confirmedCwlHistory('#280RQCV22');
+    const r=developmentPeriods({now,days:30,daily:[{date:'2026-12-10',league:'Crystal League III'}],leagueHistory});
+    assert.equal(r.current.league.value,'Crystal League III');
+    assert.equal(r.previous.league.value,'Gold League I');
+    assert.equal(r.previous.league.season,'2026-11');
+    assert.equal(r.previous.league.date,undefined);
+    assert.equal(r.previous.snapshots,0);
+    assert.equal(r.previous.members.value,null);
+    const longer=developmentPeriods({now,days:90,leagueHistory});
+    assert.equal(longer.previous.league.value,'Gold League III');
+    assert.equal(developmentPeriods({now,days:180,leagueHistory}).previous.league.value,null);
+    assert.equal(developmentPeriods({now,days:30,leagueHistory:confirmedCwlHistory('#2PYQ8LUV0')}).previous.league.value,null);
+});
