@@ -1,3 +1,4 @@
+import {handleDiagnostics} from './diagnostics.js';
 import {handleClanBenchmark} from './clan-benchmark.js';
 import {handleActivityMonitor,saveMonitorSnapshot} from './activity-monitor.js';
 import {memberActivity} from './member-activity.js';
@@ -277,6 +278,7 @@ async function bootstrap(env, ctx, meta) {
 export default {
     async fetch(req, env, ctx) {
         const url = new URL(req.url);
+        if(url.pathname==='/api/diagnostics/combat')return withSecurityHeaders(await handleDiagnostics(req,env));
         // Authentication endpoints are reachable without a session. All other APIs require one.
         if (url.pathname.startsWith('/api/auth/')) return withSecurityHeaders(await handleAuth(req, env, url.pathname.slice('/api/auth/'.length)));
         if (url.pathname.startsWith('/api/')) {
