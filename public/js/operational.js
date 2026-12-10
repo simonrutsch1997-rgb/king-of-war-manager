@@ -14,7 +14,7 @@ export function raidTasks(raid,roster,now=Date.now()){
     const info=overviewRaid([raid],now);
     if(!info?.live)return null;
     const rows=raid.members||[];
-    return {remaining:info.remaining,players:info.remaining==null?null:rows.map(m=>({...m,remaining:raidAttackLimit(m)-m.attacks})).filter(m=>m.remaining>0),unobserved:info.participants==null?null:roster.filter(m=>!rows.some(r=>r.tag===m.tag&&r.attacks>0))};
+    return {remaining:info.remaining,players:info.remaining==null?null:rows.filter(m=>m.attacks>0).map(m=>({...m,remaining:raidAttackLimit(m)-m.attacks})).filter(m=>m.remaining>0),unobserved:info.participants==null?null:roster.filter(m=>!rows.some(r=>r.tag===m.tag&&r.attacks>0))};
 }
 export function gamesTasks(season,roster,target){
     if(!season||season.end)return null;
