@@ -174,7 +174,8 @@ export async function getHistory(db) {
 }
 
 export async function getPlayer(db, tag) {
-    const { results } = await db.prepare(`SELECT date, name, role, town_hall, exp_level, trophies, donations, donations_received
+    const { results } = await db.prepare(`SELECT date, name, role, town_hall, exp_level, trophies, donations, donations_received,
+        json_extract(data,'$.leagueTier.id') AS league_id, json_extract(data,'$.leagueTier.name') AS league_name
         FROM member_daily WHERE tag = ? ORDER BY date`).bind(tag).all();
     return { tag, daily: results };
 }

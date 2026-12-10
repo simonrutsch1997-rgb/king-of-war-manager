@@ -36,7 +36,7 @@ const ports=new Map();
  * Current rules, current offense and member value intentionally remain unfiltered. */
 export function mountPlayerDashboard(root,data){
     const showValue=data.showValue===true;
-    const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:'own'};
+    const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'};
     ports.set(data.tag,filters);
     root.innerHTML=`
         <div class="card player-dashboard-controls">
