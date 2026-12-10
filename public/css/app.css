@@ -1392,3 +1392,5 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .benchmark-combat { border-top:1px solid var(--line); margin-top:20px; padding-top:16px; }.benchmark-combat .benchmark-metrics{margin:12px 0;}
 @media(max-width:599px){.dashboard-hero,.clan-benchmark-card{padding:14px}.dashboard-hero-identity img{width:54px;height:54px}.benchmark-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.benchmark-comparison{grid-template-columns:1fr}.overview-dashboard{gap:14px}}
 .account-benchmark { grid-column:1/-1; }
+.benchmark-import-guide { padding-left:20px; line-height:1.55; margin:12px 0; }
+.benchmark-import-guide li+li { margin-top:5px; }

@@ -1513,4 +1513,12 @@ export default {
     ,"Import league reference": "Ligadaten importieren"
     ,"Invalid or incomplete benchmark reference": "Ungültige oder unvollständige Referenzdaten"
     ,"Bars: league average · line: selected roster": "Balken: Liga-Ø · Linie: ausgewählter Kader"
+    ,"Top share of tracked CWL groups": "Top-Anteil erfasster CWL-Gruppen"
+    ,"Group-based rank, not exact clan percentile.": "Einordnung nach Gruppenanzahl, keine exakte Clan-Platzierung."
+    ,"League attack reference": "Liga-Referenz: Angriffe"
+    ,"Missed attack rate": "Nicht ausgeführte Angriffe"
+    ,"Season snapshot; all tracked participants in this league, not adjusted for TH matchups.": "Saisonmomentaufnahme aller erfassten Teilnehmer dieser Liga, ohne Anpassung an Rathaus-Matchups."
+    ,"Select the desired CWL season (e.g. December 2026).": "Gewünschte CWL-Saison auswählen (z. B. Dezember 2026)."
+    ,"Select Teams of 15 (15 vs 15) and chart view.": "Teams of 15 (15 gegen 15) und Diagrammansicht auswählen."
+    ,"Open page source with Ctrl+U, save with Ctrl+S, then upload the HTML below.": "Seitenquelltext mit Strg+U öffnen, mit Strg+S speichern und die HTML-Datei unten hochladen."
 };

@@ -26,3 +26,14 @@ test('recorded combat does not count preparation or unknown attack results',()=>
  assert.deepEqual(recordedCombat([war,{...war,state:'preparation'}],'#A','cwl'),{attacks:2,stars:2.5,dest:90,triples:50});
  assert.equal(recordedCombat([war],'#A','cw').stars,null);
 });
+
+test('season detail Chart.js parser distinguishes groups from clans and derives weighted TH',()=>{
+ const labels=['Bronze','Silver','Gold','Crystal','Master','Champion','Titan'].flatMap(n=>['III','II','I'].map(r=>n+' League '+r)).concat('Legend League');
+ const make=ds=>`<canvas data-chart='${JSON.stringify({data:{labels,datasets:ds}}).replaceAll("'","&#39;")}'></canvas>`;
+ const series=(label,v)=>({label,data:labels.map(()=>v)});
+ const html='<link rel="canonical" href="https://clashspot.net/en/stats/clan-war-leagues/view/2026-12-01"><select name="size"><option value="15" selected>15</option></select>'+make([series('Groups 15',100)])+make(Array.from({length:19},(_,i)=>series('TH '+(i+1),i===15?100:0)))+make([series("didn't attack",20),series('0 star',0),series('1 star',0),series('2 stars',40),series('3 stars',40)]);
+ const r=parseClanBenchmark(html,now);
+ assert.equal(r.countUnit,'groups');assert.equal(r.format,15);assert.equal(r.leagues.length,22);assert.equal(r.leagues[9].meanTH,16);
+ assert.equal(r.leagues[9].triples,50);assert.equal(r.leagues[9].stars,2.5);
+ assert.equal(benchmarkComparison(r,'Crystal League III',[{townHallLevel:16}]).top,100*13/22);
+});

@@ -8,8 +8,8 @@ export function meanTH(roster){
 export function benchmarkComparison(reference,league,roster){
     const mean=meanTH(roster),rows=reference?.leagues||[];
     const actual=rows.find(r=>canonical(r.name)===canonical(league));
-    const total=rows.reduce((s,r)=>s+r.clans,0);
-    const top=actual&&reference?.complete&&total>0?100*rows.filter(r=>r.order>=actual.order).reduce((s,r)=>s+r.clans,0)/total:null;
+    const total=rows.reduce((s,r)=>s+(reference?.countUnit==='groups'?r.groups:r.clans),0);
+    const top=actual&&reference?.complete&&total>0?100*rows.filter(r=>r.order>=actual.order).reduce((s,r)=>s+(reference?.countUnit==='groups'?r.groups:r.clans),0)/total:null;
     const closest=mean==null||!rows.length?null:[...rows].sort((a,b)=>Math.abs(a.meanTH-mean)-Math.abs(b.meanTH-mean)||a.order-b.order)[0];
     return {mean,actual,closest,top,delta:actual&&mean!=null?mean-actual.meanTH:null};
 }
