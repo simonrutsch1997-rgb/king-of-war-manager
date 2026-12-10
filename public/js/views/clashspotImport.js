@@ -1,22 +1,64 @@
-import {t as tr} from '../i18n.js';
-import {esc,num} from '../util.js';
-const endpoint='/api/admin/clashspot-import';
+import {t as tr,locale} from '../i18n.js';
+import {esc,num,icons} from '../util.js';
+const endpoint='/api/admin/clashspot-import',MAX=2_000_000;
+const date=value=>Number.isFinite(Date.parse(value))?new Date(value).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'}):'—';
+const uploadIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>';
+export function fileIssue(file){
+    if(!file)return 'Choose an HTML file';
+    if(file.size>MAX)return 'File too large';
+    if(file.size===0||!/\.html?$/i.test(file.name))return 'Choose a non-empty HTML file.';
+    return null;
+}
+export function importStatusHtml(data){
+    const c=data.current;
+    if(!c)return '<div class="account-import-empty"><strong>'+tr('No HTML import yet')+'</strong><p class="note">'+tr('Import a file to enable league comparisons in player profiles.')+'</p></div>';
+    return '<div class="account-import-state"><span class="account-status-dot '+(c.stale?'is-stale':'is-ready')+'"></span><strong>'+tr(c.stale?'Update recommended':'Reference available')+'</strong><span class="note">'+esc(date(c.importedAt))+'</span></div>'+
+        '<dl class="account-import-metrics"><div><dt>'+tr('Players with a league')+'</dt><dd>'+num(c.total)+'</dd></div><div><dt>'+tr('Leagues')+'</dt><dd>'+num(c.tiers)+'</dd></div></dl>'+
+        '<p class="note">'+esc(tr('Import date, not the source collection date.'))+'</p>'+
+        (c.stale?'<p class="account-import-warning">'+tr('League reference older than 7 days; import a new file.')+'</p>':'');
+}
+export function importHistoryHtml(history=[]){
+    if(!history.length)return '';
+    return '<details class="account-import-history"><summary>'+tr('Import history')+' <span class="note">('+num(history.length)+')</span></summary><div class="account-history-scroll"><table><thead><tr><th scope="col">'+tr('Import date')+'</th><th scope="col">'+tr('Players with a league')+'</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+esc(date(h.fetched_at))+'</td><td>'+num(h.total)+'</td></tr>').join('')+'</tbody></table></div></details>';
+}
 export function renderClashSpotImport(root){
-    root.innerHTML='<h2 class="card-title">'+tr('League reference · ClashSpot')+'</h2><p class="note">'+tr('Open the statistics page, press Ctrl+U and save the source with Ctrl+S. Import the HTML file here. No automatic external requests.')+'</p><p><a class="btn" href="https://clashspot.net/en/stats/players/home-village" target="_blank" rel="noopener noreferrer">'+tr('Open ClashSpot')+'</a></p><form class="stack"><label class="field"><span>'+tr('HTML file')+'</span><input class="input" type="file" accept=".html,.htm,text/html" required></label><button class="btn btn-primary" type="submit">'+tr('Import league reference')+'</button></form><p class="note" role="status"></p><div data-status></div>';
-    const form=root.querySelector('form'),file=form.querySelector('input'),button=form.querySelector('button'),message=root.querySelector('[role=status]'),summary=root.querySelector('[data-status]');
-    const show=data=>{
-        const c=data.current;
-        summary.innerHTML=c?'<p>'+esc(tr('Last HTML import: {0}',new Date(c.importedAt).toLocaleString()))+'</p><p>'+esc(tr('{0} recorded players · {1} leagues',num(c.total),num(c.tiers)))+'</p><p class="note">'+esc(tr('Import date, not the source collection date.'))+'</p>'+(c.stale?'<p class="note">'+tr('League reference older than 7 days; import a new file.')+'</p>':'')+'<details><summary>'+tr('Import history')+'</summary>'+data.history.map(h=>'<p class="note">'+esc(new Date(h.fetched_at).toLocaleString()+' · '+num(h.total))+'</p>').join('')+'</details>':'<p class="note">'+tr('No HTML import yet')+'</p>';
+    root.innerHTML='<div class="account-section-head"><span class="account-section-icon">'+icons.reports+'</span><div><h2 class="card-title" id="clashspotTitle">'+tr('League reference · ClashSpot')+'</h2><p class="card-sub">'+tr('Shared reference for all player profiles')+'</p></div></div>'+
+        '<div data-status class="account-reference-status" aria-live="polite"><p class="note">'+tr('Loading…')+'</p></div>'+
+        '<div class="account-import-workflow"><h3>'+tr('Update reference')+'</h3><ol class="account-import-steps"><li><a href="https://clashspot.net/en/stats/players/home-village" target="_blank" rel="noopener noreferrer">'+tr('Open ClashSpot')+' ↗</a></li><li>'+tr('Open page source with Ctrl+U and save with Ctrl+S.')+'</li><li>'+tr('Select the saved HTML file below.')+'</li></ol>'+
+        '<form class="account-import-form"><label class="account-file-picker"><input type="file" accept=".html,.htm,text/html" aria-describedby="clashspotFileHint" required><span class="account-file-icon">'+uploadIcon+'</span><span class="account-file-copy"><strong data-file-name>'+tr('Choose an HTML file')+'</strong><span class="note" id="clashspotFileHint">HTML / HTM · max. 2 MB</span></span><span class="btn account-file-button" aria-hidden="true">'+tr('Browse')+'</span></label><div class="account-import-actions"><p class="note">'+tr('Only aggregate statistics are stored.')+'</p><button class="btn btn-primary" type="submit" disabled>'+uploadIcon+tr('Import league reference')+'</button></div></form><p class="account-import-message note" role="status" aria-live="polite"></p></div><div data-history></div>';
+    const form=root.querySelector('form'),file=form.querySelector('input'),button=form.querySelector('button'),message=root.querySelector('[role=status]'),summary=root.querySelector('[data-status]'),history=root.querySelector('[data-history]'),fileName=root.querySelector('[data-file-name]'),hint=root.querySelector('#clashspotFileHint');
+    let busy=false,version=0;
+    const feedback=(key,tone='')=>{message.textContent=key?tr(key):'';message.dataset.tone=tone;};
+    const updateFile=()=>{
+        const f=file.files[0],issue=fileIssue(f);
+        fileName.textContent=f?.name||tr('Choose an HTML file');
+        hint.textContent=f?num(f.size/1024,1)+' KB · HTML / HTM · max. 2 MB':'HTML / HTM · max. 2 MB';
+        button.disabled=busy||!!issue;
+        file.disabled=busy;
+        file.setAttribute('aria-invalid',String(!!f&&!!issue));
+        return issue;
     };
-    fetch(endpoint,{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();show(await r.json());}).catch(()=>{message.textContent=tr('Data unavailable');});
+    const show=data=>{
+        summary.innerHTML=importStatusHtml(data);
+        const wasOpen=history.querySelector('details')?.open;
+        history.innerHTML=importHistoryHtml(data.history);
+        if(wasOpen&&history.querySelector('details'))history.querySelector('details').open=true;
+    };
+    const initial=version;
+    fetch(endpoint,{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();if(version===initial)show(data);}).catch(()=>{if(version===initial)summary.innerHTML='<p class="note">'+tr('Data unavailable')+'</p>';});
+    file.addEventListener('change',()=>{const issue=updateFile();feedback(file.files[0]&&issue?issue:'',issue&&file.files[0]?'error':'');});
     form.addEventListener('submit',async e=>{
-        e.preventDefault();const f=file.files[0];if(!f||button.disabled)return;
-        if(f.size>2_000_000){message.textContent=tr('File too large');return;}
-        button.disabled=true;message.textContent=tr('Importing…');
+        e.preventDefault();const f=file.files[0],issue=fileIssue(f);
+        if(busy)return;
+        if(issue){feedback(issue,'error');return;}
+        busy=true;updateFile();feedback('Importing…');
+        form.setAttribute('aria-busy','true');
         try{
             const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain; charset=utf-8','X-Requested-With':'fetch'},body:f,cache:'no-store'});
-            const data=await r.json();if(!r.ok){message.textContent=tr(data.error||'Import failed');return;}
-            show(data);file.value='';message.textContent=tr('League reference imported.');
-        }catch{message.textContent=tr('Import failed');}finally{button.disabled=false;}
+            const data=await r.json();
+            if(!r.ok){feedback(data.error||'Import failed','error');return;}
+            version++;show(data);file.value='';feedback('League reference imported.','success');
+        }catch{feedback('Import failed','error');}
+        finally{busy=false;form.removeAttribute('aria-busy');updateFile();}
     });
 }

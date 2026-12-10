@@ -1,5 +1,6 @@
 import { t as tr } from '../i18n.js';
 import { icons, esc } from '../util.js';
+import { locale } from '../i18n.js';
 import { store, apiPost, isPrimaryAdmin } from '../store.js';
 import {renderClashSpotImport} from './clashspotImport.js';
 
@@ -10,15 +11,35 @@ export async function signOut(all=false) {
     location.reload();
 }
 
+export function accountOverviewHtml(session){
+    const primary=isPrimaryAdmin(session),guest=session.tag==='shared-guest',player=typeof session.tag==='string'&&session.tag.startsWith('#');
+    const role=tr(primary?'Primary administrator':session.shared?'Administrator':guest?'Guest access':'Member access');
+    const name=player?(session.name||session.tag):role;
+    const expiry=Number.isFinite(Date.parse(session.expiresAt))?new Date(session.expiresAt).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'}):null;
+    const description=tr(primary?'Manage the dashboard, reference data and all sessions.':session.shared?'Manage clan settings and shared dashboard data.':guest?'You have read-only access to the shared dashboard.':'Your personal access to the clan dashboard.');
+    return `<div class="account-page">
+        <header class="page-head"><div><h1 class="page-title">${tr('Your account')}</h1><p class="page-sub">${tr('Access, data and session settings')}</p></div></header>
+        <div class="account-layout${primary?' has-data':''}">
+            <section class="card account-panel account-identity" aria-labelledby="accountIdentityTitle">
+                <div class="account-section-head"><span class="account-section-icon">${icons.user}</span><div><h2 class="card-title" id="accountIdentityTitle">${tr('Account information')}</h2><p class="card-sub">${tr('Current access')}</p></div></div>
+                <div class="account-identity-name"><strong>${esc(name)}</strong>${player?`<span class="note">${esc(session.tag)}</span>`:''}</div>
+                <dl class="account-facts"><div><dt>${tr('Access role')}</dt><dd>${esc(role)}</dd></div>${expiry?`<div><dt>${tr('Session expires')}</dt><dd>${esc(expiry)}</dd></div>`:''}</dl>
+                <p class="note">${esc(description)}</p>
+                ${player?`<a class="btn account-profile-link" href="#/members/${encodeURIComponent(session.tag.slice(1))}">${icons.user}${tr('My player profile')}</a>`:''}
+            </section>
+            ${primary?'<section class="card account-panel account-data" id="clashspotImport" aria-labelledby="clashspotTitle"></section>':''}
+            <section class="card account-panel account-security" aria-labelledby="accountSecurityTitle">
+                <div class="account-section-head"><span class="account-section-icon">${icons.shield}</span><div><h2 class="card-title" id="accountSecurityTitle">${tr('Session management')}</h2><p class="card-sub">${tr('Manage sign-ins')}</p></div></div>
+                <div class="account-action"><div><strong>${tr('Current session')}</strong><p class="note">${tr('Sign out of this browser only.')}</p></div><button id="sharedLogout" type="button" class="btn">${tr('Sign out')}</button></div>
+                ${primary?`<div class="account-action account-danger"><div><strong>${tr('All sessions')}</strong><p class="note">${tr('End all dashboard sessions. Everyone must sign in again.')}</p></div><button id="sharedLogoutAll" type="button" class="btn btn-danger">${tr('Sign out everyone')}</button></div>`:''}
+            </section>
+        </div>
+    </div>`;
+}
+
 export function render(root) {
     if(store.session){
-        const isGuest=store.session.tag==='shared-guest';
-        root.innerHTML=`<h1 class="page-title">${tr("Your account")}</h1>
-            <section class="card shared-login-card"><h2 class="card-title">${tr(store.session.shared ? "Administrator access" : isGuest ? "Guest access" : "Member access")}</h2>
-            <p class="note">${tr(store.session.shared ? "You are signed in with full management access." : "You have read-only access to the shared dashboard.")}</p>
-            ${store.session.tag!=='shared-admin'&&!isGuest?`<p class="note">${esc(store.session.name)} · ${esc(store.session.tag)} · ${tr("Session expires {0}",new Date(store.session.expiresAt).toLocaleString())}</p><p><a class="btn" href="#/members/${encodeURIComponent(store.session.tag.slice(1))}">${tr("My player profile")}</a></p>`:''}
-            <div class="row"><button id="sharedLogout" type="button" class="btn">${tr("Sign out")}</button>
-            ${store.session.tag==='shared-admin' ? `<button id="sharedLogoutAll" type="button" class="btn">${tr("Sign out everyone")}</button>` : ""}</div></section>${isPrimaryAdmin()?'<section class="card" id="clashspotImport"></section>':''}`;
+        root.innerHTML=accountOverviewHtml(store.session);
         if(isPrimaryAdmin())renderClashSpotImport(root.querySelector('#clashspotImport'));
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());
         root.querySelector('#sharedLogoutAll')?.addEventListener('click',()=>{if(confirm(tr("End all sessions?")))signOut(true);});

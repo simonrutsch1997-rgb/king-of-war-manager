@@ -1183,3 +1183,83 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .ps-activity-days i.filled { background:var(--muted); border-color:transparent; }
 .ps-activity-days.flagged i.filled { background:var(--warn); }
 @media (max-width:599px) { .ps-activity-grid { grid-template-columns:1fr; } }
+
+
+/* Signed-in account settings. Keep the narrow, centered login layout separate. */
+.account-page { width:100%; max-width:1100px; }
+.account-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
+.account-panel { display:flex; flex-direction:column; gap:16px; }
+.account-identity { grid-area:identity; }
+.account-data { grid-area:data; }
+.account-security { grid-area:security; }
+.account-layout { grid-template-areas:"identity" "security"; }
+.account-layout.has-data { grid-template-areas:"identity" "data" "security"; }
+@media(min-width:1000px) {
+    .account-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"identity security"; }
+    .account-layout.has-data { grid-template-columns:minmax(270px,.9fr) minmax(0,1.5fr); grid-template-areas:"identity data" "security data"; grid-template-rows:auto 1fr; }
+}
+.account-section-head { display:flex; align-items:center; gap:12px; min-width:0; }
+.account-section-head > div { min-width:0; }
+.account-section-icon,.account-file-icon { display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:var(--radius-sm); background:var(--surface-2); color:var(--text-2); }
+.account-section-icon svg,.account-file-icon svg { width:20px; height:20px; }
+.account-identity-name { display:flex; flex-direction:column; gap:2px; padding:4px 0; overflow-wrap:anywhere; }
+.account-identity-name strong { font-size:20px; line-height:1.3; letter-spacing:-.02em; }
+.account-facts,.account-import-metrics { margin:0; }
+.account-facts > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+.account-facts dt,.account-import-metrics dt { font-size:12px; color:var(--muted); }
+.account-facts dd,.account-import-metrics dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+.account-facts dd { font-size:13px; text-align:right; }
+.account-profile-link { align-self:flex-start; }
+.account-action { display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--line); }
+.account-action strong { font-size:14px; }
+.account-action .btn { align-self:flex-start; }
+.account-danger strong { color:var(--bad); }
+.account-reference-status { display:flex; flex-direction:column; gap:12px; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:14px; }
+.account-import-state { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; }
+.account-import-state .note { margin-left:auto; }
+.account-status-dot { width:8px; height:8px; border-radius:50%; flex:none; background:var(--muted); }
+.account-status-dot.is-ready { background:var(--good); }
+.account-status-dot.is-stale { background:var(--warn); }
+.account-import-metrics { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:12px; }
+.account-import-metrics > div { min-width:0; }
+.account-import-metrics > div+div { border-left:1px solid var(--line-strong); padding-left:14px; }
+.account-import-metrics dd { font-size:clamp(20px,2.4vw,27px); letter-spacing:-.03em; line-height:1.35; }
+.account-import-empty { display:grid; gap:4px; }
+.account-import-warning { color:var(--warn); font-size:13px; }
+.account-import-workflow { display:grid; gap:12px; }
+.account-import-workflow h3 { font-size:14px; font-weight:700; }
+.account-import-steps { display:grid; gap:6px; margin:0; padding-left:20px; font-size:13px; color:var(--text-2); }
+.account-import-steps a { color:var(--text); text-underline-offset:3px; }
+.account-import-form { display:grid; gap:12px; }
+.account-file-picker { position:relative; display:flex; align-items:center; gap:12px; padding:16px; border:1px dashed var(--line-strong); border-radius:var(--radius-sm); min-width:0; cursor:pointer; }
+.account-file-picker:hover,.account-file-picker:focus-within { border-color:var(--focus); background:var(--surface-2); }
+.account-file-picker:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
+.account-file-picker input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.account-file-picker:has(input[aria-invalid="true"]) { border-color:var(--bad); }
+.account-file-picker:has(input:disabled) { opacity:.65; }
+.account-file-copy { display:flex; flex-direction:column; gap:3px; flex:1; min-width:0; }
+.account-file-copy strong { font-size:14px; overflow-wrap:anywhere; }
+.account-file-button { pointer-events:none; flex:none; }
+.account-import-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.account-import-actions .note { flex:1 1 140px; }
+.account-import-actions .btn { justify-content:center; min-height:44px; height:auto; white-space:normal; padding:8px 14px; }
+.account-import-actions .btn:disabled { cursor:not-allowed; }
+.account-import-message:empty { display:none; }
+.account-import-message[data-tone="error"] { color:var(--bad); }
+.account-import-message[data-tone="success"] { color:var(--good); }
+.account-import-history { border-top:1px solid var(--line); padding-top:14px; }
+.account-import-history summary { cursor:pointer; font-weight:600; font-size:14px; }
+.account-history-scroll { overflow-x:auto; margin-top:10px; }
+.account-history-scroll table { width:100%; font-size:13px; }
+.account-history-scroll th,.account-history-scroll td { padding:9px 0; text-align:left; border-bottom:1px solid var(--line); }
+.account-history-scroll th { color:var(--muted); font-size:12px; font-weight:600; }
+.account-history-scroll th:last-child,.account-history-scroll td:last-child { text-align:right; padding-left:12px; }
+.account-panel > [data-history]:empty { display:none; }
+@media(max-width:599px) {
+    .account-panel { gap:14px; }
+    .account-file-picker { padding:12px; gap:8px; }
+    .account-file-button { display:none; }
+    .account-import-actions .btn { width:100%; }
+    .account-action .btn,.account-profile-link { min-height:44px; }
+    .account-import-state .note { margin-left:0; flex-basis:100%; }
+}
