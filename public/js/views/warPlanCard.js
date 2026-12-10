@@ -37,17 +37,40 @@ export function plansLockedHtml(state) {
 /** store.warPlansState, treating a missing session as signed out. */
 export const plansState = () => store.session ? store.warPlansState : 'signedOut';
 
-export function targetSummaryHtml(war,own,ids){
+export function targetDifficulty(m,e,odds=null){
+        const shift = e.mapPosition - m.mapPosition;
+        const where = shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'down' : 'up'}`;
+        const d = m.townhallLevel - e.townhallLevel;
+        const th = `TH${e.townhallLevel}${d === 0 ? ' (same)' : ` (${Math.abs(d)} ${d > 0 ? 'below' : 'above'} TH${m.townhallLevel})`}`;
+        const best = e.bestOpponentAttack;
+        const taken = best ? (best.stars === 3 ? 'already 3★' : `${best.stars}★ ${best.destructionPercentage}% so far`) : '';
+        const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel);
+        if (!o) {
+            const [label, tone] = d >= 0 ? [tr("Fair"), 'prep'] : d === -1 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
+            return { label, tone, where, th, taken, odds: '', pct: null, d };
+        }
+        const [label, tone] = o.p3 >= 0.6 ? [tr("Easy"), 'win'] : o.p3 >= 0.3 ? [tr("Fair"), 'prep'] : o.mu >= 1.8 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
+        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ avg`, attacks: o.attacks, matchupAttacks:o.matchupAttacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
+}
+
+export function memberPlanHtml(war,targets,odds=null){
+    return '<section class="card"><h3 class="card-title">Gesamter Angriffsplan</h3><div class="member-plan-list">'+byPos(war.clan.members).map(m=>{
+        const bases=(targets.get(m.tag)||[]).map(id=>war.opponent.members.find(e=>e.tag===id)).filter(Boolean);
+        return `<article class="member-plan-row"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">RH ${m.townhallLevel??'—'}</p></div></div><div class="stack">${bases.map(e=>{const f=targetDifficulty(m,e,odds);return `<div class="member-plan-target"><img class="th-sm" src="${thImg(e.townhallLevel)}" alt=""><div class="li-main"><strong>#${e.mapPosition} · ${esc(e.name)}</strong><p class="note">RH ${e.townhallLevel??'—'}${f.odds?' · '+esc(f.odds):''}</p></div><span class="badge ${f.tone}">${esc(f.label)}</span></div>`;}).join('')||'<span class="note">Kein Ziel zugewiesen</span>'}</div></article>`;
+    }).join('')+'</div></section>';
+}
+export function targetSummaryHtml(war,own,ids,odds=null){
     if(!own||!ids?.length)return '';
     return '<div class="stack member-target-summaries">'+ids.map(id=>{
         const m=war.opponent.members.find(x=>x.tag===id);
         if(!m)return '';
         const th=m.townhallLevel,gap=Number.isFinite(th)&&Number.isFinite(own.townhallLevel)?th-own.townhallLevel:null;
         const best=m.bestOpponentAttack;
+        const fit=targetDifficulty(own,m,odds);
         const complete=Array.isArray(war.clan.members)&&war.clan.members.length===war.teamSize&&war.clan.members.reduce((n,x)=>n+(x.attacks?.length||0),0)===war.clan.attacks;
         const already=own.attacks?.some(a=>a.defenderTag===id);
         const metric=(label,value)=>`<div><span class="note">${label}</span><strong>${value}</strong></div>`;
-        return `<article class="card member-target-card"><div class="row"><img class="th-img" src="${thImg(th)}" alt=""><div class="li-main"><h4 class="card-title">#${m.mapPosition} · ${esc(m.name)}</h4><p class="note">${esc(war.opponent.name||'Gegner')} · RH ${th??'—'}</p></div><a class="btn" href="#/members/${encodeURIComponent(m.tag.slice(1))}">Profil</a></div><div class="member-performance-metrics">${metric('Rathausvergleich',gap==null?'—':gap===0?'Gleiches RH':(gap>0?'+':'')+gap+' RH')}${metric('Beste Zerstörung',best?num(best.destructionPercentage,0)+'%':complete?'Noch nicht angegriffen':'—')}${metric('Erzielte Sterne',best?num(best.stars)+' / 3':complete?'0 / 3':'—')}${metric('Eigener Angriff',already?'Erledigt':'Nicht erfasst')}</div></article>`;
+        return `<article class="card member-target-card"><div class="row"><img class="th-img" src="${thImg(th)}" alt=""><div class="li-main"><h4 class="card-title">#${m.mapPosition} · ${esc(m.name)}</h4><p class="note">${esc(war.opponent.name||'Gegner')} · RH ${th??'—'}</p></div><a class="btn" href="#/members/${encodeURIComponent(m.tag.slice(1))}">Profil</a></div><div class="member-performance-metrics">${metric('Schwierigkeit',`<span class="badge ${fit.tone}">${esc(fit.label)}</span>${fit.odds?' · '+esc(fit.odds):''}`)}${metric('Rathausvergleich',gap==null?'—':gap===0?'Gleiches RH':(gap>0?'+':'')+gap+' RH')}${metric('Beste Zerstörung',best?num(best.destructionPercentage,0)+'%':complete?'Noch nicht angegriffen':'—')}${metric('Erzielte Sterne',best?num(best.stars)+' / 3':complete?'0 / 3':'—')}${metric('Eigener Angriff',already?'Erledigt':'Nicht erfasst')}</div></article>`;
     }).join('')+'</div>';
 }
 
@@ -73,8 +96,9 @@ export function mountPlanCard(root, war) {
         if(!stored||stored.frozen){body.innerHTML='<p class="note">Noch kein Angriffsplan freigegeben.</p>';return;}
         const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored)));
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
+        let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
         const names=ids=>ids.map(id=>war.opponent.members.find(m=>m.tag===id)).filter(Boolean).map(m=>'#'+m.mapPosition+' · '+esc(m.name)).join(', ')||'—';
-        body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p>${targetSummaryHtml(war,own,targets.get(tag)||[])}</section><details class="card"><summary>Gesamter Angriffsplan</summary><div class="list">${byPos(war.clan.members).map(m=>`<div class="list-item"><strong>${esc(m.name)}</strong><span>${names(targets.get(m.tag)||[])}</span></div>`).join('')}</div></details>`;
+        body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p>${targetSummaryHtml(war,own,targets.get(tag)||[],odds)}</section>${memberPlanHtml(war,targets,odds)}`;
         return;
     }
     const ours = byPos(war.clan.members), theirs = byPos(war.opponent.members);
@@ -84,21 +108,7 @@ export function mountPlanCard(root, war) {
     let odds = null;
     try { if(store.session?.shared===true) odds = memberOdds(war); } catch (err) { console.warn(tr("War plan odds unavailable"), err); }
     /** How hard enemy base `e` is for member `m`: a label, a tone and the numbers behind it. */
-    const fit = (m, e) => {
-        const shift = e.mapPosition - m.mapPosition;
-        const where = shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'down' : 'up'}`;
-        const d = m.townhallLevel - e.townhallLevel;
-        const th = `TH${e.townhallLevel}${d === 0 ? ' (same)' : ` (${Math.abs(d)} ${d > 0 ? 'below' : 'above'} TH${m.townhallLevel})`}`;
-        const best = e.bestOpponentAttack;
-        const taken = best ? (best.stars === 3 ? 'already 3★' : `${best.stars}★ ${best.destructionPercentage}% so far`) : '';
-        const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel);
-        if (!o) {
-            const [label, tone] = d >= 0 ? [tr("Fair"), 'prep'] : d === -1 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
-            return { label, tone, where, th, taken, odds: '', pct: null, d };
-        }
-        const [label, tone] = o.p3 >= 0.6 ? [tr("Easy"), 'win'] : o.p3 >= 0.3 ? [tr("Fair"), 'prep'] : o.mu >= 1.8 ? [tr("Tough"), 'warn'] : [tr("Too tough"), 'loss'];
-        return { label, tone, where, th, taken, odds: `${Math.round(o.p3 * 100)}% 3★ · ~${o.mu.toFixed(1)}★ avg`, attacks: o.attacks, matchupAttacks:o.matchupAttacks, pct: Math.round(o.p3 * 100), mu: o.mu, d };
-    };
+    const fit = (m,e) => targetDifficulty(m,e,odds);
     const fitTitle = (f) => f.odds ? `${tr('Personal matchup attacks: {0}',f.matchupAttacks||0)} · Chances from ${f.attacks ? `${f.attacks} tracked attack${f.attacks === 1 ? '' : 's'} by this member` : 'the clan average (no tracked attacks yet)'} and the Town Hall gap.` : tr("Based on the Town Hall gap only.");
     // Plans of ended wars: only the Leader may change them (the Worker enforces it too).
     const ended = () => ['ended', 'unconfirmed'].includes(warPhase(war));
