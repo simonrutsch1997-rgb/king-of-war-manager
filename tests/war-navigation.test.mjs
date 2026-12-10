@@ -35,3 +35,9 @@ test('CWL history keeps captured seasons and anonymous older logs without invent
     store.session={shared:true};
     assert.match(cwlNav('planner','2026-12'),/href="#\/cwl\/planner\/2026-12" aria-current="page"/);
 });
+
+test('regular war has one ordered lineup switcher; CWL excludes regular war plans',async()=>{
+    const {warLineupViews}=await import('../public/js/views/war.js');
+    assert.deepEqual(warLineupViews({kind:'regular',attacksPerMember:2}).map(v=>v.value),['plan','matchup','us','them']);
+    assert.deepEqual(warLineupViews({kind:'cwl',attacksPerMember:1}).map(v=>v.value),['matchup','us','them']);
+});

@@ -1085,6 +1085,7 @@ export default {
     "War losses": "Kriegsniederlagen",
     "War not found": "Krieg nicht gefunden",
     "War plan": "Kriegsplan",
+    "Edit war plan": "Kriegsplan bearbeiten",
     "War plan odds unavailable": "Keine Prognose zum Kriegsplan verfügbar",
     "War plan results by member": "Einhaltung des Kriegsplans pro Spieler",
     "War plan violations": "Kriegsplanverstöße",

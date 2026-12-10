@@ -6,7 +6,7 @@ function nav(label,current,tabs){
     return `<nav class="seg submenu member-subnav" aria-label="${esc(label)}">${tabs.map(([id,href,title])=>`<a href="${esc(href)}"${id===current?' aria-current="page"':''}>${esc(tr(title))}</a>`).join('')}</nav>`;
 }
 export function warNav(current){
-    return nav('CW',current,[['current','#/wars','Current war'],['plan','#/wars/plan','War plan'],['history','#/wars/history','War archive'],['analysis','#/wars/analysis','War analysis']]);
+    return nav('CW',current,[['current','#/wars','Current war'],...(store.session?.shared===true?[['plan','#/wars/plan','Edit war plan']]:[]),['history','#/wars/history','War archive'],['analysis','#/wars/analysis','War analysis']]);
 }
 export function cwlNav(current,season){
     const base='#/cwl'+(season?'/'+encodeURIComponent(season):'');

@@ -16,10 +16,10 @@ import { memberOdds } from '../predict.js';
 
 
 
-export function planCardHtml(war) {
-    return `<section class="card" aria-labelledby="plan-h" data-plan-card>
+export function planCardHtml(war,{embedded=false}={}) {
+    return `<section ${embedded?'style="margin-top:16px"':'class="card"'} aria-labelledby="plan-h" data-plan-card>
         <div class="card-head">
-            <div><h2 class="card-title" id="plan-h">${tr("War plan")}</h2><p class="card-sub" data-plan-sub></p></div>
+            <div><h2 class="${embedded?'sr-only':'card-title'}" id="plan-h">${tr("War plan")}</h2><p class="card-sub" data-plan-sub></p></div>
             ${store.session?.shared===true && warPhase(war) !== 'preparation' ? `<a class="btn no-print" href="#/wars/analysis/war-plan/${encodeURIComponent(war.id)}">${tr("Check violations")}</a>` : ''}
         </div>
         <div class="stack" style="gap:12px" data-plan-body></div>
@@ -113,7 +113,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
         let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
         
-        body.innerHTML=`${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+targetSummaryHtml(war,own,targets.get(tag)||[],odds)+'</section>':''}${store.session?.shared?'<a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a>':''}${memberPlanHtml(war,targets,odds)}`;
+        body.innerHTML=`${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+targetSummaryHtml(war,own,targets.get(tag)||[],odds)+'</section>':''}${store.session?.shared && ['preparation','inWar'].includes(warPhase(war))?'<a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a>':''}${memberPlanHtml(war,targets,odds)}`;
         body.onclick=event=>{
             const button=event.target.closest('[data-live-opponent]');
             if(!button)return;
@@ -177,6 +177,12 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         </span>`;
 
     const active = () => ours.filter(m => !draft.optedOut.includes(m.tag));
+    const selectRange = () => {
+        const [a,b] = [rangeFrom,rangeTo].sort((x,y)=>x-y);
+        selected.clear();
+        for(const m of active()) if(m.mapPosition>=a && m.mapPosition<=b) selected.add(m.tag);
+        lastPicked=null;
+    };
     const nameList = (tags) => tags.map(t => { const m = member.get(t); return `#${m.mapPosition} ${m.name}`; }).join(', ');
 
     /** Range picker and the actions for the selected members. */
@@ -186,7 +192,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const dis = n ? '' : 'disabled';
         return `<div class="plan-bulk" role="group" aria-label="${tr("Change several members at once")}">
             <div class="plan-bulk-row">
-                <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> ausgewählt` : tr("Tick members to change them together")}</span>
+                <span class="plan-bulk-count" aria-live="polite">${n ? `<b>${n}</b> ausgewählt` : "Positionsbereich auswählen oder Spieler markieren"}</span>
                 <span class="plan-bulk-range">
                     <label><span class="sr-only">${tr("Select from position")}</span><select class="select" data-range="from">${posOptions(rangeFrom)}</select></label>
                     <span class="muted">bis</span>
@@ -390,8 +396,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                 <h3 class="card-title">${editing ? tr("Edit targets") : tr("Targets")}</h3>
                 <div class="stack" style="gap:12px">
                     ${editing ? `
-                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Markiere Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich.</p>
-                        ${bulkBar()}` : ''}
+                        <p class="note">Ziele einzeln oder für mehrere Spieler ändern. Wähle einen Positionsbereich oder markiere einzelne Spieler, verschiebe ihre Ziele oder setze sie auf die Spiegelbasis zurück. Pro Spieler sind bis zu ${MAX_TARGETS} Ziele möglich.</p>
+                        ${bulkBar()}<p class="note" role="status" data-bulk-status></p>` : ''}
                     ${targetsTable(editing)}
                     ${editing ? `<div class="row-wrap">
                             <button type="button" class="btn btn-primary" data-plan-act="save">${tr("Save plan")}</button>
@@ -434,8 +440,11 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                 if (mirror && !owners.get(mirror.tag)) owners.set(mirror.tag, tag);
             }
             commit(`[data-opt="${tag}"]`);
-        } else if(t.dataset.range==='from'){rangeFrom=Number(t.value);
-        } else if(t.dataset.range==='to'){rangeTo=Number(t.value);
+        } else if(t.dataset.range){
+            if(t.dataset.range==='from')rangeFrom=Number(t.value);
+            else rangeTo=Number(t.value);
+            selectRange();
+            draw('[data-range="'+t.dataset.range+'"]');
         } else if (t.dataset.move === 'dir') {
             moveDir = t.value === 'down' ? 'down' : 'up';
         } else if (t.dataset.move === 'by') {
@@ -485,10 +494,14 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if (!btn) return;
         const act = btn.dataset.planAct;
         const bulk = (fn, label) => {
+            const before = new Map(owners);
             const { owners: next, missed } = fn();
             owners = next;
             commit(`[data-plan-act="${act}"]`);
-            setStatus(missed.length ? `${label}. Grenzposition bei ${nameList(missed)}; Ziel soweit möglich beibehalten. Noch nicht gespeichert.` : `${label}. Noch nicht gespeichert.`, missed.length ? 'down' : '');
+            const changed = [...next].some(([base,owner])=>before.get(base)!==owner);
+            const status=missed.length ? `${label}. Grenzposition bei ${nameList(missed)}; Ziel soweit möglich beibehalten. Noch nicht gespeichert.` : changed ? `${label}. Noch nicht gespeichert.` : 'Keine Zieländerung erforderlich oder möglich.';
+            setStatus(status, missed.length ? 'down' : '');
+            $('[data-bulk-status]').textContent=status;
         };
         if(act==='optimize'){const next=optimizeWarTargets(war,draft.optedOut,odds);if(next){owners=next;commit();setStatus('Optimierter Vorschlag – noch nicht gespeichert.');}return;}
         if (act === 'copy') {
@@ -510,8 +523,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             return;
         }
         if (act === 'range') {
-            const [a, b] = ['from', 'to'].map(k => Number(card.querySelector(`[data-range="${k}"]`).value)).sort((x, y) => x - y);
-            for (const m of active()) if (m.mapPosition >= a && m.mapPosition <= b) selected.add(m.tag);
+            selectRange();
             draw('[data-plan-act="range"]');
         } else if (act === 'move') {
             const by = Number(card.querySelector('[data-move="by"]').value);

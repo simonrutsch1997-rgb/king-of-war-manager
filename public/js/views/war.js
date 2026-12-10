@@ -18,7 +18,11 @@ import { planCardHtml, mountPlanCard, targetDifficulty } from './warPlanCard.js'
 /** "Nov 11, 7:00 PM" in the viewer's time zone. */
 const fmtWhen = (d) => d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-const state = { side: 'us', filter: 'all', sort: 'pos' };
+const state = { side: 'plan', filter: 'all', sort: 'pos' };
+
+export function warLineupViews(war) {
+    return [...(planApplies(war) ? [{value:'plan',label:tr("War plan")}] : []), {value:'matchup',label:tr("Base matchups")}, {value:'us',label:tr("Our attacks")}, {value:'them',label:tr("Their attacks")}];
+}
 
 function attackCell(a, targets, apm, attackerTh) {
     if (!a) return `<div class="atk atk-none">${tr("No attack")}</div>`;
@@ -68,8 +72,9 @@ export function render(root, { id, current=false }) {
     const phase = warPhase(war);
     let odds=null;try{odds=memberOdds(war);}catch{}
     const apm = war.attacksPerMember || 2;
-    // Nothing to show per attack before battle day; open on the base matchups.
-    if ((current||phase === 'preparation') && (state.lastWar !== id || state.lastCurrent!==current)) state.side = 'matchup';
+    const hasPlan = planApplies(war);
+    const views = warLineupViews(war);
+    if (state.lastWar !== id || state.lastCurrent !== current || !views.some(v=>v.value===state.side)) state.side = views[0].value;
     state.lastWar = id;
     state.lastCurrent=current;
     const ourMap = new Map(war.clan.members.map(m => [m.tag, m]));
@@ -103,10 +108,11 @@ export function render(root, { id, current=false }) {
                 ${kpi(phase === 'ended' ? tr("Missed attacks") : tr("Attacks left"), left(war.clan.members), tr("opponent {0}", left(war.opponent.members)), phase === 'ended' && left(war.clan.members) ? 'down' : '')}
                 ${kpi(tr("Bases to clean up"), cleanup, tr("{0} not attacked yet", untouched))}
             </div>` : ''}
-            ${!current&&planApplies(war) ? planCardHtml(war) : ''}
             <section class="card" aria-labelledby="roster-h">
-                <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2>${current&&planApplies(war)?`<a class="btn" href="#/wars/plan">${tr("War plan")}</a>`:''}</div>
-                ${seg('side', tr("View"), [{ value: 'matchup', label: tr("Base matchups") }, { value: 'us', label: tr("Our attacks") }, { value: 'them', label: tr("Their attacks") }], state.side, { submenu: true })}
+                <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
+                ${seg('side', tr("View"), views, state.side, { submenu: true })}
+                ${hasPlan ? planCardHtml(war,{embedded:true}) : ''}
+                <div data-roster-panel>
                 <div class="controls" style="margin:12px 0">
                     ${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}
                     ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
@@ -114,13 +120,19 @@ export function render(root, { id, current=false }) {
                 </div>
                 <div id="rosterHead"></div>
                 <div id="roster"></div>
+                </div>
             </section>
         </div>`;
 
     const roster = mountPagedList(root.querySelector('#roster'), { className: 'roster', pageSize: 10, noun: 'bases', emptyHtml: ("<p class=\"empty\">" + tr("No members match this filter.") + "</p>") });
     const head = root.querySelector('#rosterHead');
     const draw = () => {
-        root.querySelector('.controls').hidden=state.side==='matchup';
+        const showPlan = state.side==='plan';
+        const plan = root.querySelector('[data-plan-card]');
+        if(plan) plan.hidden = !showPlan;
+        root.querySelector('[data-roster-panel]').hidden = showPlan;
+        if(showPlan) return;
+        root.querySelector('[data-roster-panel] .controls').hidden=state.side==='matchup';
         if (state.side === 'matchup') {
             const n = war.teamSize;
             const byPos = (list) => new Map(list.map(m => [m.mapPosition, m]));
@@ -147,7 +159,7 @@ export function render(root, { id, current=false }) {
     bindToggle(root, 'filter', v => { state.filter = v; draw(); });
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
     draw();
-    if(!current)mountPlanCard(root, war,{readOnly:true});
+    if(hasPlan)mountPlanCard(root, war,{readOnly:true});
     root.querySelector('#roster').addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);
