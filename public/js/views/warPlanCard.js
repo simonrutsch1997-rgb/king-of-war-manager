@@ -7,7 +7,7 @@ import { t as tr } from "../i18n.js";
  * ended, only the Leader), and saves go to the Worker for the whole clan.
  */
 import { store, saveWarPlan, loadWarPlans, reloadWarPlan } from '../store.js';
-import { esc, warPhase, timeAgo, fmtDate } from '../util.js';
+import { esc, warPhase, timeAgo, fmtDate, thImg, num } from '../util.js';
 import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS } from '../warPlan.js';
 import { memberOdds } from '../predict.js';
 
@@ -37,6 +37,20 @@ export function plansLockedHtml(state) {
 /** store.warPlansState, treating a missing session as signed out. */
 export const plansState = () => store.session ? store.warPlansState : 'signedOut';
 
+export function targetSummaryHtml(war,own,ids){
+    if(!own||!ids?.length)return '';
+    return '<div class="stack member-target-summaries">'+ids.map(id=>{
+        const m=war.opponent.members.find(x=>x.tag===id);
+        if(!m)return '';
+        const th=m.townhallLevel,gap=Number.isFinite(th)&&Number.isFinite(own.townhallLevel)?th-own.townhallLevel:null;
+        const best=m.bestOpponentAttack;
+        const complete=Array.isArray(war.clan.members)&&war.clan.members.length===war.teamSize&&war.clan.members.reduce((n,x)=>n+(x.attacks?.length||0),0)===war.clan.attacks;
+        const already=own.attacks?.some(a=>a.defenderTag===id);
+        const metric=(label,value)=>`<div><span class="note">${label}</span><strong>${value}</strong></div>`;
+        return `<article class="card member-target-card"><div class="row"><img class="th-img" src="${thImg(th)}" alt=""><div class="li-main"><h4 class="card-title">#${m.mapPosition} · ${esc(m.name)}</h4><p class="note">${esc(war.opponent.name||'Gegner')} · RH ${th??'—'}</p></div><a class="btn" href="#/members/${encodeURIComponent(m.tag.slice(1))}">Profil</a></div><div class="member-performance-metrics">${metric('Rathausvergleich',gap==null?'—':gap===0?'Gleiches RH':(gap>0?'+':'')+gap+' RH')}${metric('Beste Zerstörung',best?num(best.destructionPercentage,0)+'%':complete?'Noch nicht angegriffen':'—')}${metric('Erzielte Sterne',best?num(best.stars)+' / 3':complete?'0 / 3':'—')}${metric('Eigener Angriff',already?'Erledigt':'Nicht erfasst')}</div></article>`;
+    }).join('')+'</div>';
+}
+
 export function mountPlanCard(root, war) {
     const card = root.querySelector('[data-plan-card]');
     if (!card) return;
@@ -60,7 +74,7 @@ export function mountPlanCard(root, war) {
         const targets=targetsByAttacker(baseOwners(war,effectivePlan(stored)));
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
         const names=ids=>ids.map(id=>war.opponent.members.find(m=>m.tag===id)).filter(Boolean).map(m=>'#'+m.mapPosition+' · '+esc(m.name)).join(', ')||'—';
-        body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p></section><details class="card"><summary>Gesamter Angriffsplan</summary><div class="list">${byPos(war.clan.members).map(m=>`<div class="list-item"><strong>${esc(m.name)}</strong><span>${names(targets.get(m.tag)||[])}</span></div>`).join('')}</div></details>`;
+        body.innerHTML=`<section class="card"><h3 class="card-title">Meine Angriffsziele</h3><p>${own?names(targets.get(tag)||[]):'Nicht aufgestellt'}</p>${targetSummaryHtml(war,own,targets.get(tag)||[])}</section><details class="card"><summary>Gesamter Angriffsplan</summary><div class="list">${byPos(war.clan.members).map(m=>`<div class="list-item"><strong>${esc(m.name)}</strong><span>${names(targets.get(m.tag)||[])}</span></div>`).join('')}</div></details>`;
         return;
     }
     const ours = byPos(war.clan.members), theirs = byPos(war.opponent.members);

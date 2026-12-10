@@ -1868,3 +1868,6 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:759px){.dashboard-kpis-three>.kpi:last-child{grid-column:1/-1}}
 .public-member-metrics{border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
 .public-member-metrics>div{background:var(--surface-2);min-width:0}
+.member-target-card .row{align-items:center;gap:10px;flex-wrap:wrap}
+.member-target-card .member-performance-metrics{margin-top:12px}
+.member-target-card .li-main{min-width:0;flex:1}
