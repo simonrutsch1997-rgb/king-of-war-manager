@@ -71,3 +71,14 @@ test('games detail, overview and task totals share observed deltas and reject co
  assert.equal(gamesTasks(broken,broken.players,4000).remaining,null);
  assert.equal(gamePlayerRows(broken).at(-1).points,null);
 });
+
+import {gamesBaseline,validGamesCounter} from '../worker/games.js';
+test('collector preserves original baseline on counter decrease and rejects invalid counters',()=>{
+ const before={value:5000,value_at:start};
+ const baseline=gamesBaseline(before,4000,end);
+ assert.deepEqual(baseline,{value:5000,at:start});
+ assert.equal(gameObservation({startValue:baseline.value,startAt:baseline.at,value:4000,valueAt:end},{start,end}).points,null);
+ assert.deepEqual(gamesBaseline(null,4000,end),{value:4000,at:end});
+ for(const value of [-1,1.5,NaN,Infinity,null,'100'])assert.equal(validGamesCounter(value),false);
+ assert.equal(validGamesCounter(0),true);
+});
