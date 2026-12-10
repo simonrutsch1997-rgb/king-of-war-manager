@@ -1,3 +1,4 @@
+import {attackStatistics} from './combat-statistics.js';
 /** A CWL lineup plans opportunities, not performed attacks. All fixed rounds
  * are immutable; the optimizer protects competitive team strength before allocating reward opportunities. */
 import { completedAttackHistory, matchupEvidence, learnedDistribution, learnedUsage } from './matchup-history.js';
@@ -126,7 +127,8 @@ export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options=
         const comparable=attacks.filter(a=>a.gap===0&&Math.abs(a.th-m.th)<=2).sort((a,b)=>a.end.localeCompare(b.end));
         const avg=rows=>rows.length?sum(rows.map(a=>a.stars))/rows.length:null;
         const trend=comparable.length>=6?avg(comparable.slice(-3))-avg(comparable.slice(-6,-3)):null;
-        profile.set(m.tag,{attacks:attacks.length,avgStars:avg(attacks),destruction:attacks.length?sum(attacks.map(a=>a.dest))/attacks.length:null,triples:attacks.length?attacks.filter(a=>a.stars===3).length/attacks.length:null,trend,available:sum(verifiedAppearances.map(a=>a.available)),used:sum(verifiedAppearances.map(a=>a.used)),usage:learnedUsage(history,context,m.tag,usage)});
+        const metrics=attackStatistics(attacks.map(a=>({stars:a.stars,destruction:a.dest,th:a.th,target:a.targetTh})));
+        profile.set(m.tag,{attacks:metrics.used,avgStars:metrics.avgStars,destruction:metrics.avgDestruction,triples:metrics.tripleRate,trend,available:sum(verifiedAppearances.map(a=>a.available)),used:sum(verifiedAppearances.map(a=>a.used)),usage:learnedUsage(history,context,m.tag,usage)});
     }
     const rating=(tag,th,target)=>{
         const key=[tag,th,target].join('|');
