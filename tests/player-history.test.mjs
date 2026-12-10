@@ -127,14 +127,17 @@ test('forecast feed reuses only cached current roster and active opponent archiv
     const now=new Date(),date=new Date(+now-86400000).toISOString();
     const row={...archiveWar(warRecord,tag),date};
     const enemy='#YYY',enemyRow={...row,tag:enemy};
+    const legacy={...row.attacks[0],tag,date:new Date(+now-2*86400000).toISOString(),clan:row.clan,enemy:row.enemy,kind:row.kind};
     const db={prepare(sql){let args=[];return {bind(...a){args=a;return this;},async all(){
-        if(sql.includes('JOIN member_daily'))return {results:[{tag,data:JSON.stringify({items:[row]})}]};
+        if(sql.includes('JOIN member_daily'))return {results:[{tag,source:'war-stats-v2',data:JSON.stringify({items:[row]})},{tag,source:'attacks',data:JSON.stringify({items:[legacy]})}]};
         if(sql.includes('FROM wars'))return {results:[{data:JSON.stringify({clan:{tag:'#PQL'},opponent:{members:[{tag:enemy}]},endTime:new Date(+now+86400000).toISOString()})}]};
         assert.deepEqual(args,['war-stats-v2',enemy]);
-        return {results:[{tag:enemy,data:JSON.stringify({items:[enemyRow]})}]};
+        return {results:[{tag:enemy,source:'war-stats-v2',data:JSON.stringify({items:[enemyRow]})}]};
     }}}};
     const result=await archiveEvidence({DB:db,CLAN_TAG:'#PQL'});
-    assert.deepEqual(result.map(w=>w.tag),[tag,enemy]);
+    assert.deepEqual(result.map(w=>w.tag),[tag,tag,enemy]);
+    const legacyRow=result.find(w=>w.date===legacy.date);
+    assert.equal(legacyRow.attacks.length,1);assert.equal(legacyRow.available,null);
 });
 
 import {opponentPerformanceBatch} from '../worker/player-history.js';
