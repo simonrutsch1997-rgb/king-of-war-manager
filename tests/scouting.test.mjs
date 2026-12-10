@@ -103,3 +103,13 @@ test('Rush green starts at exactly 85 percent even for cached classifications',(
     assert.equal(offenseScoreColor(84.9),'var(--warn)');
     assert.match(rushBadge({score:null}),/Rush —/);
 });
+
+test('current scouting separates confirmed open attacks from incomplete snapshots',async()=>{
+    const {currentScouting}=await import('../public/js/scouting.js');
+    const war={kind:'regular',teamSize:1,attacksPerMember:2,clan:{tag:'#A',members:[{tag:'#P',townhallLevel:16}]},opponent:{tag:'#B',attacks:1,members:[{tag:'#Q',attacks:[{defenderTag:'#P',stars:2,destructionPercentage:80}]}]}};
+    const result=currentScouting(war,'#B').get('#Q');
+    assert.equal(result.remaining,1);
+    assert.equal(result.attacks[0].target.townhallLevel,16);
+    war.opponent.attacks=2;
+    assert.equal(currentScouting(war,'#B').get('#Q').remaining,null);
+});

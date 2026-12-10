@@ -1803,3 +1803,16 @@ main .table-scroll-hint[hidden] {display:none;}
 .operational-person {display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm);text-decoration:none;font-size:13px}
 .operational-person span {min-width:0;overflow-wrap:anywhere}
 .operational-person b {color:var(--warn);flex:none}
+
+/* Enemy scouting: compact, responsive tactical roster. */
+.scout-roster-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px; }
+.scout-roster-card { min-width:0; text-align:left; color:inherit; font:inherit; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:12px; cursor:pointer; display:grid; gap:10px; }
+.scout-roster-card:hover,.scout-roster-card[aria-pressed=true] { border-color:var(--accent); }
+.scout-card-top { display:flex; align-items:center; gap:9px; min-width:0; }
+.scout-card-top>div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.scout-card-top small,.scout-card-metrics small { display:block; color:var(--muted); font-size:11px; }
+.scout-card-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; border-top:1px solid var(--line); padding-top:9px; }
+.scout-card-metrics b { font-size:17px; }
+.scout-card-live,.scout-attack { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; border-top:1px solid var(--line); padding-top:8px; font-size:12px; }
+.scout-player-detail { margin:12px 0; overflow-wrap:anywhere; }
+.scout-current-detail { margin:12px 0; display:grid; gap:8px; }

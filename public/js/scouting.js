@@ -80,3 +80,17 @@ export function trackedPerformance(wars, tag, season=null){
     }
     return map;
 }
+
+// Current war is deliberately separate from completed-war averages.
+export function currentScouting(war, tag) {
+    const side=war?.clan?.tag===tag?war.clan:war?.opponent?.tag===tag?war.opponent:null;
+    const other=side===war?.clan?war?.opponent:war?.clan;
+    if(!side?.members?.length)return new Map();
+    const targets=new Map((other?.members||[]).map(m=>[m.tag,m]));
+    const apm=war.kind==='cwl'?1:(war.attacksPerMember||2);
+    const complete=Number.isFinite(side.attacks)&&side.members.length===war.teamSize&&side.members.reduce((n,m)=>n+(m.attacks||[]).length,0)===side.attacks;
+    return new Map(side.members.map(m=>{
+        const attacks=(m.attacks||[]).map(a=>({...a,target:targets.get(a.defenderTag)}));
+        return [m.tag,{attacks,used:attacks.length,remaining:complete?Math.max(0,apm-attacks.length):null,defense:m.bestOpponentAttack??null,complete}];
+    }));
+}

@@ -3,8 +3,8 @@ import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
 import { esc, assetUrl, thImg, icons, num, warResult } from '../util.js';
 import { chart, lineConfig } from '../charts.js';
-import { kpi, seg, bindToggle, mountTable } from '../ui.js';
-import { fetchClanProfile, loadOffense, rushBadge, RUSH_GREEN_MIN, offenseDetails, trackedPerformance } from '../scouting.js';
+import { kpi, seg, bindToggle } from '../ui.js';
+import { fetchClanProfile, loadOffense, rushBadge, RUSH_GREEN_MIN, offenseDetails, trackedPerformance, currentScouting } from '../scouting.js';
 
 const percent=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
 const normalize=m=>({...m,townHallLevel:m.townHallLevel??m.townhallLevel});
@@ -17,7 +17,7 @@ const distribution=rows=>{
     return Object.entries(counts).reverse().map(([th,n])=>`<div class="scout-distribution"><img class="th-sm" src="${thImg(+th)}" alt="TH${th}"><b>TH${th}</b><div class="atk-bar"><span style="width:${100*n/rows.length}%;background:var(--accent-solid)"></span></div><b>${n}</b></div>`).join('')||'<p class="note">'+tr('No data')+'</p>';
 };
 export function render(root,{tag,context}){
-    let alive=true, profiles={}, status='loading', scope='clan', selected=null, generation=0, table;
+    let alive=true, profiles={}, status='loading', scope='clan', selected=null, generation=0;
     const allWars=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
     const war=allWars.find(w=>w.id===context&&(w.clan?.tag===tag||w.opponent?.tag===tag));
     const season=store.cwl.find(s=>s.season===(war?.season||context));
@@ -32,6 +32,8 @@ export function render(root,{tag,context}){
     })).values()] : [];
     const cwlRoster=(registered?.members?.length?registered.members:observedCwl).map(normalize);
     const perf=trackedPerformance(allWars,tag,season?.season||null);
+    const current=currentScouting(war,tag);
+    const [ownSide,enemySide]=war?[side,side===war.clan?war.opponent:war.clan]:[null,null];
     if(warRoster.length) scope='war'; else if(cwlRoster.length)scope='cwl';
     const rowsNow=()=>scope==='war'?warRoster:scope==='cwl'?cwlRoster:liveRoster;
     const back=context==='overview'?'#/':war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
@@ -39,26 +41,20 @@ export function render(root,{tag,context}){
         <div class="page-head"><div class="row"><img id="scoutBadge" class="th-img" alt=""><div><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
         <div class="stack">
             <div id="scoutKpis" class="kpis"></div>
-            <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Recent CW results')}</h2><p class="card-sub" id="scoutLogNote"></p></div></div><div id="scoutResults"></div></section>
+            <div id="scoutWar"></div>
             <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Roster')}</h2><p class="card-sub">${tr('Live offense levels; historical war lineups are shown separately.')}</p><p class="card-sub">${season?tr('Player statistics: selected CWL season {0}',esc(season.season)):tr('Player statistics: all recorded CW and CWL')}</p></div></div>
                 ${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:tr('War lineup')}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}
-                <div id="scoutDistribution" class="scout-ths"></div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutTable"></div><div id="scoutDetails"></div>
+                <div id="scoutDistribution" class="scout-ths"></div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutDetails"></div><div id="scoutTable" class="scout-roster-cards"></div>
                 <p class="note">${tr('Player stats use only complete recorded wars. A missing history is not a missed attack.')}</p>
             </section>
+            <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Recent CW results')}</h2><p class="card-sub" id="scoutLogNote"></p></div></div><div id="scoutResults"></div></section>
         </div>`;
     const el=id=>root.querySelector('#'+id);
-    const columns=[
-        {key:'name',label:tr('Player'),sticky:true,value:r=>r.name,render:r=>`<button class="scout-player" type="button" data-player="${esc(r.tag)}"><img class="th-sm" src="${thImg(r.townHallLevel)}" alt="">${esc(r.name)}</button>`},
-        {key:'th',label:'TH',num:true,value:r=>r.townHallLevel},
-        {key:'offense',label:tr('Offense'),num:true,value:r=>profiles[r.tag]?.score,render:r=>rushBadge(profiles[r.tag])+(profiles[r.tag]?.th&&profiles[r.tag].th!==r.townHallLevel?'<p class="note">TH'+profiles[r.tag].th+' · '+tr('Current')+'</p>':'')},
-        {key:'stars',label:tr('Avg stars'),num:true,value:r=>r.stats?.used?r.stats.stars/r.stats.used:null,render:r=>r.stats?.used?num(r.stats.stars/r.stats.used,2):'—'},
-        {key:'triple',label:tr('Three-star rate'),num:true,value:r=>r.stats?.used?r.stats.triples/r.stats.used:null,render:r=>percent(r.stats?.used?r.stats.triples/r.stats.used:null)},
-        {key:'dest',label:tr('Avg destruction'),num:true,value:r=>r.stats?.used?r.stats.destruction/r.stats.used:null,render:r=>r.stats?.used?num(r.stats.destruction/r.stats.used,1)+'%':'—'},
-        {key:'usage',label:tr('Attack usage'),num:true,value:r=>r.stats?.available?r.stats.used/r.stats.available:null,render:r=>r.stats?.available?percent(r.stats.used/r.stats.available):'—'},
-        {key:'n',label:tr('Attacks'),num:true,value:r=>r.stats?.used,render:r=>r.stats?`${r.stats.used}/${r.stats.available}`:'—'}
-    ];
     function draw(){
         const rows=rowsNow(), recent=clan.recent;
+        const known=[...current.values()];
+        el('scoutWar').innerHTML=war?`<section class="card"><h2 class="card-title">Kriegsaufklärung · ${war.kind==='cwl'?'CWL':'CW'}</h2><p class="card-sub">Ausgewählter Krieg · Gegner gegen eigenen Clan</p><div class="kpis">${kpi('Sterne',ownSide?.stars??'—', 'Eigener Clan: '+(enemySide?.stars??'—'))}${kpi('Zerstörung',Number.isFinite(ownSide?.destructionPercentage)?num(ownSide.destructionPercentage,1)+'%':'—')}${kpi(war.state==='warEnded'?'Verpasste Angriffe':'Offene Angriffe',known.length&&known.every(x=>x.remaining!==null)?known.reduce((n,x)=>n+x.remaining,0):'—')}${kpi('Ø Rathaus',avgTh(warRoster),'Eigener Clan: '+avgTh((enemySide?.members||[]).map(normalize)))}</div></section>`:'';
+
         el('scoutName').textContent=clan.name||tag;
         el('scoutBadge').src=assetUrl(clan.badgeUrls?.small);
         el('scoutSubtitle').textContent=tag+' · '+tr('Level {0}',clan.clanLevel??'—')+(clan.memberList?.length?' · '+tr('{0} members',clan.memberList.length):'')+(clan.rosterIsSample?' · '+tr('Demo roster'):'');
@@ -100,9 +96,15 @@ export function render(root,{tag,context}){
         }
         el('scoutDistribution').innerHTML=distribution(rows);
         el('scoutProgress').textContent=(status==='error'?tr('Live clan profile unavailable. Recorded lineups are still available.')+' ':clan.stale?tr('Outdated')+' · ':'')+(rows.length?tr('{0} of {1} profiles loaded',rows.filter(m=>loaded.has(m.tag)).length,rows.length):status==='loading'?tr('Loading…'):tr('No roster available.'));
-        const tableRows=rows.map(m=>({...m,stats:perf.get(m.tag)}));
-        if(!table)table=mountTable(el('scoutTable'),{columns,rows:tableRows,sort:{key:'th',dir:'desc'},caption:tr('Roster'),limit:15});
-        else table.setRows(tableRows);
+        const tableRows=rows.map(m=>({...m,stats:perf.get(m.tag)})).sort((a,b)=>scope==='war'?(a.mapPosition??999)-(b.mapPosition??999):b.townHallLevel-a.townHallLevel);
+        el('scoutTable').innerHTML=tableRows.map(r=>{
+            const s=r.stats, c=scope==='war'?current.get(r.tag):null;
+            return `<button type="button" class="scout-roster-card" data-player="${esc(r.tag)}" aria-pressed="${selected===r.tag}">
+                <div class="scout-card-top"><img class="th-img" src="${thImg(r.townHallLevel)}" alt=""><div><strong>${scope==='war'&&r.mapPosition?'#'+r.mapPosition+' · ':''}${esc(r.name)}</strong><small>TH${r.townHallLevel} · ${s?s.wars+' Kriege':'Keine Kriegshistorie'}</small></div>${rushBadge(profiles[r.tag])}</div>
+                <div class="scout-card-metrics"><span><small>Ø Sterne</small><b>${s?.used?num(s.stars/s.used,2):'—'}</b></span><span><small>3-Sterne</small><b>${percent(s?.used?s.triples/s.used:null)}</b></span><span><small>Teilnahme</small><b>${s?.available?percent(s.used/s.available):'—'}</b></span></div>
+                ${c?`<div class="scout-card-live"><span>${c.used} Angriffe genutzt</span><span>${c.remaining===null?'Daten unvollständig':c.remaining+' '+(war.state==='warEnded'?'verpasst':'offen')}</span></div>`:''}
+            </button>`;
+        }).join('')||'<p class="note">Keine Aufstellung verfügbar.</p>';
         if(selected){
             const m=rows.find(m=>m.tag===selected);
             if(!m){selected=null;el('scoutDetails').innerHTML='';}
@@ -111,6 +113,8 @@ export function render(root,{tag,context}){
                 el('scoutDetails').innerHTML=`<section class="scout-player-detail"><div class="card-head"><h3 class="card-title">${esc(m.name)} · TH${profiles[m.tag]?.th??m.townHallLevel}</h3><button class="btn" type="button" id="scoutClose">${tr('Close')}</button></div>
                     ${profiles[m.tag]?.th&&profiles[m.tag].th!==m.townHallLevel?'<p class="note">'+tr('Current TH differs from the recorded lineup.')+'</p>':''}
                     ${s?`<div class="row-wrap">${Object.entries(s.matchups).map(([k,v])=>`<span class="badge">${tr(k==='higher'?'Higher TH':k==='same'?'Same TH':'Lower TH')}: ${v.n?num(v.stars/v.n,2)+' ★ ('+v.n+')':'—'}</span>`).join('')}</div>`:''}
+                    ${scope==='war'&&current.has(m.tag)?`<div class="scout-current-detail"><h4>Angriffe im ausgewählten Krieg</h4>${current.get(m.tag).attacks.map(a=>`<div class="scout-attack"><span>${esc(a.target?.name||a.defenderTag||'—')} · TH${a.target?.townhallLevel??'—'}</span><b>${a.stars} ★ · ${num(a.destructionPercentage,1)}%</b></div>`).join('')||'<p class="note">Keine Angriffe erfasst.</p>'}<p class="note">Beste gegnerische Attacke auf diese Basis: ${current.get(m.tag).defense?current.get(m.tag).defense.stars+' ★ · '+num(current.get(m.tag).defense.destructionPercentage,1)+'%':'—'}</p></div>`:''}
+                    ${s?`<div class="kpis">${kpi('Ø Zerstörung',s.used?num(s.destruction/s.used,1)+'%':'—')}${kpi('Angriffe',s.used+'/'+s.available)}${kpi('Dreisterne',s.triples)}${kpi('Verpasst',s.available-s.used)}</div>`:''}
                     ${offenseDetails(profiles[m.tag])}<p><a class="player-link" href="#/members/${encodeURIComponent(m.tag.slice(1))}">${tr("Full player profile")}</a></p></section>`;
             }
         }
