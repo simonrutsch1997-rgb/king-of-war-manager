@@ -1,3 +1,4 @@
+import {performanceProfiles} from '../member-performance.js';
 import { t as tr } from "../i18n.js";
 /**
  * Player profile: tenure, war record, raids, donations over time and every attack.
@@ -75,23 +76,25 @@ export function render(root, { tag }) {
                 </div>
                 ${exportButtons()}
             </div>
-            <div class="stack">
-                ${current&&showValue?`<section class="card" id="playerManagementAssessment"><p class="note">${tr("Loading…")}</p></section>`:""}
+            <nav class="seg submenu profile-tabs" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Development'],['history','History'],...(showValue?[['management','Management']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
+            <div class="stack player-profile-sections">
+                ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
+                ${current&&showValue?'<section class="card" data-profile-section="overview" id="playerQuickAssessment"><p class="note">'+tr('Loading…')+'</p></section>':''}
                 <div id="playerDashboard" class="stack"></div>
-                <section id="playerLeagueRank" class="card player-league-rank"></section>
-                <div id="playerArchive" class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
-                <div class="grid-2"><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
-                <section class="card ps-card" id="playerClanHistory"></section>
-                <details class="card" id="playerTrackingDetails"><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
+                <section id="playerLeagueRank" data-profile-section="overview" class="card player-league-rank"></section>
+                <div id="playerArchive" data-profile-section="history" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
+                <div class="grid-2" data-profile-section="development" hidden><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
+                <section class="card ps-card" id="playerClanHistory" data-profile-section="history" hidden></section>
+                ${current&&showValue?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
+                <details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
+                ${showValue||store.session?.tag===tag?`<details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
+                <details class="card" id="playerTrackingDetails" data-profile-section="history" hidden><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
                 <details class="card"><summary class="card-title">${tr('Detailed tracking data')}</summary><div class="kpis">
                     ${kpi(tr("War attacks"), stats ? `${stats.used}<span class="muted" style="font-size:16px"> / ${stats.available}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) : tr("No tracked wars"), stats?.missed ? 'down' : '')}
                     ${kpi(tr("Avg stars"), stats?.avgStars != null ? num(stats.avgStars, 2) : '—', stats?.used ? tr("{0} three-stars", pct(stats.triples, stats.used)) : '')}
                     ${kpi(tr("Capital gold"), num(raids.reduce((s,x)=>s+(x.m.capitalResourcesLooted||0),0)), tr("{0} raid weekends", raids.length))}
-                    ${kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received)))}
+                    ${showValue?kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received))):""}
                 </div></details>
-                ${current&&showValue?`<details class="card"><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
-                <details class="card"><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
-                ${showValue||store.session?.tag===tag?`<details class="card"><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
                 <details class="card"><summary class="card-title">${tr("Local raw records")}</summary><div class="stack">
                 ${showValue&&daily.length > 1 ? `<section class="card" aria-labelledby="don-h"><div class="card-head"><div><h2 class="card-title" id="don-h">${tr("Donations by day")}</h2><p class="card-sub">${tr("Season totals reset monthly.")}</p></div></div>
                     <div class="chart-box sm"><canvas id="plDonations" aria-label="${tr("Donations by day")}"></canvas></div></section>` : ''}
@@ -99,7 +102,7 @@ export function render(root, { tag }) {
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
                 </div></details></div></details>
-                ${current&&isPrimaryAdmin()?`<details class="card"><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
+                ${current&&isPrimaryAdmin()?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
             </div>`;
 
         let reference,leagueContext,warClans=[],village=null,accountProfile=null;
@@ -133,8 +136,16 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,ownProfile:store.session?.tag===tag,performance:performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars).get(tag),showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
+        const activateTab=id=>{
+            for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);
+            for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
+            dashboard.update({tab:id});
+        };
+        root.querySelector('.profile-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
+        dashboard.update({openHistory:()=>activateTab('history')});
+        activateTab('overview');
         if(current&&showValue)readManagementAssessment().then(result=>{
             if(cancelled)return;
             const row=result.rows.find(r=>r.tag===tag);if(!row)return;
@@ -145,10 +156,12 @@ export function render(root, { tag }) {
             root.querySelector('#plRecommendation').innerHTML='<span class="badge '+recommendationTones[row.recommendation]+'">'+tr(recommendationLabels[row.recommendation])+'</span>';
             dashboard.update({activity:assessment,value:row.value,cgTarget:result.doc.settings.rules.games.enabled?result.doc.settings.rules.games.value:null});
             const fmt=n=>n==null?'—':num(n);
+            root.querySelector('#playerQuickAssessment').innerHTML=`<h2 class="card-title">${tr('Management assessment')}</h2><p><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span> · ${tr('Rule violations')}: ${row.failures}</p><button type="button" class="btn">${tr('Management')}</button>`;
+            root.querySelector('#playerQuickAssessment button').addEventListener('click',()=>activateTab('management'));
             root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}${managementNotesHtml(row,!!result.monitor)}<p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 
             root.querySelector('#playerValue').innerHTML=row.value?valueDetailsHtml(row.value):'<p class="note">'+tr('No data')+'</p>';
-        }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});
+        }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment','#playerQuickAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});
         void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'));
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
@@ -205,7 +218,7 @@ export function render(root, { tag }) {
             ])
         });
         document.title = tr("{0} · Clan Stats", name);
-    });
+    }).catch(()=>{if(!cancelled)root.innerHTML=`<a class="back-link" href="#/members">${icons.back}${tr('Members')}</a><p class="empty">${tr('No data')}</p>`;});
 
     return () => { cancelled = true; };
 }

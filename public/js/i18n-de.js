@@ -1,5 +1,7 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "CWL forecast": "CWL-Prognose",
+    "Previous period": "Zum Vorzeitraum",
     "Form trend": "Formtrend (letzte 3 vs. vorherige 3)",
     "Triple rate": "Dreisternequote",
     "Raid participation": "Überfallteilnahme",

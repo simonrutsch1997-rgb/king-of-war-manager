@@ -1555,3 +1555,26 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .matrix-axis {font-size:12px}.matrix-x{text-align:right}
 .matrix-player-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:12px 0}
 .matrix-player-list a {display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:12px;overflow-wrap:anywhere}
+
+/* Profile navigation and readable performance matrix */
+[data-profile-section][hidden] {display:none!important}
+.profile-tabs {display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
+.profile-tabs button {flex:1 1 auto;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:var(--text-2);font:inherit;cursor:pointer}
+.profile-tabs button[aria-pressed=true] {background:var(--accent-bg);color:var(--accent);font-weight:600}
+.matrix-layout {display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px}
+.matrix-y-ticks {position:relative;font-size:10px;color:var(--muted)}
+.matrix-y-ticks span {position:absolute;right:0;transform:translateY(-50%)}
+.matrix-y-ticks span:nth-child(1){top:0}.matrix-y-ticks span:nth-child(2){top:10%}.matrix-y-ticks span:nth-child(3){top:50%}.matrix-y-ticks span:nth-child(4){top:100%}
+.matrix-labeled {margin:0;height:clamp(300px,48vw,480px);background:repeating-linear-gradient(to top,transparent 0,transparent calc(10% - 1px),var(--line) calc(10% - 1px),var(--line) 10%)}
+.matrix-zone {position:absolute;pointer-events:none;padding:6px;font-size:10px;font-weight:600;color:var(--muted);overflow-wrap:anywhere}
+.matrix-zone-tl {inset:0 33.333% 90% 0;background:var(--info-bg)}
+.matrix-zone-tr {inset:0 0 90% 66.667%;background:var(--good-bg);color:var(--good)}
+.matrix-zone-bl {inset:10% 33.333% 0 0;background:var(--bad-bg);display:flex;align-items:flex-end}
+.matrix-zone-br {inset:10% 0 0 66.667%;background:var(--warn-bg);display:flex;align-items:flex-end}
+.matrix-x-ticks {display:flex;justify-content:space-between;margin-left:50px;color:var(--muted);font-size:11px}
+.matrix-point {z-index:1;cursor:pointer;color:var(--text);background:var(--surface-3);width:28px;height:28px}
+.matrix-selection {display:grid;gap:10px;margin-top:12px}
+.matrix-selected-player {display:grid;grid-template-columns:1fr auto;gap:5px;padding:12px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.matrix-selected-player small {grid-column:1/-1;color:var(--muted)}
+.matrix-unknown {margin-top:12px}
+@media(max-width:600px){.profile-tabs button{flex:1 1 30%;font-size:12px;padding:9px 5px}.matrix-zone{font-size:9px;padding:3px}.matrix-layout{grid-template-columns:35px minmax(0,1fr)}.matrix-x-ticks{margin-left:43px}}

@@ -93,10 +93,23 @@ function performanceMetrics(mode,p,r,profile,admin){
 export function matrixHtml(roster,profiles){
     const known=roster.filter(m=>profiles.get(m.tag)?.combat!=null&&profiles.get(m.tag)?.reliability!=null);
     const unknown=roster.filter(m=>!known.includes(m));
+    const groups=new Map();
+    for(const m of known){const p=profiles.get(m.tag),key=Math.round(p.combat/3*20)+':'+Math.round(p.reliability*10);const g=groups.get(key)||[];g.push(m);groups.set(key,g);}
+    const option=m=>{const p=profiles.get(m.tag);return `<option value="${esc(m.tag)}">${esc(m.name)} · ${display(p.combat,2)} ★ · ${pct(p.reliability)}</option>`;};
     return `<section class="card member-matrix"><h2 class="card-title">${tr('Performance matrix')}</h2><p class="note">${tr('Matrix explanation')}</p>
-    <div class="matrix-axis">${tr('Attack reliability')} ↑</div><div class="matrix-plot">${known.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-point" style="left:${Math.max(3,Math.min(97,p.combat/3*100))}%;bottom:${Math.max(3,Math.min(97,p.reliability*100))}%" href="#/members/${encodeURIComponent(m.tag.slice(1))}" title="${esc(m.name)} · ${display(p.combat,2)} ★ · ${pct(p.reliability)}" aria-label="${esc(m.name)} · ${display(p.combat,2)} ★ · ${pct(p.reliability)}"><span>${esc(m.name.slice(0,2))}</span></a>`;}).join('')}</div><div class="matrix-axis matrix-x">0 ★ — 3 ★ · ${tr('Expected stars vs same TH')} →</div>
-    <div class="matrix-player-list">${known.map(m=>{const p=profiles.get(m.tag);return `<a href="#/members/${encodeURIComponent(m.tag.slice(1))}">${esc(m.name)} <b>${display(p.combat,2)} ★ · ${pct(p.reliability)}</b></a>`;}).join('')}</div>
-    <h3 class="card-title">${tr('Insufficient data')} · ${unknown.length}</h3><div class="matrix-player-list">${unknown.map(m=>`<a href="#/members/${encodeURIComponent(m.tag.slice(1))}">${esc(m.name)}</a>`).join('')}</div></section>`;
+    <div class="matrix-axis">Angriffszuverlässigkeit ↑</div><div class="matrix-layout"><div class="matrix-y-ticks"><span>100 %</span><span>90 %</span><span>50 %</span><span>0 %</span></div><div class="matrix-plot matrix-labeled">
+    <div class="matrix-zone matrix-zone-tl">Zuverlässig</div><div class="matrix-zone matrix-zone-tr">Leistungsträger</div><div class="matrix-zone matrix-zone-bl">Entwicklungsbedarf</div><div class="matrix-zone matrix-zone-br">Teilnahme verbessern</div>
+    ${[...groups.values()].map(g=>{const p=profiles.get(g[0].tag),label=g.map(m=>m.name).join(', ');return `<button type="button" class="matrix-point" data-matrix-tags="${esc(g.map(m=>m.tag).join(','))}" style="left:${Math.max(3,Math.min(97,p.combat/3*100))}%;bottom:${Math.max(3,Math.min(97,p.reliability*100))}%" title="${esc(label)}" aria-label="${esc(label)}"><span>${g.length>1?g.length:esc(g[0].name.slice(0,2))}</span></button>`;}).join('')}</div></div>
+    <div class="matrix-x-ticks"><span>0 ★</span><span>1 ★</span><span>2 ★</span><span>3 ★</span></div><div class="matrix-axis matrix-x">Erwartete Sterne gegen gleiches RH →</div>
+    <p class="note">Orientierungsgrenzen: 2 Sterne und 90 % Zuverlässigkeit. Keine automatischen Regelbewertungen. Zahl im Punkt = mehrere Spieler.</p>
+    <div class="matrix-selection"><label class="field">Spieler auswählen<select class="select" data-matrix-select><option value="">Bitte auswählen</option>${known.map(option).join('')}</select></label><div data-matrix-detail class="note">Punkt antippen oder Spieler auswählen.</div></div>
+    <details class="matrix-unknown"><summary>${tr('Insufficient data')} · ${unknown.length}</summary><div class="matrix-player-list">${unknown.map(m=>`<a href="#/members/${encodeURIComponent(m.tag.slice(1))}">${esc(m.name)}</a>`).join('')}</div></details></section>`;
+}
+function bindMatrix(grid,roster,profiles){
+    const select=grid.querySelector('[data-matrix-select]'),detail=grid.querySelector('[data-matrix-detail]');if(!select||!detail)return;
+    const show=tags=>{detail.innerHTML=tags.map(tag=>{const m=roster.find(x=>x.tag===tag),p=profiles.get(tag);if(!m||!p)return '';return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(tag.slice(1))}"><strong>${esc(m.name)}</strong><span>${display(p.combat,2)} ★ · ${pct(p.reliability)}</span><small>${p.reliability>=.9?(p.combat>=2?'Leistungsträger':'Zuverlässig · Kampf ausbauen'):(p.combat>=2?'Kampfstark · Teilnahme verbessern':'Entwicklungsbedarf')} · ${p.matchupSamples} Vergleichsangriffe · ${p.used}/${p.available} Angriffe</small></a>`;}).join('')||'Punkt antippen oder Spieler auswählen.';};
+    select.addEventListener('change',()=>show(select.value?[select.value]:[]));
+    grid.querySelectorAll('[data-matrix-tags]').forEach(b=>b.addEventListener('click',()=>{const tags=b.dataset.matrixTags.split(',');select.value=tags.length===1?tags[0]:'';show(tags);}));
 }
 export function render(root,params={}) {
     const showValue=canViewMemberValue();
@@ -159,6 +172,7 @@ export function render(root,params={}) {
         const query=state.search.trim().toLocaleLowerCase();
         const list = all.filter(m=>(role==='all'||m.role===role)&&(!query||m.name.toLocaleLowerCase().includes(query)||m.tag.toLowerCase().includes(query))&&(!current||!showValue||state.status==='all'||assessments.get(m.tag)?.status===state.status)&&(!current||!showValue||state.recommendation==='all'||assessments.get(m.tag)?.recommendation===state.recommendation)).sort(sorter);
         grid.innerHTML = params.matrix?(state.date===latest?matrixHtml(list,performance):'<p class="note">'+tr('Current roster only')+'</p>'):list.length ? `<div class="member-grid">${list.map(m => card(m, current&&showValue ? assessments.get(m.tag)?.status : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),current&&showValue?assessments.get(m.tag)?.inactivity:null,current&&showValue?assessments.get(m.tag):null,state.mode,current?performance.get(m.tag):null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+        if(params.matrix&&state.date===latest)bindMatrix(grid,list,performance);
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 

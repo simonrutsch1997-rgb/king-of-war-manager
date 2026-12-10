@@ -24,6 +24,13 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
   Soll/Ist und Prognose trennen, Raids/CG Teilnahme vor Archiv.
 - [ ] 16 Rollen-, Navigations-, Datenkonsistenz- und responsive Tests.
 
+## Profil- und Matrix-Überarbeitung
+- Profil: Übersicht, Kampf, Aktivität (eigener Account oder Admin), Entwicklung,
+  Historie und Management (nur Admin). Bestehende Rohdaten und Exporte erhalten.
+- Matrix: beschriftete Achsen, Orientierungsfelder (2 Sterne / 90 %), Auswahl statt
+  vollständiger Namensliste; unzureichende Daten separat. Gemeinsames CWL-Modell.
+- Visuelle Abnahme und Prüfung der Live-Daten noch offen.
+
 ## Member (keine Managementrolle)
 - [ ] M1 Persönliches Dashboard: eigener Account, aktuelle eigene Aufgaben,
   Fristen, eigene offene Angriffe, zugewiesene Ziele und Eventfortschritt.
