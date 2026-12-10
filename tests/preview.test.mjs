@@ -119,6 +119,35 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.ok(active.clan.attacks>0&&active.clan.attacks<active.teamSize);
     assert.ok(active.opponent.attacks>0&&active.opponent.attacks<active.teamSize);
     assert.equal(active.clan.members.flatMap(m=>m.attacks||[]).length,active.clan.attacks);
+    // Real SQLite -> authenticated API -> view models, with independent expected values.
+    const opponentTag=active.opponent.members[0].tag;
+    const evidenceDate=new Date(Date.now()-86400000).toISOString();
+    const evidenceClan='#PQL',evidenceEnemy='#QPG';
+    const sample={tag:opponentTag,clan:evidenceClan,enemy:evidenceEnemy,date:evidenceDate,kind:'CW',used:2,available:2,attacks:[
+        {th:15,target:16,stars:3,destruction:100,order:1,defender:'#YQL',date:evidenceDate,clan:evidenceClan,enemy:evidenceEnemy,kind:'CW'},
+        {th:15,target:15,stars:1,destruction:60,order:2,defender:'#QPG',date:evidenceDate,clan:evidenceClan,enemy:evidenceEnemy,kind:'CW'}
+    ],defenses:[]};
+    sqlite.prepare('INSERT OR REPLACE INTO player_archive(tag,source,data,fetched_at) VALUES (?,?,?,?)').run(opponentTag,'war-stats-v2',JSON.stringify({items:[sample,sample]}),new Date().toISOString());
+    const opponentPath='scouting/opponent-performance?war='+encodeURIComponent(active.id)+'&tags='+encodeURIComponent(opponentTag);
+    const opponentResponse=await request(opponentPath);
+    assert.equal(opponentResponse.status,200);
+    const opponentResult=(await opponentResponse.json())[opponentTag];
+    const sampleRows=opponentResult.evidence.filter(w=>w.clan===evidenceClan&&w.date===evidenceDate);
+    assert.equal(sampleRows.length,1);
+    assert.equal(sampleRows[0].attacks.length,2);
+    const feed=await (await request('scouting/archive-evidence')).json();
+    const {profileDashboard}=await import('../public/js/player-dashboard.js');
+    const {recordedCombat}=await import('../public/js/clan-benchmark.js');
+    const {completedAttackHistory}=await import('../public/js/matchup-history.js');
+    const profile=profileDashboard({tag:opponentTag,clan:evidenceClan,archive:{appearances:sampleRows}});
+    assert.equal(profile.avgStars,2);assert.equal(profile.avgDestruction,80);
+    const benchmarkSample=recordedCombat([],evidenceClan,'cw',feed.filter(w=>w.tag===opponentTag&&w.date===evidenceDate));
+    assert.equal(benchmarkSample.attacks,2);assert.equal(benchmarkSample.stars,2);assert.equal(benchmarkSample.dest,80);
+    const forecastSample=completedAttackHistory([],new Date().toISOString(),{archiveWars:sampleRows});
+    assert.equal(forecastSample.attacks.length,2);
+    assert.equal(forecastSample.attacks.reduce((n,a)=>n+a.stars,0),4);
+    assert.equal((await request('scouting/opponent-performance?war='+encodeURIComponent(active.id)+'&tags='+encodeURIComponent(clan.memberList[0].tag))).status,403);
+    assert.equal((await worker.fetch(new Request('https://preview.example/api/'+opponentPath),preview,ctx)).status,401);
     const season=(await (await request('cwl')).json()).find(s=>s.state==='inWar');
     assert.equal(season.group.clans.length,8);
     assert.equal(season.group.schedule.length,28);
