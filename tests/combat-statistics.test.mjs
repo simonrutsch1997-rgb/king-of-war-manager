@@ -41,3 +41,13 @@ test('profile and member cards share corrected attack evidence across date forma
  assert.equal(profile.avgStars,3);assert.equal(card.stars,3);
  assert.equal(profile.avgDestruction,100);assert.equal(card.dest,100);
 });
+
+import {mergeAppearances} from '../public/js/combat-evidence.js';
+test('duplicate attack order is corrected even within a single archive row; unknown orders are not collapsed within one source',()=>{
+ const row={tag,clan,enemy,date,kind:'CW',used:2,available:2,attacks:[{...a,stars:2,destruction:80},a,{...a,order:2,stars:1,destruction:60}]};
+ const [merged]=mergeAppearances([row]);
+ const stats=combatStatistics([merged]);
+ assert.equal(stats.used,2);assert.equal(stats.avgStars,2);assert.equal(stats.avgDestruction,80);assert.equal(stats.participation,1);
+ const unknown={...a,order:null};
+ assert.equal(mergeAppearances([{...row,attacks:[unknown,unknown]}])[0].attacks.length,2);
+});
