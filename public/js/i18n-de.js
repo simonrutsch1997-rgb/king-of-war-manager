@@ -1,5 +1,12 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Remove new recruit": "Neumitglied direkt entfernen",
+    "Recruitment assessment": "Aufnahmebewertung",
+    "Recruitment evidence incomplete": "Aufnahmebewertung: zu wenig Daten",
+    "Review recruitment fit": "Aufnahme prüfen",
+    "Recruitment fit": "Passt zum Kader",
+    "Below clan, growth and promotion targets": "Unter Clan-, Wachstums- und Aufstiegsziel",
+
     "CWL forecast": "CWL-Prognose",
     "Previous period": "Zum Vorzeitraum",
     "Form trend": "Formtrend (letzte 3 vs. vorherige 3)",

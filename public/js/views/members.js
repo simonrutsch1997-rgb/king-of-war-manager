@@ -49,7 +49,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
     const categoryLabels = {heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets',...(mode?{equipment:'Hero equipment'}:{})};
     const categories = profile?.th===m.townHallLevel ? profile?.categories : null;
     const valueTitle = tr('Clan value')+(value?.provisional?' · '+tr('Provisional rating'):'');
-    return `<a class="member-card${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
+    return `<a class="member-card${showValue&&assessment?.recommendation==='recruitKick'?' member-recruit-reject':''}${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
         <div class="member-card-head">
             <div class="member-identity">
                 <img class="th-img" src="${thImg(m.townHallLevel)}" alt="${tr("Town Hall {0}", m.townHallLevel)}">
@@ -71,9 +71,10 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
                 ${showValue ? `<span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>` : ''}
                 ${rushBadge(profile,m.townHallLevel)}
                 ${showValue?activityBadge(activity):''}
-                ${showValue&&assessment&&['watch','warn','kickReview','absence'].includes(assessment.recommendation)?`<span class="badge ${recommendationTones[assessment.recommendation]}" title="${esc(tr('Rule violations')+': '+assessment.failures)}">${tr(recommendationLabels[assessment.recommendation])}</span>`:''}
+                ${showValue&&assessment&&['watch','warn','kickReview','absence','recruitKick'].includes(assessment.recommendation)?`<span class="badge ${recommendationTones[assessment.recommendation]}" title="${esc(tr('Rule violations')+': '+assessment.failures)}">${tr(recommendationLabels[assessment.recommendation])}</span>`:''}
                 ${showSignins?`<span class="badge member-signin-badge${signedIn===true?' win':''}" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">${tr(signedIn===true?'Tool: signed in':signedIn===false?'Tool: pending':'Tool: unknown')}</span>`:''}
             </div>
+            ${showValue&&assessment?.recruitment?`<div class="recruitment-summary"><strong>${tr(assessment.recruitment.status==='reject'?'Remove new recruit':assessment.recruitment.status==='unknown'?'Recruitment evidence incomplete':assessment.recruitment.status==='review'?'Review recruitment fit':'Recruitment fit')}</strong><span>${assessment.recruitment.status==='reject'?tr('Below clan, growth and promotion targets'):tr('Recruitment assessment')}</span></div>`:''}
             ${mode && mode!=='development'?performanceMetrics(mode,performance,assessment,profile,showValue):''}
             ${(!mode||mode==='development')? `<div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>` : ''}
         </div>` : ''}
@@ -180,7 +181,7 @@ export function render(root,params={}) {
         const newOption=sortSelect?.querySelector?.('option[value="new"]');
         if(newOption)newOption.disabled=state.date!==latest;
         if(state.date!==latest&&state.sort==='new'){state.sort='league';if(sortSelect)sortSelect.value='league';}
-        const severity={kickReview:0,warn:1,watch:2,unknown:3,absence:4,none:5};
+        const severity={recruitKick:-1,kickReview:0,warn:1,watch:2,unknown:3,absence:4,none:5};
         const sorter=state.sort==='priority'?(a,b)=>(severity[assessments.get(a.tag)?.recommendation]??6)-(severity[assessments.get(b.tag)?.recommendation]??6)||sorters.name(a,b):state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
         const query=state.search.trim().toLocaleLowerCase();
         const list = all.filter(m=>(role==='all'||m.role===role)&&(!query||m.name.toLocaleLowerCase().includes(query)||m.tag.toLowerCase().includes(query))&&(!current||!showValue||state.status==='all'||assessments.get(m.tag)?.status===state.status)&&(!current||!showValue||state.recommendation==='all'||assessments.get(m.tag)?.recommendation===state.recommendation)).sort(sorter);

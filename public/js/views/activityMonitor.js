@@ -20,14 +20,14 @@ const date=()=>new Date().toISOString().slice(0,10);
 const writeMonitor=async payload=>{const r=await fetch('api/activity-monitor',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify(payload)});if(!r.ok)throw Error('Could not save entry.');};
 
 export function monitorPriority(r){
-    return (r.inactivity?.state==='flagged'?1000:0)+(r.status==='violation'?300:r.status==='review'?200:0)+10*(r.failures||0)+(r.inactivity?.days||0);
+    return (r.recommendation==='recruitKick'?2000:0)+(r.inactivity?.state==='flagged'?1000:0)+(r.status==='violation'?300:r.status==='review'?200:0)+10*(r.failures||0)+(r.inactivity?.days||0);
 }
 export function renderActivityMonitor(body,s){
     let rows=[],table=null,columns=[],period=30,scorePeriod=null,monitor=null,doc=null,donations=null,evidence=null,valueDoc=null,filter=s.monitorFilter||'all',query='',full=false;
     let assessment;const errors=[], admin=canViewMemberSettings(), alive=()=>body.isConnected;
     const statusText=r=>tr(r.status==='active'?'Rules met':statuses[r.status][1]);
     const reason=r=>r.assessments.filter(a=>a.status==='fail'||a.status==='unknown').map(a=>a.status==='unknown'?`${tr(labels[a.rule])}: ${tr('Insufficient data')}`:`${tr(labels[a.rule])}: ${fmt(a.value,a.rule==='stars'?2:0)} / ${fmt(a.limit,a.rule==='stars'?1:0)}`).join('; ');
-    const chosen=()=>rows.filter(r=>(!query||r.name.toLowerCase().includes(query)||r.tag.toLowerCase().includes(query))&&(filter==='all'||filter.startsWith('rec:')&&r.recommendation===filter.slice(4)||filter==='attention'&&['watch','warn','kickReview'].includes(r.recommendation)||filter==='inactive'&&r.inactivity?.state==='flagged'||filter==='unknown'&&r.status==='unknown'||filter==='activityUnknown'&&r.inactivity?.state==='unknown'||r.status===filter));
+    const chosen=()=>rows.filter(r=>(!query||r.name.toLowerCase().includes(query)||r.tag.toLowerCase().includes(query))&&(filter==='all'||filter.startsWith('rec:')&&r.recommendation===filter.slice(4)||filter==='attention'&&['watch','warn','kickReview','recruitKick'].includes(r.recommendation)||filter==='inactive'&&r.inactivity?.state==='flagged'||filter==='unknown'&&r.status==='unknown'||filter==='activityUnknown'&&r.inactivity?.state==='unknown'||r.status===filter));
     body.innerHTML=`<p class="note">${tr('Loading…')}</p>`;
     function build(){
         if(!alive()||!doc)return;

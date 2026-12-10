@@ -1,5 +1,6 @@
 /** Shared assessment for management surfaces and the daily archive.
  * Recommendations are advisory; neither notes nor inactivity change the rules or score. */
+import {recruitmentAssessments} from './recruitment-assessment.js';
 import {activityRows} from './activity-model.js';
 import {activityAssessment} from './member-activity.js';
 import {valueContext,memberValue} from './member-value.js';
@@ -16,6 +17,7 @@ export function recommendation(row, history=[], now=Date.now(), notesKnown=true)
     const notes=row.notes||[];
     if(!notesKnown)return 'unknown';
     if(notes.some(n=>n.kind==='absence'&&n.start_date<=today&&n.end_date>=today))return 'absence';
+    if(row.recruitment?.status==='reject')return 'recruitKick';
     if(row.status==='grace')return 'none';
     if(row.inactivity?.state==='flagged')return 'kickReview';
     const violations=row.assessments?.filter(a=>a.status==='fail')||[];
@@ -29,15 +31,16 @@ export function recommendation(row, history=[], now=Date.now(), notesKnown=true)
     if(row.status==='unknown'||row.status==='unrated'||row.inactivity?.state==='unknown')return 'unknown';
     return 'none';
 }
-export const recommendationLabels={kickReview:'Review removal',warn:'Issue warning',watch:'Monitor member',absence:'Approved absence',unknown:'Insufficient data',none:'No action needed'};
-export const recommendationTones={kickReview:'loss',warn:'warn',watch:'warn',absence:'prep',unknown:'draw',none:'win'};
-export function assessmentRows(data,rules,{settings,profiles={},evidence,donations,monitor}={},now=Date.now()){
+export const recommendationLabels={recruitKick:'Remove new recruit',kickReview:'Review removal',warn:'Issue warning',watch:'Monitor member',absence:'Approved absence',unknown:'Insufficient data',none:'No action needed'};
+export const recommendationTones={recruitKick:'loss',kickReview:'loss',warn:'warn',watch:'warn',absence:'prep',unknown:'draw',none:'win'};
+export function assessmentRows(data,rules,{settings,profiles={},evidence,donations,monitor,recruitmentReference}={},now=Date.now()){
     const context=settings?valueContext(data,settings,now):null;
     const roster=new Map(data.members.map(m=>[m.tag,m]));
+    const recruitment=recruitmentAssessments(data,recruitmentReference,now);
     const date=new Date(now).toISOString().slice(0,10);
     return activityRows(data,rules,now).map(r=>{
         const a=activityAssessment(r.tag,evidence?.[r.tag],{...data,wars:data.activityWars||data.wars},now);
-        const row={...r,...donationMetrics(donations,r,addDays(date,-rules.periodDays)),inactivity:a.activity,days:a.daysWithoutEvidence,lastEvidence:a.lastEvidence,
+        const row={...r,recruitment:recruitment.get(r.tag)||null,...donationMetrics(donations,r,addDays(date,-rules.periodDays)),inactivity:a.activity,days:a.daysWithoutEvidence,lastEvidence:a.lastEvidence,
             value:context?memberValue(roster.get(r.tag),profiles[r.tag],context):null,
             notes:monitor?.notes?.filter(n=>n.tag===r.tag)||[]};
         return {...row,recommendation:recommendation(row,monitor?.history,now,!!monitor)};

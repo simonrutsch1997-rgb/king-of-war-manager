@@ -21,14 +21,15 @@ export async function readManagementAssessment(){
     if(!canViewMemberValue())throw Error('Forbidden');
     const now=Date.now(), doc=await readRules(), errors=[];
     const attempt=(p,label)=>p.catch(()=>{errors.push(label);return null;});
-    const [donations,evidence,valueDoc,monitor,profileDoc]=await Promise.all([
+    const [donations,evidence,valueDoc,monitor,profileDoc,recruitmentReference]=await Promise.all([
         attempt(fetchDonations(addDays(new Date(now).toISOString().slice(0,10),-doc.settings.periodDays-1)),'Could not load donation history'),
         attempt(readMemberActivity(),'Activity evidence unavailable'),
         attempt(readValueSettings(),'Could not load member value settings.'),
         attempt(readMonitor(),'Monitoring unavailable'),
-        attempt(fetchOverviewEvidence(),'Data unavailable')
+        attempt(fetchOverviewEvidence(),'Data unavailable'),
+        attempt(fetch('api/clan-benchmark',{cache:'no-store'}).then(r=>r.ok?r.json():null),'CWL reference unavailable')
     ]);
     if(!canViewMemberValue())throw Error('Forbidden');
-    const build=(updated=monitor)=>assessmentRows(managementData(valueDoc?.villageScores),doc.settings,{settings:valueDoc?.settings,profiles:profileDoc?.scores,evidence,donations,monitor:updated},now);
+    const build=(updated=monitor)=>assessmentRows(managementData(valueDoc?.villageScores),doc.settings,{settings:valueDoc?.settings,profiles:profileDoc?.scores,evidence,donations,monitor:updated,recruitmentReference},now);
     return {doc,valueDoc,monitor,donations,evidence,errors,rows:build(),build};
 }
