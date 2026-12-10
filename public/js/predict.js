@@ -810,6 +810,6 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
         if (atks.length) skill = clampSkill(skill + (neutralStars(atks) - skill) * atks.length / (atks.length + SHRINK));
         const d = th - enemyTh;
         const e=estimateMatchup(model.history,war,enemy?war.opponent.tag:war.clan.tag,tag,th,enemyTh,war.kind==='cwl'?PRIOR_SKILL:skill,targetTag);
-        return { mu:e.mu,p3:e.p3,d,matchupAttacks:e.n,matchupWeight:e.evidence.personal.weight,poolAttacks:e.evidence.pool.n,poolWeight:e.evidence.pool.weight,attacks:(model.counts.get(tag)||0)+atks.length };
+        return { mu:e.mu,p3:e.p3,distribution:e.distribution,d,matchupAttacks:e.n,matchupWeight:e.evidence.personal.weight,poolAttacks:e.evidence.pool.n,poolWeight:e.evidence.pool.weight,attacks:(model.counts.get(tag)||0)+atks.length };
     };
 }

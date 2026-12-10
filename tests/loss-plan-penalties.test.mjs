@@ -74,3 +74,47 @@ test('default changes preserve existing unsaved wars and validate options',async
  assert.throws(()=>validateRules({secondAttack:'invalid'}),/secondAttack/);
  sqlite.close();
 });
+test('foreign attack releases first target only if it happened earlier and meets configured threshold',async()=>{
+ const {classifyWar,effectivePlan}=await import('../public/js/warPlan.js');
+ const w=make();
+ w.clan.members[0].attacks=[attack('X',1),attack('Y',2,1)];
+ w.clan.members[1].attacks=[attack('X',3),attack('X',4)];
+ const mode=targetRelease=>({...plan,rules:{targetRelease}});
+ assert.deepEqual(classifyWar(w,effectivePlan(mode('any'))).rows.map(r=>r.verdict),['onTarget','free','free','free']);
+ assert.equal(lossPlanPenalties(w,mode('never')).get('B'),1);
+ assert.equal(lossPlanPenalties(w,mode('three')).get('B'),1);
+ w.clan.members[0].attacks[1]=attack('Y',2,3);
+ assert.equal(lossPlanPenalties(w,mode('three')).size,0);
+ w.clan.members[0].attacks[1]=attack('Y',5,3);
+ assert.equal(lossPlanPenalties(w,mode('any')).get('B'),1);
+});
+test('first free and penalty modes are independently configurable',()=>{
+ const w=make(), winning={...w,clan:{...w.clan,stars:6}};
+ assert.equal(lossPlanPenalties(w,{...plan,rules:{firstAttack:'free'}}).size,0);
+ assert.equal(lossPlanPenalties(w,{...plan,rules:{planPenalty:'never'}}).size,0);
+ assert.equal(lossPlanPenalties(winning,{...plan,rules:{planPenalty:'always'}}).size,2);
+});
+test('live recommendations use incremental stars, unique targets and first attack release',async()=>{
+ const {effectivePlan}=await import('../public/js/warPlan.js');
+ const {liveRecommendations}=await import('../public/js/views/warPlanCard.js');
+ const w=make(), now=Date.now();
+ const coc=t=>new Date(t).toISOString().replace(/[-:]/g,'');
+ Object.assign(w,{state:'inWar',startTime:coc(now-3600000),endTime:coc(now+3600000)});
+ w.clan.members[0].attacks=[attack('X',1,2),attack('Y',2,1)];
+ w.clan.members[1].attacks=[];w.clan.attacks=2;
+ const odds=(tag,th,t,target)=>({distribution:target==='X'?[0,0,0,1]:[0,0,0,1]});
+ const p=effectivePlan({...plan,rules:{targetRelease:'any'}});
+ assert.equal(liveRecommendations(w,p,odds).get('B').target,'Y');
+ assert.equal(liveRecommendations(w,p,odds).get('B').gain,2);
+ assert.equal(liveRecommendations(w,{...p,rules:{...p.rules,recommendations:false}},odds).size,0);
+ w.clan.attacks=3;assert.equal(liveRecommendations(w,p,odds).size,0);
+});
+test('member response omits internal sanction but retains tactical rules',async()=>{
+ const {memberWarPlans}=await import('../worker/plans.js');
+ const data={defaults:{rules:{planPenalty:'always',targetRelease:'any'}},plans:{w:{rules:{planPenalty:'loss',firstAttack:'assigned'}}}};
+ const result=memberWarPlans(data);
+ assert.equal(result.defaults.rules.planPenalty,undefined);
+ assert.equal(result.plans.w.rules.planPenalty,undefined);
+ assert.equal(result.defaults.rules.targetRelease,'any');
+ assert.equal(data.defaults.rules.planPenalty,'always');
+});

@@ -282,7 +282,8 @@ async function handlePlans(req, env, path) {
             // GET: requireRole checks the session only (CSRF applies to writes).
             const user=await requireRole(req, env, MEMBER_ROLES);
             if(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest'))return privateJson({error:'Forbidden'},403);
-            return privateJson(id ? await plans.getWarPlan(db, id) : await plans.getWarPlans(db));
+            const result=id ? await plans.getWarPlan(db, id) : await plans.getWarPlans(db);
+            return privateJson(user.shared?result:plans.memberWarPlans(result));
         }
         const user = await requireRole(req, env, EDITOR_ROLES);
         return privateJson(id === 'defaults' ? await plans.putDefaults(db, req, user) : await plans.putWarPlan(db, id, req, user));

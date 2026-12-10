@@ -14,7 +14,7 @@
 import { getMeta } from './store.js';
 import { parseCocDate } from './coc.js';
 
-export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free' };
+export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free', firstAttack:'assigned', targetRelease:'never', planPenalty:'loss', recommendations:true };
 const MAX_BODY = 16 * 1024;
 const MAX_TARGETS = 2;          // one enemy base per attack
 
@@ -78,7 +78,12 @@ export function validateRules(r) {
     if (typeof cleanup !== 'boolean') throw bad('rules.cleanupSecondAttackOnly must be true or false.');
     const secondAttack=r.secondAttack??'free';
     if(!['free','assigned','cleanup'].includes(secondAttack))throw bad('rules.secondAttack must be free, assigned or cleanup.');
-    return { openHoursLeft: hours, cleanupSecondAttackOnly: cleanup, secondAttack };
+    const modes={firstAttack:['assigned','free'],targetRelease:['never','any','three'],planPenalty:['loss','always','never']};
+    const extra={};
+    for(const [key,allowed] of Object.entries(modes)){const value=r[key]??DEFAULT_RULES[key];if(!allowed.includes(value))throw bad('Ungültige Kriegsregel: '+key);extra[key]=value;}
+    const recommendations=r.recommendations??true;
+    if(typeof recommendations!=='boolean')throw bad('Ungültige Empfehlungseinstellung.');
+    return { openHoursLeft: hours, cleanupSecondAttackOnly: cleanup, secondAttack,...extra,recommendations };
 }
 
 /**
@@ -165,7 +170,7 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
     const current = await db.prepare('SELECT updated_at, data FROM war_plans WHERE war_id = ?').bind(id).first();
     if ((current?.updated_at ?? null) !== expected) throw conflict();
     const previous=current?validateRules(JSON.parse(current.data).rules):validateRules((await getDefaults(db)).rules);
-    if(row.state!=='preparation' && plan.rules.secondAttack!==previous.secondAttack)throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
+    if(row.state!=='preparation' && ['firstAttack','targetRelease','secondAttack','planPenalty','recommendations'].some(k=>plan.rules[k]!==previous[k]))throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
     const saved = { ...plan, updatedAt: nextTimestamp(now, current?.updated_at), updatedBy: { tag: user.tag, name: user.name } };
     // The check above gives a clear answer; the conditional write makes it atomic.
     const r = expected === null
@@ -215,4 +220,12 @@ export async function putDefaults(db, req, user, now = new Date()) {
         db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').bind('war_plan_defaults', JSON.stringify(defaults))
     ]);
     return defaults;
+}
+
+/** Members receive tactical rules, never internal sanctions. */
+export function memberWarPlans(data){
+    const safe=p=>{if(!p)return p;const {planPenalty,...rules}=p.rules||{};return {...p,rules};};
+    if(data.plans)return {...data,defaults:safe(data.defaults),plans:Object.fromEntries(Object.entries(data.plans).map(([id,p])=>[id,safe(p)]))};
+    if(Object.hasOwn(data,'plan'))return {...data,plan:safe(data.plan),defaults:safe(data.defaults)};
+    return safe(data);
 }
