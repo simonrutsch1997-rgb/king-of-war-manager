@@ -1,7 +1,7 @@
 /** Daily snapshots are evidence of changes, not login/online telemetry. */
 const DAY=86400000;
 const dayMs=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?Date.parse(d+'T00:00:00Z'):NaN;
-const valid=n=>Number.isFinite(n)&&n>=0;
+const valid=n=>Number.isSafeInteger(n)&&n>=0;
 const fields=['town_hall','exp_level','donations','attack_wins','war_stars'];
 const observedAt=r=>{const t=Date.parse(r.updated_at);return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===r.date?t:NaN;};
 export function snapshotActivity(rows,now=Date.now()){
@@ -50,9 +50,10 @@ const MAX_PLAYER_GAP=12*3600000;
 export function nextPlayerEvidence(previous,p,at){
     const data=playerCounters(p),t=Date.parse(at),before=Date.parse(previous?.fetched_at);
     if(!Number.isFinite(t)||!Object.keys(data).length||Number.isFinite(before)&&t<=before)return null;
-    const old=previous?JSON.parse(previous.data):{};
+    let old={};
+    try{old=previous?JSON.parse(previous.data)||{}:{}}catch{}
     const core=['attackWins','warStars','expLevel','achievement:Gold Grab','achievement:Elixir Escapade'];
-    const comparable=core.every(k=>valid(data[k])&&valid(old[k]));
+    const comparable=core.every(k=>valid(data[k])&&valid(old[k]))&&core.filter(k=>k!=='attackWins').every(k=>data[k]>=old[k]);
     const continuous=Number.isFinite(before)&&t-before<=MAX_PLAYER_GAP&&comparable;
     const changed=Object.keys(data).some(k=>valid(old[k])&&data[k]>old[k]);
     return {data:JSON.stringify(data),fetched_at:at,continuous_since:continuous?previous.continuous_since:at,last_evidence:changed?at:previous?.last_evidence??null};

@@ -63,3 +63,13 @@ test('old game points do not renew activity on every page load, invalid raid tot
     assert.equal(activityState('#A',s,{...data,games,raids},now).state,'flagged');
     assert.equal(activityState('#A',s,{...data,status:{lastCollect:{steps:{games:'error: timeout'}}}},now).state,'unknown');
 });
+
+test('invalid or reset monotonic gameplay counters restart continuous evidence',()=>{
+    const p={attackWins:10,warStars:100,expLevel:200,achievements:[{name:'Gold Grab',value:1000},{name:'Elixir Escapade',value:1000}]};
+    const first=nextPlayerEvidence(null,p,'2026-12-01T00:00:00Z');
+    const reset=nextPlayerEvidence(first,{...p,warStars:90},'2026-12-01T06:00:00Z');
+    assert.equal(reset.continuous_since,'2026-12-01T06:00:00Z');
+    const broken=nextPlayerEvidence({...first,data:'invalid'},p,'2026-12-01T06:00:00Z');
+    assert.equal(broken.continuous_since,'2026-12-01T06:00:00Z');
+    assert.equal(broken.last_evidence,null);
+});

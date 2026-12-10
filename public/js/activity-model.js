@@ -1,5 +1,7 @@
 /** Shared rule definitions and pure, conservative activity calculations.
  * A missing record is never treated as a missed attack or zero points. */
+import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
+import {validCombatAttack, knownParticipation, attackStatistics} from './combat-statistics.js';
 import { parseCoc } from './util.js';
 import {confirmedRaidMembers, raidPlayerEvidence, gameObservation} from './event-evidence.js';
 
@@ -28,10 +30,10 @@ export function activityRows(data, settings, now = Date.now()) {
     const from = now - rules.periodDays * DAY;
     const tracking = timestamp(data.history?.trackingSince);
     const latestRoster = timestamp(data.memberDates?.[0] ?? data.history?.clanDaily?.at(-1)?.date);
-    const observed = has('history') && has('memberDates') && finite(tracking) && finite(latestRoster) && now - latestRoster < 3 * DAY;
+    const observed = has('history') && has('memberDates') && finite(tracking) && finite(latestRoster) && latestRoster <= now && now - latestRoster < 3 * DAY;
     const snapshots = new Set((data.memberDates ?? []).map(timestamp).filter(finite).map(day));
-    const wars = has('wars') ? (data.wars ?? []).filter(w => w.state === 'warEnded' &&
-        between(eventTime(w.endTime), from, now) && Array.isArray(w.clan?.members)) : [];
+    const wars = has('wars') ? [...new Map((data.wars ?? []).filter(w => w.state === 'warEnded' &&
+        between(eventTime(w.endTime), from, now) && Array.isArray(w.clan?.members)&&(!data.clan?.tag||!w.clan.tag||w.clan.tag===data.clan.tag)).map(w=>[[w.clan.tag??data.clan?.tag,w.opponent?.tag??w.id,normalizedDate(w.endTime),w.kind].join('|'),w])).values()] : [];
     const raidCandidates = has('raids') ? (data.raids ?? []).filter(r => r.state === 'ended' &&
         between(eventTime(r.endTime), from, now)) : [];
     const raids = raidCandidates.filter(r=>confirmedRaidMembers(r.members,r.totalAttacks)!==null);
@@ -59,51 +61,45 @@ export function activityRows(data, settings, now = Date.now()) {
             const m = w.clan.members.find(p => p.tag === tag);
             return m ? [{ w, m }] : [];
         });
-        // Individual archive records prove appearances for this clan, not a full
-        // clan-wide opportunity. Match the official snapshot before counting.
-        const archiveSeen=new Set();
-        const archived=(has('archiveWars')&&data.clan?.tag?data.archiveWars||[]:[]).filter(a=>{
-            const end=eventTime(a.date);
-            if(a.tag!==tag||a.clan!==data.clan.tag||!a.enemy||!['CW','CWL'].includes(a.kind)||!between(end,from,now))return false;
-            const key=[a.enemy,a.kind,end].join('|');
-            if(archiveSeen.has(key)||ownWars.some(({w})=>w.opponent?.tag===a.enemy&&Math.abs(eventTime(w.endTime)-end)<1000))return false;
-            archiveSeen.add(key);return true;
+        // Merge local and archived observations by the same canonical identity
+        // as player profiles. Keep nominal attack allowance for the admin rule.
+        const local=ownWars.filter(({w})=>!w.finalizedFromWarLog).map(({w,m})=>{
+            const attacks=(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
+            const apm=w.attacksPerMember??(w.kind==='cwl'?1:2);
+            const complete=Number.isInteger(w.teamSize)&&w.clan.members.length===w.teamSize&&
+                new Set(w.clan.members.map(p=>p.tag)).size===w.teamSize&&Number.isInteger(w.clan.attacks)&&
+                w.clan.members.reduce((n,p)=>n+(p.attacks||[]).length,0)===w.clan.attacks&&
+                w.clan.members.every(p=>(p.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
+            return {tag,clan:w.clan.tag??data.clan?.tag,enemy:w.opponent?.tag??w.id,kind:w.kind==='cwl'?'CWL':'CW',date:w.endTime,
+                attacks,used:complete?attacks.length:null,available:complete?apm:null,start:w.startTime,id:w.id,opponent:w.opponent?.name};
         });
+        const external=(has('archiveWars')&&data.clan?.tag?data.archiveWars||[]:[]).filter(a=>
+            a.tag===tag&&a.clan===data.clan.tag&&a.enemy&&['CW','CWL'].includes(a.kind)&&between(eventTime(a.date),from,now));
+        const merged=mergeAppearances(external,local);
+        const localKeys=new Set(local.map(warKey));
+        const archived=merged.filter(a=>!localKeys.has(warKey(a)));
         const archiveEligible=archived.filter(a=>!exact||eventTime(a.date)-DAY>=graceUntil);
-        const archivedAttacks=archived.flatMap(a=>a.attacks||[]);
-        const cwCount = ownWars.filter(x => x.w.kind !== 'cwl').length+archived.filter(a=>a.kind==='CW').length;
-        const cwlCount = ownWars.filter(x => x.w.kind === 'cwl').length+archived.filter(a=>a.kind==='CWL').length;
-        const allAttacks = [...ownWars.flatMap(({ m }) => Array.isArray(m.attacks) ? m.attacks : []),...archivedAttacks];
-        const validAttacks = allAttacks.filter(a => finite(a.stars) && a.stars >= 0 && a.stars <= 3);
-        const avgStars = validAttacks.length ? validAttacks.reduce((a,b) => a+b.stars,0) / validAttacks.length : null;
-        const relevantWars = ownWars.filter(({w}) => finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
-        // A final CW/CWL lineup already proves that an attack was required.
-        // With grace disabled, the start of roster tracking must not hide a
-        // recorded miss. Still exclude wars before a known current membership
-        // (e.g. a player who left and joined again). Grace-enabled rules keep
-        // the conservative existing eligibility window.
-        const eligibleAttackWars = rules.graceDays === 0
-            ? ownWars.filter(({w}) => !exact || eventTime(w.startTime) >= joinedTime)
-            : relevantWars;
-        const relevantAttacks = [...eligibleAttackWars.flatMap(({m}) => Array.isArray(m.attacks) ? m.attacks : []),...archiveEligible.flatMap(a=>a.attacks||[])]
-            .filter(a => finite(a.stars) && a.stars >= 0 && a.stars <= 3);
-        const confirmedLineup=({w})=>!w.finalizedFromWarLog&&(!Number.isInteger(w.teamSize)||w.clan.members.length===w.teamSize)&&(!Number.isInteger(w.clan.attacks)||w.clan.members.reduce((n,m)=>n+(m.attacks?.length||0),0)===w.clan.attacks);
-        const countMissed = entries => entries.filter(confirmedLineup).reduce((sum,{w,m}) => sum + Math.max(0, (w.attacksPerMember ?? (w.kind === 'cwl' ? 1 : 2)) - (m.attacks?.length ?? 0)), 0);
-        const archiveMisses=a=>Number.isInteger(a.used)&&Number.isInteger(a.available)&&a.used>=0&&a.available>=a.used?a.available-a.used:null;
-        // One rule violation per war or CWL round, regardless of unused attacks.
-        const missed = eligibleAttackWars.filter(e=>countMissed([e])>0).length+archiveEligible.filter(a=>archiveMisses(a)>0).length;
-        const missedEvents=ownWars.filter(e=>countMissed([e])>0).length+archived.filter(a=>archiveMisses(a)>0).length;
-        const allMissed = countMissed(ownWars)+archived.reduce((n,a)=>n+(archiveMisses(a)??0),0);
+        const eligible=a=>localKeys.has(warKey(a))?(rules.graceDays===0?(!exact||eventTime(a.start)>=joinedTime):finite(eligibleFrom)&&eventTime(a.start)>=eligibleFrom):archiveEligible.includes(a);
+        const eligibleAttackWars=merged.filter(eligible);
+        const cwCount=merged.filter(a=>a.kind==='CW').length;
+        const cwlCount=merged.filter(a=>a.kind==='CWL').length;
+        const validAttacks=merged.flatMap(a=>a.attacks.filter(validCombatAttack));
+        const avgStars=attackStatistics(validAttacks).avgStars;
+        const relevantAttacks=eligibleAttackWars.flatMap(a=>a.attacks.filter(validCombatAttack));
+        const archiveMisses=a=>knownParticipation({...a,usageAvailable:a.available})?a.available-a.used:null;
+        const missed=eligibleAttackWars.filter(a=>archiveMisses(a)>0).length;
+        const missedEvents=merged.filter(a=>archiveMisses(a)>0).length;
+        const allMissed=merged.reduce((n,a)=>n+(archiveMisses(a)??0),0);
         const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
         // Recorded lineups prove participation even before daily roster tracking.
         // A known join/grace date still excludes earlier commitments.
-        const participationWars = ownWars.filter(({w}) => !exact || eventTime(w.startTime) >= graceUntil);
-        const enteredCwl = participationWars.filter(({w}) => w.kind === 'cwl').length+archiveEligible.filter(a=>a.kind==='CWL').length;
+        const participationWars = local.filter(a => !exact || eventTime(a.start) >= graceUntil);
+        const enteredCwl = participationWars.filter(a => a.kind === 'CWL').length+archiveEligible.filter(a=>a.kind==='CWL').length;
         const enteredWars = participationWars.length+archiveEligible.length;
         // Only selected CWL rounds are opportunities: benching must not raise the quota.
         const eligibleWarCount = eligibleRegular.length + enteredCwl+archiveEligible.filter(a=>a.kind==='CW'&&!eligibleRegular.some(w=>w.opponent?.tag===a.enemy&&Math.abs(eventTime(w.endTime)-eventTime(a.date))<1000)).length;
         // War log entries without detailed snapshots are not usable for participation.
-        const missingWarDetails = (data.history?.warlog ?? []).some(log => {
+        const missingWarDetails = eligibleRegular.some(w=>w.finalizedFromWarLog||!Number.isInteger(w.teamSize)||w.clan.members.length!==w.teamSize||new Set(w.clan.members.map(m=>m.tag)).size!==w.teamSize) || (data.history?.warlog ?? []).some(log => {
             const end = eventTime(log.endTime);
             return finite(eligibleFrom) && between(end, eligibleFrom, now) &&
                 !wars.some(w => Math.abs(eventTime(w.endTime) - end) < 3600000 &&
@@ -151,7 +147,7 @@ export function activityRows(data, settings, now = Date.now()) {
             } else if (key === 'missed' && has('wars') && (eligibleAttackWars.length||archiveEligible.some(a=>archiveMisses(a)!==null))) {
                 // A proven breach remains a breach even with gaps; a pass needs
                 // complete coverage, otherwise additional missed attacks are unknown.
-                assessment = result(key,missed > target ? 'fail' : sufficient && !missingWarDetails && eligibleAttackWars.every(confirmedLineup) && archiveEligible.every(a=>archiveMisses(a)!==null) ? 'pass' : 'unknown',missed,target);
+                assessment = result(key,missed > target ? 'fail' : sufficient && !missingWarDetails && eligibleAttackWars.every(a=>archiveMisses(a)!==null) ? 'pass' : 'unknown',missed,target);
             } else if (key === 'stars' && has('wars') && relevantAttacks.length >= 3) {
                 // Three recorded attacks provide an observed average, even if
                 // other criteria or earlier war history are not yet available.
@@ -169,10 +165,7 @@ export function activityRows(data, settings, now = Date.now()) {
             failures === 1 ? 'review' : unknown ? 'unknown' : 'active';
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
-            missedWars: [...eligibleAttackWars.flatMap(({w,m})=>{
-                const missing=countMissed([{w,m}]);
-                return missing?[{id:w.id,kind:w.kind,opponent:w.opponent?.name,endTime:w.endTime,missing}]:[];
-            }),...archiveEligible.filter(a=>archiveMisses(a)>0).map(a=>({kind:a.kind==='CWL'?'cwl':'regular',opponent:a.enemy,endTime:a.date,missing:archiveMisses(a)}))],
+            missedWars: eligibleAttackWars.filter(a=>archiveMisses(a)>0).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:archiveMisses(a)})),
 
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
             currentPoints, gamesPartial, lifetimePoints: finite(gamesTotal) ? gamesTotal : null,
@@ -181,9 +174,9 @@ export function activityRows(data, settings, now = Date.now()) {
             raided: has('raids') && finite(eligibleFrom) && raidCoverageComplete ? raidParticipated : null,
             raidEligible: has('raids') && finite(eligibleFrom) && raidCoverageComplete ? eligibleRaids.length : null,
             raidRate, cw: has('wars') && (cwCount || sufficient) ? cwCount : null, cwl: has('wars') && (cwlCount || sufficient) ? cwlCount : null,
-            attackCount: has('wars') && (ownWars.length || archived.length || sufficient) ? validAttacks.length : null,
-            missed: has('wars') && (ownWars.some(confirmedLineup)||archived.some(a=>archiveMisses(a)!==null)) ? allMissed : null,
-            missedEvents: has('wars') && (ownWars.some(confirmedLineup)||archived.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
+            attackCount: has('wars') && (merged.length || sufficient) ? validAttacks.length : null,
+            missed: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? allMissed : null,
+            missedEvents: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
             avgStars, assessments, failures, unknown, status
         };
     });

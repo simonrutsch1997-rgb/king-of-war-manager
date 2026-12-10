@@ -1,13 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { activityRows } from '../public/js/activity-model.js';
+import { activityRows as evaluateActivityRows } from '../public/js/activity-model.js';
 import { defaultRules, validateRules } from '../public/js/activity-rules.js';
 import { handleAuth, getSession, requireRole } from '../worker/auth.js';
 import { handleActivityRules } from '../worker/activity.js';
 import { getClanGames } from '../worker/games.js';
 import { STATEMENTS } from '../worker/schema.js';
 
+// Synthetic records use the same required counters as confirmed API snapshots.
+function activityRows(data,settings,now){
+    const wars=data.wars.map(w=>({...w,teamSize:w.teamSize??w.clan.members.length,clan:{...w.clan,attacks:w.clan.attacks??w.clan.members.reduce((n,m)=>n+(m.attacks?.length||0),0),members:w.clan.members.map(m=>({...m,attacks:m.attacks?.map(a=>({...a,destructionPercentage:a.destructionPercentage??(a.stars===3?100:75)}))}))}}));
+    const archiveWars=data.archiveWars?.map(w=>({...w,attacks:w.attacks.map(a=>({...a,destruction:a.destruction??(a.stars===3?100:75)}))}));
+    return evaluateActivityRows({...data,wars,archiveWars},settings,now);
+}
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 const DAY = 86400000;
 const at = d => new Date(NOW-d*DAY).toISOString();
@@ -312,4 +318,19 @@ test('management uses the same validated event evidence as event views',()=>{
     assert.equal(a.raidCount,null);
     assert.equal(a.failures,0);
     assert.equal(a.status,'unknown');
+});
+
+test('overlapping partial local and full archive war are merged, not dropped or counted twice',()=>{
+    const data=fixture(),settings=defaultRules();
+    settings.graceDays=0;
+    settings.rules.missed={enabled:true,value:0};
+    data.clan={tag:'#CLAN'};
+    data.wars=[{id:'one',kind:'regular',state:'warEnded',startTime:at(5),endTime:at(4),teamSize:2,attacksPerMember:2,clan:{tag:'#CLAN',attacks:2,members:[{tag:'A',attacks:[{order:1,defenderTag:'X',stars:2,destructionPercentage:75}]}]},opponent:{tag:'#ENEMY'}}];
+    data.archiveWars=[{tag:'A',clan:'#CLAN',enemy:'#ENEMY',kind:'CW',date:at(4),used:2,available:2,attacks:[{order:1,defender:'X',stars:2,destruction:75},{order:2,defender:'Y',stars:3,destruction:100}]}];
+    const a=byTag(evaluateActivityRows(data,settings,NOW)).A;
+    assert.equal(a.cw,1);assert.equal(a.attackCount,2);assert.equal(a.avgStars,2.5);
+    assert.equal(a.missed,0);assert.equal(a.failures,0);
+    data.archiveWars=[];
+    const partial=byTag(evaluateActivityRows(data,settings,NOW)).A;
+    assert.equal(partial.missed,null);assert.equal(partial.failures,0);
 });
