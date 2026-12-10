@@ -3,17 +3,17 @@ import { t as tr } from "../i18n.js";
 /**
  * Overview: headline numbers, the current war, recent results and the clan profile.
  */
-import { store, members } from '../store.js';
+import { store, members,canViewMemberValue } from '../store.js';
 import { esc, assetUrl, num, signed, fmtDay, fmtSeason, leagueName, countdown } from '../util.js';
 import { kpi, noDataMessage } from '../ui.js';
 import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js';
-import { mountTownHallSummary } from './townHallSummary.js';
+import { mountTownHallSummary,townHallStats } from './townHallSummary.js';
 import { recentCWUsage } from '../attack-usage.js';
 import { clanHref } from '../scouting.js';
 import { mountOverviewManagement } from './overviewManagement.js';
-import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames} from '../overview-events.js';
+import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames,overviewPriority} from '../overview-events.js';
 import {TIERS} from './games.js';
 import {mountClanBenchmark} from './clanBenchmark.js';
 import {time} from '../overview-management.js';
@@ -29,35 +29,38 @@ export function render(root) {
     const raidInfo=overviewRaid(store.raids,now),gamesInfo=overviewGames(store.games?.seasons,now);
     const management=store.session?.shared===true;
     const recent = history.filter(e => e.result).slice(0, 10);
-    const form = record(recent);
+    const cwRecent=history.filter(e=>e.kind==='regular'&&e.result&&e.phase==='ended').slice(0,30);
+    const form = record(cwRecent);
     const md = membershipDelta(30);
-    const raid = raidInfo?.raid;
-    const total = (c.warWins || 0) + (c.warLosses || 0) + (c.warTies || 0);
-
+    const showScore=canViewMemberValue();
+    const priority=overviewPriority({hasWar:active.length>0,management,raidLive:raidInfo?.live,gamesLive:gamesInfo?.live});
+    const eventCards=[
+        {live:!!raidInfo?.live,html:eventRaidCard(raidInfo)},
+        {live:!!gamesInfo?.live,html:eventGamesCard(gamesInfo)}
+    ];
+    const events=(live)=>`<section class="overview-section-head"><h2 class="card-title">${tr(live?'Active clan events':'Recent clan events')}</h2></section><div class="grid-2">${eventCards.filter(e=>e.live===live).map(e=>e.html).join('')}</div>`;
+    const blocks={
+        roster:'<div id="overviewOwnTH"></div>',
+        management:'<div id="overviewManagement"></div>',
+        liveEvents:events(true),pastEvents:events(false),
+        benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
+        development:'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section>'+ (management?'<div id="overviewManagementHistory"></div>':''),
+        wars:`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2><div class="row-wrap"><a class="btn" href="#/wars">CW</a><a class="btn" href="#/cwl">CWL</a></div></section>
+        ${active.map((w,i) => `<div class="stack"><div class="overview-war-label"><h3 class="card-title">${w.kind==='cwl'?tr('CWL · Round {0}',w.round??'—'):tr('Current war')} · ${esc(w.opponent?.name||'—')}</h3></div>${warHero(w,{title:tr("Current war")})}<div class="card overview-war-attacks"><div><span class="note">${tr('Our open attacks')}</span><strong>${num(openWarAttacks(w))}</strong></div><div><span class="note">${tr('Opponent open attacks')}</span><strong>${num(openWarAttacks(w,'opponent'))}</strong></div></div><div id="overviewEnemyTH${i}"></div></div>`).join('')||`<p class="note">${tr(store.dataAvailability?.wars===false?"Data unavailable":"No active CW or CWL recorded.")}</p>`}`
+    };
     root.innerHTML = `
-        <div class="page-head dashboard-hero">
-            <div class="dashboard-hero-identity"><img src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><p class="page-sub">${esc(c.tag)} · ${c.warLeague?leagueDisplay(c.warLeague,"cwl",24):tr("Unranked")}</p></div></div><div class="dashboard-hero-form"><span class="note">${tr("Recent form")}</span><div class="dashboard-form-dots">${recent.map(w=>`<span class="form-${esc(w.result)}" title="${esc(tr(w.result))}">${w.result==='win'?'✓':w.result==='loss'?'×':'–'}</span>`).join('')||'—'}</div></div>
-        </div>
+        <header class="page-head dashboard-hero">
+            <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span></div></div></div>
+            <div class="dashboard-hero-form"><span class="note">${tr("Recent form")}</span><div class="dashboard-form-dots">${recent.map(w=>`<span class="form-${esc(w.result)}" title="${esc(tr(w.result))}">${w.result==='win'?'✓':w.result==='loss'?'×':'–'}</span>`).join('')||'—'}</div></div>
+        </header>
         <div class="stack overview-dashboard">
             <div class="kpis dashboard-kpis">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '')}
-                ${kpi(tr("Recent form"), recent.length ? `${form.win}–${form.loss}${form.draw ? `–${form.draw}` : ''}` : '—', recent.length ? tr("last {0} wars (W–L{1})", recent.length, form.draw ? tr("–D") : '') : '')}
-                ${kpi(tr("All-time wins"), num(c.warWins), total ? tr("{0}% win rate · {1} streak", Math.round(c.warWins / total * 100), c.warWinStreak || 0) : '')}
-                ${kpi(tr("Capital gold"), raid ? num(raid.capitalTotalLoot) : '—', raid ? raid.state === 'ongoing' ? tr("this raid weekend") : tr("last raid weekend") : '')}
+                ${kpi(tr("War league"),leagueDisplay(c.warLeague,'cwl',32),tr('Current CWL league'))}
+                ${showScore?`<div class="kpi" id="overviewScore"><p class="kpi-label">${tr('Clan score')}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></div>`:kpi(tr('Avg Town Hall'),num(townHallStats(members()).average,1))}
+                ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?tr('{0} recorded CWs',form.total):tr('No data'))}
             </div>
-
-            <div id="overviewOwnTH"></div>
-            <section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2><div class="row-wrap"><a class="btn" href="#/wars">CW</a><a class="btn" href="#/cwl">CWL</a></div></section>
-            ${active.map((w,i) => `<div class="stack"><div class="overview-war-label"><h3 class="card-title">${w.kind==='cwl'?tr('CWL · Round {0}',w.round??'—'):tr('Current war')} · ${esc(w.opponent?.name||'—')}</h3></div>${warHero(w, { title: tr("Current war") })}<div class="card overview-war-attacks"><div><span class="note">${tr('Our open attacks')}</span><strong>${num(openWarAttacks(w))}</strong></div><div><span class="note">${tr('Opponent open attacks')}</span><strong>${num(openWarAttacks(w,'opponent'))}</strong></div></div><div id="overviewEnemyTH${i}"></div></div>`).join('')||`<p class="card empty">${tr(store.dataAvailability?.wars===false?"Data unavailable":"No active CW or CWL recorded.")}</p>`}
-            ${management?'<div id="overviewManagement"></div>':''}
-            <section class="overview-section-head"><h2 class="card-title">${tr("Clan events")}</h2></section>
-            <div class="grid-2">
-                ${eventRaidCard(raidInfo)}
-                ${eventGamesCard(gamesInfo)}
-            </div>
-            <section class="card clan-benchmark-card" id="clanBenchmark"></section>
-            <section class="overview-section-head"><h2 class="card-title">${tr("Clan development")}</h2></section>
-
+            ${priority.map(key=>blocks[key]).join('')}
             <div class="grid-3">
                 <section class="card span-2" aria-labelledby="recent-h">
                     <div class="card-head"><div><h2 class="card-title" id="recent-h">${tr("Recent wars")}</h2><p class="card-sub">${tr("Results include the clan's public war log.")}</p></div>
@@ -89,7 +92,7 @@ export function render(root) {
                         <div><dt>${tr("War league")}</dt><dd>${leagueDisplay(c.warLeague,"cwl")}</dd></div>
                         <div><dt>${tr("Capital league")}</dt><dd>${leagueDisplay(c.capitalLeague,"capital")}</dd></div>
                         <div><dt>${tr("Capital hall")}</dt><dd>Level ${c.clanCapital?.capitalHallLevel ?? '—'}</dd></div>
-                        <div><dt>${tr("Clan points")}</dt><dd>${num(c.clanPoints)}</dd></div>
+                        <div><dt>${tr("All-time wins")}</dt><dd>${num(c.warWins)}</dd></div><div><dt>${tr("Clan points")}</dt><dd>${num(c.clanPoints)}</dd></div>
                         <div><dt>${tr("Min. Town Hall")}</dt><dd>TH${c.requiredTownhallLevel ?? '—'}</dd></div>
                         <div><dt>${tr("Required trophies")}</dt><dd>${num(c.requiredTrophies)}</dd></div>
                     </dl>
@@ -123,7 +126,7 @@ export function render(root) {
             warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]
         }));
     });
-    if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history));
+    if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),onScore:(value,state)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?tr('{0}/{1} members · {2}% coverage',value.count,members().length,num(value.coverage,0)):tr(state==='loading'?'Loading…':'Data unavailable');}}));
     cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark')));
     fillPredictions(root);
     cleanups.push(startCountdowns(root));

@@ -1529,4 +1529,9 @@ export default {
     ,"Current capital league": "Aktuelle Clanstadt-Liga"
     ,"Capital trophies": "Clanstadt-Trophäen"
     ,"Current CWL league": "Aktuelle CWL-Liga"
+    ,"Active clan events": "Laufende Clan-Events"
+    ,"Recent clan events": "Letzte Clan-Events"
+    ,"Clan score": "Clan-Score"
+    ,"CW win rate": "CW-Siegquote"
+    ,"{0} recorded CWs": "{0} erfasste CW"
 };

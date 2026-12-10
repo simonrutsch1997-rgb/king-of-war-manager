@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames} from '../public/js/overview-events.js';
+import {activeOverviewWars,openWarAttacks,overviewRaid,overviewGames,overviewPriority} from '../public/js/overview-events.js';
 import {readFileSync} from 'node:fs';
 const now=Date.parse('2026-12-10T12:00:00Z');
 const current={id:'round1',kind:'cwl',state:'inWar',startTime:'20261210T060000.000Z',endTime:'20261211T060000.000Z',teamSize:15,clan:{attacks:10},opponent:{attacks:9}};
@@ -37,5 +37,18 @@ test('event menu spacing matches desktop and mobile stack and overview renders m
     const src=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
     assert.match(src,/const management=store\.session\?\.shared===true/);
     assert.match(src,/if\(management\)cleanups.push\(mountOverviewManagement/);
-    assert.match(src,/management\?'<div id="overviewManagement"/);
+    assert.match(src,/overviewPriority\(\{hasWar:active.length>0,management/);
+});
+
+test('dashboard priority places active wars first, then actionable management and live events',()=>{
+ assert.deepEqual(overviewPriority({hasWar:true,management:true,raidLive:true}),['wars','roster','management','liveEvents','benchmark','pastEvents','development']);
+ assert.deepEqual(overviewPriority({management:true,gamesLive:true}),['management','liveEvents','roster','benchmark','pastEvents','wars','development']);
+ assert.deepEqual(overviewPriority({management:true}),['management','roster','benchmark','pastEvents','wars','development']);
+ assert.ok(!overviewPriority({hasWar:true}).includes('management'));
+ assert.ok(!overviewPriority({raidLive:true,gamesLive:true}).includes('pastEvents'));
+});
+test('header sizing is confined to the actual clan badge',()=>{
+ const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8');
+ assert.match(css,/\.dashboard-hero-identity > \.dashboard-clan-badge/);
+ assert.doesNotMatch(css,/\.dashboard-hero-identity img/);
 });

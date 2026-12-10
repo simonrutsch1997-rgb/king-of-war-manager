@@ -50,12 +50,14 @@ test('all imported CWL league rows use distinct classic league crests',async()=>
  assert.match(html,/benchmark-chart-columns/);assert.match(html,/benchmark-attack-grid/);assert.match(html,/benchmark-row is-current/);
 });
 
-test('league display uses distinct player and CWL crests and a capital-specific rank fallback',async()=>{
- const {leagueDisplay,leagueIconUrl}=await import('../public/js/league-display.js');
+test('league display uses distinct player and CWL crests and official capital family icons',async()=>{
+ const {leagueDisplay,leagueIconUrl,capitalLeagueIcon}=await import('../public/js/league-display.js');
+ const {existsSync}=await import('node:fs');
+ for(const family of ['Bronze','Silver','Gold','Crystal','Master','Champion','Titan','Legend']){const path=capitalLeagueIcon(family+' League');assert.ok(existsSync(new URL('../public/'+path,import.meta.url)));}
  const c={name:'Crystal League III',id:85000010};
- assert.equal(leagueIconUrl(c,'capital'),'');
- assert.match(leagueDisplay(c,'capital'),/capital-rank-mark/);
- assert.match(leagueDisplay(c,'capital'),/>III<\/text>/);
+ assert.equal(leagueIconUrl(c,'capital'),'assets/capital-leagues/crystal.webp');
+ assert.match(leagueDisplay(c,'capital'),/capital-leagues\/crystal\.webp/);
+ assert.match(leagueDisplay(c,'capital'),/Crystal III/);
  assert.match(leagueDisplay(c,'cwl'),/api-assets\.clashofclans\.com\/leagues/);
  assert.match(leagueDisplay({id:105000001,name:'Skeleton 1'},'player'),/leaguetiers/);
  assert.equal(leagueDisplay(null,'capital'),'—');

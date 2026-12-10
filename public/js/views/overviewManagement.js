@@ -17,7 +17,7 @@ const tile=(label,value,detail,href)=>`<a class="overview-stat" href="${href}"><
 const icon=(name,tone)=>`<span class="overview-list-icon tone-${tone}">${icons[name]}</span>`;
 const card=(title,sub,id,link,label)=>`<section class="card overview-management-card"><div class="card-head"><div><h2 class="card-title">${tr(title)}</h2><p class="card-sub">${tr(sub)}</p></div>${link?`<a class="btn" href="${link}">${tr(label)}</a>`:''}</div><div id="${id}">${loading()}</div></section>`;
 
-export function mountOverviewManagement(root,history){
+export function mountOverviewManagement(root,history,{historyRoot=null,onScore=()=>{}}={}){
     const showValue=canViewMemberValue();
     const showInactivity=canViewMemberSettings();
     let inactivityState=showInactivity?'loading':'hidden';
@@ -26,10 +26,13 @@ export function mountOverviewManagement(root,history){
     root.innerHTML=`<section class="overview-section-head"><h2 class="card-title">${tr('Management')}</h2></section><div class="grid-2">
         ${card('Action needed','Current reminders for clan leadership','ovActions','#/members/assessment','Details')}
         ${card('Clan activity','Current rule status and participation','ovActivity','#/members/assessment','Details')}
+    </div>`;
+    const historyHtml=`<div class="grid-2">
         ${card('Performance trend','Weekly averages · last 12 weeks','ovTrend')}
         ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/members/history','Details')}
     </div>`;
-    const el=id=>root.querySelector('#'+id);
+    if(historyRoot)historyRoot.innerHTML=historyHtml;else root.insertAdjacentHTML('beforeend',historyHtml);
+    const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id);
     function drawActivity(){
         const a=activitySummary(activity),rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const status=a?.total?`<div class="overview-status-track" role="img" aria-label="${esc(statusKeys.map(k=>tr(statuses[k][1])+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<span style="width:${100*a.counts[k]/a.total}%;background:var(--${colors[k]})"></span>`).join('')}</div>
@@ -97,7 +100,7 @@ export function mountOverviewManagement(root,history){
         const known=activity.map(r=>r.value).filter(v=>v?.score!=null);
         if(known.length)value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
         valueState=result.valueDoc?'ready':'error';
-    }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';}).finally(()=>{if(alive){drawActivity();drawActions();}});
+    }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';}).finally(()=>{if(alive){drawActivity();drawActions();onScore(value,valueState);}});
     fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();}});
     fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(()=>{if(alive)drawFeed();});
     (async()=>{

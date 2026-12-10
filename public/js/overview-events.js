@@ -32,3 +32,20 @@ export function overviewGames(seasons,now=Date.now()){
     const points=known?players.reduce((n,p)=>n+p.value-p.startValue,0):null;
     return {season,live:!!live,points,participants:known?players.filter(p=>p.value>p.startValue).length:null};
 }
+
+
+/** Operational blocks precede contextual and historical data. */
+export function overviewPriority({hasWar=false,management=false,raidLive=false,gamesLive=false}={}){
+    const liveEvents=[...(raidLive?['raid']:[]),...(gamesLive?['games']:[])];
+    const pastEvents=[...(!raidLive?['raid']:[]),...(!gamesLive?['games']:[])];
+    return [
+        ...(hasWar?['wars','roster']:[]),
+        ...(management?['management']:[]),
+        ...(liveEvents.length?['liveEvents']:[]),
+        ...(!hasWar?['roster']:[]),
+        'benchmark',
+        ...(pastEvents.length?['pastEvents']:[]),
+        ...(!hasWar?['wars']:[]),
+        'development'
+    ];
+}

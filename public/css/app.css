@@ -1364,7 +1364,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 /* Dashboard hierarchy: live wars stay in place; benchmark and event summaries share one visual language. */
 .dashboard-hero { padding:24px; border:1px solid var(--line); border-radius:16px; background:var(--surface); align-items:center; }
 .dashboard-hero-identity { display:flex; align-items:center; gap:18px; min-width:0; }
-.dashboard-hero-identity img { width:76px; height:76px; object-fit:contain; }
+.dashboard-hero-identity > .dashboard-clan-badge { width:76px; height:76px; object-fit:contain; }
 .dashboard-hero .page-title { font-size:clamp(25px,3vw,36px); letter-spacing:-.04em; }
 .dashboard-eyebrow,.benchmark-eyebrow { font-size:11px; letter-spacing:.09em; text-transform:uppercase; }
 .dashboard-hero-form { display:grid; gap:8px; }
@@ -1390,7 +1390,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .benchmark-insight { border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:10px; align-self:start; }
 .benchmark-insight strong { font-size:22px; }
 .benchmark-combat { border-top:1px solid var(--line); margin-top:20px; padding-top:16px; }.benchmark-combat .benchmark-metrics{margin:12px 0;}
-@media(max-width:599px){.dashboard-hero,.clan-benchmark-card{padding:14px}.dashboard-hero-identity img{width:54px;height:54px}.benchmark-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.benchmark-comparison{grid-template-columns:1fr}.overview-dashboard{gap:14px}}
+@media(max-width:599px){.dashboard-hero,.clan-benchmark-card{padding:14px}.dashboard-hero-identity > .dashboard-clan-badge{width:54px;height:54px}.benchmark-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.benchmark-comparison{grid-template-columns:1fr}.overview-dashboard{gap:14px}}
 .account-benchmark { grid-column:1/-1; }
 .benchmark-import-guide { padding-left:20px; line-height:1.55; margin:12px 0; }
 .benchmark-import-guide li+li { margin-top:5px; }
@@ -1441,3 +1441,16 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .league-context { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:5px; }
 .league-context .league-display { font-weight:600; color:var(--text); }
 .kpi-value .league-display { font-size:clamp(16px,2vw,24px); }
+
+/* Header: separate image sizing, stable alignment, and wrap on narrow screens. */
+.dashboard-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:20px; }
+.dashboard-hero-identity { align-items:center; }
+.dashboard-clan-badge { flex:0 0 76px; }
+.dashboard-hero-copy { min-width:0; display:grid; gap:4px; }
+.dashboard-hero-copy .page-title { margin:0; line-height:1.15; overflow-wrap:anywhere; }
+.dashboard-hero-copy .dashboard-eyebrow { margin:0; }
+.dashboard-hero-meta { display:flex; flex-wrap:wrap; gap:6px 12px; color:var(--muted); font-size:12px; }
+.dashboard-hero-form { justify-items:end; }
+.dashboard-form-dots { justify-content:flex-end; }
+#overviewManagementHistory .grid-2 { align-items:start; }
+@media(max-width:599px){.dashboard-hero{grid-template-columns:1fr;gap:14px}.dashboard-clan-badge{flex-basis:54px}.dashboard-hero-form{justify-items:start;border-top:1px solid var(--line);padding-top:12px}.dashboard-form-dots{justify-content:flex-start}}
