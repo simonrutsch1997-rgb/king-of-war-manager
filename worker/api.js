@@ -6,6 +6,7 @@
  * - wars, raids and CWL: the stored JSON is spliced into the response as text
  * - history: built once per collection (rebuildHistory) and stored whole in meta
  */
+import {confirmedCwlSeason} from '../public/js/cwl-confirmed-history.js';
 import { getMeta, setMeta } from './store.js';
 import { parseCocDate, isoDay } from './coc.js';
 
@@ -82,7 +83,7 @@ export async function recordedCwlLeague(db,season){
     const row=await db.prepare("SELECT json_extract(data,'$.warLeague') AS league FROM clan_daily WHERE date BETWEEN ? AND ? AND json_extract(data,'$.warLeague.name') IS NOT NULL ORDER BY date LIMIT 1").bind(month+'-01',month+'-07').first();
     return row?.league?JSON.parse(row.league):null;
 }
-export async function getCwl(db, scenario=null) {
+export async function getCwl(db, scenario=null, clanTag=null) {
     const groups = (await db.prepare('SELECT season, state, data FROM cwl_groups ORDER BY season DESC').all()).results;
     if (!groups.length) return new RawJson('[]');
     const wars = (await db.prepare(
@@ -97,7 +98,9 @@ export async function getCwl(db, scenario=null) {
     for(const g of groups){
         const group=JSON.parse(g.data);
         if(scenario==='regular'&&group.previewScenario)continue;
-        if(!group.warLeague)group.warLeague=await recordedCwlLeague(db,g.season);
+        const confirmed=confirmedCwlSeason(clanTag,g.season);
+        if(confirmed){group.warLeague=confirmed.warLeague;group.resultLeague=confirmed.resultLeague;group.leagueSource=confirmed.source;}
+        else if(!group.warLeague)group.warLeague=await recordedCwlLeague(db,g.season);
         seasons.push(`{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(g.state)},"group":${JSON.stringify(group)},"wars":[${(bySeason.get(g.season)||[]).join(',')}]}`);
     }
     return new RawJson(`[${seasons.join(',')}]`);

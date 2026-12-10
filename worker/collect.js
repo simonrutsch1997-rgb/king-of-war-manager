@@ -1,3 +1,4 @@
+import {confirmedCwlSeason} from '../public/js/cwl-confirmed-history.js';
 /**
  * Data collection: runs on the hourly cron (and once on a brand-new database).
  * Each step is independent so one failing endpoint doesn't block the rest.
@@ -196,7 +197,9 @@ export async function collectCwl(api, db, clanTag, tag) {
     if(liveGroup){
         const previous=await db.prepare('SELECT data FROM cwl_groups WHERE season=?').bind(group.season).first();
         const saved=previous&&JSON.parse(previous.data).warLeague;
-        group.warLeague=saved||group.warLeague||await recordedCwlLeague(db,group.season);
+        const confirmed=confirmedCwlSeason(clanTag,group.season);
+        group.warLeague=confirmed?.warLeague||saved||group.warLeague||await recordedCwlLeague(db,group.season);
+        if(confirmed){group.resultLeague=confirmed.resultLeague;group.leagueSource=confirmed.source;}
     }
     if (liveGroup) await db.prepare('INSERT OR REPLACE INTO cwl_groups (season, state, data, updated_at) VALUES (?, ?, ?, ?)')
         .bind(group.season, group.state, JSON.stringify(trimCwlGroup(group)), new Date().toISOString()).run();

@@ -1,3 +1,4 @@
+import {confirmedCwlHistory,confirmedCwlSeason} from '../cwl-confirmed-history.js';
 import {warTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
@@ -17,6 +18,10 @@ import { warHero, futureCwlHero, futureCwlProbabilityHtml, phaseBadge, resultBad
 import {renderPlanner} from './cwlPlanner.js';
 import { scorecardHtml, mountScorecard } from './cwlScorecard.js';
 
+function leagueTransition(from,to){
+    return to?`<div class="cwl-league-transition">${leagueDisplay(from,'cwl',36)}<span aria-label="${tr('Promotion')}">→</span>${leagueDisplay(to,'cwl',36)}</div>`:leagueDisplay(from,'cwl',40);
+}
+
 function ordinal(n) {
     if (language === 'de') return n + '.';
     const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
@@ -30,15 +35,20 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     if (seasonParam==='scorecard') { seasonParam=undefined; tab='scorecard'; }
     if (seasonParam==='history') {
         const logged=warHistory().filter(e=>e.kind==='cwl'&&!e.war);
+        const history=confirmedCwlHistory(store.clan.tag);
+        const entries=[...seasons,...history.filter(h=>!seasons.some(s=>String(s.season).slice(0,7)===h.season)).map(h=>({season:h.season,confirmedOnly:true,group:h}))].sort((a,b)=>b.season.localeCompare(a.season));
         root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Season history')}</h1><p class="page-sub">${tr('CWL results by season')}</p></div></div>${cwlNav('history',seasons[0]?.season)}
-            <div class="cwl-history-grid">${seasons.map(s=>{
+            <div class="cwl-history-grid">${entries.map(s=>{
+                const confirmed=confirmedCwlSeason(store.clan.tag,s.season);
+                const from=confirmed?.warLeague||s.group.warLeague,to=confirmed?.resultLeague||s.group.resultLeague;
+                if(s.confirmedOnly)return `<section class="card cwl-history-card"><div class="cwl-history-head"><h2 class="card-title">${fmtSeason(s.season)}</h2><span class="badge win">${tr('Promotion')}</span></div>${leagueTransition(from,to)}<p class="note">${tr('League confirmed by clan leadership; detailed round data unavailable.')}</p></section>`;
                 const table=cwlStandings(s),rank=table.findIndex(r=>r.tag===store.clan.tag)+1,row=table[rank-1];
                 const completed=s.wars.filter(w=>w.ours&&warPhase(w)==='ended').length,total=s.group.rounds?.length||7;
                 const final=s.state==='ended'&&completed===total&&s.wars.filter(w=>warPhase(w)==='ended').length===table.length*total/2;
                 const rankLabel=final?tr('Final rank'):tr('Recorded rank');
                 const hasResults=s.wars.some(w=>w.ours&&['ended','inWar'].includes(warPhase(w)));
                 return `<a class="card cwl-history-card" href="#/cwl/${esc(s.season)}">
-                    <div class="cwl-history-head"><div><h2 class="card-title">${fmtSeason(s.season)}</h2><p class="page-sub">${s.group.warLeague?.name?leagueDisplay(s.group.warLeague,'cwl',40):tr('Historical league not recorded')}</p></div><span class="badge ${s.state==='ended'?'':'live'}">${s.state==='ended'?tr('Finished'):tr('In progress')}</span></div>
+                    <div class="cwl-history-head"><div><h2 class="card-title">${fmtSeason(s.season)}</h2><div class="page-sub">${from?.name?leagueTransition(from,to):tr('Historical league not recorded')}</div></div><span class="badge ${to?'win':s.state==='ended'?'':'live'}">${to?tr('Promotion'):s.state==='ended'?tr('Finished'):tr('In progress')}</span></div>
                     <div class="cwl-history-metrics"><div><span class="note">${rankLabel}</span><b>${rank&&hasResults?ordinal(rank)+' / '+table.length:'—'}</b></div><div><span class="note">${tr('League stars incl. win bonus')}</span><b>${row&&hasResults?num(row.stars):'—'}</b></div><div><span class="note">${tr('W-L-D')}</span><b>${row&&hasResults?row.win+' – '+row.loss+' – '+row.draw:'—'}</b></div></div>
                     <div class="cwl-history-foot"><span class="note">${tr('Completed rounds')}: ${completed}/${total}</span><span class="note">${tr('Open season')} →</span></div>
                 </a>`;
@@ -72,7 +82,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Clan War League")}</h1>
-            <p class="page-sub">${fmtSeason(season.season)} · ${esc(stateLabel)}${rank ? tr(" · {0} of {1}", ordinal(rank), table.length) : ''}</p>${season.group.warLeague?.name?`<p class="page-sub league-context">${tr("Season league")}: ${leagueDisplay(season.group.warLeague,"cwl",32)}</p>`:''}</div>
+            <p class="page-sub">${fmtSeason(season.season)} · ${esc(stateLabel)}${rank ? tr(" · {0} of {1}", ordinal(rank), table.length) : ''}</p>${season.group.warLeague?.name?`<div class="page-sub league-context">${tr("Season league")}: ${leagueTransition(season.group.warLeague,season.group.resultLeague)}</div>`:''}</div>
             <div class="controls">
                 ${select('season', tr("Season"), seasons.map(s => ({ value: s.season, label: fmtSeason(s.season) })), season.season, { hideLabel: true })}
                 ${exportButtons()}

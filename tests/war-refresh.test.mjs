@@ -97,3 +97,21 @@ test('historical CWL league uses same-month early snapshot and never current lea
     sqlite.prepare('INSERT INTO cwl_groups VALUES (?,?,?,?)').run(group.season,group.state,JSON.stringify(group),'2026-10-08');
     assert.equal(JSON.parse((await getCwl(db)).text)[0].group.warLeague.name,'Gold League I');
 });
+
+test('admin-confirmed league transitions override incorrect snapshots only for King of War',async()=>{
+    const {db,sqlite}=setup();
+    const group={season:'2026-12',state:'ended',clans:[],rounds:[],warLeague:{name:'Crystal League III'}};
+    sqlite.prepare('INSERT INTO cwl_groups VALUES (?,?,?,?)').run(group.season,group.state,JSON.stringify(group),'2026-12-10');
+    const real=JSON.parse((await getCwl(db,null,'#280RQCV22')).text)[0].group;
+    assert.equal(real.warLeague.name,'Gold League I');
+    assert.equal(real.resultLeague.name,'Crystal League III');
+    assert.equal(real.leagueSource,'admin-confirmed');
+    const demo=JSON.parse((await getCwl(db,'cwl','#2PYQ8LUV0')).text)[0].group;
+    assert.equal(demo.warLeague.name,'Crystal League III');
+    assert.equal(demo.resultLeague,undefined);
+    const {confirmedCwlHistory}=await import('../public/js/cwl-confirmed-history.js');
+    assert.deepEqual(confirmedCwlHistory('#280RQCV22').map(r=>[r.warLeague.name,r.resultLeague.name]),[
+        ['Gold League I','Crystal League III'],['Gold League II','Gold League I'],['Gold League III','Gold League II'],['Silver League I','Gold League III']
+    ]);
+    assert.deepEqual(confirmedCwlHistory('#2PYQ8LUV0'),[]);
+});

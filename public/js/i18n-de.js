@@ -1609,5 +1609,7 @@ export default {
     ,"Score settings changed": "Score-Einstellungen geändert"
     ,"{0}% coverage": "{0}% Datenabdeckung"
     ,"Rush suspicion": "Rush-Verdacht",
-    "Current reading": "Aktuelle Berechnung"
+    "Current reading": "Aktuelle Berechnung",
+    "Promotion": "Aufstieg",
+    "League confirmed by clan leadership; detailed round data unavailable.": "Liga durch Clanleitung bestätigt; keine detaillierten Rundendaten verfügbar."
 };

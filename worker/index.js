@@ -98,7 +98,7 @@ function rosterDate(s) {
  * Public, cookie-independent GET routes: path -> { key, load }. `key` lists
  * the only inputs the response depends on (the edge cache key).
  */
-function publicRoute(path, url, db, scenario=null) {
+function publicRoute(path, url, db, scenario=null,clanTag=null) {
     const q = (k) => url.searchParams.get(k) || '';
     switch (path) {
         case 'clan': return { key: '', load: () => api.getClan(db) };
@@ -108,7 +108,7 @@ function publicRoute(path, url, db, scenario=null) {
         case 'raids': return { key: '', load: () => api.getRaids(db) };
         case 'raid-participation': return { key: '', load: () => getRaidParticipation(db) };
         case 'overview-evidence': return { key: '', load: () => overviewEvidence(db) };
-        case 'cwl': return { key: '', load: () => api.getCwl(db,scenario) };
+        case 'cwl': return { key: '', load: () => api.getCwl(db,scenario,clanTag) };
         case 'history': return { key: '', load: () => api.getHistory(db) };
         case 'clan-games': return { key: '', load: () => getClanGames(db) };
         case 'donations': return { key: `from=${api.donationsSince(q('from'))}`, load: () => api.getDonations(db, q('from')) };
@@ -201,10 +201,10 @@ async function handleApi(req, env, url, ctx, meta, user) {
         const data=await api.getPlayer(db,tag);
         return privateJson({...data,daily:data.daily.map(({donations,donations_received,...row})=>row)});
     }
-    const route = publicRoute(path, url, db, previewScenario(env));
+    const route = publicRoute(path, url, db, previewScenario(env),env.CLAN_TAG);
     if (!route) return json({ error: 'not found' }, 404);
     let version = meta.data_version || meta.last_success || 'none';
-    if (path === 'cwl') version += '|historical-league-v1';
+    if (path === 'cwl') version += '|historical-league-v2';
     // Preview scenario data must never reuse a pre-scenario edge cache entry.
     if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v2-'+previewScenario(env);
     // Clan Games readings land between collections (see games.js).
