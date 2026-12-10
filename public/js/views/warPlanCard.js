@@ -353,7 +353,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if(live&&!reminder)return '<p class="note">Alle Angriffe erledigt.</p>';
         if(!live&&(!stored||stored.frozen))return '';
         if (!live&&dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
-        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. Folgeangriffe nach den Clanregeln.');
+        const text = message ?? (live?reminder:'Clankriegsplan: '+byPos(war.clan.members).filter(m=>!draft.optedOut.includes(m.tag)).map(m=>'@'+m.name+': '+(targetsByAttacker(owners).get(m.tag)||[]).map(t=>'#'+enemy.get(t)?.mapPosition).join(', ')).join('; ')+'. Folgeangriffe nach den Clanregeln.');
         return `<div class="plan-msg">
             <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${live?'Erinnerung an offene Angriffe':tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
