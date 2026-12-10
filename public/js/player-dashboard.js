@@ -1,3 +1,4 @@
+import {combineCombatEvidence} from './combat-evidence.js';
 import {raidPlayerEvidence,gameObservation} from './event-evidence.js';
 import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack} from './combat-statistics.js';
 /** Pure profile aggregates. Observations, not projected skill or inferred absences. */
@@ -11,7 +12,6 @@ const count=n=>Number.isInteger(n)&&n>=0;
 const average=(a,key)=>a.length?a.reduce((n,r)=>n+r[key],0)/a.length:null;
 const type=w=>w.kind==='cwl'||w.kind==='CWL'?'CWL':'CW';
 const th=m=>m?.townhallLevel??m?.townHallLevel;
-const key=w=>[w.clan,w.enemy,Math.floor(dateMs(w.date)/60000),w.kind].join('|');
 const attackValid=validCombatAttack;
 function localRows(wars,tag){
     const rows=[];
@@ -33,18 +33,9 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const from=days==='all'?-Infinity:now-Number(days)*DAY;
     const inRange=s=>dateMs(s)>=from&&dateMs(s)<=now;
     const matches=w=>(kind==='all'||w.kind===kind)&&(scope==='all'||w.clan===clan)&&inRange(w.date);
-    const local=localRows(wars,tag), merged=new Map();
-    for(const w of archive?.appearances||[])if(Number.isFinite(dateMs(w.date)))merged.set(key(w),w);
-    for(const w of local)merged.set(key(w),w);
-    const appearances=[...merged.values()].filter(matches).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
+    const local=localRows(wars,tag);
+    const appearances=combineCombatEvidence(tag,archive?.appearances||[],local,archive?.attacks?.items||[]).filter(matches).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const attacks=appearances.flatMap(w=>(w.attacks||[]).filter(attackValid).map(a=>({...a,date:w.date,clan:w.clan,kind:w.kind})));
-    // Include legacy attack-only records only when no corresponding appearance is known.
-    const extra=new Set();
-    for(const a of archive?.attacks?.items||[]){
-        if(!attackValid(a)||!matches(a)||merged.has(key(a)))continue;
-        const k=[key(a),a.order,a.defender,a.stars,a.destruction].join('|');
-        if(!extra.has(k)){extra.add(k);attacks.push(a);}
-    }
     attacks.sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const known=appearances.filter(knownParticipation);
     const {knownUsed:used,available}=combatStatistics(appearances);
