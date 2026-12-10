@@ -7,7 +7,7 @@ export function memberNav(current) {
     const tabs = [
         ['roster', '#/members', tr("Roster")],
         ...(canViewMemberSettings() ? [['activity', '#/members/activity', tr("Activity")]] : []),
-        ...(canViewMemberSettings() ? [['rules', '#/members/rules', tr("Clan rules")]] : []),
+        ['rules', '#/members/rules', tr("Clan rules")],
         ...(canViewMemberValue() ? [['value', '#/members/value', tr("Clan value")]] : [])
     ];
     return `<nav class="seg submenu member-subnav" aria-label="${esc(tr("Members"))}">${tabs.map(([id, href, label]) =>

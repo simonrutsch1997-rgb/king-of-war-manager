@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {store,canViewMemberSettings,canViewMemberValue} from '../public/js/store.js';
 import {memberNav} from '../public/js/views/member-nav.js';
 import {compareJoinDates} from '../public/js/member-new.js';
-test('only tool admins see settings navigation; scores remain visible to all roles',()=>{
+test('only tool admins see settings navigation; scores are restricted to management',()=>{
     for(const session of [{tag:'shared-admin',shared:true},{tag:'#ADMIN',shared:true,role:'leader'},{tag:'#MEMBER',shared:false,role:'member'},{tag:'shared-guest',shared:false}]){
         store.session=session;
         assert.equal(canViewMemberSettings(),session.shared);
-        assert.equal(canViewMemberValue(),true);
-        assert.equal(memberNav('roster').includes('#/members/rules'),session.shared);
-        assert.match(memberNav('roster'),/#\/members\/value/);
+        assert.equal(canViewMemberValue(),session.shared);
+        assert.equal(memberNav('roster').includes('#/members/rules'),true);
+        assert.equal(memberNav('roster').includes('#/members/value'),session.shared);
     }
     store.session=null;
 });

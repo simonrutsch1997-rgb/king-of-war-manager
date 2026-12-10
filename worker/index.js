@@ -144,7 +144,7 @@ async function cachedPublic(url, path, route, version, ctx) {
     return new Response(text, { headers: { 'Content-Type': 'application/json', 'Cache-Control': PUBLIC_CACHE, ...(cache ? { 'X-Edge-Cache': 'MISS' } : {}) } });
 }
 
-async function handleApi(req, env, url, ctx, meta) {
+async function handleApi(req, env, url, ctx, meta, user) {
     const db = env.DB;
     const path = url.pathname.replace(/^\/api\/?/, '');
 
@@ -187,6 +187,12 @@ async function handleApi(req, env, url, ctx, meta) {
     }
     if (path === 'status') return json(await api.getStatus(db));
     if (path === 'clan-badge') return clanBadge(db);
+    if (!user.shared && path.startsWith('players/')) {
+        const tag=normalizeTag(decodeParam(path.slice('players/'.length)));
+        if(!tag)throw new BadRequest('Invalid player tag.');
+        const data=await api.getPlayer(db,tag);
+        return privateJson({...data,daily:data.daily.map(({donations,donations_received,...row})=>row)});
+    }
     const route = publicRoute(path, url, db);
     if (!route) return json({ error: 'not found' }, 404);
     let version = meta.data_version || meta.last_success || 'none';
@@ -302,7 +308,7 @@ export default {
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));
                 const meta = await readMeta(env.DB);
                 if (!isDemoPreview(env)) await bootstrap(env, ctx, meta);
-                return withSecurityHeaders(await handleApi(req, env, url, ctx, meta));
+                return withSecurityHeaders(await handleApi(req, env, url, ctx, meta, user));
             } catch (e) {
                 if (isClientError(e)) return withSecurityHeaders(json({ error: e.message }, e.status));
                 // Details go to the logs only; the client gets a generic message.

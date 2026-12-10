@@ -117,7 +117,7 @@ export function render(root, { tag }) {
                 try{
                     const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();
                     const {admin}=await r.json();if(cancelled)return;
-                    roleBox.innerHTML=`<div class="row-wrap"><span class="badge">${tr(admin?'Administrator':'Member')}</span><button type="button" class="btn">${tr(admin?'Revoke administrator rights':'Appoint administrator')}</button></div><p class="note" role="status"></p>`;
+                    roleBox.innerHTML=`<div class="row-wrap"><span class="badge">${tr(admin?'Management access':'Member')}</span><button type="button" class="btn">${tr(admin?'Revoke management access':'Grant management access')}</button></div><p class="note" role="status"></p>`;
                     const btn=roleBox.querySelector('button');
                     btn.addEventListener('click',async()=>{
                         if(!confirm(tr(admin?'Revoke administrator rights?':'Appoint administrator?')))return;
