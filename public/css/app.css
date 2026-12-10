@@ -1887,3 +1887,9 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-cwl-round-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;min-width:0}
 .member-cwl-round-head strong{overflow-wrap:anywhere;min-width:0}
 .member-cwl-round-head+.note{display:block;margin-top:6px}
+.member-cwl-round{display:grid;gap:10px}
+.member-cwl-round-head>.row{min-width:0;flex:1}
+.member-cwl-forecast{padding:10px;border-radius:var(--radius-sm);background:var(--surface-2);overflow-wrap:anywhere}
+.member-cwl-forecast .note{font-size:13px}
+.member-cwl-round details{border-top:1px solid var(--line);padding-top:8px}
+.member-cwl-round summary{cursor:pointer;color:var(--muted);font-size:13px}
