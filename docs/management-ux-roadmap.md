@@ -32,7 +32,7 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 - Visuelle Abnahme und Prüfung der Live-Daten noch offen.
 
 ## Member (keine Managementrolle)
-- [ ] M1 Persönliches Dashboard: eigener Account, aktuelle eigene Aufgaben,
+- [ ] M1 Persönliches Dashboard (funktional umgesetzt; visuelle Abnahme mit verifiziertem Member-Konto offen): eigener Account, aktuelle eigene Aufgaben,
   Fristen, eigene offene Angriffe, zugewiesene Ziele und Eventfortschritt.
   Ohne zugeordneten Account neutrale Clanübersicht, keine falsche Zuordnung.
 - [ ] M2 Clanübersicht: laufende Events, Ergebnisse, öffentliche Clanentwicklung,

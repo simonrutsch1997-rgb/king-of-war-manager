@@ -1851,3 +1851,14 @@ main .table-scroll-hint[hidden] {display:none;}
 .recruitment-policy .card-head{flex-wrap:wrap}
 .overview-recruitment-alert{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:transparent;border:0}
 #overviewRecruitment{scroll-margin-top:90px}
+
+.member-live-card .card-head{margin-bottom:16px}
+.member-live-tasks{display:grid;gap:8px;margin-top:12px}
+.member-live-task{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none;min-width:0}
+.member-live-task:hover{background:var(--surface-2)}
+.member-live-task>div{min-width:0;overflow-wrap:anywhere}
+.member-live-task-status{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.member-live-task-status .badge{white-space:normal;text-align:right}
+.member-live-performance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.member-live-performance .kpis{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+@media(max-width:550px){.member-live-task{align-items:flex-start;flex-direction:column}.member-live-task-status{align-items:flex-start}.member-live-task-status .badge{text-align:left}}

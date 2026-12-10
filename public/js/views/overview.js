@@ -1,3 +1,5 @@
+import {personalMember} from '../member-live-dashboard.js';
+import {memberTasksHtml,memberPerformanceHtml} from './memberLiveDashboard.js';
 import {leagueDisplay} from '../league-display.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -29,6 +31,7 @@ export function render(root) {
     const active=activeOverviewWars(store.wars,now);
     const raidInfo=overviewRaid(store.raids,now),gamesInfo=overviewGames(store.games?.seasons,now);
     const management=store.session?.shared===true;
+    const personal=personalMember(store.session,members());
     const cwRecent=history.filter(e=>e.kind==='regular'&&e.result&&e.phase==='ended').slice(0,30);
     const form = record(cwRecent);
     const rates=summaryRates(store.wars,store.history?.warlog,c.tag,[],now);
@@ -54,14 +57,15 @@ export function render(root) {
             <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span><span class="dashboard-hero-league">${leagueDisplay(c.warLeague,'cwl',24)}</span></div></div></div>
         </header>
         <div class="stack overview-dashboard">
-            ${blocks.roster}
+            ${personal?memberTasksHtml(personal,now):blocks.roster}
+            ${personal?priority.filter(key=>['wars','liveEvents'].includes(key)).map(key=>blocks[key]).join('')+memberPerformanceHtml(personal,now):''}
             <div class="kpis dashboard-kpis">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md ? tr("{0} in the last 30 days", signed(md.delta)) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}
                 ${kpi(tr('Avg CW attack usage'),rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',tr('{0} recorded wars · 30 days',rates.cw.count))}
                 ${showScore?`<a class="kpi" id="overviewScore" href="#/members/value"><p class="kpi-label">${tr('Clan score')}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></a>`:''}
                 ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?tr('{0} recorded CWs',form.total)+' · '+tr('Up to 30 completed CW'):tr('No data'))}
             </div>
-            ${priority.filter(key=>!['roster','benchmark','pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
+            ${priority.filter(key=>!['roster','benchmark','pastEvents',...(personal?['wars','liveEvents']:[])].includes(key)).map(key=>blocks[key]).join('')}
             <div class="overview-results-grid">
                 <section class="card" aria-labelledby="recent-h">
                     <div class="card-head"><div><h2 class="card-title" id="recent-h">${tr("Recent results")}</h2><p class="card-sub">${tr("Results include the clan's public war log.")}</p></div>
@@ -76,6 +80,7 @@ export function render(root) {
             </div>
 
             ${priority.filter(key=>['pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
+            ${personal?blocks.roster:''}
             ${blocks.benchmark}
             ${management?'<div id="overviewRecruitment">'+recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[])+'</div>':''}
             <details class="card overview-context"><summary>${tr("Clan details")}</summary><div class="grid-3">
