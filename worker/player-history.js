@@ -186,7 +186,7 @@ export function compactCombatEvidence(rows,now=Date.now()){
 }
 export async function archiveEvidence(env){
     const db=env.DB;
-    const rows=(await db.prepare('SELECT a.tag,a.data FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source=?').bind(WAR_SOURCE).all()).results;
+    const rows=(await db.prepare('SELECT a.tag,a.source,a.data FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source IN (?, \'attacks\')').bind(WAR_SOURCE).all()).results;
     const known=new Set(rows.map(r=>r.tag));
     const active=(await db.prepare("SELECT data FROM wars WHERE ours=1 AND state IN ('preparation','inWar') ORDER BY start_time DESC LIMIT 10").all()).results;
     const opponents=new Set();
@@ -200,9 +200,17 @@ export async function archiveEvidence(env){
     const tags=[...opponents].slice(0,100);
     for(let i=0;i<tags.length;i+=40){
         const batch=tags.slice(i,i+40);
-        rows.push(...(await db.prepare('SELECT tag,data FROM player_archive WHERE source=? AND tag IN ('+batch.map(()=>'?').join(',')+')').bind(WAR_SOURCE,...batch).all()).results);
+        rows.push(...(await db.prepare('SELECT tag,source,data FROM player_archive WHERE source IN (?, \'attacks\') AND tag IN ('+batch.map(()=>'?').join(',')+')').bind(WAR_SOURCE,...batch).all()).results);
     }
-    return rows.flatMap(r=>compactCombatEvidence((JSON.parse(r.data).items||[]).filter(w=>w.tag===r.tag)));
+    const byTag=new Map();
+    for(const r of rows){
+        const entry=byTag.get(r.tag)||{external:[],legacy:[]};
+        const items=JSON.parse(r.data).items||[];
+        if(r.source===WAR_SOURCE)entry.external.push(...items);
+        else if(r.source==='attacks')entry.legacy.push(...items);
+        byTag.set(r.tag,entry);
+    }
+    return [...byTag].flatMap(([tag,e])=>compactCombatEvidence(combineCombatEvidence(tag,e.external,[],e.legacy)));
 }
 // Personal dashboard reads persisted evidence by player tag, independently of
 // the current roster snapshot, first sign-in and third-party availability.
