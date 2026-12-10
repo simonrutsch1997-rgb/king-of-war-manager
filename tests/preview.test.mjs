@@ -52,7 +52,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const clan = await res.json();
     assert.equal(clan.name, 'Seeded Clan');
     assert.equal(clan.tag, preview.CLAN_TAG);
-    assert.equal(clan.memberList.length, 46);
+    assert.equal(clan.memberList.length, 50);
     const counts = Object.fromEntries(['clan_daily','member_daily','wars','raids','cwl_groups','clan_games'].map(t => [t, sqlite.prepare('SELECT count(*) AS n FROM '+t).get().n]));
     for (const n of Object.values(counts)) assert.ok(n > 0);
     await ensurePreviewDemo(preview);
@@ -101,6 +101,19 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await request('blacklist/alerts/1/handled','POST',{})).status,404);
     assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'blacklist%' OR name = 'player_checks'").get().n,0);
     const wars=await (await request('wars')).json();
+    const {recruitmentAssessments}=await import('../public/js/recruitment-assessment.js');
+    const weak=clan.memberList.find(m=>m.name==='Rusty Recruit');
+    assert.ok(weak);
+    const history=await (await request('history')).json();
+    const archiveWars=await (await request('scouting/archive-evidence')).json();
+    const benchmark=await (await request('clan-benchmark')).json();
+    const review=recruitmentAssessments({clan,members:clan.memberList,wars,history,archiveWars},benchmark).get(weak.tag);
+    assert.equal(review?.status,'reject',JSON.stringify(review));
+    const {isNewMember}=await import('../public/js/member-new.js');
+    assert.equal(isNewMember(history.joinedAt[weak.tag]),true);
+    assert.equal(clan.memberList.filter(m=>m.tag.startsWith('#VVVVVV')).length,10);
+    assert.ok(clan.memberList.filter(m=>m.tag.startsWith('#VVVVVVQ')).every(m=>!isNewMember(history.joinedAt[m.tag])));
+    assert.equal(new Set(clan.memberList.map(m=>m.tag)).size,50);
     const active=wars.find(w=>w.kind==='cwl'&&w.state==='inWar');
     assert.equal(active.round,3);
     assert.ok(active.clan.attacks>0&&active.clan.attacks<active.teamSize);

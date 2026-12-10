@@ -187,7 +187,6 @@ export async function refreshRosterArchive(env,at=new Date()){
     return due.length;
 }
 export async function archiveEvidence(env){
-    if(isDemoPreview(env))return [];
     const db=env.DB;
     const rows=(await db.prepare('SELECT a.tag,a.data FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source=?').bind(WAR_SOURCE).all()).results;
     // Keep the UI payload bounded; older evidence is negligible after the
@@ -209,7 +208,7 @@ export async function playerHistory(env,tag) {
     snapshots.sort((a,b)=>b.date.localeCompare(a.date));
     const local=localAppearances((await db.prepare("SELECT kind, data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results.map(r=>({...JSON.parse(r.data),kind:r.kind})),tag);
     const demo=isDemoPreview(env);
-    const [external,changes,legacy,cwl]=demo?[{items:[]},{items:[]},null,{items:[]}]:await Promise.all([
+    const [external,changes,legacy,cwl]=demo?[JSON.parse((await db.prepare('SELECT data FROM player_archive WHERE tag=? AND source=?').bind(tag,WAR_SOURCE).first())?.data||'{"items":[]}'),{items:[]},null,{items:[]}]:await Promise.all([
         refreshPlayerWars(db,tag),
         cache(db,tag,'changes',()=>archivePages(tag,'history/changes','time',archiveChange)),
         db.prepare("SELECT data FROM player_archive WHERE tag=? AND source='attacks'").bind(tag).first(),
