@@ -1,4 +1,4 @@
-import {confirmedRaidMembers,raidAttackLimit} from '../event-evidence.js';
+import {raidTotals,raidAttackLimit} from '../event-evidence.js';
 import {raidTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
@@ -90,9 +90,9 @@ export function render(root, { start, tab='current' }) {
     if (!raids.length) { root.innerHTML = ("<div class=\"page-head\"><h1 class=\"page-title\">" + tr("Raid Weekends") + "</h1></div>"+eventNav('raids',tab)+"<div class=\"card empty\"><strong>" + tr("No raid weekends recorded yet") + "</strong></div>"); return; }
     const raid = raids.find(r => r.startTime === start) || raids[0];
     const players = playerRows(raid);
-    const knownLimits=confirmedRaidMembers(raid.members,raid.totalAttacks)!==null&&players.every(p=>p.limit!==null);
+    const totals=raidTotals(raid);
     const tasks=!combat?raidTasks(raid,members()):null;
-    const remaining=knownLimits?players.reduce((n,p)=>n+p.limit-p.attacks,0):null;
+    const remaining=totals.remaining;
     const label = (r) => `${fmtDate(parseCoc(r.startTime))}${r.state === 'ongoing' ? ' (ongoing)' : ''}`;
 
     root.innerHTML = `
@@ -107,10 +107,10 @@ export function render(root, { start, tab='current' }) {
         <div class="stack">
             ${!combat?taskCard(tasks,{title:"Raid tasks",metric:"Unused raid attacks",unit:"attacks",description:"Recorded raid participants only",admin:store.session?.shared===true,unobserved:true}):''}
             <div class="kpis">
-                ${kpi(tr("Capital gold"), num(raid.capitalTotalLoot), tr("{0} raiders", players.length))}
+                ${kpi(tr("Capital gold"), num(raid.capitalTotalLoot), tr("{0} raiders", totals.participants??'—'))}
                 ${kpi(tr("Attacks"), num(raid.totalAttacks), tr("{0} raids completed", num(raid.raidsCompleted)))}
                 ${kpi(tr("Districts destroyed"), num(raid.enemyDistrictsDestroyed))}
-                ${kpi(tr("Gold per raider"), players.length ? num(raid.capitalTotalLoot / players.length) : '—', 'average')}
+                ${kpi(tr("Gold per raider"), totals.participants ? num(raid.capitalTotalLoot / totals.participants) : '—', 'average')}
                 ${!tasks?kpi(tr("Unused raid attacks"),remaining==null?'—':num(remaining),tr("Recorded raid participants only")):''}
             </div>
             ${combat?seg('tab', tr("Raid view"), [{ value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true }):''}
