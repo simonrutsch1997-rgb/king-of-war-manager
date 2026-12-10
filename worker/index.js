@@ -10,7 +10,7 @@ import { getRaidParticipation } from './raid-participation.js';
  * - Serves JSON from D1 under /api/*
  * - Collects fresh data from the Clash of Clans API on the hourly cron
  */
-import { collect, warDeadlineSoon, refreshMembers } from './collect.js';
+import { collect, warDeadlineSoon, halfHourWarDue, refreshMembers } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo, previewScenario } from './preview.js';
 import { handleCwlPlan } from './cwl-plans.js';
@@ -358,17 +358,16 @@ export default {
             const at = new Date(event.scheduledTime);
             const onTheHour = at.getUTCMinutes() < 5;
             if (onTheHour) await cleanupAuth(env.DB).catch(e => console.error('auth cleanup', e?.message));
-            const recentCwl= !onTheHour && at.getUTCMinutes()%15===0 &&
-                await env.DB.prepare("SELECT 1 FROM cwl_groups WHERE state IN ('preparation','inWar') AND updated_at > ? LIMIT 1").bind(new Date(at.getTime()-48*3600000).toISOString()).first();
+            const halfHour = !onTheHour && await halfHourWarDue(env.DB,at);
             const r = onTheHour ? await collect(env)
-                : recentCwl || await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
+                : halfHour || await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
             if (r) console.log('collect', r.skipped || JSON.stringify(r.steps));
             if (onTheHour && r && !r.skipped) await saveMonitorSnapshot(env).catch(e=>console.error('activity monitor',e?.message));
             if (!onTheHour) {
                 const g = await refreshGames(env, at).catch(e => `error: ${e?.message}`);
                 if (g) console.log('clan games', g);
             }
-            const archived=r?0:await refreshRosterArchive(env,at).catch(e=>{console.error('archive refresh',e?.message);return 0;});
+            const archived=r||at.getUTCMinutes()%15!==0?0:await refreshRosterArchive(env,at).catch(e=>{console.error('archive refresh',e?.message);return 0;});
             if(archived)console.log('ClashKing archive',archived,'players');
         }).catch(e => console.error('scheduled', e?.message)));
     }
