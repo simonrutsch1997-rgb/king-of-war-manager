@@ -64,3 +64,16 @@ test('a current tier outside the observed range stays in the profile but is not 
     assert.doesNotMatch(root.innerHTML,/class="ps-league-bar is-current"/);
     assert.equal((root.innerHTML.match(/<rect [^>]*class="ps-league-bar/g)||[]).length,19);
 });
+
+test('profile KPI uses identical current TH rank and handles missing or former observations',async()=>{
+    const {renderLeagueRankKpi}=await import('../public/js/views/playerSummary.js');
+    const root={innerHTML:''};
+    renderLeagueRankKpi(root,{reference,current:{id:105000031,name:'Electro 31'},th:17});
+    assert.match(root.innerHTML,/Top 8,4%/);
+    renderLeagueRankKpi(root,{reference,current:{id:105000031},th:17,isCurrent:false});
+    assert.doesNotMatch(root.innerHTML,/Top 8,4%/);
+    assert.match(root.innerHTML,/—/);
+    const source=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
+    assert.ok(source.indexOf('id="playerDashboard"')<source.indexOf('id="playerLeagueRank"'));
+    assert.ok(source.indexOf('id="playerAdminRole"')>source.indexOf('id="plAttacks"'));
+});

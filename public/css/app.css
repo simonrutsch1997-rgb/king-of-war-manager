@@ -1334,3 +1334,16 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .management-missed h4 { margin:0 0 6px; font-size:13px; }
 .management-missed-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
 .management-missed-row b { margin-left:auto; }
+
+/* Player profile identity and compact league KPI */
+.player-profile-head { padding: 20px; align-items: center; gap: 16px; }
+.player-profile-identity { display:flex; align-items:center; gap:20px; min-width:0; flex:1; }
+.player-profile-townhall { width:104px; height:104px; flex:0 0 104px; display:grid; place-items:center; border-radius:14px; background:var(--surface-3); }
+.player-profile-townhall img { width:92px; height:92px; object-fit:contain; }
+.player-profile-copy { min-width:0; overflow-wrap:anywhere; }
+.player-profile-copy .page-title { font-size:clamp(24px,3vw,34px); line-height:1.15; margin-bottom:5px; }
+.player-profile-copy #plStatus { margin-top:10px; }
+.player-league-rank { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+.player-league-rank-copy,.player-league-rank-current { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.player-league-rank-value { font-size:clamp(26px,4vw,36px); font-weight:700; line-height:1.12; }
+@media(max-width:600px){.player-profile-head{padding:14px}.player-profile-identity{gap:12px}.player-profile-townhall{width:72px;height:72px;flex-basis:72px}.player-profile-townhall img{width:66px;height:66px}}

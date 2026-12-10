@@ -7,7 +7,7 @@ import {activityBadge} from '../member-activity.js';
 import {readManagementAssessment} from '../management-data.js';
 import {ruleDetailsHtml,managementNotesHtml} from './managementDetails.js';
 import {recommendationLabels,recommendationTones} from '../management-assessment.js';
-import {renderAccountSummary,renderLeagueSummary,renderClanSummary} from './playerSummary.js';
+import {renderAccountSummary,renderLeagueSummary,renderLeagueRankKpi,renderClanSummary} from './playerSummary.js';
 import {villageHistoryHtml} from './villageHistory.js';
 import {leagueCatalog} from '../league-reference.js';
 import { leagueHistory } from '../player-history-summary.js';
@@ -66,19 +66,19 @@ export function render(root, { tag }) {
 
         root.innerHTML = `
             <a class="back-link" href="#/members">${icons.back}${tr("Members")}</a>
-            <div class="page-head">
-                <div class="row" style="gap:14px">
-                    <img src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}" style="width:56px;height:56px">
-                    <div><h1 class="page-title" id="playerName">${esc(name)}</h1>
+            <div class="page-head player-profile-head card">
+                <div class="player-profile-identity">
+                    <div class="player-profile-townhall"><img id="playerTownHall" src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}"></div>
+                    <div class="player-profile-copy"><h1 class="page-title" id="playerName">${esc(name)}</h1>
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
                     <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plRecommendation" class="row-wrap"></span><span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
                 ${exportButtons()}
             </div>
             <div class="stack">
-                ${current&&isPrimaryAdmin()?`<details class="card"><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment"><p class="note">${tr("Loading…")}</p></section>`:""}
                 <div id="playerDashboard" class="stack"></div>
+                <section id="playerLeagueRank" class="card player-league-rank"></section>
                 <div id="playerArchive" class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
                 <div class="grid-2"><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
                 <section class="card ps-card" id="playerClanHistory"></section>
@@ -99,13 +99,14 @@ export function render(root, { tag }) {
                 <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
                 ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
                 </div></details></div></details>
+                ${current&&isPrimaryAdmin()?`<details class="card"><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
             </div>`;
 
         let reference,leagueContext,warClans=[],village=null,accountProfile=null;
         const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name,iconUrls:{small:last.league_icon}}:null);
         const catalog=leagueCatalog(members(),daily,league);
         const clan=current?{tag:store.clan?.tag,name:store.clan?.name,joined:joined&&!joined.beforeTracking?joined.date:null}:null;
-        const drawLeague=()=>renderLeagueSummary(root.querySelector('#playerLeagueHistory'),{reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current,catalog});
+        const drawLeague=()=>{const options={reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current,catalog};renderLeagueSummary(root.querySelector('#playerLeagueHistory'),options);renderLeagueRankKpi(root.querySelector('#playerLeagueRank'),options);};
         const drawClan=()=>renderClanSummary(root.querySelector('#playerClanHistory'),leagueContext,clan,warClans);
         const drawAccount=()=>renderAccountSummary(root.querySelector('#playerAccountSummary'),accountProfile,village);
         const get=url=>fetch(url,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);
@@ -155,6 +156,7 @@ export function render(root, { tag }) {
             root.querySelector('#playerOffense').innerHTML=offenseDetails(p);
             if(!current&&p?.name){
                 root.querySelector('#playerName').textContent=p.name;
+                if(p.th){const image=root.querySelector('#playerTownHall');image.src=thImg(p.th);image.alt=tr('Town Hall {0}',p.th);}
                 root.querySelector('#playerIdentity').textContent=tag+' · TH'+(p.th??'?')+(p.clan?.name?' · '+p.clan.name:'');
             }
         },()=>!cancelled);

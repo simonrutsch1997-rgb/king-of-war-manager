@@ -92,6 +92,12 @@ function leagueHeroHtml(d,id,name,th,catalog,isCurrent){
     const top=topShareLabel(d);
     return `<div class="ps-league-hero"><div class="ps-league-current"><span class="note">${tr(isCurrent?'Current league':'Last observation')}</span><strong>${id||name?leagueMark(id,name,catalog):'—'}</strong><span class="note">RH${esc(th??'—')}</span></div><div class="ps-league-rank"><span class="note">${tr('Rank within TH {0}',esc(th??'—'))}</span><strong class="${d&&d.top>0&&d.top<=25?'up':''}">${top==='—'?'—':esc(tr('Top {0}',top))}</strong><span class="note">${d?tr('{0} ranked players',num(d.total)):tr('Same TH')}</span></div></div>`;
 }
+export function renderLeagueRankKpi(root,{reference,current,th,isCurrent=true,catalog=new Map()}){
+    if(!root)return;
+    const d=isCurrent?distributionForTH(reference,th,current?.id):null;
+    const top=topShareLabel(d);
+    root.innerHTML=`<div class="player-league-rank-copy"><span class="note">${tr('Rank within TH {0}',esc(th??'—'))}</span><strong class="player-league-rank-value ${d&&d.top>0&&d.top<=25?'up':''}">${top==='—'?'—':esc(tr('Top {0}',top))}</strong><span class="note">${d?tr('{0} ranked players',num(d.total)):reference===undefined?tr('Loading…'):tr('Ranked comparison not available for this league.')}</span></div><div class="player-league-rank-current"><span class="note">${tr(isCurrent?'Current league':'Last observation')}</span><strong>${current?.id||current?.name?leagueMark(current.id,current.name,catalog):'—'}</strong></div>`;
+}
 function trendSvg(rows,catalog){
     if(!rows.length)return note(tr('No data'));
     const low=Math.min(...rows.map(r=>r.id)),high=Math.max(...rows.map(r=>r.id)),spanTier=Math.max(high-low,1),start=Number(rows[0].season),end=Number(rows.at(-1).season),span=Math.max(end-start,604800);
