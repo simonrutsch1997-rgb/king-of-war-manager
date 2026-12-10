@@ -17,3 +17,12 @@ export function gameObservation(p,season){
     const complete=points!==null&&time(p.startAt)<time(season.start)&&time(p.valueAt)>=time(season.end);
     return {points,complete,participated:points>0?true:complete?false:null};
 }
+
+// Participant-only allowance: zero-attack rows do not establish participation.
+export function raidTotals(raid){
+    const rows=confirmedRaidMembers(raid.members,raid.totalAttacks);
+    if(!rows)return {participants:null,used:null,available:null,remaining:null};
+    const active=rows.filter(m=>m.attacks>0);
+    const available=active.every(m=>raidAttackLimit(m)!==null)?active.reduce((n,m)=>n+raidAttackLimit(m),0):null;
+    return {participants:active.length,used:raid.totalAttacks,available,remaining:available===null?null:available-raid.totalAttacks};
+}
