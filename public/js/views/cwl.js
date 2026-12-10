@@ -148,11 +148,12 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
             xlsx: () => exportExcel(tr("CWL standings {0}", season.season), [{ name: tr("Standings"), header, body: data() }, { name: tr("Our rounds"), header: roundsHeader, body: roundsData() }]),
             pdf: () => exportPdf(tr("CWL standings {0}", season.season), fmtSeason(season.season), [{ title: tr("Group standings"), header, body: data() }, { title: tr("Our rounds"), header: roundsHeader, body: roundsData() }])
         };
-        const memberLineup=body.querySelector('#memberCwlLineup');if(memberLineup)mountMemberCwl(memberLineup,season,store.clan,store.session);
+        const memberLineup=body.querySelector('#memberCwlLineup');const updateMemberForecast=memberLineup?mountMemberCwl(memberLineup,season,store.clan,store.session):null;
         fillPredictions(body);
         if(season.state!=='ended'){
             const renderForecast=sim=>{
                 forecast=sim;
+                updateMemberForecast?.(sim??null);
                 for(const box of body.querySelectorAll('[data-cwl-hero-score]')){
                     const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlHeroScore));
                     box.textContent=round?.available?num(round.us.mean,1)+' – '+num(round.them.mean,1):'— – —';
@@ -167,7 +168,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
                 }
                 for(const box of body.querySelectorAll('[data-cwl-forecast]')){
                     const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlForecast));
-                    box.innerHTML=round?.available?`<p class="note">${tr('CWL forecast')} · <b>${num(round.us.mean,1)} – ${num(round.them.mean,1)} ★</b></p>`:`<p class="note">${tr('Forecast unavailable')}</p>`;
+                    box.innerHTML=round?.available?`<p class="note">${tr('CWL forecast')} · <b>${num(round.us.mean,1)} – ${num(round.them.mean,1)} ★</b> · ${esc(chance(round.pWin))} ${tr('Win')}</p>`:`<p class="note">${tr('Forecast unavailable')}</p>`;
                 }
             };
             try{

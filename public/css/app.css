@@ -1884,3 +1884,6 @@ main .table-scroll-hint[hidden] {display:none;}
 .opponent-levels span{overflow-wrap:anywhere}
 .opponent-levels strong{white-space:nowrap}
 .opponent-link{border:0;background:none;padding:0;text-align:left;font:inherit;font-weight:600;cursor:pointer;overflow-wrap:anywhere}
+.member-cwl-round-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;min-width:0}
+.member-cwl-round-head strong{overflow-wrap:anywhere;min-width:0}
+.member-cwl-round-head+.note{display:block;margin-top:6px}
