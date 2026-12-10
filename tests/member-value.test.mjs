@@ -12,10 +12,10 @@ const fixture={
     clan:{tag:own},members,memberDates:Array.from({length:31},(_,i)=>iso(i).slice(0,10)),
     history:{trackingSince:iso(60).slice(0,10),joinedAt:{'#A':{date:iso(60)},'#B':{date:iso(60)}}},
     wars:[],archiveWars:[
-        {tag:'#A',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:2,available:2,attacks:[{th:17,target:17,stars:3,destruction:100,order:1,defender:'#X1'}]},
+        {tag:'#A',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:2,available:2,attacks:[{th:17,target:17,stars:3,destruction:100,order:1,defender:'#X1'},{th:17,target:17,stars:3,destruction:100,order:2,defender:'#X2'}]},
         {tag:'#B',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:0,available:2,attacks:[]}
     ],
-    raids:[{state:'ended',startTime:coc(8),endTime:coc(5),members:[{tag:'#A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}],
+    raids:[{state:'ended',startTime:coc(8),endTime:coc(5),totalAttacks:6,members:[{tag:'#A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}],
     games:{seasons:[{start:iso(17),end:iso(10),players:[{tag:'#A',startAt:iso(18),valueAt:iso(9),startValue:10000,value:14000},{tag:'#B',startAt:iso(18),valueAt:iso(9),startValue:0,value:1000}]}]}
 };
 test('weight validation requires exactly 100 and permits excluding a criterion',()=>{
@@ -89,4 +89,10 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     const score=memberValue(members[0],null,valueContext(f,defaultValueSettings(),now));
     assert.equal(score.details.find(d=>d.key==='reliability').metric.value,1);
     assert.equal(score.details.find(d=>d.key==='participation').metric.source,'historical');
+});
+
+test('incomplete archive cannot establish attack reliability',()=>{
+ const f={...fixture,archiveWars:[{...fixture.archiveWars[0],attacks:fixture.archiveWars[0].attacks.slice(0,1)}],history:{...fixture.history,joinedAt:{'#A':{date:iso(2)}}}};
+ const score=memberValue(members[0],null,valueContext(f,defaultValueSettings(),now));
+ assert.equal(score.details.find(d=>d.key==='reliability').metric,null);
 });
