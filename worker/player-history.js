@@ -197,6 +197,24 @@ export async function archiveEvidence(env){
         attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
     })));
 }
+// Personal dashboard reads persisted evidence by player tag, independently of
+// the current roster snapshot, first sign-in and third-party availability.
+export async function personalCombatEvidence(db,tag){
+    const rows=(await db.prepare("SELECT source,data FROM player_archive WHERE tag=? AND source IN (?, 'attacks')").bind(tag,WAR_SOURCE).all()).results;
+    const external=JSON.parse(rows.find(r=>r.source===WAR_SOURCE)?.data||'{"items":[]}').items||[];
+    const local=localAppearances((await db.prepare("SELECT kind,data FROM wars WHERE state='warEnded' ORDER BY end_time DESC").all()).results.map(r=>({...JSON.parse(r.data),kind:r.kind})),tag);
+    const appearances=mergeAppearances(external.filter(w=>w.tag===tag),local);
+    const legacy=JSON.parse(rows.find(r=>r.source==='attacks')?.data||'{"items":[]}').items||[];
+    const byWar=new Map(appearances.map(w=>[warKey(w),w]));
+    for(const a of legacy){
+        if(!a.date||!a.clan||!a.enemy||!['CW','CWL'].includes(a.kind))continue;
+        const row={tag,date:a.date,clan:a.clan,enemy:a.enemy,kind:a.kind,attacks:[],defenses:[]};
+        const k=warKey(row),w=byWar.get(k)||row;
+        if(!w.attacks.some(x=>x.defender===a.defender&&x.stars===a.stars&&x.destruction===a.destruction&&(x.order==null||a.order==null||x.order===a.order)))w.attacks.push(a);
+        byWar.set(k,w);
+    }
+    return [...byWar.values()].map(w=>({tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,attacks:w.attacks}));
+}
 export async function playerHistory(env,tag) {
     const db=env.DB;
     const snapshots=(await db.prepare('SELECT data,fetched_at FROM offense_history WHERE tag=? ORDER BY date DESC').bind(tag).all()).results.map(r=>({...JSON.parse(r.data),date:r.fetched_at}));
