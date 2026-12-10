@@ -1,3 +1,5 @@
+import {warKey,mergeAppearances,combineCombatEvidence,normalizedDate} from '../public/js/combat-evidence.js';
+export {mergeAppearances,combineCombatEvidence};
 /** Public third-party archive, separate from official war snapshots.
  * No Supercell credentials are sent to ClashKing. No calls in demo previews.
  */
@@ -112,7 +114,7 @@ async function cache(db,tag,source,loader) {
 
 // A player's recorded participation (even with zero attacks) is a
 // different fact from an attack. Never construct full clan wars out of it.
-const warKey=w=>[w.tag,w.date,w.clan,w.enemy].join('|');
+
 export function archiveWar(w,tag) {
     const day=date(w.endTime),clan=normalizeTag(w.clan?.tag),enemy=normalizeTag(w.opponent?.tag);
     const kind=String(w.type||'').toLowerCase(),player=w.player;
@@ -152,28 +154,6 @@ export function localAppearances(wars,tag){
     }
     return rows;
 }
-export function mergeAppearances(...groups){
-    const rows=new Map();
-    for(const row of groups.flat()){
-        const k=warKey(row),old=rows.get(k);
-        if(!old){rows.set(k,row);continue;}
-        // Preserve recorded attacks missing from either source, while preferring
-        // the latest local snapshot for overlapping details.
-        const merge=(a,b)=>{
-            const out=[...(a||[])];
-            for(const x of b||[]){
-                const i=out.findIndex(y=>x.order!=null&&y.order!=null?x.order===y.order:
-                    x.defender===y.defender&&x.stars===y.stars&&x.destruction===y.destruction);
-                if(i<0)out.push(x);
-                else out[i]={...out[i],...Object.fromEntries(Object.entries(x).filter(([,v])=>v!=null))};
-            }
-            return out;
-        };
-        rows.set(k,{...old,...row,used:row.used??old.used,available:row.available??old.available,usageAvailable:row.usageAvailable??old.usageAvailable,
-            attacks:merge(old.attacks,row.attacks),defenses:merge(old.defenses,row.defenses)});
-    }
-    return [...rows.values()].sort((a,b)=>b.date.localeCompare(a.date));
-}
 export async function refreshPlayerWars(db,tag,fetcher=archiveFetch){
     return cache(db,tag,WAR_SOURCE,()=>archivePages(tag,'war/stats','endTime',archiveWar,fetcher));
 }
@@ -212,7 +192,7 @@ export async function archiveEvidence(env){
     const opponents=new Set();
     for(const row of active){
         const w=JSON.parse(row.data);
-        if(Date.parse(String(w.endTime).replace(/^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})/,'$1-$2-$3T$4:$5:$6'))<=Date.now())continue;
+        if(Date.parse(normalizedDate(w.endTime))<=Date.now())continue;
         const side=w.clan?.tag===env.CLAN_TAG?w.opponent:w.opponent?.tag===env.CLAN_TAG?w.clan:null;
         for(const m of side?.members||[])if(m.tag&&!known.has(m.tag))opponents.add(m.tag);
     }
@@ -227,19 +207,6 @@ export async function archiveEvidence(env){
 // the current roster snapshot, first sign-in and third-party availability.
 // Shared persisted combat evidence. Legacy attack-only rows supplement rather
 // than replace confirmed appearances; they never establish participation.
-export function combineCombatEvidence(tag,external=[],local=[],legacy=[]){
-    const appearances=mergeAppearances(external.filter(w=>w.tag===tag),local.filter(w=>w.tag===tag));
-    const byWar=new Map(appearances.map(w=>[warKey(w),w]));
-    for(const a of legacy){
-        if(!a.date||!a.clan||!a.enemy||!['CW','CWL'].includes(a.kind)||!Number.isInteger(a.stars)||a.stars<0||a.stars>3||!Number.isFinite(a.destruction)||a.destruction<0||a.destruction>100||(a.stars===3&&a.destruction!==100))continue;
-        const row={tag,date:a.date,clan:a.clan,enemy:a.enemy,kind:a.kind,attacks:[],defenses:[]};
-        const k=warKey(row),w=byWar.get(k)||row;
-        if(!w.attacks.some(x=>x.order!=null&&a.order!=null?x.order===a.order:x.defender===a.defender&&x.stars===a.stars&&x.destruction===a.destruction)){
-            byWar.set(k,{...w,attacks:[...w.attacks,a]});
-        }
-    }
-    return [...byWar.values()].sort((a,b)=>b.date.localeCompare(a.date));
-}
 async function storedCombatRows(db,tag){
     const rows=(await db.prepare("SELECT source,data FROM player_archive WHERE tag=? AND source IN (?, 'attacks')").bind(tag,WAR_SOURCE).all()).results;
     return {external:JSON.parse(rows.find(r=>r.source===WAR_SOURCE)?.data||'{"items":[]}').items||[],
