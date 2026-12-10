@@ -92,3 +92,8 @@ Stand der beiden letzten Punkte: Preview-Commit `ba23da0023b4c95d542461d89392b19
 - Auf Wunsch bleiben die bestehenden Dashboard-Diagramme dauerhaft sichtbar; nur Detailauswertungen und Rohdaten sind einklappbar.
 - Eigenständige Aktivitätskarte direkt nach den KPIs: letzter erfasster Aktivitätsnachweis, siebenstufiger Balken der lückenlos beobachteten Tage ohne Nachweis, Warnung ab sieben Tagen. Derselbe Bewertungszustand wie im Profilkopf und in der Mitgliederübersicht; keine Online-/Loginzeiten, keine zusätzlichen API-Abfragen. Fehlende oder nicht überlappende Beobachtungsdaten bleiben unbekannt. Für aktuelle Clanmitglieder sichtbar.
 - Preview-Commit `10d8e18191851b6ed5fe6320ec12f02d1d8b995b`. CI 163/163 erfolgreich (Run 48440435180); Browser-Abnahme ausstehend; main unverändert.
+
+### Profil-Abnahme: Liga-Assets und Handlungsbedarf – 10.12.2026
+- Ligaauswertung verwendet vorhandene offizielle Liganamen und Icon-URLs nach exakter Liga-ID aus aktuellem Kader und historischen Spieler-Snapshots (aktuelle Liga, Median, Diagramme, höchste erfasste Liga). Fehlende Icons werden nicht durch fremde oder erfundene Assets ersetzt. Vergleichsberechnung unverändert.
+- Übersicht → Handlungsbedarf: Hauptadministrator und ernannte Administratoren erhalten je aktuell betroffenem Member einen verlinkten Hinweis ab sieben lückenlos erfassten Tagen ohne Aktivitätsnachweis, längste Dauer zuerst. Keine Warnung bei unbekannter Datenlage; keine Änderung von Regeln oder Score. Gast und normale Member sehen diesen zusätzlichen Hinweis nicht.
+- Preview-Commit `ab88207f89cfc7695c36bd0b6d8f8264f8fed8d7`; Browser-Abnahme ausstehend. Demo-Kader enthält bislang keine echten Liga-Icon-URLs und keine ausreichenden Aktivitätsnachweise.
