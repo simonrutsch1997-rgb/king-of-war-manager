@@ -47,13 +47,13 @@ test('owned equipment is informational, missing category is unknown, builder bas
     assert.match(rushBadge(demo,17),/keine Daten[\s\S]*Rush —/);
     assert.match(rushBadge({score:53,th:18,target:17,status:'severe'}),/class="badge loss"[^>]*>Rush 53 %<\/span>/);
 });
-test('CWL compact data preserves attacks and lineup, statistics deduplicate and ignore incomplete logs',()=>{
+test('CWL compact data preserves attacks and lineup, statistics deduplicate and preserve observed attacks from incomplete logs',()=>{
     const w={id:'w',kind:'cwl',season:'2026-12',state:'warEnded',teamSize:1,attacksPerMember:1,
         clan:{tag:'#PQL',attacks:1,members:[{tag:'#QPG',name:'A',townhallLevel:16,attacks:[{defenderTag:'#YQL',stars:3,destructionPercentage:100,order:1}]}]},
         opponent:{tag:'#YYY',attacks:0,members:[{tag:'#YQL',name:'B',townhallLevel:17}]}};
     const slim=trimCwlWar(w);
     const a=trackedPerformance([w,slim,{...w,id:'partial',finalizedFromWarLog:true},{...w,id:'live',state:'inWar'},{...w,id:'incomplete',clan:{...w.clan,members:[]}}],'#PQL','2026-12').get('#QPG');
-    assert.equal(a.used,1);assert.equal(a.available,1);assert.equal(a.matchups.higher.stars,3);
+    assert.equal(a.used,2);assert.equal(a.available,1);assert.equal(a.knownUsed,1);assert.equal(a.matchups.higher.stars,6);
     const b=trackedPerformance([slim],'#YYY').get('#YQL');
     assert.equal(b.used,0);assert.equal(b.available,1);
     assert.deepEqual(trimCwlGroup({clans:[{tag:'#PQL',members:[{tag:'#QPG',name:'A',townHallLevel:16}]}]}).clans[0].members,[{tag:'#QPG',name:'A',townHallLevel:16}]);
@@ -112,4 +112,10 @@ test('current scouting separates confirmed open attacks from incomplete snapshot
     assert.equal(result.attacks[0].target.townhallLevel,16);
     war.opponent.attacks=2;
     assert.equal(currentScouting(war,'#B').get('#Q').remaining,null);
+});
+
+test('historical opponent attacks survive incomplete snapshots without inventing missed attacks',()=>{
+ const w={id:'partial-enemy',state:'warEnded',kind:'regular',teamSize:15,clan:{tag:'#A',members:[{tag:'#P',townHallLevel:16}]},opponent:{tag:'#B',attacks:4,members:[{tag:'#Q',townHallLevel:15,attacks:[{defenderTag:'#P',stars:2,destructionPercentage:80}]}]}};
+ const p=trackedPerformance([w,w],'#B').get('#Q');
+ assert.equal(p.used,1);assert.equal(p.stars,2);assert.equal(p.destruction,80);assert.equal(p.available,0);assert.equal(p.knownUsed,0);assert.equal(p.matchups.higher.n,1);
 });
