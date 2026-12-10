@@ -27,12 +27,15 @@ export function mergeAppearances(...groups){
         // Preserve recorded attacks missing from either source, while preferring
         // the latest local snapshot for overlapping details.
         const merge=(a,b)=>{
-            const out=[...(a||[])];
-            for(const x of b||[]){
-                const i=out.findIndex(y=>x.order!=null&&y.order!=null?x.order===y.order:
+            const out=[...(a||[])], originalLength=out.length, matched=new Set();
+            // Match explicit orders first, then pair remaining signatures once.
+            const incoming=[...(b||[])].sort((x,y)=>Number(y.order!=null)-Number(x.order!=null));
+            for(const x of incoming){
+                let i=x.order==null?-1:out.findIndex((y,j)=>j<originalLength&&!matched.has(j)&&y.order===x.order);
+                if(i<0)i=out.findIndex((y,j)=>j<originalLength&&!matched.has(j)&&(x.order==null||y.order==null)&&
                     x.defender===y.defender&&x.stars===y.stars&&x.destruction===y.destruction);
                 if(i<0)out.push(x);
-                else out[i]={...out[i],...Object.fromEntries(Object.entries(x).filter(([,v])=>v!=null))};
+                else {matched.add(i);out[i]={...out[i],...Object.fromEntries(Object.entries(x).filter(([,v])=>v!=null))};}
             }
             return out;
         };
@@ -45,7 +48,7 @@ export function combineCombatEvidence(tag,external=[],local=[],legacy=[]){
     const appearances=mergeAppearances(external.filter(w=>w.tag==null||w.tag===tag).map(w=>({...w,tag})),local.filter(w=>w.tag==null||w.tag===tag).map(w=>({...w,tag})));
     const byWar=new Map(appearances.map(w=>[warKey(w),w]));
     for(const a of legacy){
-        if(!a.date||!a.clan||!a.enemy||!['CW','CWL'].includes(a.kind)||!Number.isInteger(a.stars)||a.stars<0||a.stars>3||!Number.isFinite(a.destruction)||a.destruction<0||a.destruction>100||(a.stars===3&&a.destruction!==100))continue;
+        if((a.tag!=null&&a.tag!==tag)||!a.date||!a.clan||!a.enemy||!['CW','CWL'].includes(a.kind)||!Number.isInteger(a.stars)||a.stars<0||a.stars>3||!Number.isFinite(a.destruction)||a.destruction<0||a.destruction>100||(a.stars===3&&a.destruction!==100))continue;
         const row={tag,date:a.date,clan:a.clan,enemy:a.enemy,kind:a.kind,attacks:[],defenses:[]};
         row.date=normalizedDate(row.date);
         if(!row.date)continue;
