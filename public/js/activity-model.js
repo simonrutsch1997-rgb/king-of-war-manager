@@ -77,8 +77,11 @@ export function activityRows(data, settings, now = Date.now()) {
         const missed = countMissed(eligibleAttackWars);
         const allMissed = countMissed(ownWars);
         const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
-        const enteredCwl = relevantWars.filter(({w}) => w.kind === 'cwl').length;
-        const enteredWars = relevantWars.length;
+        // Recorded lineups prove participation even before daily roster tracking.
+        // A known join/grace date still excludes earlier commitments.
+        const participationWars = ownWars.filter(({w}) => !exact || eventTime(w.startTime) >= graceUntil);
+        const enteredCwl = participationWars.filter(({w}) => w.kind === 'cwl').length;
+        const enteredWars = participationWars.length;
         // Only selected CWL rounds are opportunities: benching must not raise the quota.
         const eligibleWarCount = eligibleRegular.length + enteredCwl;
         // War log entries without detailed snapshots are not usable for participation.
@@ -119,9 +122,14 @@ export function activityRows(data, settings, now = Date.now()) {
             // or any war data; evaluate the recorded eligible weekends.
             else if (key === 'raids' && has('raids') && eligibleRaids.length)
                 assessment = result(key,raidRate >= target ? 'pass' : 'fail',raidRate,target);
-            else if (key === 'cw' && sufficient && has('wars') && !missingWarDetails && eligibleWarCount) {
-                const need = Math.min(eligibleWarCount, Math.ceil(target * eligibleDays / 30));
-                assessment = result(key,enteredWars >= need ? 'pass' : 'fail',enteredWars,need);
+            else if (key === 'cw' && has('wars')) {
+                const fullNeed = Math.ceil(target * (exact ? Math.min(rules.periodDays, Math.max(0, Math.ceil((now-graceUntil)/DAY))) : rules.periodDays) / 30);
+                const complete = sufficient && !missingWarDetails && eligibleWarCount > 0;
+                const need = complete ? Math.min(eligibleWarCount, fullNeed) : fullNeed;
+                // Positive evidence is valid independently of roster coverage.
+                // Incomplete coverage must never turn a lower count into a breach.
+                const value = enteredWars || complete ? enteredWars : null;
+                assessment = result(key, value !== null && value >= need ? 'pass' : complete ? 'fail' : 'unknown', value, need);
             } else if (key === 'missed' && has('wars') && eligibleAttackWars.length) {
                 // A proven breach remains a breach even with gaps; a pass needs
                 // complete coverage, otherwise additional missed attacks are unknown.

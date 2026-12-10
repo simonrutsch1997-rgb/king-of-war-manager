@@ -252,3 +252,18 @@ test('CW and CWL appearances share the minimum participation rule without penali
     assert.equal(rows.B.assessments[0].status,'unknown');
     assert.equal(rows.B.failures,0);
 });
+
+test('stored CWL participation before roster tracking is shown and can satisfy the rule',()=>{
+    const data=fixture(), settings=defaultRules();
+    settings.rules.cw={enabled:true,value:4};
+    data.wars=Array.from({length:7},(_,i)=>({kind:'cwl',state:'warEnded',startTime:at(12-i),endTime:at(11-i),clan:{members:[{tag:'A',attacks:[{stars:3}]}]}}));
+    data.history.trackingSince=date(2);
+    data.history.joinedAt.A={date:date(2),beforeTracking:true};
+    data.memberDates=[date(0),date(1),date(2)];
+    const rows=byTag(activityRows(data,settings,NOW));
+    assert.equal(rows.A.cwl,7);
+    assert.deepEqual(rows.A.assessments[0],{rule:'cw',status:'pass',value:7,limit:4});
+    assert.equal(rows.B.assessments[0].status,'unknown');
+    settings.rules.cw.value=8;
+    assert.deepEqual(byTag(activityRows(data,settings,NOW)).A.assessments[0],{rule:'cw',status:'unknown',value:7,limit:8});
+});
