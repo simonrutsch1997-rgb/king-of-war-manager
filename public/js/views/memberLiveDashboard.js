@@ -35,7 +35,7 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
         const war=wars.find(w=>w.id===t.id),own=war?.clan?.members?.find(m=>m.tag===tag);
         if(!own)return '';
         const html=targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
-        return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}</p>${html}</div>`:'';
+        return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}${t.suggested?' · Spiegelgegner (Vorschlag, keine feste Zuweisung)':''}</p>${html}</div>`:'';
     }).filter(Boolean);
     return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';
 }

@@ -50,7 +50,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack">${warHero(w,{title:tr("Current war")})}<details class="card overview-context"><summary>${tr('Opponent roster')}</summary><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack">${warHero(w,{title:tr("Current war")})}<details class="card overview-context"><summary>${tr('Opponent roster')}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
 
     };
     root.innerHTML = `
