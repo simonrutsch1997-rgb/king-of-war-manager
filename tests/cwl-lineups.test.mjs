@@ -67,7 +67,8 @@ test('live CWL roster positions can exceed team size without creating extra slot
         assert.deepEqual(c.rows.map(r=>r[side].tag),members.slice().sort((a,b)=>a.mapPosition-b.mapPosition).map(m=>m.tag));
     }
     assert.equal(c.rows.at(-1).ours.mapPosition,42);
-    assert.match(lineupPlayerHtml(c.rows.at(-1).ours,{showPosition:true}),/#42/);
+    assert.match(lineupPlayerHtml(c.rows.at(-1).ours,{showPosition:true,position:15}),/#15/);
+    assert.doesNotMatch(lineupPlayerHtml(c.rows.at(-1).ours,{showPosition:true,position:15}),/#42/);
     const valid30=make('#C',Array.from({length:30},(_,i)=>i+1));
     const d=roundComparison({fixed:true,war:{clan:{members:valid30},opponent:{members:valid30}}},[],30);
     assert.equal(d.rows.length,30);
@@ -86,12 +87,13 @@ test('unexpected oversized predictions and repeated positions cannot inflate the
     assert.equal(d.rows[1].ours.tag,'#B');
 });
 
-test('historical CWL war detail uses compacted comparison without losing original position',async()=>{
+test('historical CWL war detail shows compacted positions on both sides',async()=>{
  const {matchupRow}=await import('../public/js/views/war.js');
  const m={tag:'#A',name:'Own',mapPosition:19,townhallLevel:15},e={tag:'#B',name:'Enemy',mapPosition:7,townhallLevel:15};
  const html=matchupRow(m,e,null,{phase:'ended',position:7,compacted:true});
  assert.match(html,/Aufstellungsplatz #7/);
- assert.match(html,/CWL-Position #19/);
+ assert.equal((html.match(/RH 15 · #7/g)||[]).length,2);
+ assert.doesNotMatch(html,/#19/);
  assert.match(html,/Own/);
  assert.doesNotMatch(html,/Basis nicht erfasst/);
 });

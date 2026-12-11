@@ -17,7 +17,7 @@ export function roundComparison(round,planned,teamSize,selectedTag){
     const candidates=round.fixed&&!round.war||round.war?.state==='warEnded'?[]:round.scenarios||[];
     const scenario=candidates.find(c=>c.tag===selectedTag)||candidates[0];
     const ownConfirmed=round.fixed||round.war?.state==='preparation'&&actualOur.length===teamSize&&planned.length===teamSize&&actualOur.every(m=>planned.some(p=>p.tag===m.tag));
-    const ours=unique(ownConfirmed?byPosition(actualOur):ranked(planned)).slice(0,teamSize);
+    const ours=unique(ownConfirmed?byPosition(actualOur):ranked(planned.map(normalize))).slice(0,teamSize);
     const theirs=unique(actualEnemy.length?byPosition(actualEnemy):ranked((scenario?.players||[]).map(normalize))).slice(0,teamSize);
     const actual=actualEnemy.length>0;
     const mode=actual?'actual':scenario?'forecast':'unknown';
@@ -36,11 +36,11 @@ export function roundComparison(round,planned,teamSize,selectedTag){
     return {mode,opponent,scenario,candidates:actual?[]:candidates,ourCount:left.size,enemyCount:right.size,rows,compacted};
 }
 
-export function lineupPlayerHtml(m,{own=false,core=false,showPosition=false}={}){
+export function lineupPlayerHtml(m,{own=false,core=false,showPosition=false,position=null}={}){
     if(!m)return '<span class="muted">—</span>';
     const name=esc(m.name||m.tag||tr('Unknown'));
     const label=own&&m.tag?'<a class="player-link" href="#/members/'+encodeURIComponent(m.tag.replace(/^#/,''))+'">'+name+'</a>':name;
     return '<div class="cwl-lineup-player">'+(validTh(m.th)?'<img src="'+thImg(m.th)+'" alt="">':'')+
         '<div class="min-w-0"><span class="cwl-lineup-name">'+label+'</span><span class="li-sub">'+(validTh(m.th)?'TH'+m.th:tr('Unknown'))+
-        '</span>'+(showPosition&&validPosition(m.mapPosition)?'<span class="li-sub">'+tr('Original position {0}', '#'+m.mapPosition)+'</span>':'')+(core?'<span class="badge win">'+tr('Protected core')+'</span>':'')+'</div></div>';
+        '</span>'+(showPosition&&validPosition(position)?'<span class="li-sub">#'+position+'</span>':'')+(core?'<span class="badge win">'+tr('Protected core')+'</span>':'')+'</div></div>';
 }
