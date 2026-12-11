@@ -15,7 +15,7 @@ import { newMemberBadge, compareJoinDates } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
-const state = { sort: 'league', date: null, list: null, search:'', recommendation:'all', status:'all', mode:'overall' };
+const state = { sort: 'league', date: null, list: null, recommendation:'all', status:'all', mode:'overall' };
 
 const ROLE_FILTERS = [
     {value:'all',label:tr('All')},
@@ -171,10 +171,9 @@ export function render(root,params={}) {
         <div class="stack">
             ${memberNav(params.matrix?'matrix':'roster')}
             <div id="memberSummary"></div>
-            ${params.matrix?'':`<div class="seg submenu member-subnav member-view-tabs" role="group" aria-label="Ansicht">${[['overall','Übersicht'],['combat','Kampf'],...(showValue?[['activity','Aktivität'],['development','Ausbau']]:[])].map(([mode,label])=>`<button type="button" data-member-mode="${mode}" aria-pressed="${state.mode===mode}">${label}</button>`).join('')}</div>`}
             <div class="controls">
 
-                <label class="field">${tr('Search players')}<input class="input" id="memberSearch" type="search" value="${esc(state.search)}" placeholder="${tr('Name')} / Tag"></label>
+                ${params.matrix?'':select('mode','Ansicht',[{value:'overall',label:'Übersicht'},{value:'combat',label:'Kampf'},...(showValue?[{value:'activity',label:'Aktivität'},{value:'development',label:'Ausbau'}]:[])],state.mode)}
                 ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label)}))],state.recommendation):''}
                 ${select('sort', tr("Sort by"), SORTS.filter(s=>showValue||!['value','priority'].includes(s.value)), state.sort)}
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
@@ -193,7 +192,6 @@ export function render(root,params={}) {
     const performance=performanceProfiles([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],store.clan.tag,cutoff,members(),store.archiveWars,{matchupProfiles:store.matchupProfiles});
     const summary=root.querySelector('#memberSummary');
     summary.addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(!b)return;state.status=b.dataset.status;draw();});
-    if(!params.matrix)root.querySelector('.member-view-tabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-member-mode]');if(!b)return;state.mode=b.dataset.memberMode;root.querySelectorAll('[data-member-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.memberMode===state.mode)));draw();});
     const draw = () => {
 
         const all = roster();
@@ -209,14 +207,13 @@ export function render(root,params={}) {
         if(state.date!==latest&&state.sort==='new'){state.sort='league';if(sortSelect)sortSelect.value='league';}
         const severity={recruitKick:-1,kickReview:0,warn:1,watch:2,unknown:3,absence:4,none:5};
         const sorter=state.sort==='priority'?(a,b)=>(severity[assessments.get(a.tag)?.recommendation]??6)-(severity[assessments.get(b.tag)?.recommendation]??6)||sorters.name(a,b):state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
-        const query=state.search.trim().toLocaleLowerCase();
-        const list = all.filter(m=>(role==='all'||m.role===role)&&(!query||m.name.toLocaleLowerCase().includes(query)||m.tag.toLowerCase().includes(query))&&(!current||!showValue||state.status==='all'||assessments.get(m.tag)?.status===state.status)&&(!current||!showValue||state.recommendation==='all'||assessments.get(m.tag)?.recommendation===state.recommendation)).sort(sorter);
+        const list = all.filter(m=>(role==='all'||m.role===role)&&(!current||!showValue||state.status==='all'||assessments.get(m.tag)?.status===state.status)&&(!current||!showValue||state.recommendation==='all'||assessments.get(m.tag)?.recommendation===state.recommendation)).sort(sorter);
         grid.innerHTML = params.matrix?(state.date===latest?matrixHtml(list,performance):'<p class="note">'+tr('Current roster only')+'</p>'):list.length ? `<div class="member-grid">${list.map(m => !showValue?sportingCard(m,current?performance.get(m.tag):null,state.mode):card(m, current&&showValue ? assessments.get(m.tag)?.status : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),current&&showValue?assessments.get(m.tag)?.inactivity:null,current&&showValue?assessments.get(m.tag):null,state.mode,current?performance.get(m.tag):null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         if(params.matrix&&state.date===latest)bindMatrix(grid,list,performance);
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };
 
-    root.querySelector('#memberSearch').addEventListener('input',e=>{state.search=e.target.value;draw();});
+    if(!params.matrix)bindSelect(root,'mode',v=>{state.mode=v;draw();});
     if(showValue)bindSelect(root,'recommendation',v=>{state.recommendation=v;draw();});
     bindSelect(root, 'sort', v => { state.sort = !showValue&&v==='value'?'league':v; draw(); });
     bindSelect(root, 'date', async v => {
