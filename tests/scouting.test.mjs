@@ -158,3 +158,13 @@ test('historical log-only clan survives unavailable profile request and returns 
  assert.match(warRow({endTime:'20261201T120000.000Z',opponent:{tag:'#YYY',name:'Historical rival'},teamSize:15,result:'loss'},{visual:true}),/#\/clans\/YYY\/history/);
  clean();
 });
+
+test('snapshot opponent endpoint restores cached clan roster even for log-only opponent',async()=>{
+ const {scoutClan}=await import('../worker/scouting.js');
+ const cached={tag:'#YYY',name:'Rival',memberList:[{tag:'#PQL',name:'Member',townHallLevel:16}],recent:{wars:5,wins:4}};
+ const db={prepare(sql){return {bind(){return this;},async first(){return sql.includes('scouting_clans')?{data:JSON.stringify(cached),fetched_at:'2026-12-01'}:null;},async all(){return {results:[]};}}}};
+ const profile=await scoutClan({DB:db,PREVIEW_DEMO:'1',PREVIEW_SNAPSHOT:'1',CLAN_TAG:'#2PYQ8LUV0'},'#YYY');
+ assert.deepEqual(profile.memberList,cached.memberList);
+ assert.equal(profile.rosterSource,'cached-clan');
+ assert.equal(profile.snapshot,true);
+});

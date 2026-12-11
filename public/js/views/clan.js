@@ -32,7 +32,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
     const logged=(store.history?.warlog||[]).filter(w=>w.opponent?.tag===tag&&['win','lose','tie'].includes(w.result)&&(w.attacksPerMember||2)===2);
     const fallback={...(logged[0]?.opponent||{tag,name:tag}),...historicalSide,...savedProfile,...registered,...side};
     let clan={...fallback,memberList:[]}, liveRoster=[], loaded=new Set(), resultKey=null;
-    const warRoster=(side?.members?.length?side.members:!war?historicalSide?.members||[]:[]).map(normalize);
+    let warRoster=(side?.members?.length?side.members:!war?historicalSide?.members||[]:[]).map(normalize);
     const observedCwl=season ? [...new Map((season.wars||[]).slice().sort((a,b)=>(a.round||0)-(b.round||0)).flatMap(w=>{
         const s=w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
         return (s?.members||[]).map(m=>[m.tag,normalize(m)]);
@@ -55,7 +55,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
             <section class="card scout-history"><h2 class="card-title">Historische Kampfleistung</h2><div id="scoutKpis" class="scout-kpis"></div><div id="scoutLogNote" class="note"></div><div id="scoutResults"></div></section>
             <div id="scoutWar"></div><section class="card"><h2 class="card-title">Taktische Einschätzung</h2><div id="scoutInsights"></div></section>
             <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Roster')}</h2><p class="card-sub">${tr('Live offense levels; historical war lineups are shown separately.')}</p><p class="card-sub">${eligible?'Spielerleistung: letzte 90 Tage (CW und CWL, clanübergreifend); lokale Daten als Rückfall.':season?tr('Player statistics: selected CWL season {0}',esc(season.season)):tr('Player statistics: all recorded CW and CWL')}</p></div></div>
-                ${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:war?tr('War lineup'):'Letzter erfasster Kriegskader'}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}
+                <div id="scoutScopeControls">${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:war?tr('War lineup'):'Letzter erfasster Kriegskader'}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}</div>
                 <div class="scout-structure"><div><h3 class="card-title">Rathausverteilung</h3><div id="scoutDistribution" class="scout-ths"></div></div><div><h3 class="card-title">Offensiver Ausbauzustand</h3><div id="scoutRush"></div></div></div><div class="controls">${seg('scoutFilter','Spielerfilter',[{value:'all',label:'Alle'},{value:'strong',label:'Starke Angreifer'},{value:'rush',label:'Rush-Verdacht'}],'all')}${select('scoutSort','Sortierung',[{value:'position',label:'Kartenposition / Rathaus'},{value:'stars',label:'Ø Sterne'},{value:'triples',label:'Dreisternequote'},{value:'usage',label:'Angriffsquote'},{value:'offense',label:'Offensiver Ausbaugrad'}],sort)}</div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutDetails"></div><div id="scoutTable" class="scout-roster-cards"></div>
                 <p class="note">${'Bestätigte Angriffe auch aus unvollständigen Kriegsdaten. Teilnahme und verpasste Angriffe nur bei vollständiger Angriffserfassung.'}</p>
             </section>
@@ -148,7 +148,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
 
         }
         el('scoutDistribution').innerHTML=distribution(rows);
-        el('scoutProgress').textContent=(status==='error'?tr('Live clan profile unavailable. Recorded lineups are still available.')+' ':clan.stale?tr('Outdated')+' · ':'')+(rows.length?tr('{0} of {1} profiles loaded',rows.filter(m=>loaded.has(m.tag)).length,rows.length):status==='loading'?tr('Loading…'):tr('No roster available.'));
+        el('scoutProgress').textContent=(clan.snapshot&&!rows.length?'In der Testdatenbank ist für diesen Gegner kein Kader gespeichert. Das importierte Kriegslog enthält keine Spielernamen; Live-Abfragen sind deaktiviert. ':scope==='clan'&&clan.rosterSource==='cached-clan'?'Gespeicherte Clan-Mitgliederliste (kein Live-Stand). ':'')+(status==='error'?tr('Live clan profile unavailable. Recorded lineups are still available.')+' ':clan.stale?tr('Outdated')+' · ':'')+(rows.length?tr('{0} of {1} profiles loaded',rows.filter(m=>loaded.has(m.tag)).length,rows.length):status==='loading'?tr('Loading…'):tr('No roster available.'));
         const sortValue=m=>sort==='stars'?m.stats?.avgStars:sort==='triples'?m.stats?.tripleRate:sort==='usage'?m.stats?.participation:sort==='offense'?profiles[m.tag]?.score:null;
         const tableRows=rows.filter(m=>filter==='all'||(filter==='strong'?strong.some(x=>x.tag===m.tag):rated.some(x=>x.tag===m.tag)&&profiles[m.tag].score<RUSH_GREEN_MIN)).map(m=>({...m,stats:statsFor(m.tag)})).sort((a,b)=>(sort!=='position'?(sortValue(b)??-1)-(sortValue(a)??-1):0)||(scope==='war'?(a.mapPosition??999)-(b.mapPosition??999):b.townHallLevel-a.townHallLevel));
         el('scoutTable').innerHTML=tableRows.map(r=>{
@@ -165,7 +165,8 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         const remaining=rowsNow().filter(m=>!loaded.has(m.tag));
         loadOffense(remaining,data=>{Object.assign(profiles,data);Object.keys(data).forEach(t=>loaded.add(t));draw();},()=>alive&&request===generation);
     }
-    bindToggle(root,'scoutScope',v=>{scope=v;selected=null;el('scoutDetails').innerHTML='';draw();fetchRows();});
+    const bindScope=()=>bindToggle(root,'scoutScope',v=>{scope=v;selected=null;el('scoutDetails').innerHTML='';draw();fetchRows();});
+    bindScope();
     bindSelect(root,'scoutSort',v=>{sort=v;draw();});
     bindToggle(root,'scoutFilter',v=>{filter=v;draw();});
     el('scoutTable').addEventListener('click',e=>{
@@ -201,6 +202,9 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         }
         if(alive&&war?.startTime&&war?.endTime){try{odds=memberOdds(war);forecast=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000});draw();}catch{}}
     })();
-    fetchClanProfile(tag).then(p=>{if(!alive)return;clan={...clan,...Object.fromEntries(Object.entries(p||{}).filter(([,v])=>v!=null))};liveRoster=(p?.memberList||[]).map(normalize);status='ok';draw();if(scope==='clan')fetchRows();}).catch(()=>{if(alive){status='error';draw();}});
+    fetchClanProfile(tag).then(p=>{if(!alive)return;clan={...clan,...Object.fromEntries(Object.entries(p||{}).filter(([,v])=>v!=null))};liveRoster=(p?.memberList||[]).map(normalize);
+        if(!warRoster.length&&p?.recordedRoster?.length){warRoster=p.recordedRoster.map(normalize);if(!liveRoster.length)scope='war';
+            el('scoutScopeControls').innerHTML=seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},{value:'war',label:'Letzter erfasster Kriegskader'},...(cwlRoster.length?[{value:'cwl',label:'CWL-Kader'}]:[])],scope,{submenu:true});bindScope();}
+        status='ok';draw();fetchRows();}).catch(()=>{if(alive){status='error';draw();}});
     return ()=>{alive=false;};
 }

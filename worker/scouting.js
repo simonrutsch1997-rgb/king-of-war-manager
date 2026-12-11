@@ -18,9 +18,17 @@ export async function scoutClan(env, tag) {
         const info = wars.find(w=>w.opponentProfile?.tag===tag)?.opponentProfile || {};
         const groupRows = (await db.prepare('SELECT data FROM cwl_groups ORDER BY season DESC LIMIT 3').all()).results;
         const group = groupRows.flatMap(r=>JSON.parse(r.data).clans || []).find(c=>c.tag===tag);
-        const known = side || wars.map(w=>warSide(w,tag)).find(Boolean) || group;
-        if (!known) return null;
-        return {...known,...info, tag, name:known.name, badgeUrls:known.badgeUrls, memberList:(side?.members||[]).map(m=>({tag:m.tag,name:m.name,townHallLevel:m.townhallLevel})), rosterIsSample:true, fetchedAt:new Date().toISOString()};
+        const cache=await db.prepare('SELECT data,fetched_at FROM scouting_clans WHERE tag=?').bind(tag).first();
+        const cached=cache?JSON.parse(cache.data):null;
+        const logs=(await db.prepare("SELECT data FROM warlog WHERE json_extract(data,'$.opponent.tag')=? ORDER BY end_time DESC").bind(tag).all()).results.map(r=>JSON.parse(r.data));
+        const known=side||wars.map(w=>warSide(w,tag)).find(Boolean)||group||logs[0]?.opponent||cached;
+        if(!known)return null;
+        const recorded=(side?.members||group?.members||[]).map(m=>({tag:m.tag,name:m.name,townHallLevel:m.townhallLevel??m.townHallLevel,mapPosition:m.mapPosition}));
+        return {...known,...info,...cached,tag,name:cached?.name||known.name,badgeUrls:cached?.badgeUrls||known.badgeUrls,
+            memberList:cached?.memberList?.length?cached.memberList:isSnapshotPreview(env)?[]:recorded,
+            recordedRoster:recorded,rosterIsSample:!isSnapshotPreview(env),snapshot:isSnapshotPreview(env),
+            rosterSource:cached?.memberList?.length?'cached-clan':recorded.length?'recorded-war':'unavailable',
+            fetchedAt:cache?.fetched_at||null};
     }
     const cached = await db.prepare('SELECT data, fetched_at FROM scouting_clans WHERE tag=?').bind(tag).first();
     if (cached && Date.now()-Date.parse(cached.fetched_at)<3600_000) return JSON.parse(cached.data);
