@@ -18,7 +18,7 @@ import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarT
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { playerRows,raidMemberCard,raidMembershipLabel } from './raids.js';
+import { playerRows,raidMemberCard,raidMembershipLabel,raidMembershipOrder } from './raids.js';
 import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
@@ -256,15 +256,18 @@ function renderRaidPlayers(body, state) {
             content+='</div>';
             if(!recorded)content+='<p class="note">Teilnehmerdaten unvollständig.</p>';
             const hall=m=>m.townHallLevel??latest.rosterTownHalls?.[m.tag]??0;
+            const groupOrder=raidMembershipOrder(rows.map(m=>m.tag),latest);
             const visible = rows.filter(m => !metrics || !state.raidFilter || state.raidFilter==='all' || (state.raidFilter==='open'?m.remaining>0:m.raidStatus==='done'))
-                .sort((a,b)=>Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||hall(b)-hall(a)||a.name.localeCompare(b.name));
+                .sort((a,b)=>groupOrder(a.tag,b.tag)||Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||hall(b)-hall(a)||a.name.localeCompare(b.name));
             content += '<div class="raid-participants">'+visible.map(m=>raidMemberCard(m,latest,status(m))).join('')+'</div>';
             if (recorded && !visible.length) content += '<p class="note">Keine Spieler für diese Auswahl.</p>';
             content+='</section>';
             sheet = {name:'Wochenende',header:['Spieler','Mitgliedschaft','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,raidMembershipLabel(m.tag,latest),m.outside?'Erfasst':status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
         } else if (!history.length) content += '<p class="card">Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.</p>';
         else {
-            const tag = [state.raidPlayer,store.session?.tag,...names.keys()].find(t=>names.has(t));
+            const groupOrder=raidMembershipOrder(names.keys());
+            const orderedNames=[...names].sort((a,b)=>groupOrder(a[0],b[0])||a[1].localeCompare(b[1],'de'));
+            const tag=[state.raidPlayer,store.session?.tag,orderedNames[0]?.[0]].find(t=>names.has(t));
             const data = history.map(r=>{
                 const records = confirmedRaidMembers(r.members,r.totalAttacks);
                 const m = records?.find(p=>p.tag===tag);
@@ -279,7 +282,6 @@ function renderRaidPlayers(body, state) {
             const member=members().find(m=>m.tag===tag);
             const th=member?.townHallLevel??[...history].reverse().map(r=>r.rosterTownHalls?.[tag]).find(n=>n>0);
             const membership=raidMembershipLabel(tag);
-            const orderedNames=[...names].sort((a,b)=>a[1].localeCompare(b[1]));
             content+='<section class="card"><div class="raid-week-heading"><div class="member-identity">'+(th?'<img class="th-img" src="'+thImg(th)+'" alt="">':'')+
                 '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?membership+' · ':'')+(th?(member?'Rathaus ':'Zuletzt erfasst: RH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
                 select('raidPlayer','Spieler',orderedNames.map(([value,label])=>({value,label:[label,raidMembershipLabel(value)].filter(Boolean).join(' · ')})),tag)+'</div>'+
