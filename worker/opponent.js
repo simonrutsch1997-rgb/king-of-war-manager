@@ -18,6 +18,7 @@ export async function clanWarProfile(api, tag, { roster = false } = {}) {
         warTies: clan.warTies ?? null,
         warWinStreak: clan.warWinStreak ?? null,
         warLeague: clan.warLeague?.name || null,
+        ...(roster?{capitalLeague:clan.capitalLeague?.name||null}:{}),
         isWarLogPublic: !!clan.isWarLogPublic,
         recent: null
     };

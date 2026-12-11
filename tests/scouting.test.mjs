@@ -71,7 +71,7 @@ test('opponent profile renders the lineup, switches to the current roster, and o
     const {render}=await import('../public/js/views/clan.js');
     const player={tag:'#QPG',name:'Opponent One',townhallLevel:16,mapPosition:1,attacks:[]};
     const live={tag:'#YQL',name:'Current member',townHallLevel:17};
-    store.wars=[{id:'war_test',kind:'regular',state:'warEnded',teamSize:1,attacksPerMember:2,clan:{tag:'#PQL',members:[{tag:'#PPQ',townhallLevel:16}],attacks:0},opponent:{tag:'#YYY',name:'Rival',members:[player],attacks:0}}];
+    store.wars=[{id:'war_test',kind:'regular',state:'warEnded',endTime:'20261201T120000.000Z',teamSize:1,attacksPerMember:2,clan:{tag:'#PQL',members:[{tag:'#PPQ',townhallLevel:16}],attacks:0},opponent:{tag:'#YYY',name:'Rival',members:[player],attacks:0}}];
     store.cwl=[];
     globalThis.window={addEventListener(){}};
     globalThis.fetch=async path=>path.includes('/clans/')?Response.json({name:'Rival',tag:'#YYY',memberList:[live]}):Response.json(Object.fromEntries(new URLSearchParams(path.split('?')[1]).get('tags').split(',').map(tag=>[tag,{...offenseScore(fresh(tag===live.tag?17:16)),fetchedAt:new Date().toISOString()}])));
@@ -85,6 +85,10 @@ test('opponent profile renders the lineup, switches to the current roster, and o
     const cleanup=render(root,{tag:'#YYY',context:'war_test',openProfile:(...args)=>{opened=args;}});
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(getNode('#scoutTable').innerHTML,/Opponent One/);
+    assert.match(getNode('#scoutWar').innerHTML,/scout-dual-bar/);
+    assert.doesNotMatch(getNode('#scoutWar').innerHTML,/<table/);
+    assert.match(getNode('#scoutResults').innerHTML,/scout-result-chart/);
+    assert.match(getNode('#scoutKpis').innerHTML,/Angriffsquote/);
     assert.match(getNode('#scoutTable').innerHTML,/Ausbau 100 %/);
     for(const fn of getNode('#scoutTable').events.click)fn({target:{closest:selector=>selector==='[data-player]'?{dataset:{player:player.tag}}:null}});
     assert.equal(opened[1],player.tag);
@@ -129,4 +133,10 @@ test('clan destruction remains a percent, and unknown usage is not counted as us
  assert.equal(result.destruction,50.522);
  assert.match(destructionPercent(result.destruction),/50[,.]5%/);
  assert.equal(destructionPercent(5052),'—');
+});
+
+test('nominal scouting counts unused attacks even in a perfect war',()=>{
+ const w={id:'perfect',state:'warEnded',kind:'regular',teamSize:1,attacksPerMember:2,clan:{tag:'#A',stars:3,attacks:1,members:[{tag:'#P',townhallLevel:16,attacks:[{defenderTag:'#Q',stars:3,destructionPercentage:100}]}]},opponent:{tag:'#B',members:[{tag:'#Q',townhallLevel:16}]}};
+ assert.equal(trackedPerformance([w],'#A',null,{nominal:true}).get('#P').participation,.5);
+ assert.equal(trackedPerformance([w],'#A').get('#P').participation,1);
 });

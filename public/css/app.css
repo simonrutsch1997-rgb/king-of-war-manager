@@ -2098,3 +2098,41 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-rule-label {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-weight:600}
 .cw-rule-item .select {width:100%;min-width:0}
 @media(max-width:680px){.cw-rule-items{grid-template-columns:minmax(0,1fr)}}
+
+/* Enemy clan intelligence: visual comparisons, no horizontal table scroll. */
+.scout-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:12px 0}
+.scout-kpi{min-width:0;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;display:grid;align-content:start;gap:7px;overflow-wrap:anywhere}
+.scout-kpi>strong{font-size:clamp(20px,3vw,30px);font-variant-numeric:tabular-nums;line-height:1.15}
+.scout-bar-track{height:9px;border-radius:4px;background:var(--line);overflow:hidden;min-width:0}
+.scout-bar-track i,.scout-probability i,.scout-rush-bar i{display:block;height:100%}
+.scout-own{background:#578bd8}.scout-enemy{background:#ce7666}
+.scout-good{background:var(--good)}.scout-warn{background:var(--warn)}.scout-bad{background:var(--bad)}.scout-unknown{background:var(--muted)}
+.scout-compare-metric{display:grid;gap:5px;text-align:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.scout-dual-bar{display:grid;grid-template-columns:minmax(48px,auto) minmax(0,1fr) minmax(0,1fr) minmax(48px,auto);align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.scout-dual-bar>.scout-bar-track:nth-child(2){display:flex;justify-content:flex-end}
+.scout-dual-bar>b:first-child{text-align:left}.scout-dual-bar>b:last-child{text-align:right}
+.scout-legend,.scout-forecast-labels{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.scout-legend span{display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+.scout-legend i,.scout-rush-legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.scout-score-line{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;text-align:center;gap:10px;padding:14px 0}
+.scout-score-line>div{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.scout-score-line>div>b{font-size:clamp(23px,5vw,36px)}.scout-score-line small{color:var(--muted)}
+.scout-forecast{border-top:1px solid var(--line);padding-top:12px}
+.scout-probability,.scout-rush-bar{display:flex;height:13px;border-radius:5px;overflow:hidden;background:var(--line)}
+.scout-probability i:not([class]){background:var(--muted)}
+.scout-more{margin-top:12px}.scout-more summary{cursor:pointer;font-weight:600}
+.scout-structure{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:14px 0}
+.scout-structure>div{min-width:0}.scout-structure .scout-ths{grid-template-columns:1fr}
+.scout-rush-bar{margin:14px 0}.scout-rush-legend{display:grid;gap:8px;margin-bottom:10px}
+.scout-rush-legend>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px}
+.scout-insight{display:grid;gap:5px;padding:10px 0;border-bottom:1px solid var(--line)}
+.scout-insight:last-child{border:0}.scout-insight .badge{justify-self:start;white-space:normal}
+.scout-insight p{font-size:13px;margin:0;overflow-wrap:anywhere}
+.scout-result-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin-top:12px}
+.scout-result-axis{display:grid;grid-template-rows:repeat(3,1fr);height:105px;font-size:11px;color:var(--muted);align-items:center}
+.scout-result-plot{display:flex;gap:4px;min-width:0;background:linear-gradient(to bottom,transparent 16%,var(--line) 16%,var(--line) 17%,transparent 17%,transparent 49%,var(--line) 49%,var(--line) 50%,transparent 50%,transparent 82%,var(--line) 82%,var(--line) 83%,transparent 83%);background-size:100% 105px;background-repeat:no-repeat}
+.scout-result-column{flex:1;min-width:0;position:relative;height:126px;text-align:center}
+.scout-result-column i{position:absolute;left:15%;right:15%;height:34px;border-radius:3px;display:block}
+.scout-result-win{top:0;background:var(--good)}.scout-result-tie{top:35px;background:var(--warn)}.scout-result-lose{top:70px;background:var(--bad)}
+.scout-result-column small{position:absolute;top:109px;left:0;right:0;font-size:10px;color:var(--muted)}
+@media(max-width:600px){.scout-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scout-structure{grid-template-columns:1fr}.scout-dual-bar{gap:4px;font-size:12px}.scout-card-top .badge{flex-shrink:0;max-width:38%;white-space:normal}.scout-result-chart{gap:5px}.scout-result-plot{gap:2px}}

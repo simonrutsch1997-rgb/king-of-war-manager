@@ -53,7 +53,7 @@ export async function loadOffense(roster, onBatch, alive=()=>true) {
     }
 }
 
-export function trackedPerformance(wars, tag, season=null){
+export function trackedPerformance(wars, tag, season=null,{nominal=false}={}){
     const rows=new Map(), seen=new Set();
     for(const w of wars){
         if(!w.id||seen.has(w.id)||w.state!=='warEnded'||(season&&w.season!==season))continue;
@@ -70,7 +70,7 @@ export function trackedPerformance(wars, tag, season=null){
             const attacks=(m.attacks||[]).map(a=>convert(m,a)).filter(validCombatAttack);
             if(!complete&&!attacks.length)continue;
             const list=rows.get(m.tag)||[];
-            list.push({attacks,used:complete?attacks.length:null,available:complete?apm:null,usageAvailable:complete&&side.stars===w.teamSize*3?Math.max(attacks.length,1):null});
+            list.push({attacks,used:complete?attacks.length:null,available:complete?apm:null,usageAvailable:!nominal&&complete&&side.stars===w.teamSize*3?Math.max(attacks.length,1):null});
             rows.set(m.tag,list);
         }
     }
