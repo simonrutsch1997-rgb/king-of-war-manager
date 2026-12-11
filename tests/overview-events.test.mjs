@@ -65,3 +65,11 @@ test('comparison remains visible and recent results use a dedicated aligned list
     assert.match(src,/overview-result-list/);
     assert.doesNotMatch(src,/benchmark:'<details/);
 });
+
+test('one live CW even with distinct duplicate IDs, CWL rounds stay independent',()=>{
+    const own={...current,kind:'regular',id:'regular',clan:{tag:'#OWN'},opponent:{tag:'#ENEMY'}};
+    const league={...own,kind:'cwl',id:'league',season:'2026-12',round:1};
+    const next={...league,id:'next',round:2,state:'preparation',startTime:'20261211T060000.000Z',endTime:'20261212T060000.000Z'};
+    assert.deepEqual(activeOverviewWars([own,{...own,id:'duplicate'}],now,'#OWN').map(w=>w.id),['regular']);
+    assert.deepEqual(activeOverviewWars([own,league,next],now,'#OWN').map(w=>w.id),['league','next']);
+});

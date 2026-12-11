@@ -55,6 +55,7 @@ export default {
     "{0} points to top tier": "Noch {0} Punkte bis zur höchsten Stufe",
 
     "Unused raid attacks": "Offene Überfallangriffe",
+    "Open raid tasks include current members; five base attacks before participation.": "Aktueller Kader · vor dem ersten Angriff mindestens 5 Angriffe offen.",
     "Recorded raid participants only": "Nur erfasste Überfallteilnehmer",
     "History": "Historie",
     "Current weekend": "Aktuelles Wochenende",

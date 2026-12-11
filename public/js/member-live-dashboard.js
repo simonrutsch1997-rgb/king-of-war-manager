@@ -13,7 +13,7 @@ export function personalMember(session,roster){
 }
 export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,plans={},cwlPublished={},plansState,now=Date.now()}){
     const tasks=[];
-    for(const w of activeOverviewWars([...new Map([...seasons.flatMap(s=>s.wars||[]),...wars].map(w=>[w.id,w])).values()],now)){
+    for(const w of activeOverviewWars([...new Map([...seasons.flatMap(s=>s.wars||[]),...wars].map(w=>[w.id,w])).values()],now,clanTag)){
         if(w.clan?.tag!==clanTag)continue;
         const roster=w.clan.members,member=roster?.find(m=>m.tag===tag),phase=warPhase(w,now);
         const slots=warAttackSlots(w,w.clan,{preparation:phase==='preparation'});

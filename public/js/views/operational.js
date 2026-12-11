@@ -11,9 +11,9 @@ export function taskCard(tasks,{title,metric,unit,link,label,admin=false,unobser
             (hasTh?'<img class="operational-person-th" src="'+thImg(th)+'" alt="">':'')+
             '<span class="operational-person-name">'+name+'</span><span class="operational-person-meta">'+
             (hasTh?'<small class="note">'+tr('Town Hall')+' '+th+'</small>':'')+
-            (m.remaining!=null?'<b>'+num(m.remaining)+' '+tr(unit)+'</b>':'')+'</span></a>';
+            (m.remaining!=null?'<b>'+(m.minimum?'≥ ':'')+num(m.remaining)+' '+tr(unit)+'</b>':'')+'</span></a>';
     }).join('');
-    return '<section class="card operational-card"><div class="card-head"><div><h2 class="card-title">'+tr(title)+'</h2><p class="card-sub">'+tr(description)+'</p></div>'+(link?'<a class="btn btn-primary" href="'+esc(link)+'">'+tr(label)+'</a>':'')+'</div><div class="kpis">'+kpi(tr(metric),num(tasks.remaining))+(admin?kpi(tr('Players with open tasks'),num(tasks.players?.length)):'')+'</div>'+
+    return '<section class="card operational-card"><div class="card-head"><div><h2 class="card-title">'+tr(title)+'</h2><p class="card-sub">'+tr(description)+'</p></div>'+(link?'<a class="btn btn-primary" href="'+esc(link)+'">'+tr(label)+'</a>':'')+'</div><div class="kpis">'+kpi(tr(metric),(tasks.minimum&&tasks.remaining!=null?'≥ ':'')+num(tasks.remaining))+(admin?kpi(tr('Players with open tasks'),num(tasks.players?.length)):'')+'</div>'+
     (admin?'<details '+(tasks.players?.length?'open':'')+'><summary>'+tr('Players with open tasks')+'</summary><div class="operational-list">'+(tasks.players===null?'<p class="note">'+tr('Data unavailable')+'</p>':list(tasks.players)||'<p class="note">'+tr('No recorded open tasks')+'</p>')+'</div></details>':'')+
     (admin&&unobserved?'<details><summary>'+tr('No recorded participation')+' · '+num(tasks.unobserved?.length)+'</summary><p class="note">'+tr('Missing evidence is not a confirmed violation.')+'</p><div class="operational-list">'+(tasks.unobserved===null?tr('Data unavailable'):list(tasks.unobserved))+'</div></details>':'')+'</section>';
 }

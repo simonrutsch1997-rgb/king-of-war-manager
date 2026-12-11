@@ -98,7 +98,7 @@ export function render(root, { start, tab='current' }) {
         </div>
         ${eventNav('raids',tab,raid.startTime)}
         <div class="stack">
-            ${!combat?taskCard(tasks,{title:"Raid tasks",metric:"Unused raid attacks",unit:"attacks",description:"Recorded raid participants only",admin:store.session?.shared===true,unobserved:true}):''}
+            ${!combat?taskCard(tasks,{title:"Raid tasks",metric:"Unused raid attacks",unit:"attacks",description:"Open raid tasks include current members; five base attacks before participation.",admin:store.session?.shared===true}):''}
             <div class="kpis">
                 ${kpi(tr("Capital gold"), num(raid.capitalTotalLoot), tr("{0} raiders", totals.participants??'—'))}
                 ${kpi(tr("Attacks"), num(raid.totalAttacks), tr("{0} raids completed", num(raid.raidsCompleted)))}

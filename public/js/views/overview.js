@@ -185,7 +185,7 @@ function overviewResult(e){
 }
 
 export function dashboardRosterOptions(clan,wars,seasons,published={},draft=null,draftSeason=null){
-    const active=activeOverviewWars(wars),season=seasons.find(s=>active.some(w=>w.season===s.season))||seasons.find(s=>s.season===draftSeason)||(!draftSeason?seasons[0]:null);
+    const active=activeOverviewWars(wars,Date.now(),clan.tag),season=seasons.find(s=>active.some(w=>w.season===s.season))||seasons.find(s=>s.season===draftSeason)||(!draftSeason?seasons[0]:null);
     const key=season?.season||draftSeason,group=season?.group;
     const registered=group?.clans?.find(c=>c.tag===clan.tag)?.members||[];
     const known=new Map([...(clan.memberList||[]),...registered].map(m=>[m.tag,m]));

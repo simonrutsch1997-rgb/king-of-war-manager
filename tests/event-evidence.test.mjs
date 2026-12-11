@@ -35,7 +35,7 @@ test('zero-attack rows do not inflate participant allowance across raid views',(
  assert.deepEqual(raidTotals(raid),{participants:2,used:10,available:12,remaining:2});
  assert.equal(overviewRaid([raid],during).remaining,2);
  const tasks=raidTasks(raid,roster,during);
- assert.equal(tasks.remaining,2);assert.deepEqual(tasks.players.map(p=>p.tag),['#PQL']);
+ assert.equal(tasks.remaining,7);assert.deepEqual(tasks.players.map(p=>p.tag),['#PQL','#QPG']);
  assert.deepEqual(tasks.unobserved.map(p=>p.tag),['#QPG']);
  const summary=raidParticipation({start_time:start,member_count:3,roster_tags:'#PQL,#YYY,#QPG',raid_members:JSON.stringify(roster),total_attacks:10});
  assert.equal(summary.available,12);assert.equal(summary.participationRate,2/3);

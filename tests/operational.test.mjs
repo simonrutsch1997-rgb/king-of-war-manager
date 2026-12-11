@@ -16,7 +16,7 @@ test('raid and games distinguish missing records from known open tasks',()=>{
  const roster=[{tag:'#A',name:'A'},{tag:'#B',name:'B'}];
  const raid={state:'ongoing',startTime,endTime,totalAttacks:2,members:[{...roster[0],attacks:2,attackLimit:5,bonusAttackLimit:1}]};
  const r=raidTasks(raid,roster,now);
- assert.equal(r.remaining,4);assert.deepEqual(r.unobserved,[roster[1]]);
+ assert.equal(r.remaining,9);assert.equal(r.players.length,2);assert.deepEqual(r.unobserved,[roster[1]]);
  const g=gamesTasks({players:[{tag:'#A',value:1000,startValue:0}]},roster,4000);
  assert.equal(g.players[0].remaining,3000);assert.deepEqual(g.unobserved,[roster[1]]);
  assert.doesNotMatch(taskCard(g,{title:'Clan Games tasks',metric:'Points',unit:'points'}),/#\/members\/A|#\/members\/B/);
@@ -49,4 +49,17 @@ test('dashboard, war tasks and personal view agree on confirmed live attack slot
     assert.deepEqual(currentAlerts({wars:[invalid],clanTag:'#CLAN'},now)[0].names,[]);
     assert.equal(memberLiveTasks({tag:'#A',clanTag:'#CLAN',wars:[invalid],now})[0].remaining,null);
     assert.equal(currentScouting(invalid,'#CLAN').get('#A').remaining,null);
+});
+
+test('all current raid members have open tasks before anyone attacks',()=>{
+    const roster=Array.from({length:50},(_,i)=>({tag:'#P'+i,name:'Player '+i}));
+    const raid={state:'ongoing',startTime,endTime,totalAttacks:0,members:[]};
+    const tasks=raidTasks(raid,roster,now);
+    assert.equal(tasks.remaining,250);
+    assert.equal(tasks.players.length,50);
+    assert.ok(tasks.players.every(p=>p.remaining===5&&p.minimum));
+    const html=taskCard(tasks,{title:'Raid tasks',metric:'Unused raid attacks',unit:'attacks',admin:true});
+    assert.match(html,/≥ 250/);
+    assert.match(html,/#\/members\/P49/);
+    assert.equal(raidTasks({...raid,totalAttacks:1},roster,now).players,null);
 });

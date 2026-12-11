@@ -1,4 +1,4 @@
-import {raidAttackLimit,gameObservation,gameTotals,gameRewardTiers} from './event-evidence.js';
+import {raidAttackLimit,confirmedRaidMembers,gameObservation,gameTotals,gameRewardTiers} from './event-evidence.js';
 import {warPhase} from './util.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {overviewRaid} from './overview-events.js';
@@ -11,8 +11,20 @@ export function warTasks(w,now=Date.now()){
 export function raidTasks(raid,roster,now=Date.now()){
     const info=overviewRaid([raid],now);
     if(!info?.live)return null;
-    const rows=raid.members||[];
-    return {remaining:info.remaining,players:info.remaining==null?null:rows.filter(m=>m.attacks>0).map(m=>({...m,remaining:raidAttackLimit(m)-m.attacks})).filter(m=>m.remaining>0),unobserved:info.participants==null?null:roster.filter(m=>!rows.some(r=>r.tag===m.tag&&r.attacks>0))};
+    const rows=confirmedRaidMembers(raid.members,raid.totalAttacks);
+    if(!rows)return {remaining:null,players:null,unobserved:null};
+    const byTag=new Map(rows.map(m=>[m.tag,m]));
+    const unobserved=roster.filter(m=>!byTag.get(m.tag)?.attacks);
+    const started=rows.filter(m=>m.attacks>0);
+    const players=started.flatMap(m=>{
+        const limit=raidAttackLimit(m);
+        return limit!==null&&limit>m.attacks?[{...roster.find(r=>r.tag===m.tag),...m,remaining:limit-m.attacks}]:[];
+    });
+    // Before the first attack every current member has five base attacks;
+    // the bonus attack is earned later, so this is a minimum, not a six-attack quota.
+    players.push(...unobserved.map(m=>({...m,remaining:5,minimum:true})));
+    const remaining=info.remaining===null?null:info.remaining+5*unobserved.length;
+    return {remaining,players,unobserved,minimum:unobserved.length>0};
 }
 export function gamesTasks(season,roster,target){
     if(!season||season.end)return null;
