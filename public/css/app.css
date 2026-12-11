@@ -2437,3 +2437,20 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-rank-row.is-most-likely {font-weight:700;color:var(--text)}
 .cwl-rank-row.is-most-likely .cwl-rank-track > span {background:var(--series-1)}
 @media(max-width:480px){.cwl-rank-distribution{padding:10px}.cwl-rank-row,.cwl-rank-axis{grid-template-columns:48px minmax(0,1fr) 44px;gap:6px}.cwl-rank-axis > div span:nth-child(2),.cwl-rank-axis > div span:nth-child(4){display:none}}
+
+/* League progression: spacious chart and a directly associated clan legend. */
+.cwl-progression {display:grid;gap:12px;min-width:0}
+.cwl-progression-frame {background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;overflow-x:auto}
+.cwl-progression-frame svg {display:block;width:100%;height:auto;min-width:540px}
+.cwl-progression-key {display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted)}
+.cwl-progression-key > span {display:flex;align-items:center;gap:6px}
+.cwl-key-line {width:23px;border-top:3px solid var(--series-1)}
+.cwl-key-line.dashed {border-top-style:dashed}
+.cwl-key-band {width:23px;height:12px;background:var(--series-1);opacity:.2;border-radius:2px}
+.cwl-progression-legend {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
+.cwl-progression-clan {display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.cwl-progression-clan.is-own {border-color:var(--series-1)}
+.cwl-progression-clan > i {width:4px;height:22px;border-radius:2px;flex:none}
+.cwl-progression-clan > img {width:24px;height:24px;object-fit:contain;flex:none}
+.cwl-progression-clan > span {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwl-progression-clan > b {white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px}

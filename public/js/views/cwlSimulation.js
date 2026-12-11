@@ -18,23 +18,32 @@ export function roundSimulationHtml(sim,rd,clans){
         ${!r.observed?`<p class="note">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p>`:''}
         ${r.opponents.length>1?`<p class="note">${tr('Sampled opponents')}: ${r.opponents.map(o=>esc(names.get(o.tag)||o.tag)+' '+num(o.p*100)+'%').join(' · ')}</p>`:''}</div>`;
 }
-function progressionPlot(standings,ownTag){
-    if(!standings.length)return '';
-    const n=standings[0].progress.length,w=640,h=190,left=39,right=18,top=12,bottom=28;
+export function progressionPlot(standings,ownTag,rounds=[],clans=[]){
+    if(!standings.length||!standings[0].progress.length)return '';
+    const n=standings[0].progress.length,w=900,h=330,left=57,right=25,top=30,bottom=48;
     const maximum=Math.max(1,...standings.flatMap(c=>c.progress.map(p=>p.hi??p.mean)));
-    const max=Math.ceil(maximum/50)*50;
+    const step=maximum>400?100:maximum>200?50:maximum>80?25:maximum>30?10:5,max=Math.ceil(maximum/step)*step;
     const x=i=>left+i*(w-left-right)/n,y=v=>top+(1-v/max)*(h-top-bottom);
     const own=standings.find(c=>c.tag===ownTag);
-    const band=own?.progress?.length?`<polygon fill="var(--series-1)" opacity=".12" points="${[[x(0),y(0)],...own.progress.map((p,i)=>[x(i+1),y(p.hi??p.mean)]),...own.progress.map((p,i)=>[x(i+1),y(p.lo??p.mean)]).reverse()].map(p=>p.join(',')).join(' ')}"/>`:'';
-    const lines=standings.slice().sort((a,b)=>Number(a.tag===ownTag)-Number(b.tag===ownTag)).map(c=>{
-        const isOwn=c.tag===ownTag,points=[[x(0),y(0)],...c.progress.map((p,i)=>[x(i+1),y(p.mean)])].map(p=>p.join(',')).join(' ');
-        return `<polyline fill="none" stroke="${isOwn?'var(--series-1)':'var(--muted)'}" opacity="${isOwn?1:.4}" stroke-width="${isOwn?3:1.4}" points="${points}"><title>${esc(c.name||c.tag)}</title></polyline>`;
-    }).join('');
-    return `<div class="cwl-simulation-plot"><svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(tr('Projected league progression'))}">
-        ${[0,.25,.5,.75,1].map(f=>`<line x1="${left}" y1="${y(max*f)}" x2="${w-right}" y2="${y(max*f)}" stroke="var(--chart-grid)"/><text x="${left-7}" y="${y(max*f)+4}" text-anchor="end" fill="var(--muted)" font-size="11">${num(max*f)}</text>`).join('')}
-        ${band}${lines}
-        ${Array.from({length:n},(_,i)=>`<text x="${x(i+1)}" y="${h-8}" text-anchor="middle" fill="var(--muted)" font-size="11">R${i+1}</text>`).join('')}
-    </svg><p class="note"><span style="color:var(--series-1);font-weight:700">━ ${tr('Our clan')}</span> · ━ ${tr('Other clans')} · 80-%-Intervall (eigener Clan)</p></div>`;
+    let observed=0;while(observed<n&&rounds.find(r=>r.round===observed+1)?.observed)observed++;
+    const colors=['#8c9aad','#a68bc6','#d19a62','#5ba39d','#c47e91','#a0aa65','#9c8b7b'];
+    let other=0;const series=standings.map(c=>({...c,color:c.tag===ownTag?'var(--series-1)':colors[other++%colors.length]}));
+    const points=c=>[[x(0),y(0)],...c.progress.map((p,i)=>[x(i+1),y(p.mean)])];
+    const poly=(ps,color,width,dash='')=>`<polyline fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${dash?'stroke-dasharray="'+dash+'"':''} points="${ps.map(p=>p.join(',')).join(' ')}"/>`;
+    const band=own?.progress?.length&&observed<n?`<polygon fill="var(--series-1)" opacity=".15" points="${[[x(observed),y(observed?own.progress[observed-1].mean:0)],...own.progress.slice(observed).map((p,i)=>[x(observed+i+1),y(p.hi??p.mean)]),...own.progress.slice(observed).map((p,i)=>[x(observed+i+1),y(p.lo??p.mean)]).reverse()].map(p=>p.join(',')).join(' ')}"/>`:'';
+    const lines=series.filter(c=>c.tag!==ownTag).map(c=>`<g opacity=".8">${poly(points(c),c.color,1.8)}<title>${esc(c.name||c.tag)}</title></g>`).join('');
+    const ownPoints=own?points(own):[];
+    const ownLine=own?poly(ownPoints.slice(0,observed+1),'var(--series-1)',3.5)+poly(ownPoints.slice(observed),'var(--series-1)',3.5,'7 5')+ownPoints.slice(1).map(([px,py],i)=>`<circle cx="${px}" cy="${py}" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="1.5"><title>R${i+1} · ${num(own.progress[i].mean,1)} ★ · ${i<observed?'Ergebnis':'Prognose'}</title></circle>`).join(''):'';
+    const grid=Array.from({length:max/step+1},(_,i)=>i*step).map(v=>`<line x1="${left}" y1="${y(v)}" x2="${w-right}" y2="${y(v)}" stroke="var(--chart-grid)"/><text x="${left-12}" y="${y(v)+4}" text-anchor="end" fill="var(--muted)" font-size="12">${num(v)}</text>`).join('');
+    const badge=c=>clans.find(x=>x.tag===c.tag)?.badgeUrls?.small;
+    return `<div class="cwl-progression"><div class="cwl-progression-frame"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Kumulierte Ligasterne nach Kriegstag, eigener Clan hervorgehoben">
+        <text x="${left}" y="15" fill="var(--muted)" font-size="12">Ligasterne inkl. Siegbonus</text>
+        ${observed<n?`<rect x="${x(observed)}" y="${top}" width="${x(n)-x(observed)}" height="${h-top-bottom}" fill="var(--series-1)" opacity=".035"/>`:''}
+        ${grid}${Array.from({length:n+1},(_,i)=>`<line x1="${x(i)}" y1="${top}" x2="${x(i)}" y2="${h-bottom}" stroke="var(--chart-grid)" stroke-dasharray="2 5"/><text x="${x(i)}" y="${h-25}" text-anchor="middle" fill="var(--muted)" font-size="12">${i?'R'+i:'Start'}</text>`).join('')}
+        ${band}${lines}${ownLine}
+        ${observed>0&&observed<n?`<line x1="${x(observed)}" y1="${top}" x2="${x(observed)}" y2="${h-bottom}" stroke="var(--muted)" stroke-dasharray="4 4"/>`:''}
+    </svg></div><div class="cwl-progression-key"><span><i class="cwl-key-line"></i> Eigener Clan · Ergebnis</span><span><i class="cwl-key-line dashed"></i> Eigener Clan · Prognose</span><span><i class="cwl-key-band"></i> 80-%-Prognoseintervall</span></div>
+    <div class="cwl-progression-legend">${series.map(c=>`<div class="cwl-progression-clan ${c.tag===ownTag?'is-own':''}"><i style="background:${c.color}"></i>${badge(c)?`<img src="${esc(assetUrl(badge(c)))}" alt="">`:''}<span title="${esc(c.name||c.tag)}">${esc(c.name||c.tag)}</span><b>${num(c.progress.at(-1)?.mean,1)} ★</b></div>`).join('')}</div></div>`;
 }
 export function rankDistributionHtml(probabilities=[],known=false){
     if(!probabilities.length)return '';
@@ -58,6 +67,6 @@ export function leagueSimulationHtml(sim,ownTag,clans=[],season=''){
         ${!sim.complete?`<p class="note">${tr('Full league projection requires complete planned lineups and available opponent data. Known rounds can still be viewed.')}</p>`:''}
         ${own?`<div class="kpis cwl-projection-kpis">${kpi(tr('Expected final rank'),num(own.rank.mean,1),tr('80% range')+': '+own.rank.lo+'–'+own.rank.hi)}${kpi(tr('Probability of first place'),pct(own.pFirst,known))}${kpi(tr('Expected league stars'),num(own.stars.mean,1),tr('80% range')+': '+own.stars.lo+'–'+own.stars.hi)}</div>${rankDistributionHtml(own.rankProbabilities,known)}`: ''}</section>
         ${own?`<section class="card cwl-forecast-section"><div class="card-head"><div><h2 class="card-title">Prognostizierte Abschlusstabelle</h2><p class="card-sub">Erwartungswerte und 80-%-Prognoseintervalle · inklusive Siegbonus</p></div></div><div class="table-wrap"><table class="table"><thead><tr><th>${tr('Clan')}</th><th class="num">${tr('Expected final rank')}</th><th class="num">${tr('League stars incl. win bonus')}</th><th class="num">${tr('First place')}</th><th class="num">${tr('Top 3')}</th></tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${clanCell(c)}</td><td class="num"><b>${num(c.rank.mean,1)}</b><span class="li-sub">${c.rank.lo}–${c.rank.hi}</span></td><td class="num"><b>${num(c.stars.mean,1)}</b><span class="li-sub">${c.stars.lo}–${c.stars.hi}</span></td><td class="num">${chanceCell(c.pFirst)}</td><td class="num">${chanceCell(c.pTop3)}</td></tr>`).join('')}</tbody></table></div></section>
-        <section class="card cwl-forecast-section"><div class="card-head"><div><h2 class="card-title">${tr('Projected league progression')}</h2><p class="card-sub">${tr('Cumulative expected stars including the win bonus after each round.')}</p></div></div>${progressionPlot(sim.standings,ownTag)}<details class="disclosure"><summary>Rundenwerte im Detail</summary><div class="table-wrap"><table class="table"><thead><tr><th>${tr('Clan')}</th>${own.progress.map((_,i)=>`<th class="num">R${i+1}</th>`).join('')}</tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${clanCell(c)}</td>${c.progress.map(p=>`<td class="num">${num(p.mean,1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section>`:''}
+        <section class="card cwl-forecast-section"><div class="card-head"><div><h2 class="card-title">${tr('Projected league progression')}</h2><p class="card-sub">${tr('Cumulative expected stars including the win bonus after each round.')}</p></div></div>${progressionPlot(sim.standings,ownTag,sim.rounds,clans)}<details class="disclosure"><summary>Rundenwerte im Detail</summary><div class="table-wrap"><table class="table"><thead><tr><th>${tr('Clan')}</th>${own.progress.map((_,i)=>`<th class="num">R${i+1}</th>`).join('')}</tr></thead><tbody>${sim.standings.map(c=>`<tr class="${c.tag===ownTag?'highlight':''}"><td>${clanCell(c)}</td>${c.progress.map(p=>`<td class="num">${num(p.mean,1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section>`:''}
         <p class="note">${tr('Known results remain fixed; open wars use recorded matchup evidence, live attack usage and inferred clan form. Future lineups and schedules are estimates, not guaranteed results.')}</p>`;
 }
