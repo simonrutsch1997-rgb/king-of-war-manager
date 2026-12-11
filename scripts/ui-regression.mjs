@@ -10,6 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import worker from '../worker/index.js';
 import {STATEMENTS} from '../worker/schema.js';
+import {previewSql} from '../worker/preview-isolation.js';
 
 const sqlite=new DatabaseSync(':memory:');
 for(const sql of STATEMENTS)sqlite.exec(sql);
@@ -17,7 +18,7 @@ const db={
  prepare(sql){let args=[];return {bind(...values){args=values;return this;},async first(){return sqlite.prepare(sql).get(...args)??null;},async all(){return {results:sqlite.prepare(sql).all(...args)};},async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}};}};},
  async batch(stmts){sqlite.exec('BEGIN');try{for(const s of stmts)await s.run();sqlite.exec('COMMIT');}catch(e){sqlite.exec('ROLLBACK');throw e;}}
 };
-const env={DB:db,CLAN_TAG:'#2PYQ8LUV0',PREVIEW_DEMO:'1',PREVIEW_SCENARIO:'cwl'};
+const env={DB:db,CLAN_TAG:'#2PYQ8LUV0',PREVIEW_DEMO:'1',PREVIEW_ANONYMOUS:'1',PREVIEW_SCENARIO:'cwl'};
 const publicDir=resolve('public');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
 const tmp=await mkdtemp(resolve(tmpdir(),'kow-ui-'));
@@ -46,7 +47,7 @@ try{
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
   const headers={Origin:base,'X-Requested-With':'fetch'};
   const demo=await (await context.request.get(base+'/api/auth/me')).json();
-  if(role==='member-admin'){const tag=sqlite.prepare('SELECT tag FROM member_sessions LIMIT 1').get()?.tag;if(tag)sqlite.prepare('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)').run(tag,new Date().toISOString());}
+  if(role==='member-admin'){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag)sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}
   const sharedLogin=role==='admin'||role==='guest';
   const response=await context.request.post(base+'/api/auth/'+(sharedLogin?'login':'member-login'),{headers,data:sharedLogin?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(response.status(),200,role+' login');

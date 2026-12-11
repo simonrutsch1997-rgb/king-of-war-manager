@@ -1,4 +1,5 @@
 import {matchupProfiles,refreshMatchupOpponents} from './matchup-profiles.js';
+import {isolatePreview} from './preview-isolation.js';
 import {handleDiagnostics} from './diagnostics.js';
 import {handleClanBenchmark} from './clan-benchmark.js';
 import {handleActivityMonitor,saveMonitorSnapshot} from './activity-monitor.js';
@@ -245,6 +246,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
     if (!route) return json({ error: 'not found' }, 404);
     let version = meta.data_version || meta.last_success || 'none';
     if(isSnapshotPreview(env)) version += '|snapshot-v1';
+    if(env.PREVIEW_ANONYMOUS==='1'&&isDemoPreview(env)) version += '|anonymous-v1';
     if (path === 'cwl') version += '|historical-league-v2';
     // Preview scenario data must never reuse a pre-scenario edge cache entry.
     if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v3-'+previewScenario(env)+(previewScenario(env)==='snapshot-cwl'?'|'+new Date().toISOString().slice(0,10):'');
@@ -319,6 +321,7 @@ async function bootstrap(env, ctx, meta) {
 
 export default {
     async fetch(req, env, ctx) {
+        env=isolatePreview(env);
         const url = new URL(req.url);
         if(url.pathname==='/api/diagnostics/combat')return withSecurityHeaders(await handleDiagnostics(req,env));
         // Authentication endpoints are reachable without a session. All other APIs require one.

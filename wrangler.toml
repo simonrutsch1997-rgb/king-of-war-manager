@@ -45,7 +45,8 @@ invocation_logs = true
 [previews.vars]
 CLAN_TAG = "#2PYQ8LUV0"
 PREVIEW_DEMO = "1"
-PREVIEW_SNAPSHOT = "1"
+PREVIEW_SNAPSHOT = "0"
+PREVIEW_ANONYMOUS = "1"
 PREVIEW_SCENARIO = "cwl"
 
 [[previews.d1_databases]]

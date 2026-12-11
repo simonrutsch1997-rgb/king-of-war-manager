@@ -47,10 +47,10 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS auth_limits (scope TEXT NOT NULL, key TEXT NOT NULL, win INTEGER NOT NULL, sub TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (scope, key, win, sub)) WITHOUT ROWID`
 ];
 
-let ready = null;
+const ready = new WeakMap();
 
 export function ensureSchema(db) {
-    ready ??= db.batch(STATEMENTS.map(s => db.prepare(s)))
+    if(!ready.has(db))ready.set(db, db.batch(STATEMENTS.map(s => db.prepare(s)))
         .then(async()=>{
             const {results}=await db.prepare("PRAGMA table_info(activity_monitor_notes)").all();
             const names=new Set(results.map(r=>r.name));
@@ -59,6 +59,6 @@ export function ensureSchema(db) {
                 catch(e){if(!/duplicate column name/i.test(String(e)))throw e;}
             }
         })
-        .catch(e => { ready = null; throw e; });
-    return ready;
+        .catch(e => { ready.delete(db); throw e; }));
+    return ready.get(db);
 }

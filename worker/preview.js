@@ -126,13 +126,13 @@ export async function ensurePreviewRegularWar(db,now=Date.now()){
     ]);
 }
 
-let ready, checkedUntil=0, readyScenario;
+const initialized=new WeakMap();
 export async function ensurePreviewDemo(env) {
     if (!isDemoPreview(env)||isSnapshotPreview(env)) return;
     const scenario=previewScenario(env);
-    if (!ready || readyScenario!==scenario || Date.now()>=checkedUntil) {
-        checkedUntil=Date.now()+60000;readyScenario=scenario;
-        ready = (async () => {
+    const existingState=initialized.get(env.DB);
+    if (!existingState || existingState.scenario!==scenario || Date.now()>=existingState.checkedUntil) {
+        const ready = (async () => {
             const db = env.DB;
             const existing = await db.prepare("SELECT 1 FROM clan_daily LIMIT 1").first();
             if (!existing) await db.batch(statements.map(sql => db.prepare(sql)));
@@ -142,7 +142,8 @@ export async function ensurePreviewDemo(env) {
             await ensurePreviewRoster(db);
             if(scenario==='cwl')await expandPreviewCwlRoster(db);
             else await ensurePreviewRegularWar(db);
-        })().catch(error => { ready = undefined; checkedUntil=0; throw error; });
+        })().catch(error => { initialized.delete(env.DB); throw error; });
+        initialized.set(env.DB,{ready,scenario,checkedUntil:Date.now()+60000});
     }
-    await ready;
+    await initialized.get(env.DB).ready;
 }
