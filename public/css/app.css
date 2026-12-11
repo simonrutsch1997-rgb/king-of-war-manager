@@ -2386,3 +2386,20 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-swap-choice.btn{display:grid;text-align:left;white-space:normal;min-width:0;width:100%;gap:4px;padding:8px}
 .cwl-swap-main{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .cwl-swap-main strong{min-width:0;overflow-wrap:anywhere}
+/* Unified round workspace: choice lists use the top layer, never expand a matchup card. */
+.cwl-choice-control{min-width:0;width:100%}
+.cwl-choice-control>.btn{width:100%;height:auto;min-height:44px;white-space:normal;justify-content:center;padding:8px 12px}
+.cwl-choice-dialog{box-sizing:border-box;width:min(620px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 24px);margin:auto;padding:0;overflow:hidden;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.cwl-choice-dialog[open]{display:flex;flex-direction:column}
+.cwl-choice-dialog::backdrop{background:#0009}
+.cwl-choice-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-bottom:1px solid var(--line);flex:none}
+.cwl-choice-head strong{min-width:0;overflow-wrap:anywhere}
+.cwl-choice-body{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:14px;overscroll-behavior:contain}
+.cwl-choice-dialog .cwl-swap-options{max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr)}
+.cwl-choice-dialog .cwl-swap-options>.btn{height:auto;min-height:48px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.cwl-choice-dialog .cwl-swap-choice.btn{grid-template-columns:minmax(0,1fr);justify-items:stretch;justify-content:stretch;gap:6px;padding:12px}
+.cwl-choice-dialog .cwl-swap-main{min-width:0;align-items:flex-start}
+.cwl-choice-dialog .cwl-swap-main strong{flex:1 1 160px}
+.cwl-choice-dialog .note{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.cwl-choice-dialog .btn[aria-pressed=true]{border-color:var(--accent-solid)}
+@media(max-width:600px){.cwl-choice-head,.cwl-choice-body{padding:10px}.cwl-choice-dialog .cwl-swap-main strong{flex-basis:100%}}

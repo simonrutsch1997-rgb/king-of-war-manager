@@ -8,3 +8,10 @@ test('replacement menu exposes all four semantic ratings as selectable colored b
  assert.equal((html.match(/data-swap-choice=/g)||[]).length,4);
  assert.match(html,/data-swap="#OUT"/);
 });
+test('choices use a native modal rather than overflowing the matchup card',()=>{
+ const html=cwlSwapMenu('#OUT',[]);
+ assert.match(html,/<dialog class="cwl-choice-dialog"/);
+ assert.match(html,/data-cwl-open-choice/);
+ assert.match(html,/data-cwl-close-choice/);
+ assert.doesNotMatch(html,/<details/);
+});
