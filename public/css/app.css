@@ -2417,3 +2417,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-release-copy {display:flex;flex-direction:column;gap:6px;min-width:0}
 .cwl-release-item > .btn {align-self:end}
 .cwl-round-status {justify-content:flex-start;gap:6px}
+
+/* Rotation is a metric, not an extra row in the player identity. */
+.cwl-round-panel .cwl-rotation-value {display:flex;align-items:center;min-height:24px}
+.cwl-round-panel .cwl-rotation-value .badge {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.cwl-round-panel .cwl-mirror-reference {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
