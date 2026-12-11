@@ -220,7 +220,7 @@ export function leagueDistribution(roster){
     for(const m of roster){const l=m.leagueTier||m.league,key=l?.id||l?.name||'unknown';const row=groups.get(key)||{l,n:0};row.n++;groups.set(key,row);}
     const rows=[...groups.values()].sort((a,b)=>leagueRank(b.l)-leagueRank(a.l));
     const ranked=rows.filter(r=>Number.isInteger(r.l?.id)&&r.l.id>105000000&&r.l.id<=105000036);
-    const total=roster.length,known=ranked.reduce((n,r)=>n+r.n,0),max=Math.max(1,...rows.map(r=>r.n));
+    const total=roster.length,known=ranked.reduce((n,r)=>n+r.n,0),max=Math.max(1,...ranked.map(r=>r.n));
     const levels=ranked.flatMap(r=>Array(r.n).fill(r.l.id)).sort((a,b)=>b-a);
     const median=levels[Math.floor((levels.length-1)/2)],peak=ranked[0]?.l;
     const label=l=>esc(l?leagueName(l.name||leagueAssets.get(l.id)?.name||'—'):'Unbekannt');
@@ -231,7 +231,11 @@ export function leagueDistribution(roster){
     const low=levels.at(-1),high=levels[0];
     const axis=low?Array.from({length:high-low+1},(_,i)=>{const id=low+i;return {l:{id,name:leagueAssets.get(id)?.name},n:ranked.find(r=>r.l.id===id)?.n||0};}):[];
     const other=rows.filter(r=>!ranked.includes(r));
-    return '<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">Ligaverteilung</h2><p class="card-sub">Rangstruktur des Kaders · Anzahl und Anteil</p></div><a class="btn" href="#/members/composition">Details</a></div>'+metrics+'<div class="league-histogram" style="--league-columns:'+Math.max(1,axis.length)+'">'+axis.map(({l,n})=>`<div class="league-histogram-column" title="${label(l)} · ${n} Spieler · ${num(total?100*n/total:0,1)}%"><strong>${n}</strong><div class="league-histogram-track"><i style="height:${100*n/max}%"></i></div>${leagueIconHtml(l,'player',28)}<small>${l.id-105000000}</small></div>`).join('')+'</div><div class="league-unranked">'+other.map(({l,n})=>`<span>${label(l)} <strong>${n}</strong></span>`).join('')+'</div><p class="note">Ligen nach Rang, einschließlich unbesetzter Stufen. Median aus bekannten Rangspielern.</p></section>';
+    const share=n=>num(total?100*n/total:0,1)+'%';
+    const chartMax=Math.max(4,Math.ceil(max/4)*4);
+    const medianId=medianLeague?.id;
+    const chart=axis.length?`<div class="league-chart-heading"><strong>Spieler je Liga</strong><span class="note">Niedriger Rang → höherer Rang</span></div><div class="league-chart-plot"><div class="league-chart-scale" aria-hidden="true">${[chartMax,chartMax*.75,chartMax*.5,chartMax*.25,0].map(n=>`<span>${n}</span>`).join('')}</div><div class="league-histogram" style="--league-columns:${axis.length}">${axis.map(({l,n})=>`<div class="league-histogram-column" data-median="${l.id===medianId}" data-mode="${l.id===mode?.l.id}" title="${label(l)} · ${n} Spieler · ${share(n)}"><strong>${n}<small>${share(n)}</small></strong><div class="league-histogram-track"><i style="height:${100*n/chartMax}%"></i></div>${leagueIconHtml(l,'player',28)}<small class="league-rank-label">${label(l)}</small></div>`).join('')}</div></div><div class="league-chart-legend"><span><i class="league-median-key"></i>Median</span><span><i class="league-mode-key"></i>Häufigste Liga</span></div>`:'<p class="note">Keine bestätigten Rangligen verfügbar.</p>';
+    return `<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">Ligaverteilung</h2><p class="card-sub">Rangstruktur des Kaders · Anzahl und Anteil</p></div><a class="btn" href="#/members/composition">Details</a></div>${metrics}${chart}${other.length?`<div class="league-unranked">${other.map(({l,n})=>`<span>${label(l)} <strong>${n} · ${share(n)}</strong></span>`).join('')}</div>`:''}<p class="note">Ligen nach Rang, einschließlich unbesetzter Stufen. Anteile am gesamten Kader; Median aus bekannten Rangspielern.</p></section>`;
 
 }
 

@@ -3025,3 +3025,24 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
  #dashboardCwlRounds .score-num{font-size:clamp(16px,5vw,26px)}
  #dashboardCwlRounds .team-name{max-width:100%}
 }
+
+/* League distribution: readable axis, actual counts, and a visible median/mode. */
+.dashboard-league-card .league-kpi-grid>div{border:1px solid var(--line);align-content:start}
+.dashboard-league-card .league-kpi-grid>div:first-child{border-top:2px solid var(--series-1)}
+.league-chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 0 8px;flex-wrap:wrap}
+.league-chart-plot{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;min-width:0}
+.league-chart-scale{height:144px;margin-top:39px;display:flex;flex-direction:column;justify-content:space-between;align-items:end;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.dashboard-league-card .league-histogram{grid-template-columns:repeat(var(--league-columns),minmax(54px,1fr));gap:4px;padding:0 0 8px;min-width:0;max-width:100%;overflow-x:auto}
+.dashboard-league-card .league-histogram-column{grid-template-rows:35px 144px 32px minmax(28px,auto);gap:4px;align-items:end}
+.dashboard-league-card .league-histogram-column strong{display:grid;gap:2px;text-align:center;font-size:15px}
+.dashboard-league-card .league-histogram-column strong small{font-size:10px;font-weight:400}
+.dashboard-league-card .league-histogram-track{width:100%;justify-content:center;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%);border-bottom:1px solid var(--line)}
+.dashboard-league-card .league-histogram-track i{width:65%;background:var(--series-1)}
+.dashboard-league-card [data-mode="true"] .league-histogram-track i{background:var(--good)}
+.dashboard-league-card [data-median="true"] .league-rank-label{color:var(--text);font-weight:700;border-bottom:2px solid var(--warn)}
+.dashboard-league-card .league-rank-label{text-align:center;line-height:1.2;overflow-wrap:anywhere;align-self:start;padding:2px}
+.league-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:10px 0}
+.league-chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.league-chart-legend i{width:9px;height:9px;border-radius:2px;background:var(--warn)}
+.league-chart-legend .league-mode-key{background:var(--good)}
+.dashboard-league-card .league-unranked{border-top:1px solid var(--line);padding-top:10px}
