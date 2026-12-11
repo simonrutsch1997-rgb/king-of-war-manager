@@ -191,7 +191,8 @@ export function dashboardRosterOptions(clan,wars,seasons,published={},draft=null
     const known=new Map([...(clan.memberList||[]),...registered].map(m=>[m.tag,m]));
     const release=published[key]?.published,plan=draft&&draftSeason===key?reconcileRegisteredRoster(draft,clan.tag,group):null;
     const asRoster=tags=>(tags||[]).map(tag=>known.get(tag)||{tag});
-    const options=active.filter(w=>w.kind!=='cwl'&&w.clan?.members?.length).map(w=>({value:w.id,label:'Aktueller CW',roster:w.clan.members}));
+    const currentCw=active.find(w=>w.kind!=='cwl'&&w.clan?.tag===clan.tag&&w.clan.members?.length);
+    const options=currentCw?[{value:currentCw.id,label:'Aktueller CW',roster:currentCw.clan.members}]:[];
     const roster=registered.length?registered:asRoster(plan?.manualRoster?.tags||release?.selected);
     if(roster.length)options.push({value:'cwl',label:'CWL-Kader · '+key,roster});
     for(let round=1;round<=7;round++){

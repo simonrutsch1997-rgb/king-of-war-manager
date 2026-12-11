@@ -183,6 +183,7 @@ export default {
     "{0} open {1} attacks": "{1}: {0} offene Angriffe",
     "{0} members with rule violations": "Member mit Regelverstoß: {0}",
     "{0} members need review": "Auffällige Member: {0}",
+    "{0} members with open raid attacks": "Member mit offenen Überfallangriffen: {0}",
     "{0} current members have not raided yet": "Member ohne Überfallangriff: {0}",
     "{0} new members in the last 7 days": "Neue Member in den letzten 7 Tagen: {0}",
     "+{0} more": "+{0} weitere",

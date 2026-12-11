@@ -33,3 +33,13 @@ test('incomplete historical clan games are labelled and future raid endings excl
     assert.equal(overviewGames([season],now).partial,true);
     assert.equal(overviewRaid([{state:'ended',startTime:'2026-12-10',endTime:'2026-12-12'}],now),null);
 });
+
+test('dashboard roster exposes only one current regular CW, prioritizing battle day and own side',()=>{
+    const now=Date.now();
+    const base={kind:'regular',state:'inWar',startTime:new Date(now-3600000).toISOString().replace(/[-:]/g,''),endTime:new Date(now+3600000).toISOString().replace(/[-:]/g,''),clan:{tag,members:[member]}};
+    const preparation={...base,id:'prep',state:'preparation',startTime:new Date(now+3600000).toISOString().replace(/[-:]/g,''),endTime:new Date(now+86400000).toISOString().replace(/[-:]/g,'')};
+    const reversed={...base,id:'foreign',clan:{tag:'#OTHER',members:[{tag:'#B',townHallLevel:14}]}};
+    const result=dashboardRosterOptions(clan,[preparation,reversed,{...base,id:'current'},{...base,id:'duplicate'}],[]);
+    assert.deepEqual(result.map(x=>x.value),['current']);
+    assert.deepEqual(result[0].roster,[member]);
+});

@@ -93,3 +93,16 @@ test('live Clan Games reminders require verified baseline and observed zero prog
     assert.deepEqual(currentAlerts({members,games:[game]},now).find(a=>a.type==='games')?.names,['A']);
     assert.ok(!currentAlerts({members,games:[{...game,end:'2026-12-10'}]},now).some(a=>a.type==='games'));
 });
+
+test('raid admin reminder appears only during final 24 hours, with confirmed unfinished attacks',()=>{
+    const end=Date.parse('2026-12-14T07:00:00Z');
+    const raid={state:'ongoing',startTime:'2026-12-11T07:00:00Z',endTime:new Date(end).toISOString(),totalAttacks:9,members:[{tag:'a',attacks:6,attackLimit:5,bonusAttackLimit:1},{tag:'b',attacks:3,attackLimit:5,bonusAttackLimit:1}]};
+    const members=[{tag:'a',name:'A'},{tag:'b',name:'B'},{tag:'c',name:'C'}];
+    const alerts=(at,r=raid)=>currentAlerts({raids:[r],members},at).filter(a=>a.type==='raid');
+    assert.deepEqual(alerts(end-48*3600000),[]);
+    assert.deepEqual(alerts(end-24*3600000-1),[]);
+    assert.deepEqual(alerts(end-24*3600000)[0].names,['B','C']);
+    assert.deepEqual(alerts(end-1000)[0].names,['B','C']);
+    assert.deepEqual(alerts(end),[]);
+    assert.deepEqual(alerts(end-3600000,{...raid,totalAttacks:10}),[]);
+});

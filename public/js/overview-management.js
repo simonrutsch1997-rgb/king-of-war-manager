@@ -1,5 +1,5 @@
 import {warAttackSlots} from './combat-statistics.js';
-import {gameObservation,confirmedRaidMembers} from './event-evidence.js';
+import {gameObservation,confirmedRaidMembers,raidAttackLimit} from './event-evidence.js';
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
 import {parseCoc,warPhase} from './util.js';
 import {attackUsageRows,averageAttackUsage} from './attack-usage.js';
@@ -67,8 +67,12 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
         if(rows.length)alerts.push({type:status,count:rows.length,names:rows.map(r=>r.name),href:'#/members/activity/'+status,tone:status==='violation'?'danger':'warning'});
     }
     const raid=raids.find(r=>r.state==='ongoing'&&time(r.startTime)<=now&&time(r.endTime)>now);
-    if(raid&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
-        const active=new Set(raid.members.filter(m=>m.attacks>0).map(m=>m.tag)), missing=members.filter(m=>!active.has(m.tag));
+    if(raid&&time(raid.endTime)-now<=DAY&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
+        const byTag=new Map(raid.members.map(m=>[m.tag,m]));
+        const missing=members.filter(m=>{
+            const row=byTag.get(m.tag),limit=raidAttackLimit(row);
+            return !row||row.attacks===0||(limit!==null&&row.attacks<limit);
+        });
         if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:'warning'});
     }
     const game=games.find(g=>!g.end&&time(g.start)<=now);
