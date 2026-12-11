@@ -119,7 +119,7 @@ export function mountMemberTargetChanges(root,member){
     };
     function draw(){
         if(!alive)return;
-        box.innerHTML=records.length?'<div class="stack">'+records.map(c=>`<div class="dashboard-action-entry"><div class="li-main"><strong>${c.type==='CWL'?'CWL · R'+c.round:'CW · Angriff '+c.slot}: ${c.target?'Angriffsziel geändert':'Zielzuweisung aufgehoben'}</strong><p class="note">Aktuellen Angriffsplan beachten.</p></div><button type="button" class="btn dashboard-ack-button" data-target-ack="${esc(c.key)}">Zur Kenntnis</button></div>`).join('')+'</div>':'';
+        box.innerHTML=records.length?'<div class="stack">'+records.map(c=>`<div class="dashboard-action-entry"><div class="li-main"><strong>${c.type==='CWL'?'CWL · R'+c.round:'CW · Angriff '+c.slot}: ${c.target?'Angriffsziel geändert':'Zielzuweisung aufgehoben'}</strong><p class="note">Aktuellen Angriffsplan beachten.</p></div><button type="button" class="btn dashboard-ack-button dashboard-decision-button is-accept" aria-label="Zur Kenntnis nehmen" title="Zur Kenntnis nehmen" data-target-ack="${esc(c.key)}">✓</button></div>`).join('')+'</div>':'';
     }
     box.addEventListener('click',async e=>{
         const b=e.target.closest('[data-target-ack]');if(!b)return;

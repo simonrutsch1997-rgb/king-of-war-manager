@@ -94,7 +94,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
             if(notificationModes[identity.type]==='decision'){
                 return `<div class="dashboard-decision-actions" role="group" aria-label="Vorschlag entscheiden"><button type="button" class="btn dashboard-decision-button is-accept" data-notification-key="${key}" data-notification-choice="accept" aria-label="Vorschlag bestätigen" title="Vorschlag bestätigen (keine automatische Maßnahme)" ${disabled}>✓</button><button type="button" class="btn dashboard-decision-button is-reject" data-notification-key="${key}" data-notification-choice="reject" aria-label="Vorschlag ablehnen" title="Vorschlag ablehnen" ${disabled}>×</button></div>`;
             }
-            return `<button type="button" class="btn dashboard-ack-button" data-notification-key="${key}" ${disabled}>Zur Kenntnis</button>`;
+            return `<button type="button" class="btn dashboard-ack-button dashboard-decision-button is-accept" aria-label="Zur Kenntnis nehmen" title="Zur Kenntnis nehmen" data-notification-key="${key}" ${disabled}>✓</button>`;
         };
         const managementTypes=['recruitKick','kickReview','warn','watch'];
         const reasons={newIncident:'Neue Auffälligkeit',twoWarnings:'Zwei aktive Verwarnungen',recruitment:'Aufnahmekriterien nicht erfüllt',recruitRush:'Rush-Risiko',defense:'Defensivrisiko',inactivity:'Inaktivität','rule:games':'Clanspiele','rule:raids':'Überfallteilnahme','rule:raidAttacks':'Raid-Angriffsquote','rule:cw':'Kriegsteilnahme','rule:missed':'Nichtangriffe / Plan','rule:missedCwl':'CWL-Nichtangriff','rule:stars':'Ø Sterne','rule:donations':'Spendenverhältnis'};
