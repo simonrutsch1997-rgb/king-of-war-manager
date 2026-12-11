@@ -3062,3 +3062,27 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
  #dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress{gap:8px}
  #dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row{display:flex;flex-wrap:wrap;gap:3px}
 }
+
+/* Benchmark: one hierarchy, a direct roster/reference duel, then evidence. */
+.clan-benchmark-card .benchmark-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.clan-benchmark-card .benchmark-metric{border:1px solid var(--line);min-width:0}
+.clan-benchmark-card .benchmark-metric .benchmark-league-label{white-space:normal;overflow-wrap:anywhere;font-size:clamp(13px,1.5vw,19px)}
+.clan-benchmark-card .benchmark-th-duel{grid-template-columns:minmax(0,1fr) minmax(72px,.45fr) minmax(0,1fr);gap:8px;align-items:stretch}
+.clan-benchmark-card .benchmark-th-duel>div{border:1px solid var(--line);align-content:start}
+.clan-benchmark-card .benchmark-th-duel strong{font-size:clamp(22px,3vw,34px);font-variant-numeric:tabular-nums}
+.clan-benchmark-card .benchmark-duel-center{text-align:center;align-content:center!important}
+.clan-benchmark-card .benchmark-insight{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px}
+.clan-benchmark-card .benchmark-insight>strong{font-size:13px}
+.clan-benchmark-card .benchmark-row.is-current{border-color:var(--good);background:var(--surface-3)}
+.clan-benchmark-card .benchmark-row .benchmark-league-label{overflow-wrap:anywhere}
+.clan-benchmark-card .benchmark-attack-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.clan-benchmark-card .benchmark-attack-row{background:var(--surface-2);min-width:0;padding:14px}
+.clan-benchmark-card .benchmark-attack-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.clan-benchmark-card .benchmark-attack-line{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
+.clan-benchmark-card .benchmark-attack-line .benchmark-attack-track{grid-column:1/-1}
+.clan-benchmark-card .benchmark-attack-line strong{font-size:21px}
+.clan-benchmark-card .benchmark-missed-reference{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.clan-benchmark-card .benchmark-missed-reference>strong{font-size:22px}
+.clan-benchmark-card .benchmark-missed-reference>.note{grid-column:1/-1}
+@media(max-width:700px){.clan-benchmark-card .benchmark-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.clan-benchmark-card .benchmark-attack-grid{grid-template-columns:1fr}.clan-benchmark-card .benchmark-th-duel>div{padding:8px}.clan-benchmark-card .benchmark-th-duel .note{font-size:11px}}
