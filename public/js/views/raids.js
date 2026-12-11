@@ -1,4 +1,5 @@
 import {raidTotals,raidAttackLimit,raidHitStatistics,liveRaidMetrics,raidLogRows} from '../event-evidence.js';
+import {operationalPlayer} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav} from './event-nav.js';
 import { t as tr } from "../i18n.js";
@@ -68,8 +69,13 @@ function raidIdentity(m,raid,status) {
 }
 
 export function raidMemberCard(m,raid,status) {
-    return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}">${raidIdentity(m,raid,status)}
-        <div class="matrix-player-values"><span><b>${fraction(m.attacks,m.limit)}</b><span>Angriffe</span></span><span><b>${num(m.capitalResourcesLooted)}</b><span>Gold</span></span></div></a>`;
+    const eventTh=m.townHallLevel??m.townhallLevel??raid.rosterTownHalls?.[m.tag];
+    const th=eventTh??members().find(p=>p.tag===m.tag)?.townHallLevel;
+    return operationalPlayer({...m,th},{
+        hallLabel:eventTh?'Rathaus '+th:th?'Aktuell RH '+th:'',
+        status,secondary:num(m.capitalResourcesLooted)+' Gold',metric:fraction(m.attacks,m.limit)+' Angriffe'
+    });
+
 }
 
 export function playerRows(raid) {
@@ -137,7 +143,7 @@ export function render(root, { start, tab='current' }) {
         kpi('Hauptstadtgold',num(raid.capitalTotalLoot),'Gesamtes Wochenende')+
         kpi('Bezirke zerstört',num(raid.enemyDistrictsDestroyed),num(raid.raidsCompleted)+' Hauptstädte geräumt')+'</div>';
     const openPlayers=live?.players.filter(m=>m.remaining>0) || [];
-    const preview=openPlayers.length?`<div class="matrix-detail-grid">${openPlayers.slice(0,3).map(m=>raidMemberCard(m,raid,m.attacks?'In Arbeit':'Nicht begonnen')).join('')}</div>`:'';
+    const preview=openPlayers.length?`<div class="operational-list">${openPlayers.slice(0,3).map(m=>raidMemberCard(m,raid,m.attacks?'In Arbeit':'Nicht begonnen')).join('')}</div>`:'';
     const progress = live ? `<section class="card"><div class="card-head"><h2 class="card-title">Beteiligung</h2><a class="btn" href="#/raids/players/open">Offene Spieler →</a></div>
         <div class="prob-bar" aria-hidden="true">${groups.filter(g=>g[1]).map(([,n,color])=>`<span style="flex:${n};background:${color}"></span>`).join('')}</div>
         <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}</div>${preview}</section>` : '';
@@ -162,7 +168,7 @@ export function render(root, { start, tab='current' }) {
         <div class="stack">
             ${combat?seg('tab', tr("Raid view"), [{ value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true }):''}
             ${combat?'<div class="kpis" data-raid-combat-kpis></div>':metrics+progress+myStatus}
-            ${combat?'<section class="cw-analysis-grid" id="raidEncounters" aria-label="Gefechte"></section>':!live?`<details class="card"><summary>Erfasste Spieler · ${players.length}</summary><div class="matrix-detail-grid">${players.map(p=>raidMemberCard(p,raid,'')).join('')}</div></details>`:''}
+            ${combat?'<section class="cw-analysis-grid" id="raidEncounters" aria-label="Gefechte"></section>':!live?`<section class="card operational-card"><h2 class="card-title">Teilnehmer</h2><details open><summary>Erfasste Spieler · ${players.length}</summary><div class="operational-list">${players.map(p=>raidMemberCard(p,raid,'')).join('')}</div></details></section>`:''}
         </div>`;
 
     const playerCols = [
