@@ -78,3 +78,17 @@ test('maximum preparation may reuse a base across different players but not for 
  const r=optimizePreparation(w,p,slots,odds,'max');
  for(const pair of Object.values(r))assert.equal(new Set(pair.map(s=>s.target).filter(Boolean)).size,pair.filter(s=>s.target).length);
 });
+
+test('CW bulk moves protect fixed first targets, departed members and second slots atomically',async()=>{
+ const {applyCwFirstTargets}=await import('../public/js/war-slots.js');
+ const w=war();w.clan.members.forEach(m=>m.attacks=[]);
+ const slots={A:[slot('X',true),blank()],B:[slot('Y'),blank()]};
+ const swapped=new Map([['X','B'],['Y','A']]);
+ assert.match(applyCwFirstTargets(w,slots,swapped).error,/Fixiertes Ziel/);
+ assert.deepEqual(slots.A,[slot('X',true),blank()]);
+ slots.A=[slot('X'),slot('Y')];
+ assert.match(applyCwFirstTargets(w,slots,swapped).error,/anderen Angriff/);
+ slots.A=[slot('X'),blank()];
+ assert.match(applyCwFirstTargets(w,slots,swapped,new Set(['B'])).error,/ausgeschiedener Spieler/);
+ assert.deepEqual(applyCwFirstTargets(w,slots,swapped).slots.A,[slot('Y',false,true),blank()]);
+});

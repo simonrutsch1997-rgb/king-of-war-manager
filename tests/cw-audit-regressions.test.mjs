@@ -100,3 +100,23 @@ test('first CW preparation can publish slot-only plan and retains revisions duri
  assert.equal(next.slots.A[1].target,'Y');
  sql.close();
 });
+
+test('server rejects a closed or unopened next cleanup target even if it was manually fixed',async()=>{
+ const sql=new DatabaseSync(':memory:');for(const s of STATEMENTS)sql.exec(s);
+ const db={prepare(q){let a=[];return{bind(...v){a=v;return this},async first(){return sql.prepare(q).get(...a)??null},async all(){return {results:sql.prepare(q).all(...a)}},async run(){return{meta:{changes:Number(sql.prepare(q).run(...a).changes)}}}}}};
+ const w=make();w.state='preparation';w.clan.attacks=0;w.clan.members.forEach(m=>m.attacks=[]);
+ sql.prepare("INSERT INTO wars(id,kind,ours,state,start_time,end_time,data,updated_at) VALUES(?,?,?,?,?,?,?,?)").run(w.id,w.kind,1,w.state,w.startTime,w.endTime,JSON.stringify(w),w.startTime);
+ const req=body=>new Request('https://example.test',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ const user={role:'leader',tag:'A',name:'A'},rules={secondAttack:'cleanup'};
+ const p=await putWarPlan(db,w.id,req({expectedUpdatedAt:null,slots:{A:[slot('X'),slot(null)],B:[slot('Y'),slot(null)]},rules}),user,new Date('2026-12-01T09:00:00Z'));
+ w.state='inWar';w.clan.members[0].attacks=[hit('X',1)];w.clan.attacks=1;
+ const update=()=>sql.prepare('UPDATE wars SET state=?,data=? WHERE id=?').run(w.state,JSON.stringify(w),w.id);
+ const changed={expectedUpdatedAt:p.updatedAt,rules:p.rules,slots:{...p.slots,A:[slot('X'),{target:'Y',manual:true,locked:true}]}};
+ update();
+ await assert.rejects(putWarPlan(db,w.id,req(changed),user,new Date('2026-12-01T12:00:00Z')),/noch nicht angegriffen/);
+ w.clan.members[1].attacks=[{...hit('Y',2),stars:3,destructionPercentage:100}];w.clan.attacks=2;update();
+ await assert.rejects(putWarPlan(db,w.id,req(changed),user,new Date('2026-12-01T12:00:00Z')),/3 Sternen/);
+ w.clan.members[1].attacks=[{...hit('Y',2),stars:2}];update();
+ assert.equal((await putWarPlan(db,w.id,req(changed),user,new Date('2026-12-01T12:00:00Z'))).slots.A[1].target,'Y');
+ sql.close();
+});

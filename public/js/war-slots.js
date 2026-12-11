@@ -9,6 +9,37 @@ export function slotEditable(war,plan,m,index,phase){
     if(phase==='preparation')return true;
     return phase==='inWar'&&(m.attacks?.length||0)<=index&&plan.rules.liveEdits!=='never'&&(plan.rules.liveEdits!=='second'||index===1);
 }
+// A physical target must exist and may be attacked by the same player only
+// once. A cleanup target is conditional in preparation, but during combat it
+// must still be open (and, for the next attack, already hit).
+export function cwTargetProblem(war,member,index,target,pair,rules,{phase='inWar',known=true,checkPair=true}={}){
+    if(!target)return null;
+    if(!war.opponent?.members?.some(e=>e.tag===target))return 'Ziel nicht mehr im Gegnerkader.';
+    const actual=member.attacks||[];
+    if(actual.some(a=>a.defenderTag===target))return 'Dieses Ziel wurde bereits von diesem Spieler angegriffen.';
+    if(checkPair&&pair?.some((s,j)=>j!==index&&j>=actual.length&&s.target===target))return 'Dasselbe Ziel ist bereits für den anderen Angriff eingeplant.';
+    if(phase==='inWar'&&index===1&&rules.secondAttack==='cleanup'&&known){
+        const hits=war.clan.members.flatMap(p=>p.attacks||[]).filter(a=>a.defenderTag===target);
+        if(hits.some(a=>a.stars===3))return 'Aufräumziel bereits mit 3 Sternen abgeschlossen.';
+        if(actual.length===index&&!hits.length)return 'Aufräumziel wurde noch nicht angegriffen.';
+    }
+    return null;
+}
+// Batch moves are atomic: an incompatible first-target change must not
+// silently displace a fixed slot or consume a player's second assignment.
+export function applyCwFirstTargets(war,slots,owners,departed=new Set()){
+    const out=structuredClone(slots),byTag=new Map();
+    for(const [target,tag] of owners)if(tag)byTag.set(tag,target);
+    for(const m of war.clan.members){
+        const pair=out[m.tag],target=byTag.get(m.tag)||null;
+        if(target===pair[0].target)continue;
+        if(pair[0].locked||departed.has(m.tag))return {slots,error:'Fixiertes Ziel oder ausgeschiedener Spieler betroffen: '+m.name+'.'};
+        const problem=cwTargetProblem(war,m,0,target,pair,{}, {phase:'preparation'});
+        if(problem)return {slots,error:m.name+': '+problem};
+        pair[0]={target,locked:false,manual:!!target};
+    }
+    return {slots:out,error:null};
+}
 export function slotOwn(plan,tag,nth){
     return [plan.slots?.[tag]?.[nth-1]?.target].filter(Boolean);
 }

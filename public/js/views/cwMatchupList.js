@@ -20,10 +20,10 @@ export function cwMatchupListHtml(war,{odds=null,tag=store.session?.tag,stored=s
     const attackRows=own.flatMap(a=>Array.from({length:limit},(_,i)=>{
         const r=resolveCwSlot(war,a,plan,slots,recommendations,i),attack=r.a;
         const active=['preparation','inWar'].includes(phase);
-        const mirror=!saved&&i===0&&active&&!attack?enemy.find(b=>b.mapPosition===a.mapPosition):null;
+        const mirror=!saved&&i===0&&active&&!attack&&!r.departed&&known?enemy.find(b=>b.mapPosition===a.mapPosition):null;
         const target=attack?byTag.get(attack.defenderTag):saved&&active?byTag.get(r.id):mirror;
         const f=fit(a,target,attack?history:odds),quality=active&&!attack?warMatchupQuality(f):'unknown';
-        const label=attack?'Tatsächliches Ziel':saved?(r.allowed.free?'Empfehlung · freie Wahl':r.rule==='cleanup'?'Aufräumangriff':'Zugewiesenes Ziel'):'Spiegel · Vorschlag';
+        const label=attack?'Tatsächliches Ziel':saved?(r.binding?'Verbindliches Ziel':r.rec?'Empfehlung':r.rule==='cleanup'?'Aufräumziel · bedingt':r.allowed.free?'Empfehlung · freie Wahl':'Geplantes Ziel'):'Spiegel · Vorschlag';
         const empty=attack?'Ziel nicht erfasst':phase==='ended'?known?'Nicht ausgeführt':'Nicht erfasst':phase==='unconfirmed'?'Endstand unbestätigt':!known?'Angriffsstatus nicht erfasst':r.departed?'Clan verlassen':r.invalidTarget&&!r.id?'Ziel neu zuweisen':saved&&r.allowed.free?'Freie Zielwahl':i>0&&!saved?'Kein Folgeziel zugewiesen':'Kein Ziel erfasst';
         const done=!!attack||known&&phase==='ended',open=phase==='inWar'&&known&&!attack;
         return {quality,html:warMatchupRow({own:cell(a,a.mapPosition,false,null,'<small class="note">Angriff '+(i+1)+' / '+limit+'</small>'),enemy:cell(target,target?.mapPosition,true,a,'',empty),center:warMatchupMetric({fit:f,attack,label,empty,historical:!active}),quality,open,done,ownMatchup:a.tag===tag})};

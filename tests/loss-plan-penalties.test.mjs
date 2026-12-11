@@ -183,3 +183,39 @@ test('CW simulation excludes already attacked targets and does not simulate repe
  assert.equal(makeSide([{...a,attackedTargets:[]}],defs,true)(()=>0.5)[2],2);
  assert.equal(makeSide([{...a,attackedTargets:['X','Y']}],defs,true)(()=>0.5)[2],0);
 });
+
+test('fixed cleanup expires when a teammate triples the base and new suggestions stay advisory',async()=>{
+ const {effectivePlan}=await import('../public/js/warPlan.js');
+ const {attackSlots}=await import('../public/js/war-slots.js');
+ const {resolveCwSlot,liveRecommendations}=await import('../public/js/cw-live-targets.js');
+ const w=make(),at=Date.now(),coc=t=>new Date(t).toISOString().replace(/[-:]/g,'');
+ Object.assign(w,{state:'inWar',startTime:coc(at-3600000),endTime:coc(at+3600000),teamSize:3});
+ w.clan.members=[member('A',1,[attack('X',1,1)]),member('B',2,[attack('Y',2,3),attack('Z',3,1)]),member('C',3)];
+ w.opponent.members.push(member('Z',3));w.clan.attacks=3;
+ const p=effectivePlan({...plan,rules:{secondAttack:'cleanup'},slots:{A:[slot('X'),{target:'Y',locked:true,manual:true}],B:[slot('Y'),slot('Z')],C:[slot(null),slot(null)]}});
+ const odds=()=>({distribution:[0,0,0,1]}),slots=attackSlots(w,p);
+ const result=resolveCwSlot(w,w.clan.members[0],p,slots,liveRecommendations(w,p,odds,at),1,at);
+ assert.equal(result.invalidTarget,true);assert.match(result.invalidReason,/3 Sternen/);
+ assert.equal(result.id,'Z');assert.equal(result.binding,false);
+ const assigned=effectivePlan({...p,slots:{...p.slots,A:[slot('X'),slot('Z')]},rules:{secondAttack:'assigned'}});
+ const binding=resolveCwSlot(w,w.clan.members[0],assigned,attackSlots(w,assigned),new Map(),1,at);
+ assert.equal(binding.id,'Z');assert.equal(binding.binding,true);
+ const draft={...assigned,saved:false};
+ assert.equal(resolveCwSlot(w,w.clan.members[0],draft,attackSlots(w,draft),new Map(),1,at).binding,false);
+});
+
+test('first free recommendation does not consume a distinct already planned second target',async()=>{
+ const {effectivePlan}=await import('../public/js/warPlan.js');
+ const {attackSlots}=await import('../public/js/war-slots.js');
+ const {resolveCwSlot,liveRecommendations}=await import('../public/js/cw-live-targets.js');
+ const w=make(),at=Date.now(),coc=t=>new Date(t).toISOString().replace(/[-:]/g,'');
+ Object.assign(w,{state:'inWar',startTime:coc(at-3600000),endTime:coc(at+3600000)});
+ w.clan.members=[member('A',1),member('B',2,[attack('X',1,1),attack('Y',2,1)])];w.clan.attacks=2;
+ const p=effectivePlan({...plan,rules:{firstAttack:'free',secondAttack:'assigned'},slots:{A:[slot(null),{target:'X',locked:true,manual:true}],B:[slot('X'),slot('Y')]}});
+ const odds=(tag,th,other,target)=>({distribution:target==='X'?[0,0,0,1]:[0,0,1,0]});
+ const rec=liveRecommendations(w,p,odds,at);
+ assert.equal(rec.get('A')?.target,'Y');
+ const slots=attackSlots(w,p);
+ assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,rec,0,at).id,'Y');
+ assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,rec,1,at).id,'X');
+});

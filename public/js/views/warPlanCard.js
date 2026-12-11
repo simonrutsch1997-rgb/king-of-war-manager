@@ -4,7 +4,7 @@ import {liveTargetContext,liveRecommendations,resolveCwSlot} from '../cw-live-ta
 export {liveRecommendations} from '../cw-live-targets.js';
 import {memberTh} from '../cwl-planner.js';
 import {departedWarMembers} from '../war-availability.js';
-import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars} from '../war-slots.js';
+import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars,cwTargetProblem,applyCwFirstTargets} from '../war-slots.js';
 import {warAttackSlots} from '../combat-statistics.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {openAttackMessage} from '../operational.js';
@@ -141,12 +141,12 @@ function slotCards(war,m,plan,slots,odds,recommendations,editing=false){
  const historic=actual.length?prewarMemberOdds(war):null;
  const pair=slots[m.tag]||[{target:null},{target:null}];
  return '<div class="cw-slot-grid shared-war-slots">'+pair.map((slot,i)=>{
-    const {a,next,rule,allowed,rec,id,known,invalidTarget}=resolveCwSlot(war,m,plan,slots,recommendations,i);
+    const {a,next,rule,allowed,rec,id,known,invalidTarget,invalidReason,binding}=resolveCwSlot(war,m,plan,slots,recommendations,i);
     const e=war.opponent.members.find(b=>b.tag===id),f=e?targetDifficulty(m,e,a?historic:odds):null;
     const editable=editing&&!departed&&slotEditable(war,plan,m,i,phase);
-    const badge=a?'Erledigt':!known?'Nicht erfasst':departed?'Clan verlassen':phase==='ended'?'Nicht ausgeführt':phase==='unconfirmed'?'Endstand offen':invalidTarget&&!id?'Ziel neu zuweisen':allowed.free?'Freie Zielwahl':rule==='cleanup'?'Aufräumangriff':'Verpflichtend';
-        const controls=editable?`${allowed.free&&!slot.target?'<details class="cw-info"><summary>Optionales Ziel zuweisen</summary>':''}<label class="sr-only" for="slot-${esc(m.tag)}-${i}">Ziel Angriff ${i+1}</label><select class="select" id="slot-${esc(m.tag)}-${i}" data-slot-target="${esc(m.tag)}" data-index="${i}"><option value="">Kein festes Ziel / automatisch</option>${byPos(war.opponent.members).filter(b=>!actual.some(a=>a.defenderTag===b.tag)&&!pair.some((s,j)=>j!==i&&j>=actual.length&&s.target===b.tag)).map(b=>`<option value="${esc(b.tag)}" ${slot.target===b.tag?'selected':''}>#${b.mapPosition} · ${esc(b.name)} · RH ${b.townhallLevel}</option>`).join('')}</select><div class="cw-slot-actions"><label><input type="checkbox" data-slot-lock="${esc(m.tag)}" data-index="${i}" ${slot.locked?'checked':''} ${!slot.target?'disabled':''}> Fixieren</label>${info('Fixieren','Schützt das Ziel bei der Optimierung. Ändert die Verpflichtung nicht; manuelle Änderungen sind weiterhin möglich.')}</div>${allowed.free&&!slot.target?'</details>':''}`:'';
-        const description=invalidTarget&&!id?'Dieses Ziel wurde bereits von diesem Spieler angegriffen. Neues Ziel erforderlich.':invalidTarget&&rec&&id===rec.target?'Neues Ziel · bisheriges bereits selbst angegriffen · +'+num(rec.gain,1)+'★':slot.manual?'Manuell zugewiesen':slot.locked?'Fixiert':rec&&id===rec.target?(rec.provisional?'Vorläufiger Folgevorschlag':'Automatischer Vorschlag')+' · +'+num(rec.gain,1)+'★ gegenüber aktuellem Stand':id&&slot.target?(rule==='cleanup'?'Geplantes Aufräumziel · nur falls zuvor angegriffen und offen':'Geplantes Ziel'):phase==='preparation'||!all.length||!next?'Empfehlung erst nach aktuellen Angriffen':'Kein zusätzliches Ziel empfohlen';
+    const badge=a?'Erledigt':!known?'Nicht erfasst':departed?'Clan verlassen':phase==='ended'?'Nicht ausgeführt':phase==='unconfirmed'?'Endstand offen':invalidTarget&&!id?'Ziel neu zuweisen':binding?'Verpflichtend':allowed.free?'Freie Zielwahl':rule==='cleanup'?'Aufräumangriff':'Vorschlag';
+        const controls=editable?`${allowed.free&&!slot.target?'<details class="cw-info"><summary>Optionales Ziel zuweisen</summary>':''}<label class="sr-only" for="slot-${esc(m.tag)}-${i}">Ziel Angriff ${i+1}</label><select class="select" id="slot-${esc(m.tag)}-${i}" data-slot-target="${esc(m.tag)}" data-index="${i}"><option value="">Kein festes Ziel / automatisch</option>${byPos(war.opponent.members).filter(b=>!cwTargetProblem(war,m,i,b.tag,pair,plan.rules,{phase,known})).map(b=>`<option value="${esc(b.tag)}" ${slot.target===b.tag?'selected':''}>#${b.mapPosition} · ${esc(b.name)} · RH ${b.townhallLevel}</option>`).join('')}</select><div class="cw-slot-actions"><label><input type="checkbox" data-slot-lock="${esc(m.tag)}" data-index="${i}" ${slot.locked?'checked':''} ${!slot.target?'disabled':''}> Fixieren</label>${info('Fixieren','Schützt das Ziel bei der Optimierung. Ändert die Verpflichtung nicht; manuelle Änderungen sind weiterhin möglich.')}</div>${allowed.free&&!slot.target?'</details>':''}`:'';
+        const description=invalidTarget&&!id?invalidReason+' Neues Ziel erforderlich.':invalidTarget&&rec&&id===rec.target?invalidReason+' Neuer Vorschlag · +'+num(rec.gain,1)+'★':slot.manual?'Manuell zugewiesen':slot.locked?'Fixiert':rec&&id===rec.target?(rec.provisional?'Vorläufiger Folgevorschlag':'Automatischer Vorschlag')+' · +'+num(rec.gain,1)+'★ gegenüber aktuellem Stand':id&&slot.target?(rule==='cleanup'?'Geplantes Aufräumziel · nur falls zuvor angegriffen und offen':'Geplantes Ziel'):phase==='preparation'||!all.length||!next?'Empfehlung erst nach aktuellen Angriffen':'Kein zusätzliches Ziel empfohlen';
         const link=e?'<button class="player-link opponent-link" type="button" data-live-opponent="'+esc(e.tag)+'" data-attacker="'+esc(m.tag)+'">'+esc(e.name)+'</button>':'';
         const meta='<small class="note">Angriff '+(i+1)+'</small><span class="badge '+(a?'win':departed?'loss':'prep')+'">'+esc(badge)+'</span>';
         return warMatchupRow({own:warPlayerCell(m,m.mapPosition,{detail:meta,ownTag:store.session?.tag}),enemy:warPlayerCell(e,e?.mapPosition,{enemy:true,link,detail:!a&&f?'<span class="badge '+f.tone+'">'+esc(f.label)+'</span>':'',empty:departed?'Nicht eingeplant':'Angriffsziel frei'}),center:warMatchupMetric({fit:f,attack:a,label:a?'Tatsächliches Ziel':f?.label,empty:badge,historical:phase==='ended'||phase==='unconfirmed'}),quality:!a?warMatchupQuality(f):'unknown',open:known&&!a&&phase==='inWar',done:!!a,ownMatchup:m.tag===store.session?.tag,extra:'<p class="note">'+esc(description)+(!a&&e?.bestOpponentAttack?.stars===3?' · Bereits 3★, Ziel prüfen':'')+'</p>'+controls});
@@ -276,6 +276,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const commit = (focus) => {
         if (!dirty) setStatus(tr("Unsaved changes."));
         dirty = true;
+        draft.saved=false;
         draw(focus);
     };
     let message = null;   // the clan-chat message as edited here (null: generated)
@@ -416,7 +417,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             const tag=t.dataset.slotTarget||t.dataset.slotLock,m=member.get(tag),i=Number(t.dataset.index);
             if(!m)return;
             draft.slots=attackSlots(war,draft);
-{if(departedWarMembers(war,store.clan).has(tag)||!slotEditable(war,draft,m,i,warPhase(war)))return;const slot=draft.slots[tag][i];if(t.dataset.slotTarget){slot.target=t.value||null;slot.manual=!!slot.target;slot.locked=!!slot.target&&slot.locked;}else slot.locked=t.checked;}
+{if(departedWarMembers(war,store.clan).has(tag)||!slotEditable(war,draft,m,i,warPhase(war)))return;const slot=draft.slots[tag][i];if(t.dataset.slotTarget){const problem=cwTargetProblem(war,m,i,t.value,draft.slots[tag],draft.rules,{phase:warPhase(war),known:warAttackSlots(war,war.clan).players!==null});if(problem){t.value=slot.target||'';setStatus(problem,'down');return;}slot.target=t.value||null;slot.manual=!!slot.target;slot.locked=!!slot.target&&slot.locked;}else slot.locked=t.checked;}
             message=null;commit();return;
         }
         if(t.dataset.cwRule==='current'){
@@ -482,8 +483,9 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             const slots=attackSlots(war,draft), first=new Map(theirs.map(b=>[b.tag,null]));
             for(const m of ours){const s=slots[m.tag][0];if(s.target)first.set(s.target,m.tag);}
             const {owners:next,missed}=fn(first);
-            for(const m of ours){const target=[...next].find(([,tag])=>tag===m.tag)?.[0]||null;if(target!==slots[m.tag][0].target)slots[m.tag][0]={target,locked:false,manual:!!target};}
-            draft.slots=slots;commit();
+            const changed=applyCwFirstTargets(war,slots,next,departedWarMembers(war,store.clan));
+            if(changed.error){setStatus(changed.error,'down');$('[data-bulk-status]').textContent=changed.error;return;}
+            draft.slots=changed.slots;commit();
             const status=label+(missed.length?' · Grenzposition bei '+nameList(missed):'')+' · Noch nicht gespeichert.';
             setStatus(status);$('[data-bulk-status]').textContent=status;
         };

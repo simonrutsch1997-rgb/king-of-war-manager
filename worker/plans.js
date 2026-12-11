@@ -1,7 +1,7 @@
 import {reconcilePublishedRoster,registeredCwlRoster} from '../public/js/cwl-planner.js';
 import {warAttackSlots} from '../public/js/combat-statistics.js';
 import {effectivePlan,DEFAULT_RULES} from '../public/js/warPlan.js';
-import {attackSlots,slotEditable} from '../public/js/war-slots.js';
+import {attackSlots,slotEditable,cwTargetProblem} from '../public/js/war-slots.js';
 /**
  * War plans: two attack slots per member in a regular war and the rule settings. All signed-in shared administrators may read and edit. The dashboard's public/js/warPlan.js
  * explains the plan format and checks attacks against it.
@@ -178,11 +178,8 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
             const a=oldSlots[m.tag][i],b=plan.slots[m.tag][i];
             if(JSON.stringify(a)===JSON.stringify(b))continue;
             if(!slotEditable(war,before,m,i,warHasEnded(row,now)?'ended':'inWar'))throw bad('Dieser Angriffsplatz ist gesperrt.');
-            if(b.target&&(m.attacks||[]).some(hit=>hit.defenderTag===b.target))throw bad('Dieses Ziel wurde bereits von diesem Spieler angegriffen.');
-            if(i===1&&b.target&&previous.secondAttack==='cleanup'&&m.attacks?.length===1){
-                const hits=war.clan.members.flatMap(p=>p.attacks||[]).filter(a=>a.defenderTag===b.target);
-                if(!hits.length||hits.some(a=>a.stars===3))throw bad('Nur offene Aufräumziele sind erlaubt.');
-            }
+            const problem=cwTargetProblem(war,m,i,b.target,plan.slots[m.tag],previous,{phase:'inWar'});
+            if(problem)throw bad(problem);
         }
         revisions=[...(old?.revisions||[])];
         if(old?.slots&&!old.frozen)revisions.push({at:old.updatedAt,slots:old.slots,rules:previous});

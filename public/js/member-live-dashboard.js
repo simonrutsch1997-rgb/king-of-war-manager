@@ -34,7 +34,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
             let recommendations=new Map();try{recommendations=liveRecommendations(w,plan,memberOdds(w),now);}catch{}
             targetSlots=Array.from({length:limit-used},(_,i)=>{
                 const result=resolveCwSlot(w,member,plan,slots,recommendations,used+i,now);
-                return {slot:used+i+1,tag:result.id,confirmed:!!result.id&&!result.allowed.free&&!result.allowed.uncertain,invalidTarget:result.invalidTarget&&!result.id,suggested:!!result.rec&&result.id===result.rec.target,free:result.allowed.free};
+                return {slot:used+i+1,tag:result.id,confirmed:result.binding,invalidTarget:result.invalidTarget&&!result.id,suggested:!!result.rec&&result.id===result.rec.target,free:result.allowed.free};
             });
             targets=targetSlots.filter(x=>x.tag).map(x=>w.opponent.members.find(m=>m.tag===x.tag)).filter(Boolean);
         }
