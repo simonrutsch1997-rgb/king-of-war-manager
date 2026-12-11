@@ -2350,3 +2350,32 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-release .controls .btn {flex:1 1 190px}
 .cwl-planner-overview .kpis[hidden] {display:none!important}
 .cwl-round-tabs button small {display:block;white-space:normal}
+
+/* Round workspace: status and action belong together; no nested card chrome. */
+.cwl-round-release {display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);min-width:0}
+.cwl-round-release .card-head {margin:0}
+.cwl-release-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cwl-release-item {display:grid;grid-template-rows:auto 1fr auto;align-content:start;gap:10px;padding:12px;min-width:0;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.cwl-release-item .row-wrap {justify-content:space-between;align-items:center;gap:6px}
+.cwl-release-item .note {margin:0;line-height:1.5;overflow-wrap:anywhere}
+.cwl-release-item .btn {width:100%;min-height:44px;white-space:normal}
+.cwl-round-panel > .cwl-comparison-head {margin-top:4px}
+.cwl-round-panel > details {min-width:0}
+.cwl-round-panel .cwl-planner-match-grid {align-items:stretch}
+.cwl-round-panel .cwl-planner-match {align-content:start;padding:14px;gap:12px}
+.cwl-round-panel .cw-matchup-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.cwl-round-panel .cw-matchup-grid > div {min-width:0}
+.cwl-round-panel .cwl-lineup-name,.cwl-round-panel .cwl-lineup-name .player-link {display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cwl-round-panel .cwl-planner-match-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+.cwl-round-panel .cwl-plan-lock {display:flex;align-items:center;gap:8px;min-height:36px;font-size:12px;color:var(--muted)}
+.cwl-round-panel .cwl-plan-lock input {flex:none;margin:0;accent-color:var(--accent-solid)}
+.cwl-round-panel .cwl-tactic-settings {padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.cwl-round-panel .cwl-tactical-estimate {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.cwl-round-panel .cwl-tactical-estimate strong {font-size:12px;text-align:right;white-space:normal}
+.cwl-round-panel .cwl-tactical-estimate .scout-bar-track {grid-column:1/-1}
+@media(max-width:600px){
+ .cwl-release-grid {grid-template-columns:minmax(0,1fr)}
+ .cwl-round-release,.cwl-round-panel .cwl-planner-match {padding:12px}
+ .cwl-round-panel .cwl-tactical-estimate {grid-template-columns:minmax(0,1fr)}
+ .cwl-round-panel .cwl-tactical-estimate strong {text-align:left}
+}
