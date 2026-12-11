@@ -135,7 +135,7 @@ export async function getCwl(db, scenario=null, clanTag=null) {
 /* ---------------- History (derived once per collection) ---------------- */
 
 const HISTORY_BASE = 'history_base_v2';   // events/joinedAt folded through the last closed day, plus that day's roster
-const HISTORY_JSON = 'history_json_v2';   // the full /api/history response
+const HISTORY_JSON = 'history_json_v3';   // the full /api/history response
 const HISTORY_MAX = 1_900_000;         // D1 rows are limited to 2 MB
 
 /** Folds one day's roster into `state` (joins, departures, join dates). */
@@ -194,7 +194,7 @@ export async function rebuildHistory(db, { store = true } = {}) {
     const out = { ...state, events: [...state.events], joinedAt: { ...state.joinedAt } };
     if (dates.length) applyDay(out, dates[dates.length - 1], days.get(dates[dates.length - 1]));
 
-    const clanDaily = (await db.prepare(`SELECT c.date, c.member_count, c.clan_level, c.clan_points, c.capital_points,
+    const clanDaily = (await db.prepare(`SELECT c.date, c.member_count, c.clan_level, c.clan_points, c.capital_points, json_extract(c.data,'$.capitalLeague.name') AS capital_league,
         c.war_wins, c.war_losses, c.war_ties, c.war_win_streak, json_extract(c.data,'$.warLeague.name') AS league,
         CASE WHEN COUNT(m.tag)=c.member_count AND COUNT(CASE WHEN m.town_hall>0 THEN 1 END)=c.member_count THEN AVG(m.town_hall) END AS avg_th
         FROM clan_daily c LEFT JOIN member_daily m ON m.date=c.date GROUP BY c.date ORDER BY c.date`).all()).results;
