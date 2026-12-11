@@ -9,10 +9,10 @@ const leagueNames=['Bronze','Silver','Gold','Crystal','Master','Champion','Titan
 const canonical=s=>String(s??'').trim().toLowerCase().replace(/\s+league\s+/,' ').replace(/\b3\b/g,'iii').replace(/\b2\b/g,'ii').replace(/\b1\b/g,'i');
 const valueText=(value,digits,suffix='')=>Number.isFinite(value)?num(value,digits)+suffix:'—';
 const pct=(value,max)=>Math.min(100,Math.max(0,100*value/max));
-export function benchmarkGauge({label,own,current,next,max,digits=1,suffix='',coverage=''}){
+export function benchmarkGauge({label,own,current,next,max,digits=1,suffix='',coverage='',description=''}){
     const fmt=v=>valueText(v,digits,suffix);
     const marker=(v,kind)=>Number.isFinite(v)?`<i class="benchmark-gauge-marker ${kind}" style="left:${pct(v,max)}%" aria-hidden="true"></i>`:'';
-    return `<div class="benchmark-gauge"><div class="benchmark-gauge-head"><span>${esc(label)}</span><strong>${fmt(own)}${coverage?`<small class="note"> · ${esc(coverage)}</small>`:''}</strong></div><div class="benchmark-gauge-track" role="img" aria-label="${esc(label+': Unser Clan '+fmt(own)+', aktuelle Liga '+fmt(current)+', nächste Liga '+fmt(next))}">${Number.isFinite(own)?`<span class="benchmark-gauge-fill" style="width:${pct(own,max)}%"></span>`:''}${marker(current,'current')}${marker(next,'next')}</div><div class="benchmark-gauge-reference"><span>Aktuelle Liga: ${fmt(current)}</span><span>Nächste Liga: ${fmt(next)}</span></div></div>`;
+    return `<div class="benchmark-gauge"><div class="benchmark-gauge-head"><span>${esc(label)}</span><strong>${fmt(own)}${coverage?`<small class="note"> · ${esc(coverage)}</small>`:''}</strong></div><div class="benchmark-gauge-track" role="img" aria-label="${esc(label+': Unser Clan '+fmt(own)+', aktuelle Liga '+fmt(current)+', nächste Liga '+fmt(next))}">${Number.isFinite(own)?`<span class="benchmark-gauge-fill" style="width:${pct(own,max)}%"></span>`:''}${marker(current,'current')}${marker(next,'next')}</div><div class="benchmark-gauge-reference"><span>Aktuelle Liga: ${fmt(current)}</span><span>Nächste Liga: ${fmt(next)}</span></div>${description?'<small class="note benchmark-gauge-description">'+esc(description)+'</small>':''}</div>`;
 }
 export function benchmarkHtml(reference,clan,roster,lineup,scope,wars,archiveWars=[]){
     const league=clan.warLeague?.name,selected=scope==='lineup'?lineup?.clan.members||[]:roster;
@@ -27,10 +27,10 @@ export function benchmarkHtml(reference,clan,roster,lineup,scope,wars,archiveWar
     return `<div class="benchmark-head benchmark-mockup-head"><div><h2 class="card-title">Clanbenchmark</h2><p class="card-sub">Vergleich mit Clans derselben und der nächsthöheren Kriegsliga</p></div><div class="seg" data-benchmark-scope><button type="button" data-value="clan" aria-pressed="${scope==='clan'}">${tr('Whole clan')}</button><button type="button" data-value="lineup" aria-pressed="${scope==='lineup'}" ${lineup?'':'disabled'}>${tr('CWL lineup')}</button></div></div>
     <div class="benchmark-league-pair"><div><span class="note">Aktuelle Liga</span><strong>${league?leagueLabel(league,24):'—'}</strong></div><div><span class="note">Nächsthöhere Liga</span><strong>${nextName?leagueLabel(nextName,24):order===leagueNames.length-1?'Höchste Liga erreicht':'—'}</strong></div></div>
     <div class="benchmark-gauges">
-    ${benchmarkGauge({label:'Ø Rathaus',own:mean,current:actual?.meanTH,next:next?.meanTH,max:scale})}
-    ${benchmarkGauge({label:'Offensivausbau',own:ownOffense,current:actual?.offense,next:next?.offense,max:100,suffix:'%',coverage:offense.length?offense.length+'/'+selected.length+' Spieler':''})}
-    ${benchmarkGauge({label:'Angriffe Ø Sterne',own:combat.stars,current:actual?.stars,next:next?.stars,max:3,digits:2,suffix:' ★'})}
-    </div><div class="benchmark-gauge-legend"><span><i class="own"></i>Unser Clan</span><span><i class="current"></i>Ligamittel</span><span><i class="next"></i>Nächste Liga</span></div>
+    ${benchmarkGauge({label:'Ø Rathausstufe',own:mean,current:actual?.meanTH,next:next?.meanTH,max:scale})}
+    ${benchmarkGauge({label:'Offensiv-Fortschritt',own:ownOffense,current:actual?.offense,next:next?.offense,max:100,suffix:'%',coverage:offense.length?offense.length+'/'+selected.length+' Spieler':'',description:'Ausbau von Helden, Truppen, Zaubern und Begleitern gegenüber dem Maximum der vorherigen Rathausstufe. Ausrüstung und Verteidigung zählen nicht. Ligareferenz nur bei vorhandenen Vergleichsdaten.'})}
+    ${benchmarkGauge({label:'Ø Sterne je CWL-Angriff',own:combat.stars,current:actual?.stars,next:next?.stars,max:3,digits:2,suffix:' ★',description:'Historische Angriffe des gesamten Clans; der Kader-Umschalter verändert nur Rathaus und Offensive.'})}
+    </div><div class="benchmark-gauge-legend"><span><i class="own"></i>Eigener Wert</span><span><i class="current"></i>Ø aktuelle Liga</span><span><i class="next"></i>Nächste Liga</span></div>
     <p class="note benchmark-gauge-source">${reference?esc(fmtSeason(reference.season))+(reference.format?' · '+reference.format+' vs '+reference.format:'')+' · Importierte Ligareferenz':'Keine Ligareferenz importiert.'} · Ø Sterne: gespeicherte CWL-Angriffe des Clans, unabhängig vom gewählten Kader. Fehlende Referenzen werden nicht geschätzt.</p>`;
 }
 export function mountClanBenchmark(root,onReference=()=>{}){

@@ -52,7 +52,7 @@ test('all imported CWL league rows use the eight shared official family crests',
  assert.match(html,/Nächsthöhere Liga/);assert.match(html,/Crystal II/);
  assert.doesNotMatch(html,/benchmark-chart-columns|benchmark-combat-table/);
  assert.equal((html.match(/benchmark-gauge-marker next/g)||[]).length,2);
- assert.match(html,/Offensivausbau/);
+ assert.match(html,/Offensiv-Fortschritt/);assert.match(html,/vorherigen Rathausstufe/);
 });
 
 test('league display uses distinct player and CWL crests and official capital family icons',async()=>{

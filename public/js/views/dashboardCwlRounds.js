@@ -41,6 +41,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
             const active=Number(panel.dataset.roundPanel)===selected;
             panel.classList.toggle('is-active',active);
             panel.inert=!active;
+            if(!active)panel.querySelectorAll('details[open]').forEach(d=>d.open=false);
             panel.setAttribute('aria-hidden',String(!active));
         }
     };
@@ -62,8 +63,8 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const match=selectedPersonal?memberCwlComparison({season,clan,war:r.war,opponent,lineup,roster:rosterMap,round:round,tag:personal.tag,tactic:tactic?.opponentTag===opponent?.tag?tactic:null,withPersonal:true}).personal:'';
         const personalHtml=personal?`<section class="card dashboard-round-personal"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge ${selectedPersonal?'win':'draw'}">${selectedPersonal?'Aufgestellt':lineup?.length?'Nicht aufgestellt':'Aufstellung offen'}</span></div>${match||'<p class="note">'+(selectedPersonal?'Kein festes Angriffsziel verfügbar.':lineup?.length?'Du bist in dieser Runde nicht eingeplant.':'Die Aufstellung ist noch nicht freigegeben.')+'</p>'}</section>`:'';
         const departed=store.session?.shared&&r.war?departedWarMembers(r.war,clan,now):null;
-        panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
-            (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster}},{projected:true}))+(departed?.size?'<section class="card dashboard-round-departed"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
+        panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:f,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
+            (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster},kind:'cwl',teamSize:size,id:'dashboard-'+season.season+'-'+round,startTime:new Date(now).toISOString().replace(/[-:]/g,''),state:'preparation'},{projected:true}))+(departed?.size?'<section class="card dashboard-round-departed"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
             (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung':'Keine Aufstellung verfügbar')+(stats.average!=null?' · Ø RH '+num(stats.average,1)+' · '+stats.total+' Spieler':'')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card dashboard-opponent-roster"><div class="card-head"><h2 class="card-title">Gegnerkader</h2></div><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
         // A shared set of grid tracks, not just a shared outer height. Each
         // round has identical slots, even where no content is applicable.
@@ -79,13 +80,14 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
             if(!node){node=document.createElement('div');node.setAttribute('aria-hidden','true');panel.append(node);}
             node.dataset.roundSlot=slot;
         }
-        if(!r.war){const slot=panel.querySelector('[data-cwl-hero-prob]');if(slot)slot.innerHTML=forecast?futureCwlProbabilityHtml(f,{bar:true}):'Prognose wird berechnet …';const score=panel.querySelector('[data-cwl-hero-score]');if(score&&f?.available)score.textContent=num(f.us.mean,1)+' – '+num(f.them.mean,1);}
+        if(!r.war){const slot=panel.querySelector('[data-cwl-hero-prob]');if(slot)slot.innerHTML=forecast?futureCwlProbabilityHtml(f,{bar:true}):'Prognose wird berechnet …';const score=panel.querySelector('[data-cwl-hero-score]');if(score&&f?.available)score.textContent=num(f.us.mean,1)+' – '+num(f.them.mean,1);const dest=panel.querySelector('[data-cwl-hero-dest]');if(dest&&f?.available&&Number.isFinite(f.us.dest)&&Number.isFinite(f.them.dest))dest.textContent=num(f.us.dest,1)+'% · '+num(f.them.dest,1)+'%';}
         if(opponent&&roster?.length)cleanups.push(mountTownHallSummary(panel.querySelector('[data-round-enemy]'),{clan:opponent,roster,href:clanHref(opponent.tag,r.war?.id||season.season),dashboard:true}));
         fillPredictions(panel);
     };
     // Every round shares the same eight intrinsic grid tracks. Hidden panels
     // contribute to each track, so section boundaries remain aligned.
     const draw=()=>{
+        const wasOpen=body.querySelector('.is-active details.dashboard-war-details')?.open;
         cleanups.forEach(fn=>fn());cleanups=[];
         body.replaceChildren(...rounds.map(r=>{
             const panel=document.createElement('div');
@@ -95,6 +97,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
             return panel;
         }));
         selectPanel();
+        if(wasOpen){const details=body.querySelector('.is-active details.dashboard-war-details');if(details)details.open=true;}
     };
     bindCwlOpponentProfiles(body,season);
     nav.addEventListener('click',e=>{const b=e.target.closest('[data-dashboard-round]');if(!b)return;selected=Number(b.dataset.dashboardRound);nav.querySelectorAll('[data-dashboard-round]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));selectPanel();b.focus({preventScroll:true});});

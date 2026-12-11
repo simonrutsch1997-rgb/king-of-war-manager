@@ -3147,3 +3147,21 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-recruitment .recruit-compare-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--surface-2);padding:12px;border-radius:8px}
 .dashboard-recruitment .recruit-goal-heading,.dashboard-recruitment .recruit-compare-row>div:last-child{grid-column:1/-1}
 @media(max-width:600px){.dashboard-recruitment .recruit-compare{grid-template-columns:1fr}}
+
+/* Dashboard disclosures must not become full-height click targets in shared tracks. */
+#dashboardCwlRounds .dashboard-war-details {align-self:start;min-height:0}
+.overview-dashboard .dashboard-war-details>summary {display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
+.overview-dashboard .dashboard-war-details>summary::-webkit-details-marker {display:none}
+.overview-dashboard .dashboard-war-details>summary::after {content:'+';font-size:20px;line-height:1;color:var(--muted)}
+.overview-dashboard .dashboard-war-details[open]>summary::after {content:'−'}
+.dashboard-personal-tasks {grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-personal-task:last-child:nth-child(odd),.dashboard-personal-task.is-battle+.dashboard-personal-task:last-child {grid-column:1/-1}
+.dashboard-membership-alert:has(>div:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.benchmark-gauge-description {line-height:1.45}
+.benchmark-gauge-track {margin:3px auto}
+@media(max-width:650px){.dashboard-personal-tasks{grid-template-columns:minmax(0,1fr)}}
+
+.dashboard-league-card .league-unranked{display:grid;gap:8px}
+.dashboard-league-other-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;align-items:center;gap:10px}
+.dashboard-league-other-row>span{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.dashboard-league-other-row>strong{font-variant-numeric:tabular-nums;white-space:nowrap}

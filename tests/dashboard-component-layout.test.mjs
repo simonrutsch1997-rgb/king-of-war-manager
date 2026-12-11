@@ -18,3 +18,9 @@ test('league histogram has three headline indicators and no extra mode card',()=
  assert.match(html,/Rangspieler/);assert.match(html,/Median/);assert.match(html,/Höchste Liga/);
  assert.doesNotMatch(html,/<span class="note">Häufigste Liga<\/span>/);
 });
+
+test('legacy league evidence stays visible separately from confirmed ranks',()=>{
+ const html=leagueDistribution([{league:{id:29000022,name:'Legend League'}},{}]);
+ assert.match(html,/Andere \/ nicht bestätigte Rangligen/);
+ assert.equal((html.match(/class="dashboard-league-other-row"/g)||[]).length,2);
+});

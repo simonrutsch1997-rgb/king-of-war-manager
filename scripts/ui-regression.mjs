@@ -37,28 +37,31 @@ const server=createServer({key:await readFile(resolve(tmp,'key.pem')),cert:await
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='https://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
 const errors=[];
 const checks=[];
 await mkdir('ui-artifacts',{recursive:true});
 try{
- for(const role of ['admin','member']){
+ for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
   const headers={Origin:base,'X-Requested-With':'fetch'};
   const demo=await (await context.request.get(base+'/api/auth/me')).json();
-  const response=await context.request.post(base+'/api/auth/'+(role==='admin'?'login':'member-login'),{headers,data:role==='admin'?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  if(role==='member-admin'){const tag=sqlite.prepare('SELECT tag FROM member_sessions LIMIT 1').get()?.tag;if(tag)sqlite.prepare('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)').run(tag,new Date().toISOString());}
+  const sharedLogin=role==='admin'||role==='guest';
+  const response=await context.request.post(base+'/api/auth/'+(sharedLogin?'login':'member-login'),{headers,data:sharedLogin?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(response.status(),200,role+' login');
   const {user}=await response.json();
   const clanResponse=await context.request.get(base+'/api/clan');
   assert.equal(clanResponse.status(),200,role+' authenticated clan');
   const clan=await clanResponse.json();
-  const playerTag=(role==='member'?user.tag:clan.memberList[0].tag).slice(1);
+  const playerTag=((role==='member'||role==='member-admin')?user.tag:clan.memberList[0].tag).slice(1);
   const cwl=await (await context.request.get(base+'/api/cwl')).json();
   const season=cwl[0].season;
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(role+': '+e.message));
   const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','account'];
-  const routes=role==='admin'?[...common,'members/matrix','members/assessment','members/rules','cwl/planner/'+season]:common;
+  if(role==='member-admin')assert.equal(user.shared,true);
+  const routes=['member-admin','guest'].includes(role)?['']:role==='admin'?[...common,'members/matrix','members/assessment','members/rules','cwl/planner/'+season]:common;
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -67,6 +70,8 @@ try{
     await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.includes('Laden'));
     await page.waitForFunction(()=>document.querySelector('.siderail a')!==null);
     if(route===''){
+     if(role==='member-admin')assert.equal(await page.locator('.member-live-card').count(),1);
+     if(role==='guest')assert.equal(await page.locator('.member-live-card').count(),0);
      const rounds=page.locator('[data-dashboard-round]');
      if(await rounds.count()){
       assert.equal(await rounds.count(),7);
@@ -75,6 +80,18 @@ try{
       assert.equal(await page.locator('[data-dashboard-round-body] .dashboard-round-panel.is-active .war-hero').count(),1);
       const enemy=page.locator('[data-dashboard-round-body] .dashboard-round-panel.is-active .dashboard-opponent-roster');
       assert.ok(await enemy.count()<=1);
+      for(const round of [2,7]){
+       await page.locator('[data-dashboard-round="'+round+'"]').click();
+       const details=page.locator('.dashboard-round-panel.is-active details.dashboard-war-details');
+       const summary=details.locator('summary');
+       await summary.click();
+       assert.equal(await details.evaluate(d=>d.open),true);
+       await summary.click();
+       assert.equal(await details.evaluate(d=>d.open),false);
+       await summary.click();
+       await page.locator('[data-dashboard-round="'+(round===2?7:2)+'"]').click();
+       assert.equal(await details.evaluate(d=>d.open),false);
+      }
       const positions=await page.locator('[data-dashboard-round-body]').evaluate(body=>{
        const nav=body.previousElementSibling,measure=()=>{
         const panel=body.querySelector('.is-active'),top=body.getBoundingClientRect().top;
