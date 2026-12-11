@@ -1,3 +1,4 @@
+import {matchupMetricsHtml} from './matchupMetrics.js';
 import {effectivePlan} from '../warPlan.js';
 import {targetSummaryHtml,targetDifficulty,personalSlotsHtml} from './warPlanCard.js';
 import {openLiveOpponent} from './liveOpponent.js';
@@ -16,7 +17,7 @@ import {fmtDay} from '../util.js';
 const profile=tag=>'#/members/'+encodeURIComponent(tag.replace(/^#/,''));
 const value=(n,d=0,suffix='')=>n==null?'—':num(n,d)+suffix;
 const deadline=t=>Number.isFinite(t)?'<span class="note">Noch <span data-countdown="'+t+'">'+countdown(t)+'</span></span>':'';
-export function taskHtml(t,{odds=null,member=null}={}){
+export function taskHtml(t,{odds=null,member=null,insideWar=false}={}){
     const war=['CW','CWL'].includes(t.type);
     const title=war?t.type+(t.round?' · R'+t.round:'')+' · '+esc(t.opponent||'Gegner'):t.type==='raid'?'Überfallwochenende':'Clanspiele';
     const desc=war?t.selected===false?'Nicht aufgestellt':t.selected==null?'Aufstellung offen':t.phase==='preparation'?'Vorbereitung':t.remaining==null?'Angriffe unbekannt':t.remaining===0?'Erledigt':t.remaining+' offen':t.type==='raid'?t.remaining==null?'Noch keine Angriffsdaten':t.remaining===0?'Erledigt':t.remaining+' offen':t.points==null?'Fortschritt unbekannt':num(t.points)+' / 4.000';
@@ -29,13 +30,9 @@ export function taskHtml(t,{odds=null,member=null}={}){
         const normalOwn=own?{...own,townhallLevel:ownTH,mapPosition:t.position}:null;
         const normalEnemy={...e,townhallLevel:th};
         const fit=normalOwn&&Number.isFinite(ownTH)&&Number.isFinite(th)?targetDifficulty(normalOwn,normalEnemy,odds):null;
-        const current=attackStatistics((e.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})));
-        const history=t.war?trackedPerformance([...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==t.id).map(w=>[w.id,w])).values()],t.war.opponent?.tag).get(e.tag):null;
-        const stats=history?.used?history:current;
-        const profile=(store.matchupProfiles||[]).filter(p=>p.tag===e.tag&&p.th===th&&Number.isFinite(p.score)&&Date.now()-Date.parse(p.at)>=0&&Date.now()-Date.parse(p.at)<=6*86400000).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
-        return `<div class="dashboard-target-matchup ${preview?'is-preview':''}">${!preview&&normalOwn?`<div class="dashboard-task-versus"><div class="dashboard-task-own">${ownTH?'<img src="'+thImg(ownTH)+'" alt="">':''}<div><strong>${esc(own.name||member?.name||'Ich')}</strong><small>#${t.position??'—'} · RH ${ownTH??'—'}</small></div></div><span class="note">VS</span>`:''}<div class="dashboard-task-opponent">${th?'<img src="'+thImg(th)+'" alt="">':''}<div><strong>#${e.mapPosition??'—'} · ${esc(e.name||e.tag)}</strong><small>RH ${th??'—'}${Number.isFinite(ownTH)&&Number.isFinite(th)?' · '+(th===ownTH?'Gleiches RH':(th-ownTH>0?'+':'')+(th-ownTH)+' RH'):''}</small></div>${fit?'<span class="badge '+fit.tone+'">'+esc(fit.label)+'</span>':''}</div>${!preview&&normalOwn?'</div>':''}${preview?'':`<div class="dashboard-target-metrics"><div><span class="note">3★-Chance</span><strong>${fit?.pct==null?'—':fit.pct+'%'}</strong></div><div><span class="note">Erwartet</span><strong>${fit?.mu==null?'—':num(fit.mu,2)+' ★'}</strong></div><div><span class="note">Offensive</span><strong>${profile?num(profile.score,1)+'%':'—'}</strong></div><div><span class="note">Gegner Ø ★</span><strong>${stats.used?num(stats.avgStars,2):'—'}</strong></div></div>${stats.used?'<p class="note">'+stats.used+' gegnerische Angriffe · '+(history?.used?'Historie':'dieser Krieg')+'</p>':''}${t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'<button type="button" class="btn btn-sm" data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'">Gegnerprofil</button>':''}`}</div>`;
+        return `<div class="dashboard-target-matchup ${preview?'is-preview':''}">${!preview&&normalOwn?`<div class="dashboard-task-versus"><div class="dashboard-task-own">${ownTH?'<img src="'+thImg(ownTH)+'" alt="">':''}<div><strong>${esc(own.name||member?.name||'Ich')}</strong><small>#${t.position??'—'} · RH ${ownTH??'—'}</small></div></div><span class="note">VS</span>`:''}<div class="dashboard-task-opponent">${th?'<img src="'+thImg(th)+'" alt="">':''}<div><strong>#${e.mapPosition??'—'} · ${esc(e.name||e.tag)}</strong><small>RH ${th??'—'}${Number.isFinite(ownTH)&&Number.isFinite(th)?' · '+(th===ownTH?'Gleiches RH':(th-ownTH>0?'+':'')+(th-ownTH)+' RH'):''}</small></div>${fit?'<span class="badge '+fit.tone+'">'+esc(fit.label)+'</span>':''}</div>${!preview&&normalOwn?'</div>':''}${preview?'':`${matchupMetricsHtml({own:normalOwn,enemy:normalEnemy,fit,war:t.war,opponentTag:t.war?.opponent?.tag,attack:t.remaining===0?t.own?.attacks?.find(a=>a.defenderTag===e.tag):null})}${t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'<button type="button" class="btn btn-sm" data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'">Gegnerprofil</button>':''}`}</div>`;
     }).join('')+'</div>':'<p class="note">'+(t.remaining===0?'Alle Angriffe erledigt':t.planKnown?'Freie Zielwahl / kein festes Ziel':'Gegner noch nicht zugeordnet')+'</p>'):'';
-    return `<article class="dashboard-personal-task ${war&&t.phase==='inWar'?'is-battle':''}"><div class="dashboard-task-head"><strong>${title}</strong><span class="badge ${tone}">${desc}</span></div>${war&&t.selected===true?`<div class="dashboard-task-position"><span class="note">Meine Position</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}<div class="dashboard-task-footer">${deadline(t.end)}${war?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>Krieg ansehen</button>`:''}</div></article>`;
+    return `<article class="dashboard-personal-task ${war&&t.phase==='inWar'?'is-battle':''}"><div class="dashboard-task-head"><strong>${title}</strong><span class="badge ${tone}">${desc}</span></div>${war&&t.selected===true?`<div class="dashboard-task-position"><span class="note">Meine Position</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}<div class="dashboard-task-footer">${deadline(t.end)}${war&&!insideWar?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>Krieg ansehen</button>`:''}</div></article>`;
 }
 export function memberTasksHtml(member,now=Date.now(),{compact=false}={}){
     if(!member)return '';
@@ -60,7 +57,10 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
     }).filter(Boolean);
     return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';
 }
-export function personalWarHtml(war,member,now=Date.now()){if(!member||!['preparation','inWar'].includes(warPhase(war,now)))return '';return memberTargetsHtml(member,now,war.id);}
+export function personalWarHtml(war,member,now=Date.now()){if(!member||!['preparation','inWar'].includes(warPhase(war,now)))return '';
+ const task=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:[war],seasons:store.cwl,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}).find(t=>t.id===war.id);
+ return task?'<section class="card dashboard-war-personal"><h2 class="card-title">Mein Matchup</h2>'+taskHtml(task,{odds:oddsFor(war),member,insideWar:true})+'</section>':'';
+}
 const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};
 export function memberTargetsHtml(member,now=Date.now(),warId=null){
     if(!member)return '';
@@ -68,6 +68,8 @@ export function memberTargetsHtml(member,now=Date.now(),warId=null){
     return dashboardTargetsHtml(warId==null?tasks:tasks.filter(t=>t.id===warId),store.wars,member.tag,oddsFor);
 }
 export function mountMemberTargets(root){
+    root.querySelectorAll('.dashboard-war-personal [data-dashboard-enemy]').forEach(button=>button.addEventListener('click',()=>{const war=store.wars.find(w=>w.id===button.dataset.dashboardEnemyWar),enemy=war?.opponent?.members?.find(m=>m.tag===button.dataset.dashboardEnemy),own=war?.clan?.members?.find(m=>m.tag===store.session?.tag);if(enemy&&own)openLiveOpponent(war,enemy.tag,targetDifficulty(own,enemy,oddsFor(war)));}));
+
     for(const box of root.querySelectorAll('.member-dashboard-targets'))box.addEventListener('click',event=>{
         const b=event.target.closest('[data-live-opponent]');
         if(!b)return;

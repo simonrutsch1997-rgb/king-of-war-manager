@@ -14,7 +14,7 @@ import {personalMember} from '../member-live-dashboard.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {memberOdds} from '../predict.js';
 import {targetDifficulty} from './warPlanCard.js';
-import {memberTasksHtml,memberPerformanceHtml,mountPersonalPerformance} from './memberLiveDashboard.js';
+import {memberTasksHtml,memberPerformanceHtml,mountPersonalPerformance,personalWarHtml} from './memberLiveDashboard.js';
 import {leagueDisplay} from '../league-display.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -73,7 +73,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?seasonSummary(liveSeason,c.tag)+'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,link:false})}${dashboardWarDetailsHtml(w)}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}${regularWars.length?'</div>':''}`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?seasonSummary(liveSeason,c.tag)+'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${dashboardWarDetailsHtml(w)}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}${regularWars.length?'</div>':''}`:''
 
     };
     root.innerHTML = `

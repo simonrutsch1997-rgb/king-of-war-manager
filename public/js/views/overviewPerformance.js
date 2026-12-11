@@ -23,7 +23,7 @@ export function overviewPerformanceSeries({wars=[],archiveWars=[],log=[],tag,now
     return {rows,periods};
 }
 export function mountOverviewPerformance(root,data){
-    let days=90,metric='stars';
+    let days=90,metric='usage';
     root.innerHTML='<section class="card"><div class="card-head"><div><h2 class="card-title">Kampfleistung</h2><p class="card-sub">CW und CWL im Wochenverlauf</p></div><select data-period aria-label="Zeitraum" class="dashboard-roster-select"><option value="30">30 Tage</option><option value="90" selected>90 Tage</option><option value="180">180 Tage</option></select></div><div class="seg dashboard-performance-tabs">'+[['stars','Ø Sterne'],['triples','Dreierquote'],['usage','Angriffsquote']].map(([key,label])=>`<button type="button" data-metric="${key}" aria-pressed="${key===metric}">${label}</button>`).join('')+'</div><div class="kpis dashboard-performance-kpis" data-values></div><div class="chart-box overview-trend-chart"><canvas aria-label="CW und CWL im Zeitverlauf"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>CW</span><span><i style="background:var(--series-3)"></i>CWL</span></div><p class="note">Zeiträume mit fehlenden Angriffsdaten bleiben leer. Vergleich zur gleich langen Vorperiode.</p></section>';
     function draw(){
         const {rows,periods}=overviewPerformanceSeries({...data,days,metric}),suffix=metric==='stars'?' ★':' %';

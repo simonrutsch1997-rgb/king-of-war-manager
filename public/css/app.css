@@ -3209,3 +3209,33 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .benchmark-insights{background:var(--surface-2);border-radius:8px;padding:12px;display:grid;gap:10px;margin-top:12px}
 .benchmark-insight{display:flex;align-items:center;gap:8px;font-size:13px}
 @media(max-width:500px){.benchmark-bar-row,.benchmark-axis{grid-template-columns:minmax(86px,1fr) minmax(0,1.3fr) 58px;gap:8px}.benchmark-bar-label{font-size:11px}.benchmark-bar-label img{width:18px;height:18px}.benchmark-delta{padding:9px}.benchmark-delta strong{font-size:18px}}
+
+/* Personal matchup, full information on battle day; small preview remains compact. */
+.matchup-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.matchup-metric{display:grid;align-content:start;gap:4px;padding:10px;background:var(--surface-3);border:1px solid var(--line);border-radius:8px;min-width:0}
+.matchup-metric>strong{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.matchup-metric>span,.matchup-metric>small{font-size:11px;overflow-wrap:anywhere}
+.matchup-probability{display:grid;gap:6px;margin-top:8px}
+.matchup-probability .overview-meter{height:8px}
+.dashboard-war-personal{display:grid;gap:12px}
+.dashboard-war-personal .dashboard-personal-task{background:transparent;padding:0;border:0}
+.dashboard-task-versus,.member-cwl-personal .member-cwl-match-players{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.dashboard-task-versus{grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);align-items:center}
+.dashboard-target-matchup:not(.is-preview) .dashboard-task-own,.dashboard-target-matchup:not(.is-preview) .dashboard-task-opponent,.member-cwl-personal .member-cwl-match-players>div{background:var(--surface-2);border:1px solid var(--line);padding:10px;border-radius:8px;min-width:0}
+.member-cwl-personal .member-cwl-match-players>div+div{padding:10px}
+.member-cwl-personal .member-cwl-player .th-sm{width:44px;height:44px;object-fit:contain}
+.member-cwl-personal .member-cwl-player{flex-wrap:wrap}
+.member-cwl-personal .member-cwl-player>div{flex:1}
+.dashboard-detail-matchup{align-items:stretch}
+.dashboard-detail-player{display:grid;align-content:start;gap:8px}
+.dashboard-detail-identity{min-height:44px;align-items:center}
+.dashboard-detail-player-metrics>div{grid-template-rows:auto auto}
+.dashboard-detail-attack-count{display:flex;justify-content:space-between;align-items:center;gap:4px;border-top:1px solid var(--line);padding-top:6px}
+.dashboard-detail-attack-count strong{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+@media(max-width:550px){.matchup-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.matchup-metric{padding:7px}.matchup-metric>strong{font-size:15px}.dashboard-task-versus{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dashboard-task-versus>.note{display:none}.member-cwl-personal .member-cwl-match-players{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.member-lineup-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.member-lineup-summary>div{display:grid;gap:4px;padding:8px;background:var(--surface-2);border-radius:8px;min-width:0}
+.member-lineup-summary strong{font-size:14px;overflow-wrap:anywhere}
+.member-lineup-fit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+.member-lineup-fit>span{display:grid;gap:3px;min-width:0}
+.member-lineup-fit>span:last-child{text-align:right}
