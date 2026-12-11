@@ -18,7 +18,7 @@ import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarT
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { playerRows,raidMemberCard,raidMembershipLabel,raidMembershipOrder } from './raids.js';
+import { playerRows,raidTownHall,raidMembershipBadge,raidMemberCard,raidMembershipLabel,raidMembershipOrder } from './raids.js';
 import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
@@ -199,7 +199,7 @@ function mountRaidHistory(body, raids, state) {
             return gold?raid?.capitalTotalLoot??null:rate==null?null:rate*100;
         });
         const available=values.some(v=>v!=null);
-        const note=gold?'Hauptstadtgold des gesamten Wochenendes.':key==='participationRate'?'Aktive Mitglieder im Verhältnis zum Kader am Starttag.':'Genutzte Angriffe im Verhältnis zum verfügbaren Kontingent der Teilnehmer, einschließlich Externer.';
+        const note=gold?'Hauptstadtgold des gesamten Wochenendes.':key==='participationRate'?'Aktive Mitglieder im Verhältnis zum Kader am Starttag.':'Genutzte Angriffe im Verhältnis zum verfügbaren Kontingent der Teilnehmer, auch bei Teilnahme außerhalb des Startkaders.';
         body.querySelector('[data-raid-note]').textContent=(store.dataAvailability.raids===false?'Wochenenden konnten nicht aktualisiert werden. ':'')+
             (!gold&&loadStatus==='loading'?'Beteiligungsdaten werden geladen …':!gold&&loadStatus==='error'?'Beteiligungsdaten konnten nicht geladen werden.':available?note:'Für diese Kennzahl fehlen belegte Werte.');
         canvas.parentElement.hidden=!available;
@@ -257,7 +257,7 @@ function renderRaidPlayers(body, state) {
             const outsiders = metrics ? recorded.filter(m => !metrics.players.some(p => p.tag === m.tag)) : [];
             const rows = metrics ? [...metrics.players,...outsiders.map(m => ({...m,limit:raidAttackLimit(m),outside:true}))] :
                 (recorded || []).map(m => ({...m,limit:raidAttackLimit(m)}));
-            const status = m => m.outside ? 'Extern' : !live ? (m.limit==null?'Limit offen':m.attacks===m.limit?'Fertig':'Erfasst') : ({done:'Fertig',started:'In Arbeit',notStarted:'Nicht begonnen'})[m.raidStatus] || 'Limit offen';
+            const status = m => m.outside ? 'Erfasst' : !live ? (m.limit==null?'Limit offen':m.attacks===m.limit?'Fertig':'Erfasst') : ({done:'Fertig',started:'In Arbeit',notStarted:'Nicht begonnen'})[m.raidStatus] || 'Limit offen';
             const eligible=latest.state==='ended' && Array.isArray(latest.rosterTags)?new Set(latest.rosterTags):null;
             const played=recorded?.filter(m=>m.attacks>0);
             const finished=recorded?.filter(m=>m.attacks>0 && raidAttackLimit(m)===m.attacks).length;
@@ -270,7 +270,7 @@ function renderRaidPlayers(body, state) {
             if(metrics)content+=seg('raidFilter','Spielerfilter',options([['all','Alle'],['open','Offen'],['done','Fertig']]),state.raidFilter||'all');
             content+='</div>';
             if(!recorded)content+='<p class="note">Teilnehmerdaten unvollständig.</p>';
-            const hall=m=>m.townHallLevel??latest.rosterTownHalls?.[m.tag]??0;
+            const hall=m=>raidTownHall(m,latest)??0;
             const groupOrder=raidMembershipOrder(rows.map(m=>m.tag),latest);
             const visible = rows.filter(m => !metrics || !state.raidFilter || state.raidFilter==='all' || (state.raidFilter==='open'?m.remaining>0:m.raidStatus==='done'))
                 .sort((a,b)=>groupOrder(a.tag,b.tag)||Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||hall(b)-hall(a)||a.name.localeCompare(b.name));
@@ -295,15 +295,15 @@ function renderRaidPlayers(body, state) {
             const gold = data.filter(d=>d.used>0 && d.gold!=null);
             const sum = (rows,key)=>rows.reduce((n,r)=>n+r[key],0);
             const member=members().find(m=>m.tag===tag);
-            const th=member?.townHallLevel??[...history].reverse().map(r=>r.rosterTownHalls?.[tag]).find(n=>n>0);
+            const th=raidTownHall({tag});
             const membership=raidMembershipLabel(tag);
             content+='<section class="card"><div class="raid-week-heading"><div class="member-identity">'+(th?'<img class="th-img" src="'+thImg(th)+'" alt="">':'')+
-                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?membership+' · ':'')+(th?(member?'Rathaus ':'Zuletzt erfasst: RH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
+                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?raidMembershipBadge(membership)+' · ':'')+(th?(member?'Rathaus ':'Zuletzt erfasst: RH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
                 select('raidPlayer','Spieler',orderedNames.map(([value,label])=>({value,label:[label,raidMembershipLabel(value)].filter(Boolean).join(' · ')})),tag)+'</div>'+
                 '<div class="raid-week-kpis raid-player-kpis">'+kpi('Teilnahme',eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—','Belegte Kaderwochenenden')+
                 kpi('Angriffe genutzt',usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—','Einsätze mit bekanntem Limit')+
                 kpi('Gold je Angriff',gold.length?num(sum(gold,'gold')/sum(gold,'used')):'—','Einsätze mit bekanntem Gold')+'</div></section>';
-            const status=d=>d.used==null?(d.eligible===false?'Nicht im Kader':'Daten fehlen'):d.used===0?(d.eligible===true?'Ausgesetzt':d.eligible===false?'Nicht im Kader':'Keine Angriffe erfasst'):d.eligible===false?'Extern teilgenommen':'Teilgenommen';
+            const status=d=>d.used==null?(d.eligible===false?'Nicht im Kader':'Daten fehlen'):d.used===0?(d.eligible===true?'Ausgesetzt':d.eligible===false?'Nicht im Kader':'Keine Angriffe erfasst'):d.eligible===false?'Teilnahme außerhalb des Startkaders':'Teilgenommen';
             const any=data.some(d=>d.used!=null);
             content+='<section class="card raid-history-panel"><h2 class="card-title">Angriffe je Wochenende</h2>'+
                 (any?'<div class="chart-box"><canvas aria-label="Genutzte und verbleibende Angriffe je Wochenende"></canvas></div>':'<p class="note">Keine belegten Angriffszahlen.</p>')+
@@ -316,6 +316,11 @@ function renderRaidPlayers(body, state) {
             sheet = {name:'Spielerverlauf',header:['Spieler','Wochenende','Angriffe','Limit','Gold'],body:data.map(d=>[[names.get(tag),membership].filter(Boolean).join(' · '),d.date,d.used,d.limit,d.gold])};
         }
         body.innerHTML = controls + content;
+        const picker=body.querySelector('[data-select="raidPlayer"]');
+        if(picker){
+            picker.dataset.raidMembership=raidMembershipLabel(picker.value);
+            for(const option of picker.options)option.dataset.raidMembership=raidMembershipLabel(option.value);
+        }
         if(chartConfig)chart(body.querySelector('canvas'),chartConfig);
         bindSelect(body,'playerWeekend',v=>{state.playerWeekend=v;draw();});
         bindToggle(body,'raidMode',v=>{state.raidMode=v;draw();});
