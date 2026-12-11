@@ -1,6 +1,4 @@
 import {raidTotals,raidAttackLimit,raidHitStatistics,liveRaidMetrics,raidLogRows} from '../event-evidence.js';
-import {raidTasks} from '../operational.js';
-import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav} from './event-nav.js';
 import { t as tr } from "../i18n.js";
@@ -81,13 +79,30 @@ export function render(root, { start, tab='current' }) {
     const live=raid.state==='ongoing'&&+parseCoc(raid.endTime)>Date.now()?liveRaidMetrics(raid,members()):null;
     const players = live?[...live.players.map(m=>({...m,th:m.townHallLevel??m.townhallLevel,...raidHitStatistics(raid,m)})),...playerRows(raid).filter(m=>!live.players.some(p=>p.tag===m.tag)).map(m=>({...m,outside:true}))]:playerRows(raid);
     const totals=raidTotals(raid);
-    const tasks=!combat?raidTasks(raid,members()):null;
-    const remaining=live?live.remaining:totals.remaining;
-    const label = (r) => `${fmtDate(parseCoc(r.startTime))}${r.state === 'ongoing' ? ' (ongoing)' : ''}`;
+    const pending = r => r.state === 'ongoing' && +parseCoc(r.endTime) <= Date.now();
+    const label = r => fmtDate(parseCoc(r.startTime)) + (pending(r) ? ' · Endstand ausstehend' : r.state === 'ongoing' ? ' · Laufend' : ' · Beendet');
+    const roster = raid.state === 'ended' && Array.isArray(raid.rosterTags) ? new Set(raid.rosterTags) : null;
+    const participation = live ? fraction(live.participants, live.rosterCount) :
+        roster && totals.participants != null ? fraction(players.filter(p=>p.attacks>0 && roster.has(p.tag)).length,roster.size) : num(totals.participants);
+    const personal = players.find(p=>p.tag === store.session?.tag);
+    const groups = live ? [
+        ['Fertig',live.done,'var(--chart-good)'],['In Arbeit',live.started,'var(--series-1)'],
+        ['Nicht begonnen',live.notStarted,'var(--chart-neutral)'],['Limit offen',live.unknown,'var(--text-muted)']
+    ] : [];
+    const metrics = '<div class="kpis">'+kpi('Teilnahme',participation,live?'Aktueller Kader':roster?'Kader am Starttag':'Erfasste Angreifer')+
+        (live?kpi('Angriffe offen',(live.minimum && live.remaining!=null?'mind. ':'')+num(live.remaining),'Aktueller Kader'):
+        kpi('Angriffe genutzt',fraction(totals.used,totals.available),'Erfasste Teilnehmer'))+
+        kpi('Hauptstadtgold',num(raid.capitalTotalLoot),'Gesamtes Wochenende')+
+        kpi('Bezirke zerstört',num(raid.enemyDistrictsDestroyed),num(raid.raidsCompleted)+' Hauptstädte geräumt')+'</div>';
+    const progress = live ? `<section class="card"><div class="card-head"><h2 class="card-title">Beteiligung</h2><a class="btn" href="#/raids/players/open">Offene Spieler ansehen</a></div>
+        <div class="prob-bar" aria-hidden="true">${groups.filter(g=>g[1]).map(([,n,color])=>`<span style="flex:${n};background:${color}"></span>`).join('')}</div>
+        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i>${name} <strong>${n}</strong></span>`).join('')}</div></section>` : '';
+    const myStatus = personal ? `<section class="card"><div class="card-head"><h2 class="card-title">Mein Wochenende</h2><strong>${esc(personal.name)}</strong></div>
+        <div class="kpis">${kpi('Angriffe',fraction(personal.attacks,personal.limit))}${kpi('Hauptstadtgold',num(personal.capitalResourcesLooted))}</div></section>` : '';
 
     root.innerHTML = `
         <div class="page-head">
-            <div><h1 class="page-title">${tr("Raid Weekends")}</h1><p class="page-sub">${label(raid)}${raid.snapshotUpdatedAt?' · Stand '+new Date(raid.snapshotUpdatedAt).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</p>${store.clan.capitalLeague?`<p class="page-sub league-context">${tr("Current capital league")}: ${leagueDisplay(store.clan.capitalLeague,"capital",32)} · ${num(store.clan.clanCapitalPoints)} ${tr("Capital trophies")}</p>`:''}</div>
+            <div><h1 class="page-title">${tr("Raid Weekends")}</h1><p class="page-sub">${label(raid)}${raid.snapshotUpdatedAt?' · Stand '+new Date(raid.snapshotUpdatedAt).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</p>${raid===raids[0]&&store.clan.capitalLeague?`<p class="page-sub league-context">${tr("Current capital league")}: ${leagueDisplay(store.clan.capitalLeague,"capital",32)} · ${num(store.clan.clanCapitalPoints)} ${tr("Capital trophies")}</p>`:''}</div>
             <div class="controls">
                 ${select('weekend', tr("Weekend"), raids.map(r => ({ value: r.startTime, label: label(r) })), raid.startTime, { hideLabel: true })}
                 ${exportButtons()}
@@ -95,16 +110,9 @@ export function render(root, { start, tab='current' }) {
         </div>
         ${eventNav('raids',tab,raid.startTime)}
         <div class="stack">
-            ${!combat?taskCard(tasks,{title:"Raid tasks",metric:"Unused raid attacks",unit:"attacks",description:"Open raid tasks include current members; five base attacks before participation.",admin:store.session?.shared===true}):''}
-            <div class="kpis" ${combat?'data-raid-combat-kpis':''}>
-                ${kpi(tr("Capital gold"), num(raid.capitalTotalLoot), tr("{0} raiders", totals.participants??'—'))}
-                ${kpi(tr("Attacks"), num(raid.totalAttacks), tr("{0} raids completed", num(raid.raidsCompleted)))}
-                ${kpi(tr("Districts destroyed"), num(raid.enemyDistrictsDestroyed))}
-                ${kpi(tr("Gold per raider"), totals.participants ? num(raid.capitalTotalLoot / totals.participants) : '—', 'average')}
-                ${!tasks?kpi(tr("Unused raid attacks"),remaining==null?'—':num(remaining),live?'Aktueller Kader':tr("Recorded raid participants only")):''}
-            </div>
+            ${combat?'<div class="kpis" data-raid-combat-kpis></div>':metrics+progress+myStatus}
             ${combat?seg('tab', tr("Raid view"), [{ value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true }):''}
-            <section class="card"><div id="raidTable"></div></section>
+            ${combat?'<section class="card"><div id="raidTable"></div></section>':!live?`<details class="card"><summary>Erfasste Spieler · ${players.length}</summary><div class="cw-analysis-grid">${players.map(p=>`<article class="card"><strong>${esc(p.name)}</strong><p>${fraction(p.attacks,p.limit)} Angriffe · ${num(p.capitalResourcesLooted)} Gold</p></article>`).join('')}</div></details>`:''}
         </div>`;
 
     const playerCols = [
@@ -137,7 +145,7 @@ export function render(root, { start, tab='current' }) {
     };
     bindToggle(root, 'tab', v => { state.tab = v; drawTable(); });
     bindSelect(root, 'weekend', v => { location.hash = `#/raids/${combat?'combat/':''}${v}`; });
-    drawTable();
+    if (combat) drawTable();
 
     const title = tr("Raid Weekend {0}", parseCoc(raid.startTime).toISOString().slice(0, 10));
     const sheets = () => Object.values(views).map(v => ({ name: v.title, ...tableData(v.columns, v.rows) }));
