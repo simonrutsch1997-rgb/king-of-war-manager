@@ -237,3 +237,14 @@ test('war day planning requires a registered or explicitly confirmed matching ro
  assert.equal(cwlPlanningGate({...base,group}).source,'api');
  assert.equal(cwlPlanningGate({...base,group:{clans:[{tag:'#OTHER',members:group.clans[0].members}]}}).open,false);
 });
+
+test('official API roster replaces manual roster and preserves only eligible planning data',async()=>{
+ const {reconcileRegisteredRoster}=await import('../public/js/cwl-planner.js');
+ const manual={selected:['a','b'],manualRoster:{tags:['a','b'],teamSize:15},unavailable:{a:[1],b:[2]},reinstatedMisses:{b:[1]},lineups:{1:['a','b']},lineupLocks:{1:['a','b']},tactics:{1:{targets:{a:'x',b:'y'},locks:['b']}}};
+ const group={clans:[{tag:'#OWN',members:[{tag:'a'},{tag:'c'}]}]};
+ const next=reconcileRegisteredRoster(manual,'#OWN',group);
+ assert.deepEqual(next.selected,['a','c']);assert.equal(next.manualRoster,null);
+ assert.deepEqual(next.unavailable,{a:[1]});assert.deepEqual(next.lineups,{1:['a']});
+ assert.deepEqual(next.lineupLocks,{1:['a']});assert.deepEqual(next.tactics[1].targets,{a:'x'});
+ assert.deepEqual(next.tactics[1].locks,[]);assert.equal(reconcileRegisteredRoster(next,'#OWN',group),next);
+});

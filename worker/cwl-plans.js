@@ -1,4 +1,4 @@
-import {cwlPlanningGate} from '../public/js/cwl-planner.js';
+import {cwlPlanningGate,reconcileRegisteredRoster} from '../public/js/cwl-planner.js';
 import {CWL_STRATEGIES} from '../public/js/cwl-tactics.js';
 import {isSnapshotPreview} from './preview.js';
 import {replayWar,replaySeason} from './snapshot-cwl.js';
@@ -131,12 +131,13 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     if(body.expectedRevision!==(row?.revision??0))throw new HttpError(409,'CWL plan has changed. Reload before saving.');
     const ctx=await context(sourceDb,season,env);
     const old=row?JSON.parse(row.data):{};
-    const plan=validateCwlPlan(body,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
+    const reconciled=reconcileRegisteredRoster({...body,manualRoster:old.manualRoster},ctx.clanTag,ctx.group);
+    const plan=validateCwlPlan(reconciled,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
     const manualRoster=body.confirmRoster===true?{teamSize:plan.teamSize,tags:plan.selected.slice()}:old.manualRoster||null;
     if(body.confirmRoster===true&&plan.selected.length<plan.teamSize)fail('Select at least the team size before confirming the CWL roster.');
     const gate=cwlPlanningGate({...ctx,...plan,manualRoster});
     if(!gate.open&&(body.release||body.publish===true||Object.entries(plan.lineups).some(([r,t])=>!own(ctx.fixed,r)&&t.length)||Object.keys(plan.tactics).length))fail('Confirm the CWL roster before planning war days.');
-    plan.manualRoster=gate.source==='manual'?manualRoster:gate.source==='api'?old.manualRoster||null:null;
+    plan.manualRoster=gate.source==='manual'?manualRoster:null;
     const updatedAt=new Date().toISOString();
     const prior=row?JSON.parse(row.data).published:null;
     plan.published=body.release?releaseCwlRound(plan,prior,body.release,ctx.roundWars,updatedAt):body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt,tactics:plan.tactics}:prior||null;

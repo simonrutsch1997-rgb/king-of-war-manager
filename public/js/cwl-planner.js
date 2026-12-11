@@ -18,6 +18,19 @@ export function cwlPlanningGate({clanTag,group,selected=[],teamSize,manualRoster
     const manual=manualRoster?.teamSize===teamSize&&manualRoster.tags?.length===selected.length&&selected.every(t=>manualRoster.tags.includes(t))&&selected.length>=teamSize;
     return {open:registered.length>0||!!manual,source:registered.length?'api':manual?'manual':'none',registered};
 }
+// The first official roster supersedes a manually confirmed roster. Keep
+// metadata for eligible players, but never silently add them to a daily lineup.
+export function reconcileRegisteredRoster(plan,clanTag,group){
+    const registered=registeredCwlRoster(clanTag,group);
+    if(!plan?.manualRoster||!registered.length)return plan;
+    const valid=new Set(registered),filterMap=map=>Object.fromEntries(Object.entries(map||{}).filter(([tag])=>valid.has(tag)));
+    const lineups=Object.fromEntries(Object.entries(plan.lineups||{}).map(([r,tags])=>[r,tags.filter(t=>valid.has(t))]));
+    const tactics=Object.fromEntries(Object.entries(plan.tactics||{}).map(([r,t])=>{
+        const active=new Set(lineups[r]||[]),targets=Object.fromEntries(Object.entries(t.targets||{}).filter(([tag])=>active.has(tag)));
+        return [r,{...t,targets,locks:(t.locks||[]).filter(tag=>targets[tag])}];
+    }));
+    return {...plan,selected:registered,manualRoster:null,unavailable:filterMap(plan.unavailable),reinstatedMisses:filterMap(plan.reinstatedMisses),lineups,tactics,lineupLocks:Object.fromEntries(Object.entries(plan.lineupLocks||{}).map(([r,tags])=>[r,tags.filter(t=>lineups[r]?.includes(t))]))};
+}
 export function seasonRoster(clan,season){
     const registered=season?.group?.clans?.find(c=>c.tag===clan?.tag)?.members;
     return (registered?.length?registered:clan?.memberList||[]).map(m=>({tag:m.tag,name:m.name||m.tag,th:memberTh(m),role:m.role})).filter(m=>m.tag&&validTh(m.th));
