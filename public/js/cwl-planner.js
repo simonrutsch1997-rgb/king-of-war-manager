@@ -97,7 +97,7 @@ export function seasonRounds(season,clanTag,teamSize,roster){
         const knownTag=w?.opponent?.tag||scheduledTag;
         const candidates=knownTag?other.filter(c=>c.tag===knownTag):other.filter(c=>!faced.has(c.tag)&&!elsewhere.has(c.tag));
         const pool=knownTag?candidates:candidates.length?candidates:other.filter(c=>!faced.has(c.tag));
-        const scenarios=pool.map(c=>({tag:c.tag,name:c.name,players:forecastOpponent(c,knownWars,teamSize,round).sort((a,b)=>b.th-a.th)})).filter(c=>c.players.length===teamSize);
+        const scenarios=pool.map(c=>({tag:c.tag,name:c.name,badgeUrls:c.badgeUrls,players:forecastOpponent(c,knownWars,teamSize,round).sort((a,b)=>b.th-a.th)})).filter(c=>c.players.length===teamSize);
         const actualTargets=enemy.length===teamSize?enemy.slice().sort((a,b)=>(a.mapPosition??999)-(b.mapPosition??999)).map(m=>({th:memberTh(m),tag:m.tag,name:m.name,position:m.mapPosition})):null;
         const targets=actualTargets|| (scenarios.length?Array.from({length:teamSize},(_,j)=>{
             const levels=scenarios.map(c=>c.players[j].th);

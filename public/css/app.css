@@ -2403,3 +2403,12 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-choice-dialog .note{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .cwl-choice-dialog .btn[aria-pressed=true]{border-color:var(--accent-solid)}
 @media(max-width:600px){.cwl-choice-head,.cwl-choice-body{padding:10px}.cwl-choice-dialog .cwl-swap-main strong{flex-basis:100%}}
+
+/* CWL round identity: responsive badges without changing the planning grid. */
+.cwl-round-clan-heading {display:grid;gap:8px;min-width:0}
+.cwl-round-clan-match {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.cwl-round-clan-side {display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+.cwl-round-clan-side:last-child {justify-content:flex-end;text-align:right}
+.cwl-round-clan-badge {width:40px;height:40px;object-fit:contain;flex:none}
+.cwl-round-tabs .cwl-round-clan-badge {width:24px;height:24px}
+@media(max-width:600px){.cwl-round-clan-side {flex-direction:column;text-align:center}.cwl-round-clan-side:last-child{text-align:center}.cwl-round-clan-match{gap:6px}}

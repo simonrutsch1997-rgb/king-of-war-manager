@@ -104,3 +104,12 @@ test('preparation uses actual map positions only when the planned participants m
  const changed=roundComparison({fixed:false,war},[{tag:'#C',th:18},planned[0]],2);
  assert.deepEqual(changed.rows.map(r=>r.ours.tag),['#C','#A']);
 });
+
+test('round clan badge uses actual or group clan metadata and omits unknown opponents',async()=>{
+    const {roundClanBadge}=await import('../public/js/views/cwlLineups.js');
+    const badge='https://api-assets.clashofclans.com/badges/test.png';
+    assert.match(roundClanBadge({tag:'#A',badgeUrls:{small:badge}}),/badges\/test\.png/);
+    assert.match(roundClanBadge({tag:'#A'},[{tag:'#A',badgeUrls:{small:badge}}]),/badges\/test\.png/);
+    assert.equal(roundClanBadge(null), '');
+    assert.equal(roundClanBadge({tag:'#B'},[{tag:'#A',badgeUrls:{small:badge}}]), '');
+});
