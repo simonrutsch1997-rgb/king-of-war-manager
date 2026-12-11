@@ -95,3 +95,10 @@ test('historical CWL war detail uses compacted comparison without losing origina
  assert.match(html,/Own/);
  assert.doesNotMatch(html,/Basis nicht erfasst/);
 });
+test('preparation uses actual map positions only when the planned participants match the game',()=>{
+ const war={state:'preparation',clan:{members:[{tag:'#A',townhallLevel:15,mapPosition:1},{tag:'#B',townhallLevel:17,mapPosition:2}]},opponent:{members:[{tag:'#X',townhallLevel:17,mapPosition:1},{tag:'#Y',townhallLevel:15,mapPosition:2}]}};
+ const matching=roundComparison({fixed:false,war},planned,2);
+ assert.deepEqual(matching.rows.map(r=>r.ours.tag),['#A','#B']);
+ const changed=roundComparison({fixed:false,war},[{tag:'#C',th:18},planned[0]],2);
+ assert.deepEqual(changed.rows.map(r=>r.ours.tag),['#C','#A']);
+});

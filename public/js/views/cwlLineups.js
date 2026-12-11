@@ -16,7 +16,8 @@ export function roundComparison(round,planned,teamSize,selectedTag){
     const actualEnemy=(round.war?.opponent?.members||[]).map(normalize);
     const candidates=round.fixed&&!round.war||round.war?.state==='warEnded'?[]:round.scenarios||[];
     const scenario=candidates.find(c=>c.tag===selectedTag)||candidates[0];
-    const ours=unique(round.fixed?byPosition(actualOur):ranked(planned)).slice(0,teamSize);
+    const ownConfirmed=round.fixed||round.war?.state==='preparation'&&actualOur.length===teamSize&&planned.length===teamSize&&actualOur.every(m=>planned.some(p=>p.tag===m.tag));
+    const ours=unique(ownConfirmed?byPosition(actualOur):ranked(planned)).slice(0,teamSize);
     const theirs=unique(actualEnemy.length?byPosition(actualEnemy):ranked((scenario?.players||[]).map(normalize))).slice(0,teamSize);
     const actual=actualEnemy.length>0;
     const mode=actual?'actual':scenario?'forecast':'unknown';
@@ -29,7 +30,7 @@ export function roundComparison(round,planned,teamSize,selectedTag){
             return new Map(members.map(m=>[m.mapPosition,m]));
         return new Map(members.map((m,i)=>[i+1,m]));
     };
-    const left=toSlots(ours,round.fixed),right=toSlots(theirs,actual);
+    const left=toSlots(ours,ownConfirmed),right=toSlots(theirs,actual);
     const rows=Array.from({length:teamSize},(_,i)=>({position:i+1,ours:left.get(i+1),enemy:right.get(i+1)}));
     const compacted=rows.some(r=>[r.ours,r.enemy].some(m=>validPosition(m?.mapPosition)&&m.mapPosition!==r.position));
     return {mode,opponent,scenario,candidates:actual?[]:candidates,ourCount:left.size,enemyCount:right.size,rows,compacted};
