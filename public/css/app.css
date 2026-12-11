@@ -1552,9 +1552,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 
 /* Profile navigation and readable performance matrix */
 [data-profile-section][hidden] {display:none!important}
-.profile-tabs {display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
-.profile-tabs button {flex:1 1 auto;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:var(--text-2);font:inherit;cursor:pointer}
-.profile-tabs button[aria-pressed=true] {background:var(--accent-bg);color:var(--accent);font-weight:600}
 
 /* Equal categorical performance quadrants; no distorted numeric axis. */
 .member-matrix {display:flex;flex-direction:column;gap:14px}
@@ -1592,8 +1589,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .player-profile-sections,.player-profile-sections>*,#playerDashboard,#playerDashboard>* {min-width:0;max-width:100%}
 .player-profile-sections .card-head {flex-wrap:wrap}
 .player-profile-sections .card-head>div {min-width:0}
-.seg.submenu.profile-tabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:4px;margin:0 0 16px;overflow:visible}
-.profile-tabs button {height:auto;min-height:40px;padding:8px 4px;white-space:normal;line-height:1.2}
 .profile-filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
 .profile-filter-grid>div,.profile-filter-grid .field {min-width:0}
 .profile-filter-grid .seg {display:flex;flex-wrap:wrap;overflow:visible;width:100%}
@@ -1609,7 +1604,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .player-profile-sections .card canvas {max-width:100%}
 .player-profile-sections .table-wrap {max-width:100%;overflow-x:auto}
 @media(max-width:759px){
- .seg.submenu.profile-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
  .profile-development-grid {grid-template-columns:minmax(0,1fr)}
  .player-profile-sections .kpis,.player-profile-sections .profile-kpis-three {grid-template-columns:repeat(2,minmax(0,1fr))}
  .player-profile-sections .kpis>.kpi:last-child:nth-child(odd) {grid-column:1/-1}
@@ -1664,7 +1658,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
     gap:var(--profile-gap);
 }
 .player-profile-sections :is(.stack,.grid-2,.profile-development-grid) {gap:var(--profile-gap)}
-.player-profile-sections :is(section.card,.player-dashboard-controls,#pd-prediction):not([hidden]) {
+.player-profile-sections :is(section.card,#pd-prediction):not([hidden]) {
     display:flex;flex-direction:column;gap:var(--profile-inner-gap);min-width:0;
 }
 .player-profile-sections :is(.card-title,.card-sub,.note,.ps-subtitle,.player-section-title) {
@@ -1764,8 +1758,8 @@ main .card-head > :is(.btn,.badge,.row-wrap) {flex:0 1 auto;max-width:100%;}
 main :is(.field,.controls,.seg.submenu,.table-wrap,.chart-box) {min-width:0;max-width:100%;}
 main :is(.btn,.select,.input) {border-radius:var(--ui-control-radius);}
 main :is(.btn,.chip) svg {flex:none;}
-main .seg.submenu:not(.profile-tabs) {display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:0 auto var(--ui-gap);overflow:visible;}
-main .seg.submenu:not(.profile-tabs) > :is(a,button) {min-width:0;max-width:100%;height:auto;min-height:34px;padding:7px 12px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;text-align:center;justify-content:center;}
+main .seg.submenu {display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:0 auto var(--ui-gap);overflow:visible;}
+main .seg.submenu > :is(a,button) {min-width:0;max-width:100%;height:auto;min-height:34px;padding:7px 12px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;text-align:center;justify-content:center;}
 main .seg.submenu > :is([aria-current="page"],[aria-pressed="true"]) {background:var(--accent-bg);color:var(--accent);outline:1px solid var(--accent-solid);}
 main .kpi-label,main .kpi-sub {line-height:1.4;}
 main .kpi-value {font-variant-numeric:tabular-nums;}
@@ -1778,20 +1772,20 @@ main .table-scroll-hint:not([hidden]) {display:block;font-size:12px;margin:6px 0
 main .table-scroll-hint[hidden] {display:none;}
 @media (max-width:899px) {
     :root {--ui-gap:12px;}
-    main .seg.submenu:not(.profile-tabs) > :is(a,button) {min-height:44px;}
+    main .seg.submenu > :is(a,button) {min-height:44px;}
     main .controls > .field {flex:1 1 140px;}
     main .controls > .field > :is(.select,.input:not(.input-num)) {width:100%;}
 }
 @media (max-width:599px) {
-    main .seg.submenu:not(.profile-tabs) {width:100%;}
-    main .seg.submenu:not(.profile-tabs) > :is(a,button) {flex:1 1 calc(33.333% - 4px);padding:7px 8px;}
+    main .seg.submenu {width:100%;}
+    main .seg.submenu > :is(a,button) {flex:1 1 calc(33.333% - 4px);padding:7px 8px;}
     main .card-head > :first-child {flex-basis:100%;}
     main .kpis > .kpi:last-child:nth-child(odd) {grid-column:1/-1;}
     main .badge:not(.member-new-badge) {max-width:100%;height:auto;min-height:24px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding-block:4px;}
     main .table .badge {white-space:nowrap;}
 }
 @media (max-width:360px) {
-    main .seg.submenu:not(.profile-tabs) > :is(a,button) {flex-basis:calc(50% - 4px);}
+    main .seg.submenu > :is(a,button) {flex-basis:calc(50% - 4px);}
 }
 
 .operational-card {display:grid;gap:12px}
@@ -2616,3 +2610,19 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #profileDashboardKpis .player-league-rank-current {font-size:12px}
 #pd-activity-kpis progress {width:100%;height:8px;accent-color:var(--good)}
 #pd-activity-kpis .ps-category {grid-template-columns:minmax(65px,1fr) minmax(0,4fr) minmax(75px,auto)}
+
+/* Profile selectors share the compact controls and the centred CW/CWL subnav. */
+.player-dashboard-controls {display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px;margin:0}
+.player-dashboard-controls > :is(.field,div) {flex:0 1 175px;min-width:0}
+.player-dashboard-controls .field {width:100%;margin:0}
+.player-dashboard-controls .select {width:100%;max-width:100%}
+.player-profile-sections .profile-chart-full .chart-box.sm,
+.player-profile-sections [data-profile-section="combat"] > .player-dashboard-card .chart-box.sm,
+.player-profile-sections [data-profile-section="activity"] > .player-dashboard-card .chart-box.sm {height:270px}
+@media(max-width:599px){
+ .player-dashboard-controls {justify-content:stretch}
+ .player-dashboard-controls > :is(.field,div) {flex:1 1 120px}
+ .player-profile-sections .profile-chart-full .chart-box.sm,
+ .player-profile-sections [data-profile-section="combat"] > .player-dashboard-card .chart-box.sm,
+ .player-profile-sections [data-profile-section="activity"] > .player-dashboard-card .chart-box.sm {height:220px}
+}

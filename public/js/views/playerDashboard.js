@@ -1,7 +1,7 @@
 import {addDays,daysBetween,donationGain} from '../stats.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
-import {seg,bindToggle,kpi} from '../ui.js';
+import {select,bindSelect,kpi} from '../ui.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {activityPanelHtml} from '../member-activity.js';
 import {profileDashboard,dateMs,monthlyAttackUsage} from '../player-dashboard.js';
@@ -40,41 +40,39 @@ export function mountPlayerDashboard(root,data){
     const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'};
     ports.set(data.tag,filters);
     root.innerHTML=`
-        <div class="card player-dashboard-controls" data-profile-section="overview combat activity development">
-            <div class="card-head"><div><h2 class="card-title">${tr('Member dashboard')}</h2><p class="card-sub">${tr('Observed performance and activity at a glance')}</p></div><div class="row-wrap"><button type="button" class="btn" id="pd-details">${tr('Tracking details')}</button>${showValue?`<a class="btn" href="#/members/value">${tr('Clan value ranking')}</a>`:''}</div></div>
-            <div class="profile-filter-grid"><div>${seg('profileRange',tr('Time range'),rangeOptions,filters.days)}</div><div data-profile-section="overview combat activity">${seg('profileKind',tr('War type'),kindOptions,filters.kind)}</div><div data-profile-section="overview combat activity">${seg('profileScope',tr('Clan'),scopeOptions,filters.scope)}</div></div>
-            <p class="note">${tr(showValue?'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status, Rush and clan value use their own settings.':'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan.')}</p>
+        <div class="controls player-dashboard-controls" data-profile-section="overview combat activity development">
+            ${select('profileRange',tr('Time range'),rangeOptions,filters.days)}
+            <div data-profile-section="overview combat activity">${select('profileKind',tr('War type'),kindOptions,filters.kind)}</div>
+            <div data-profile-section="overview combat activity">${select('profileScope',tr('Clan'),scopeOptions,filters.scope)}</div>
         </div>
         <div class="kpis" id="profileDashboardKpis" data-profile-section="overview"><div id="profileCoreKpis" style="display:contents"></div></div>
-        ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
         <div class="kpis profile-kpis-three" data-profile-section="combat" hidden id="pd-combat-kpis"></div>
-        <h2 class="card-title player-section-title" data-profile-section="combat" hidden>${tr('Combat performance')}</h2>
-        <div class="grid-2" data-profile-section="combat" hidden>
+        <div data-profile-section="combat" hidden>
             ${panel('pd-stars','Stars over time','Average stars per completed war; known attacks only.')}
-
-            ${panel('pd-match','TH matchup performance','Average stars by actual target TH difference.')}
-
         </div>
+        <div class="grid-2" data-profile-section="combat" hidden>
+            ${panel('pd-match','TH matchup performance','Average stars by actual target TH difference.')}
+            ${panel('pd-defense','Defense results','Stars received in recorded defenses.')}
+        </div>
+        <div data-profile-section="combat" hidden>
+            ${panel('pd-cwl','CWL performance','Latest recorded rounds in the selected period, or archived season totals.')}
+        </div>
+        ${showValue?'<section class="card" data-profile-section="combat" hidden id="pd-prediction"></section>':''}
         <div class="card" id="pd-activity-kpis" data-profile-section="activity" hidden></div>
-        <h2 class="card-title player-section-title" data-profile-section="activity" hidden>${tr('Clan activity')}</h2>
         <div data-profile-section="activity" hidden>
             ${panel('pd-reliability','Attack reliability','Monthly attack usage by war type.')}
-
-
-
         </div>
-        <details class="card" data-profile-section="combat" hidden><summary>Verteidigung</summary>${panel('pd-defense','Defense results','Stars received in recorded defenses.')}</details>
-        <details class="card" data-profile-section="combat" hidden><summary>CWL-Verlauf</summary>${panel('pd-cwl','CWL performance','Latest recorded rounds in the selected period, or archived season totals.')}</details>
-        <details class="card" data-profile-section="activity" hidden><summary>Raid-Verlauf</summary>${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}</details>
-        <details class="card" data-profile-section="activity" hidden><summary>Clanspiele-Verlauf</summary>${panel('pd-games','CG history','Verified points per completed CG event.')}</details>
-        <h2 class="card-title player-section-title" data-profile-section="development" hidden>${tr('Development')}</h2>
+        <div class="grid-2" data-profile-section="activity" hidden>
+            ${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}
+            ${panel('pd-games','CG history','Verified points per completed CG event.')}
+        </div>
+        ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
+        ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
         <div class="profile-chart-full" data-profile-section="development" hidden>
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
-
-            </div>
-        ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
-        ${showValue?'<section class="card" data-profile-section="combat" hidden id="pd-prediction"></section>':''}
-        <p id="pd-archive-note" class="note"></p>`;
+        </div>
+        ${showValue?'<div data-profile-section="management" hidden><a class="btn" href="#/members/value">Score-Rangliste</a></div>':''}
+        <p id="pd-archive-note" class="note" data-profile-section="combat activity development"></p>`;
     const el=id=>root.querySelector('#'+id);
     const set=(id,config,has,summary)=>{
         const c=el(id);if(!c)return;
@@ -142,9 +140,7 @@ export function mountPlayerDashboard(root,data){
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
     root.addEventListener?.('click',e=>{if(e.target.closest('[data-matchup-details]')){data.openCombat?.();const target=document.getElementById('playerCombatDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
-    el('pd-details').addEventListener('click',()=>{data.openHistory?.();const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;target.scrollIntoView({block:'start'});}});
-    for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindToggle(root,name,v=>{filters[key]=v;draw();});
-    root.addEventListener?.('toggle',e=>{if(e.target.open)draw();},true);
+    for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindSelect(root,name,v=>{filters[key]=v;draw();});
     draw();
     return {update:patch=>{Object.assign(data,patch);draw();}};
 }

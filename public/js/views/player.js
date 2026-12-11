@@ -69,7 +69,7 @@ export function render(root, { tag }) {
                 ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button">Notiz erstellen</button>':''}
                 ${exportButtons()}
             </div>
-            <nav class="seg submenu profile-tabs" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
+            <nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
             <div class="stack player-profile-sections">
                 ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm"><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div><button class="btn btn-primary" type="submit">Notiz speichern</button></div><p class="note" role="status"></p></form><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
@@ -80,8 +80,8 @@ export function render(root, { tag }) {
                 <section class="card ps-card" id="playerLeagueHistory" data-profile-section="history" hidden></section><section class="card ps-card" id="playerAccountSummary" data-profile-section="development" hidden></section>
                 <section class="card ps-card" id="playerClanHistory" data-profile-section="history" hidden></section>
                 ${current&&showValue?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
-                <details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
-                ${showValue||store.session?.tag===tag?`<details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
+                <section class="card" data-profile-section="development" hidden><h2 class="card-title">${tr("Offense")}</h2><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
+                ${showValue||store.session?.tag===tag?`<section class="card" data-profile-section="development" hidden><h2 class="card-title">${tr("Village progress")}</h2><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></section>`: ""}
                 <details class="card" id="playerTrackingDetails" data-profile-section="history" hidden><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
                 </div></details>
                 <details class="card" id="playerCombatDetails" data-profile-section="combat" hidden><summary class="card-title">Angriffsdetails</summary><div class="stack">
@@ -135,7 +135,7 @@ export function render(root, { tag }) {
             for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
             dashboard.update({tab:id});
         };
-        root.querySelector('.profile-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
+        root.querySelector('#playerProfileNav').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
         dashboard.update({openHistory:()=>activateTab('history'),openCombat:()=>activateTab('combat')});
         activateTab('overview');
         const noteForm=root.querySelector('#playerNoteForm');

@@ -16,7 +16,7 @@ test('unavailable numbers are distinguished from measured zero',()=>{
 });
 test('shared tabs wrap, preserve selection and provide responsive touch targets',()=>{
     const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8').split('/* Shared UI rhythm:')[1];
-    assert.match(css,/\.seg\.submenu:not\(\.profile-tabs\)[^{]*\{[^}]*flex-wrap:wrap/);
+    assert.match(css,/\.seg\.submenu[^{]*\{[^}]*flex-wrap:wrap/);
     assert.match(css,/aria-current="page"[^}]*background:var\(--accent-bg\)/);
     assert.match(css,/min-height:44px/);
     assert.match(css,/table-scroll-hint\[hidden\][^{]*\{display:none/);
