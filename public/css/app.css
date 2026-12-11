@@ -2326,3 +2326,17 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-planner-layout .cwl-availability-day {padding:4px 1px}
 .cwl-planner-layout .cwl-round-tabs button {display:grid;justify-items:center;gap:3px;min-height:48px;min-width:0}
 .cwl-planner-layout .cwl-round-tabs button small {font-size:10px;font-weight:400;white-space:normal;overflow-wrap:anywhere}
+
+/* Planner workspace tabs use the same segmentation as CW and member views. */
+.cwl-planner-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.cwl-planner-tabs button {min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.cwl-planner-panel {gap:20px;min-width:0}
+.cwl-planner-panel[hidden] {display:none!important}
+.cwl-planner-panel > .card {display:grid;gap:14px;min-width:0}
+.cwl-planner-panel > .card > .card-head {margin:0}
+.cwl-planner-global-actions {margin:0;flex-wrap:wrap}
+@media(max-width:600px){
+ .cwl-planner-tabs button {font-size:12px;padding:8px 4px;line-height:1.35}
+ .cwl-planner-panel {gap:16px}
+ .cwl-planner-global-actions .btn {flex:1 1 125px}
+}

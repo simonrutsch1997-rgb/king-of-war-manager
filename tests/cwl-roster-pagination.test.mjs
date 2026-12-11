@@ -60,3 +60,12 @@ test('CWL planner presents roster before round planning and retains all seven av
     assert.match(source,/data-availability=.*data-round=/);
     assert.match(source,/cwl-planner-match-grid/);
 });
+
+test('planner tabs keep all panels in the same workspace and share save controls',()=>{
+    const source=readFileSync(new URL('../public/js/views/cwlPlanner.js',import.meta.url),'utf8');
+    assert.match(source,/let rosterTable=null,activePlannerTab="roster"/);
+    assert.match(source,/panel\.hidden=panel\.dataset\.plannerPanel!==tab/);
+    assert.match(source,/if\(target\.dataset\.plannerTab\)\{switchPlannerTab\(target\.dataset\.plannerTab\);return;\}/);
+    assert.ok(source.indexOf('id="cwlSave"')<source.indexOf('class="seg submenu cwl-planner-tabs"'));
+    for(const id of ['roster','rounds','forecast'])assert.match(source,new RegExp('id="planner-panel-'+id+'"'));
+});
