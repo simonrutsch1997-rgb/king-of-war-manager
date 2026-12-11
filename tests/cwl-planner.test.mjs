@@ -224,3 +224,16 @@ test('single-day optimization preserves all other plans and prioritizes players 
  assert.equal(result.counts.p0,2);
  assert.equal(result.counts.p2,1);
 });
+
+test('war day planning requires a registered or explicitly confirmed matching roster',async()=>{
+ const {cwlPlanningGate}=await import('../public/js/cwl-planner.js');
+ const selected=Array.from({length:15},(_,i)=>'p'+i),base={clanTag:'#OWN',teamSize:15,selected};
+ assert.equal(cwlPlanningGate(base).open,false);
+ const manualRoster={teamSize:15,tags:selected.slice()};
+ assert.equal(cwlPlanningGate({...base,manualRoster}).source,'manual');
+ assert.equal(cwlPlanningGate({...base,manualRoster,selected:selected.slice(1)}).open,false);
+ assert.equal(cwlPlanningGate({...base,manualRoster,teamSize:30}).open,false);
+ const group={clans:[{tag:'#OWN',members:selected.map(tag=>({tag}))}]};
+ assert.equal(cwlPlanningGate({...base,group}).source,'api');
+ assert.equal(cwlPlanningGate({...base,group:{clans:[{tag:'#OTHER',members:group.clans[0].members}]}}).open,false);
+});

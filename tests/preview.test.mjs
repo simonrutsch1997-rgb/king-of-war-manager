@@ -198,8 +198,11 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     const {plan}=await (await request('war-plans/'+war.id)).json();
     assert.equal((await request('war-plans/'+war.id,'PUT',{strategy:'mirror',expectedUpdatedAt:plan?.updatedAt??null})).status,200);
     const cwlPlan={teamSize:15,minRounds:3,selected:clan.memberList.slice(0,15).map(m=>m.tag),unavailable:{},lineups:{1:clan.memberList.slice(0,15).map(m=>m.tag)},expectedRevision:0};
-    const saved=await request('cwl-plans/2099-01','PUT',cwlPlan);
-    assert.equal(saved.status,200);assert.equal((await saved.json()).revision,1);
+    assert.equal((await request('cwl-plans/2099-01','PUT',cwlPlan)).status,400);
+    const confirmed=await request('cwl-plans/2099-01','PUT',{...cwlPlan,lineups:{},confirmRoster:true});
+    assert.equal(confirmed.status,200);
+    const saved=await request('cwl-plans/2099-01','PUT',{...cwlPlan,expectedRevision:1});
+    assert.equal(saved.status,200);assert.equal((await saved.json()).revision,2);
     assert.equal((await (await request('cwl-plans/2099-01')).json()).plan.lineups[1].length,15);
     assert.equal((await (await request('cwl-plans/2099-01-02')).json()).plan.lineups[1].length,15);
     const passwordGuest=await worker.fetch(new Request('https://preview.example/api/auth/login',{method:'POST',headers:{Origin:'https://preview.example','Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({password:'gast'})}),preview,ctx);
@@ -254,11 +257,11 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await g('cwl-plans/2099-01')).status,403);
     assert.equal((await pg('cwl-published/2099-01')).status,403);
     assert.deepEqual(await (await g('cwl-published/2099-01')).json(),{published:null});
-    assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,expectedRevision:1,publish:true})).status,200);
+    assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,expectedRevision:2,publish:true})).status,200);
     const release=(await (await g('cwl-published/2099-01')).json()).published;
     assert.equal(release.lineups[1].length,15);
     assert.deepEqual(Object.keys(release).sort(),['at','lineups','teamSize']);
-    assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,lineups:{},expectedRevision:2})).status,200);
+    assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,lineups:{},expectedRevision:3})).status,200);
     assert.deepEqual((await (await g('cwl-published/2099-01')).json()).published,release);
     assert.equal((await g('cwl-published/2099-01','PUT')).status,403);
 

@@ -1,3 +1,4 @@
+import {cwlPlanningGate} from '../public/js/cwl-planner.js';
 import {CWL_STRATEGIES} from '../public/js/cwl-tactics.js';
 import {isSnapshotPreview} from './preview.js';
 import {replayWar,replaySeason} from './snapshot-cwl.js';
@@ -108,7 +109,7 @@ async function context(db,season,env){
         if(w.state!=='preparation')fixed[row.round]=(w.clan?.members||[]).map(m=>m.tag);
         if([15,30].includes(w.teamSize))actualSize=w.teamSize;
     }
-    return {roster:seasonRoster(clan,{group}),fixed,actualSize,roundWars,group};
+    return {roster:seasonRoster(clan,{group}),fixed,actualSize,roundWars,group,clanTag:clan.tag};
 }
 export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOnly=false){
     if(!validSeason(season))throw new HttpError(400,'Invalid CWL season.');
@@ -131,6 +132,11 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const ctx=await context(sourceDb,season,env);
     const old=row?JSON.parse(row.data):{};
     const plan=validateCwlPlan(body,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
+    const manualRoster=body.confirmRoster===true?{teamSize:plan.teamSize,tags:plan.selected.slice()}:old.manualRoster||null;
+    if(body.confirmRoster===true&&plan.selected.length<plan.teamSize)fail('Select at least the team size before confirming the CWL roster.');
+    const gate=cwlPlanningGate({...ctx,...plan,manualRoster});
+    if(!gate.open&&(body.release||body.publish===true||Object.entries(plan.lineups).some(([r,t])=>!own(ctx.fixed,r)&&t.length)||Object.keys(plan.tactics).length))fail('Confirm the CWL roster before planning war days.');
+    plan.manualRoster=gate.source==='manual'?manualRoster:gate.source==='api'?old.manualRoster||null:null;
     const updatedAt=new Date().toISOString();
     const prior=row?JSON.parse(row.data).published:null;
     plan.published=body.release?releaseCwlRound(plan,prior,body.release,ctx.roundWars,updatedAt):body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt,tactics:plan.tactics}:prior||null;

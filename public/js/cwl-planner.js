@@ -10,6 +10,14 @@ export const memberTh=m=>m?.townHallLevel??m?.townhallLevel??m?.th;
 const tags=a=>[...new Set(a)];
 const sum=a=>a.reduce((s,v)=>s+v,0);
 const validTh=n=>Number.isInteger(n)&&n>=1&&n<=100;
+export function registeredCwlRoster(clanTag,group){
+    return [...new Set((group?.clans?.find(c=>c.tag===clanTag)?.members||[]).map(m=>m.tag).filter(Boolean))];
+}
+export function cwlPlanningGate({clanTag,group,selected=[],teamSize,manualRoster=null}){
+    const registered=registeredCwlRoster(clanTag,group);
+    const manual=manualRoster?.teamSize===teamSize&&manualRoster.tags?.length===selected.length&&selected.every(t=>manualRoster.tags.includes(t))&&selected.length>=teamSize;
+    return {open:registered.length>0||!!manual,source:registered.length?'api':manual?'manual':'none',registered};
+}
 export function seasonRoster(clan,season){
     const registered=season?.group?.clans?.find(c=>c.tag===clan?.tag)?.members;
     return (registered?.length?registered:clan?.memberList||[]).map(m=>({tag:m.tag,name:m.name||m.tag,th:memberTh(m),role:m.role})).filter(m=>m.tag&&validTh(m.th));
