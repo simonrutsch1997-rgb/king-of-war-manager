@@ -2656,7 +2656,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-kpi-visual{display:flex;gap:8px;align-items:center;font-size:11px;white-space:nowrap;margin-top:3px}
 .dashboard-kpi-visual .overview-meter{flex:1}
 .dashboard-roster-select{max-width:100%;min-width:160px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit}
-.overview-dashboard .overview-war-group{padding:0;border:0;background:transparent;gap:10px}
+.overview-dashboard .overview-war-group{padding:0;border:0;background:transparent;gap:12px}
 .overview-dashboard .war-hero{height:auto;min-width:0}
 .dashboard-war-comparison{display:grid;gap:5px;padding:10px 12px;background:var(--surface-2);border-radius:8px}
 .dashboard-war-metric{display:grid;grid-template-columns:1fr minmax(0,1.3fr) 1fr;gap:6px;align-items:center;text-align:center;min-height:26px}
@@ -2724,8 +2724,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-league-name img{width:32px;height:32px;object-fit:contain;flex:none}
 .dashboard-league-name span{min-width:0;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
 .dashboard-league-row strong{text-align:right;font-size:15px;font-variant-numeric:tabular-nums}
-.dashboard-opponent-roster>div[data-round-enemy]>.card{border:0;padding:0;background:transparent;box-shadow:none}
-.dashboard-opponent-roster>div[data-round-enemy]>.card>.th-summary-head{display:none}
 @media(min-width:900px){.overview-dashboard .overview-management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:850px){.dashboard-league-distribution{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.overview-dashboard .overview-management-grid>.card{height:auto}.dashboard-league-row{grid-template-columns:minmax(0,1.35fr) minmax(30px,1fr) 24px;gap:6px;padding:7px}.dashboard-league-name{gap:6px}.dashboard-league-name img{width:26px;height:26px}}
@@ -2797,14 +2795,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-comparison-tile .dashboard-comparison-footer{margin-top:auto;flex-wrap:wrap}
 .dashboard-comparison-coverage{overflow-wrap:anywhere;line-height:1.35}
 
-/* Round comparison uses the same fixed metric rows across actual and forecast states. */
-#dashboardCwlRounds .war-hero{min-height:375px;display:flex;flex-direction:column;gap:12px}
-#dashboardCwlRounds .war-hero .prob{min-height:94px;margin-top:auto}
-#dashboardCwlRounds .dashboard-war-comparison{min-height:105px;align-content:center}
-#dashboardCwlRounds .cw-hero-progress{min-height:42px}
-#dashboardCwlRounds .dashboard-round-pending{display:grid;place-items:center}
-#dashboardCwlRounds .dashboard-opponent-roster{min-height:205px}
-#dashboardCwlRounds .dashboard-opponent-roster .th-summary-levels{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));min-height:100px}
 .activity-kpi-lead{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .activity-kpi-lead>div{display:grid;gap:5px;padding:13px;border-radius:8px;background:var(--surface-2);min-width:0}
 .activity-kpi-lead strong{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--good)}
@@ -2828,10 +2818,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .league-chart-track i{height:100%;display:block;background:var(--accent-solid);border-radius:4px}
 .league-chart-row>strong,.league-chart-row>.note{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:500px){.activity-status-matrix{grid-template-columns:repeat(2,minmax(0,1fr))}.activity-participation-grid{grid-template-columns:1fr}.league-kpi-grid{gap:6px}.league-kpi-grid>div{padding:8px}.league-kpi-grid strong{font-size:18px}.league-chart-row{grid-template-columns:minmax(90px,115px) minmax(20px,1fr) 24px 42px;gap:5px}}
-#dashboardCwlRounds .war-hero .scoreboard{min-height:88px}
-#dashboardCwlRounds .war-hero-top{min-height:32px}
-#dashboardCwlRounds .dashboard-war-metric{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr);min-height:28px}
-#dashboardCwlRounds .dashboard-war-metric strong{overflow-wrap:anywhere}
 .dashboard-target-matchup{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:12px;min-width:0}
 .dashboard-target-matchup .dashboard-task-opponent{flex-wrap:wrap}
 .dashboard-target-matchup .dashboard-task-opponent>div{flex:1}
@@ -2854,9 +2840,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:500px){.dashboard-detail-matchup{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:5px;padding:7px}.dashboard-detail-identity{flex-wrap:wrap}.dashboard-detail-player-metrics{grid-template-columns:1fr}}
 .dashboard-target-matchup.is-preview{padding:8px;gap:4px}
 .dashboard-target-matchup.is-preview .dashboard-task-opponent img{width:30px;height:30px}
-.dashboard-round-personal{min-height:180px;display:flex;flex-direction:column;justify-content:flex-start}
-.dashboard-round-personal .member-cwl-personal{background:transparent;border:0;padding:0;margin:0}
-.dashboard-round-personal .member-cwl-match-head{display:none}
 .league-histogram{display:grid;grid-template-columns:repeat(var(--league-columns),minmax(32px,1fr));gap:5px;overflow-x:auto;padding:12px 0}
 .league-histogram-column{display:grid;grid-template-rows:20px 112px 30px 16px;justify-items:center;align-items:end;gap:4px;min-width:0}
 .league-histogram-column strong{font-size:12px;font-variant-numeric:tabular-nums}
@@ -2943,10 +2926,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #dashboardCwlRounds .overview-round-selector{padding-inline:12px}
 #dashboardCwlRounds .overview-round-tabs{width:100%;max-width:none;gap:4px}
 #dashboardCwlRounds .overview-round-tabs button{padding-inline:4px}
-#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:flex}
-#dashboardCwlRounds .dashboard-round-personal .member-cwl-personal{border:1px solid var(--line);border-left:3px solid var(--good);padding:12px;background:var(--surface-2);border-radius:8px}
-#dashboardCwlRounds .dashboard-round-personal{min-height:210px}
-#dashboardCwlRounds .prob-bar{margin:8px 0}
 .dashboard-benchmark-compare{align-items:stretch}
 .dashboard-benchmark-compare .benchmark-insight{background:var(--surface-2);border-radius:8px;padding:14px}
 .dashboard-clan-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -2957,7 +2936,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #dashboardClanFeed .dashboard-feed-timeline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #dashboardClanFeed .overview-list-row{background:var(--surface-2);border:0}
 @media(max-width:650px){.dashboard-clan-info-grid,#dashboardClanFeed .dashboard-feed-timeline{grid-template-columns:minmax(0,1fr)}}
-#dashboardCwlRounds .war-hero .prob[data-round-forecast-bar],#dashboardCwlRounds .cwl-future-hero .prob{margin-top:0}
 .dashboard-benchmark-focus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
 .dashboard-benchmark-focus>div{display:grid;gap:7px;min-width:0;padding:12px;border-radius:8px;background:var(--surface-2)}
 .dashboard-benchmark-focus strong{font-size:22px;overflow-wrap:anywhere;min-width:0}
@@ -3006,25 +2984,16 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
    including asynchronous forecasts and variable-length player names. */
 #dashboardCwlRounds .dashboard-round-panels{grid-template-rows:repeat(8,auto);gap:0;align-content:start}
 #dashboardCwlRounds .dashboard-round-panels>.dashboard-round-panel{display:grid;grid-column:1;grid-row:1/9;grid-template-rows:subgrid;gap:0;align-items:stretch}
-#dashboardCwlRounds .dashboard-round-panel>.war-hero{display:grid;grid-row:1/5;grid-template-rows:subgrid;gap:0;min-height:0;padding:0;align-items:stretch}
-#dashboardCwlRounds .war-hero-top{grid-row:1;min-height:54px;padding:12px 16px}
-#dashboardCwlRounds .war-hero .scoreboard{grid-row:2;min-height:104px;padding:16px;align-items:center}
-#dashboardCwlRounds .dashboard-round-phase-slot{grid-row:3;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);min-width:0}
-#dashboardCwlRounds .dashboard-round-phase-slot .prob{margin:0;padding:0;border:0;min-height:0}
-#dashboardCwlRounds .dashboard-round-phase-slot .cw-hero-progress{padding:0;min-height:0}
-#dashboardCwlRounds .dashboard-round-comparison-slot{grid-row:4;border-top:1px solid var(--line);border-radius:0;padding:12px 16px;margin:0;align-content:center}
+#dashboardCwlRounds .dashboard-round-panel>.war-hero{grid-row:1/5;grid-template-rows:subgrid}
+#dashboardCwlRounds .war-hero-top{grid-row:1}
+#dashboardCwlRounds .war-hero .scoreboard{grid-row:2}
+#dashboardCwlRounds .dashboard-round-phase-slot{grid-row:3}
+#dashboardCwlRounds .dashboard-round-comparison-slot{grid-row:4}
 #dashboardCwlRounds [data-round-slot="personal"]{grid-row:5}
 #dashboardCwlRounds [data-round-slot="details"]{grid-row:6}
 #dashboardCwlRounds [data-round-slot="departed"]{grid-row:7}
 #dashboardCwlRounds [data-round-slot="roster"]{grid-row:8}
 #dashboardCwlRounds .dashboard-round-panel>[data-round-slot].card{margin-top:12px;min-width:0}
-#dashboardCwlRounds .dashboard-round-personal{justify-content:flex-start}
-@media(max-width:600px){
- #dashboardCwlRounds .war-hero-top,#dashboardCwlRounds .war-hero .scoreboard,#dashboardCwlRounds .dashboard-round-phase-slot,#dashboardCwlRounds .dashboard-round-comparison-slot{padding:10px}
- #dashboardCwlRounds .war-hero .scoreboard{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr)}
- #dashboardCwlRounds .score-num{font-size:clamp(16px,5vw,26px)}
- #dashboardCwlRounds .team-name{max-width:100%}
-}
 
 /* League distribution: readable axis, actual counts, and a visible median/mode. */
 .dashboard-league-card .league-kpi-grid>div{border:1px solid var(--line);align-content:start}
@@ -3047,21 +3016,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .league-chart-legend .league-mode-key{background:var(--good)}
 .dashboard-league-card .league-unranked{border-top:1px solid var(--line);padding-top:10px}
 
-/* Same baseline for attack usage and win probability, regardless of the
-   amount of explanatory text below them. The shared section tracks stay intact. */
-#dashboardCwlRounds .dashboard-round-phase-slot{justify-content:flex-start}
-#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:0}
-#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress>div{display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
-#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .scout-bar-track{order:-1;height:12px;flex:none;margin:0;border-radius:999px}
-#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row{align-items:flex-start}
-#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row strong{white-space:nowrap;flex:none}
-#dashboardCwlRounds .dashboard-round-phase-slot>.prob{display:flex;flex-direction:column;gap:6px}
-#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-bar{order:-1;height:12px;flex:none;margin:0}
-#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-head,#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-legend,#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-stats{margin:0}
-@media(max-width:600px){
- #dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress{gap:8px}
- #dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row{display:flex;flex-wrap:wrap;gap:3px}
-}
 
 /* Benchmark: one hierarchy, a direct roster/reference duel, then evidence. */
 .clan-benchmark-card .benchmark-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -3166,12 +3120,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-league-other-row>span{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
 .dashboard-league-other-row>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* Keep shared CWL positions while eliminating artificial reserved space. */
-#dashboardCwlRounds .dashboard-round-personal{min-height:0}
-#dashboardCwlRounds .war-hero-top{min-height:44px;padding-block:9px}
-#dashboardCwlRounds .war-hero .scoreboard{min-height:88px;padding-block:12px}
-#dashboardCwlRounds .dashboard-round-phase-slot{padding-block:10px;gap:6px}
-#dashboardCwlRounds .dashboard-round-comparison-slot{padding-block:10px}
 .dashboard-comparison-pair{align-items:start!important}
 .dashboard-comparison-pair>div{grid-template-rows:auto minmax(28px,auto);align-content:start}
 .dashboard-comparison-value,.dashboard-comparison-prior,.dashboard-war-metric strong{font-variant-numeric:tabular-nums}
@@ -3249,8 +3197,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-season-kpis strong{font-size:22px;font-variant-numeric:tabular-nums}
 .dashboard-season-compact .overview-round-tabs{width:100%;grid-template-columns:repeat(7,minmax(0,1fr))}
 .dashboard-season-compact .overview-round-tabs button{min-height:64px;padding:5px 3px}
-#dashboardCwlRounds .dashboard-round-personal{padding:10px 12px;min-height:0}
-#dashboardCwlRounds .dashboard-round-personal .member-cwl-personal{padding:0;border:0;background:transparent;gap:5px}
 .member-cwl-personal .member-cwl-match-players>div,.dashboard-target-matchup:not(.is-preview) .dashboard-task-own,.dashboard-target-matchup:not(.is-preview) .dashboard-task-opponent{border:0;background:transparent;padding:4px}
 .member-cwl-personal .member-cwl-match-players>div+div{padding:4px;border-left:1px solid var(--line)}
 .member-cwl-personal .member-cwl-player .th-sm{width:34px;height:34px}
@@ -3277,18 +3223,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-opponent-roster .overview-th-summary{padding:0;border:0;background:transparent;box-shadow:none}
 .dashboard-opponent-roster .th-summary-clan{display:none}
 .dashboard-opponent-roster .th-summary-head{justify-content:flex-end;margin-bottom:8px}
-.dashboard-opponent-roster .th-summary-levels{min-height:84px}
+.dashboard-opponent-roster{min-height:205px}
+.dashboard-opponent-roster .th-summary-levels{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));min-height:84px}
 .dashboard-opponent-roster .th-summary-level{padding:5px 3px}
-.dashboard-unified-war .prob{padding-top:8px;margin-top:8px}
-.dashboard-unified-war .prob .prob-bar{height:12px}
-.dashboard-unified-war .cw-hero-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.dashboard-unified-war .cw-hero-progress>div{display:flex;flex-direction:column;gap:6px}
-.dashboard-unified-war .cw-hero-progress .scout-bar-track{order:-1;height:12px;margin:0}
-#dashboardCwlRounds .dashboard-round-personal.no-match{justify-content:start}
-#dashboardCwlRounds .dashboard-round-personal .card-head{margin-bottom:4px}
-#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:none}
-#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:flex;justify-content:flex-end;min-height:0}
-#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head>strong{display:none}
 
 /* Personal dashboard matches the mirrored war scoreboard, without nested cards
    or redundant status/KPI rows. All CWL rounds retain their shared grid tracks. */
@@ -3309,11 +3246,11 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-matchup-kpis>div+div{border-left:1px solid var(--line)}
 .dashboard-matchup-kpis .note{font-size:10px;line-height:1.2;overflow-wrap:anywhere}
 .dashboard-matchup-kpis strong{font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
-.dashboard-war-personal{gap:6px;padding:10px 12px}
+.dashboard-war-personal{display:grid;align-content:start;min-height:0;gap:6px;padding:10px 12px}
+.dashboard-war-personal .card-head{margin-bottom:0}
+.dashboard-war-personal .dashboard-matchup-empty{text-align:center}
 .dashboard-war-personal .dashboard-task-targets,.member-live-card .dashboard-task-targets{gap:6px}
 .dashboard-war-personal .dashboard-task-targets>.note,.member-live-card .dashboard-task-targets>.note{text-align:center;font-size:11px}
-#dashboardCwlRounds .dashboard-round-personal{gap:6px;padding:10px 12px}
-#dashboardCwlRounds .dashboard-round-personal .card-head{margin-bottom:0}
 @media(max-width:420px){.dashboard-matchup-versus{gap:4px;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr)}.dashboard-matchup-player{gap:4px}.dashboard-matchup-player>img{width:24px;height:24px}.dashboard-matchup-player strong,.dashboard-matchup-name{font-size:12px}.dashboard-matchup-kpis strong{font-size:14px}}
 
 .raid-week-personal-row {
@@ -3413,14 +3350,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-war-usage .cw-hero-progress>div{display:grid;gap:5px}
 .dashboard-war-usage .scout-bar-track{height:12px;border-radius:999px;margin:0}
 .dashboard-war-usage-label{text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
-#dashboardCwlRounds .dashboard-round-phase-slot>.dashboard-war-usage{padding:8px 0 0}
-#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.dashboard-forecast-head{order:-2}
-.dashboard-unified-war .prob{display:grid;gap:6px}
 .dashboard-unified-war .score-sub:empty,.dashboard-unified-war .team-sub:empty{display:none}
 .dashboard-war-comparison .dashboard-war-metric small{font-weight:400}
 
-.dashboard-unified-war .scoreboard,#dashboardCwlRounds .war-hero .scoreboard{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr)}
-.dashboard-unified-war .prob .prob-legend,#dashboardCwlRounds .dashboard-round-phase-slot .prob .prob-legend{margin:0}
 .dashboard-forecast-grid .dashboard-war-metric>span{overflow-wrap:anywhere}
 .dashboard-war-usage-label strong{font-weight:600}
 
@@ -3429,3 +3361,22 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-departed-player>img{width:36px;height:36px;object-fit:contain;flex:none}
 .dashboard-departed-player>div{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
 .dashboard-departed-player>.badge{flex:none}
+
+/* Shared dashboard war card. CWL adds only subgrid placement above. */
+.dashboard-unified-war{display:grid;gap:0;padding:0;min-height:0;min-width:0;align-items:stretch}
+.dashboard-unified-war .war-hero-top{min-height:44px;padding:9px 16px}
+.dashboard-unified-war .scoreboard{min-height:88px;padding:12px 16px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr)}
+.dashboard-unified-war .dashboard-round-phase-slot{display:flex;flex-direction:column;justify-content:flex-start;gap:6px;padding:10px 16px;border-top:1px solid var(--line);min-width:0}
+.dashboard-unified-war .dashboard-round-phase-slot>.prob{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-height:0}
+.dashboard-unified-war .dashboard-round-phase-slot>.prob>.dashboard-forecast-head{order:-2}
+.dashboard-unified-war .dashboard-round-phase-slot>.prob>.prob-bar{order:-1;height:12px;flex:none;margin:0}
+.dashboard-unified-war .dashboard-round-phase-slot>.prob>.prob-head,.dashboard-unified-war .dashboard-round-phase-slot>.prob>.prob-legend,.dashboard-unified-war .dashboard-round-phase-slot>.prob>.prob-stats{margin:0}
+.dashboard-unified-war .dashboard-round-phase-slot>.dashboard-war-usage{padding:8px 0 0}
+.dashboard-unified-war .dashboard-war-comparison{border-top:1px solid var(--line);border-radius:0;padding:10px 16px;margin:0;min-height:105px;align-content:center}
+.dashboard-unified-war .dashboard-war-metric strong{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .dashboard-unified-war .war-hero-top,.dashboard-unified-war .scoreboard,.dashboard-unified-war .dashboard-round-phase-slot,.dashboard-unified-war .dashboard-war-comparison{padding:10px}
+ .dashboard-unified-war .score-num{font-size:clamp(16px,5vw,26px)}
+ .dashboard-unified-war .team-name{max-width:100%}
+ .dashboard-unified-war .dashboard-war-usage .cw-hero-progress{gap:8px}
+}

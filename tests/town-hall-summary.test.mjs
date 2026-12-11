@@ -56,7 +56,7 @@ test('overview shows roster immediately under header and opponent details below 
     assert.match(source,/roster:'<div id="overviewOwnTH"><\/div>'/);
     assert.match(source,/\$\{personal\?memberTasksHtml\(personal,now\):''\}/);
     assert.match(source,/\$\{management\|\|!personal\?blocks.roster:''\}/);
-    assert.ok(source.indexOf('warHero(w,')<source.indexOf('id="overviewEnemyTH'));
+    assert.match(source,/warHero\(w,[^\n]+dashboardOpponentRosterHtml\(\{opponent:w\.opponent/);
 });
 
 test('dashboard roster has its own heading, no duplicate clan badge or CW metric, and distribution meters',()=>{

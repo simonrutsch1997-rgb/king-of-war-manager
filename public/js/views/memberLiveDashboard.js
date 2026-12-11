@@ -1,4 +1,4 @@
-import {compactMatchupHtml} from './matchupMetrics.js';
+import {compactMatchupHtml,dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {effectivePlan} from '../warPlan.js';
 import {targetSummaryHtml,targetDifficulty,personalSlotsHtml} from './warPlanCard.js';
 import {openLiveOpponent} from './liveOpponent.js';
@@ -26,12 +26,12 @@ export function taskHtml(t,{odds=null,member=null,insideWar=false}={}){
     const completed=(t.remaining===0||insideWar)?(own?.attacks||[]).map(attack=>({attack,enemy:t.war?.opponent?.members?.find(m=>m.tag===attack.defenderTag)})).filter(x=>x.enemy):[];
     const targets=[...completed,...(t.remaining===0?(completed.length?[]:(t.actualTargets||[]).map(enemy=>({enemy,attack:null}))):(t.targets||[]).map(enemy=>({enemy,attack:null})))];
     const label=t.remaining===0?'Angegriffener Gegner':t.suggested?'Voraussichtlicher Gegner':t.cwlBinding?'Bestätigter Gegner · verbindlich':t.planKnown?(t.type==='CWL'?'Bestätigter Gegner · Empfehlung':'Angriffsziel'):'Voraussichtlicher Gegner';
-    const targetHtml=war&&t.selected===true?(targets?.length?'<div class="dashboard-task-targets">'+(insideWar&&completed.length?'':'<span class="note">'+label+'</span>')+targets.map(({enemy:e,attack})=>{
+    const targetHtml=war&&t.selected===true?(targets?.length?'<div class="dashboard-task-targets">'+(insideWar?'':'<span class="note">'+label+'</span>')+targets.map(({enemy:e,attack})=>{
         const th=e.townhallLevel??e.townHallLevel??e.th,ownTH=own?.townhallLevel??own?.townHallLevel??own?.th;
         const normalOwn=own?{...own,townhallLevel:ownTH,mapPosition:t.position}:null;
         const normalEnemy={...e,townhallLevel:th};
         const fit=normalOwn&&Number.isFinite(ownTH)&&Number.isFinite(th)?targetDifficulty(normalOwn,normalEnemy,attack?prewarMemberOdds(t.war):odds):null;
-        return compactMatchupHtml({own:normalOwn,enemy:normalEnemy,fit,attack,label:insideWar&&completed.length?attack?'Tatsächlicher Angriff':'Offenes Angriffsziel':'',war:t.war,opponentTag:t.war?.opponent?.tag,ownPosition:t.position,enemyPosition:e.mapPosition,profileAttributes:t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'"':''});
+        return compactMatchupHtml({own:normalOwn,enemy:normalEnemy,fit,attack,label:insideWar?(attack?'Tatsächlicher Angriff':completed.length?'Offenes Angriffsziel':label):'',war:t.war,opponentTag:t.war?.opponent?.tag,ownPosition:t.position,enemyPosition:e.mapPosition,profileAttributes:t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'"':''});
     }).join('')+'</div>':'<p class="note">'+(t.remaining===0?'Alle Angriffe erledigt':t.planKnown?'Freie Zielwahl / kein festes Ziel':'Gegner noch nicht zugeordnet')+'</p>'):'';
     if(insideWar)return targetHtml||'<p class="note">'+desc+'</p>';
     return `<article class="dashboard-personal-task ${war?'is-war-task':''}"><div class="dashboard-task-head"><strong>${title}</strong><span class="badge ${tone}">${desc}</span></div>${war&&t.selected===true&&!targets?.length?`<div class="dashboard-task-position"><span class="note">Meine Position</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}<div class="dashboard-task-footer">${deadline(t.end)}${war&&!insideWar?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>Krieg ansehen</button>`:''}</div></article>`;
@@ -61,7 +61,8 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
 }
 export function personalWarHtml(war,member,now=Date.now()){if(!member||!['preparation','inWar'].includes(warPhase(war,now)))return '';
  const task=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:[war],seasons:store.cwl,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}).find(t=>t.id===war.id);
- return task?'<section class="card dashboard-war-personal"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge '+(task.selected===true?'win':'draw')+'">'+(task.selected===true?(task.remaining===0?'Erledigt':task.phase==='preparation'?'Vorläufig':'Aufgestellt'):task.selected===false?'Nicht aufgestellt':'Aufstellung offen')+'</span></div>'+taskHtml(task,{odds:oddsFor(war),member,insideWar:true})+'</section>':'';
+ const status=task?.selected===true?(task.remaining===0?'Erledigt':task.phase==='preparation'?'Vorläufig':'Aufgestellt'):task?.selected===false?'Nicht aufgestellt':'Aufstellung offen';
+ return dashboardPersonalMatchupHtml({status,selected:task?.selected===true,content:task?.selected===true?taskHtml(task,{odds:oddsFor(war),member,insideWar:true}):'',empty:task?.selected===false?'Für diesen Krieg ist kein Angriff vorgesehen.':'Die Aufstellung ist noch nicht freigegeben.'});
 }
 const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};
 export function memberTargetsHtml(member,now=Date.now(),warId=null){

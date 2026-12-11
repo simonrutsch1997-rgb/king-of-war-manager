@@ -36,3 +36,10 @@ export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,en
         '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>'+
         '<div class="dashboard-matchup-kpis">'+(attack?metric('Erreicht',value(attack.stars,0,' ★'))+metric('Zerstörung',value(attack.destructionPercentage,1,'%'))+metric('Erwartet · rekonstr.',value(fit?.mu,2,' ★')):metric('3★-Chance',value(fit?.pct,0,'%'))+metric('Erwartete Sterne',value(fit?.mu,2,' ★'))+metric('Gegner Ø Sterne',history?.used?value(history.avgStars,2,' ★'):'—'))+'</div></div>';
 }
+
+
+// Both dashboard war formats use the same card; only CWL assigns a round grid slot.
+export function dashboardPersonalMatchupHtml({round=false,status,selected,content='',empty='Kein festes Angriffsziel verfügbar.'}){
+    const tone=selected?(status==='Vorläufig'?'prep':'win'):'draw';
+    return '<section class="card dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge '+tone+'">'+esc(status)+'</span></div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(empty)+'</p>')+'</section>';
+}
