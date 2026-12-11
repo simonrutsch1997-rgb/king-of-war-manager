@@ -1,7 +1,7 @@
 import {matchupRow} from './war.js';
 import {roundSimulationHtml,rankDistributionHtml} from './cwlSimulation.js';
 import {mountMemberCwl} from './memberCwl.js';
-import {confirmedCwlHistory,confirmedCwlSeason} from '../cwl-confirmed-history.js';
+import {seasonHistoryHtml} from './cwlHistory.js';
 import {warTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {leagueDisplay} from '../league-display.js';
@@ -79,25 +79,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
     if (seasonParam==='scorecard') { seasonParam=undefined; tab='scorecard'; }
     if (seasonParam==='history') {
         const logged=warHistory().filter(e=>e.kind==='cwl'&&!e.war);
-        const history=confirmedCwlHistory(store.clan.tag);
-        const entries=[...seasons,...history.filter(h=>!seasons.some(s=>String(s.season).slice(0,7)===h.season)).map(h=>({season:h.season,confirmedOnly:true,group:h}))].sort((a,b)=>b.season.localeCompare(a.season));
-        root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Season history')}</h1><p class="page-sub">${tr('CWL results by season')}</p></div></div>${cwlNav('history',seasons[0]?.season)}
-            <div class="cwl-history-grid">${entries.map(s=>{
-                const confirmed=confirmedCwlSeason(store.clan.tag,s.season);
-                const from=confirmed?.warLeague||s.group.warLeague,to=s.group.previewReplay?null:confirmed?.resultLeague||s.group.resultLeague;
-                if(s.confirmedOnly)return `<section class="card cwl-history-card"><div class="cwl-history-head"><h2 class="card-title">${fmtSeason(s.season)}</h2><span class="badge win">${tr('Promotion')}</span></div>${leagueTransition(from,to)}<p class="note">${tr('League confirmed by clan leadership; detailed round data unavailable.')}</p></section>`;
-                const table=cwlStandings(s),rank=table.findIndex(r=>r.tag===store.clan.tag)+1,row=table[rank-1];
-                const completed=s.wars.filter(w=>w.ours&&warPhase(w)==='ended').length,total=s.group.rounds?.length||7;
-                const final=s.state==='ended'&&completed===total&&s.wars.filter(w=>warPhase(w)==='ended').length===table.length*total/2;
-                const rankLabel=final?tr('Final rank'):tr('Recorded rank');
-                const hasResults=s.wars.some(w=>w.ours&&['ended','inWar'].includes(warPhase(w)));
-                return `<a class="card cwl-history-card" href="#/cwl/${esc(s.season)}">
-                    <div class="cwl-history-head"><div><h2 class="card-title">${fmtSeason(s.season)}</h2><div class="page-sub">${from?.name?leagueTransition(from,to):tr('Historical league not recorded')}</div></div><span class="badge ${to?'win':s.state==='ended'?'':'live'}">${to?tr('Promotion'):s.state==='ended'?tr('Finished'):tr('In progress')}</span></div>
-                    <div class="cwl-history-metrics"><div><span class="note">${rankLabel}</span><b>${rank&&hasResults?ordinal(rank)+' / '+table.length:'—'}</b></div><div><span class="note">${tr('League stars incl. win bonus')}</span><b>${row&&hasResults?num(row.stars):'—'}</b></div><div><span class="note">${tr('W-L-D')}</span><b>${row&&hasResults?row.win+' – '+row.loss+' – '+row.draw:'—'}</b></div></div>
-                    <div class="cwl-history-foot"><span class="note">${tr('Completed rounds')}: ${completed}/${total}</span><span class="note">${tr('Open season')} →</span></div>
-                </a>`;
-            }).join('')||`<section class="card"><p class="empty">${tr('No CWL season recorded yet')}</p></section>`}</div>
-            ${logged.length?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Archived CWL log entries')}</h2><p class="card-sub">${tr('No complete season data for these entries.')}</p></div></div><div class="list">${logged.map(e=>`<div class="cwl-history-log"><div class="li-main"><p class="li-title">${fmtDay(parseCoc(e.endTime))}</p><p class="note">${tr('Historical league not recorded')}</p></div><b>${e.clanStars??'—'} – ${e.oppStars??'—'}</b></div>`).join('')}</div></section>`:''}`;
+        root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Season history')}</h1><p class="page-sub">${tr('CWL results by season')}</p></div></div><div class="stack">${cwlNav('history',seasons[0]?.season)}${seasonHistoryHtml(seasons,store.clan,logged)}</div>`;
         return;
     }
     if (!seasons.length) {
