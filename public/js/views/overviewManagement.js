@@ -1,3 +1,5 @@
+import {overviewRaid} from '../overview-events.js';
+import {liveRaidMetrics} from '../event-evidence.js';
 import {comparisonTile,comparisonLeague} from './overviewComparison.js';
 import {cwlTacticalOdds} from '../cwl-simulation.js';
 import {cwlReviewReminders,cwlDynamicSuggestion} from '../cwl-tactics.js';
@@ -61,11 +63,14 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
     function drawActivity(){
         const a=activitySummary(activity),rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const status=a?.total?`<div class="activity-summary-lead"><div><span class="note">Regeln erfüllt</span><strong>${pct(a.counts.active/a.total)}</strong></div><span class="note">${a.counts.active} / ${a.total} Mitglieder<br> ${a.counts.review+a.counts.violation} zu prüfen</span></div><div class="activity-segment-track" role="img" aria-label="${esc(statusKeys.map(k=>statuses[k][1]+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<i style="flex:${a.counts[k]};background:var(--${colors[k]})"></i>`).join('')}</div><div class="activity-status-list">${statusKeys.map(k=>`<a href="${statusLink(k)}" style="--status-color:var(--${colors[k]})"><span><i></i>${tr(k==='active'?'Rules met':statuses[k][1])}</span><strong>${a.counts[k]}</strong><small>${num(100*a.counts[k]/a.total,0)}%</small></a>`).join('')}</div>`:empty(rulesState==='loading'?'Loading…':rulesState==='error'?'Clan rules unavailable':'No data');
-        const raidNote=raidState==='loading'?tr('Loading…'):raidState==='error'?tr('Data unavailable'):tr('{0} recorded weekends · 30 days',rates.raid.count);
+        const weekend=overviewRaid(store.raids,now);
+        const live=weekend?.live?liveRaidMetrics(weekend.raid,roster):null;
+        const raidRate=weekend?.live?(live?.rosterCount?live.participants/live.rosterCount:null):rates.raid.rate;
+        const raidNote=weekend?.live?(raidRate==null?'Aktuelles Wochenende · Daten unvollständig':live.participants+' / '+live.rosterCount+' Mitglieder · aktuell'):raidState==='loading'?tr('Loading…'):raidState==='error'?tr('Data unavailable'):rates.raid.count?tr('{0} recorded weekends · 30 days',rates.raid.count):'Kein belegtes Wochenende · 30 Tage';
         const cgNote=cgState==='loading'?tr('Loading…'):cgState==='error'?tr('Data unavailable'):cg?.known?tr('{0}/{1} members verified · latest CG',cg.known,cg.total):tr('No verified CG roster');
         el('ovActivity').innerHTML=status+`<h3 class="dashboard-subheading">Eventteilnahme</h3><div class="activity-participation-grid">
             ${tile('CWL-Angriffe',pct(rates.cwl.rate),tr('{0} recorded wars · 30 days',rates.cwl.count),'#/cwl/scorecard',rates.cwl.rate)}
-            ${tile('Überfälle',pct(rates.raid.rate),raidNote,'#/raids/history',rates.raid.rate)}
+            ${tile('Überfälle',pct(raidRate),raidNote,weekend?.live?'#/raids':'#/raids/history',raidRate)}
             ${tile('Clanspiele',pct(cg?.rate),cgNote,'#/games',cg?.rate)}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
