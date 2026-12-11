@@ -917,6 +917,7 @@ export default {
     "Selected members are back on their mirror base": "Die ausgewählten Spieler greifen wieder ihr Gegenüber an",
     "Set up plan": "Plan einrichten",
     "Settings": "Einstellungen",
+    "Share of available stars, confirmed war results": "Anteil der möglichen Sterne · bestätigte Kriegsergebnisse inkl. Kriegslogbuch",
     "Share of available stars, tracked wars": "Anteil der möglichen Sterne in den erfassten Kriegen",
     "Share of stars won per war": "Anteil erzielter Sterne je Krieg",
     "Show": "Anzeigen",

@@ -145,12 +145,27 @@ export function clanWarTotals(wars, archiveWars=[]) {
         starRate:ended.length?ended.reduce((s,w)=>s+w.clan.stars/(w.teamSize*3),0)/ended.length:null};
 }
 
+/** Valid final scores from the deduplicated war history, not just full snapshots.
+ * Anonymous CWL season totals include bonuses/multiple rounds and are not comparable.
+ */
+export function warStarHistory(entries) {
+    return entries.filter(e => (e.phase === 'ended' || e.result) &&
+        (e.kind !== 'cwl' || (e.id && e.opponent?.tag)) &&
+        Number.isInteger(e.teamSize) && e.teamSize > 0 &&
+        Number.isInteger(e.clanStars) && e.clanStars >= 0 && e.clanStars <= e.teamSize * 3 &&
+        typeof e.endTime === 'string' && !!e.endTime && Number.isFinite(+parseCoc(e.endTime)))
+        .map(e => ({...e, rate: e.clanStars / (e.teamSize * 3)}))
+        .sort((a,b)=>+parseCoc(a.endTime)-+parseCoc(b.endTime));
+}
+
 /** War results grouped by month (YYYY-MM), oldest first. */
 export function recordByMonth(entries) {
     const months = new Map();
     for (const e of [...entries].reverse()) {
         if (!e.result) continue;
-        const ym = `${e.endTime.slice(0, 4)}-${e.endTime.slice(4, 6)}`;
+        const date = parseCoc(e.endTime);
+        if (!date || !Number.isFinite(+date)) continue;
+        const ym = date.toISOString().slice(0, 7);
         const m = months.get(ym) || { win: 0, loss: 0, draw: 0 };
         m[e.result]++;
         months.set(ym, m);

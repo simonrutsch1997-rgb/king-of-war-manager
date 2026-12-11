@@ -9,3 +9,12 @@ test('report supplements a partial tracked lineup, but excludes unrelated archiv
  assert.equal(row.used,2);assert.equal(row.avgStars,2);assert.equal(row.avgDestruction,70);assert.equal(row.usage,1);
  assert.equal(total.attacks,2);assert.equal(total.avgStars,2);assert.equal(total.avgDestruction,70);assert.equal(total.missed,0);
 });
+
+import {warStarHistory,recordByMonth} from '../public/js/stats.js';
+test('star chart uses final log-only and tracked results, excludes invalid and aggregated CWL scores',()=>{
+ const e={phase:'ended',kind:'regular',endTime:'20261201T100000.000Z',teamSize:10,clanStars:27};
+ const rows=warStarHistory([{...e,endTime:'20261202T100000.000Z',id:'w',clanStars:30},e,{...e,clanStars:0},{...e,kind:'cwl',clanStars:29},{...e,phase:'inWar'},{...e,clanStars:31},{...e,endTime:null},{...e,teamSize:0},{...e,clanStars:null}]);
+ assert.deepEqual(rows.map(r=>r.rate),[.9,0,1]);
+ assert.equal(warStarHistory([{...e,kind:'cwl',id:'cwl',opponent:{tag:'#X'}}]).length,1);
+ assert.equal(recordByMonth([{...e,result:'win'},{...e,endTime:null,result:'loss'}]).get('2026-12').win,1);
+});

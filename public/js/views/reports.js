@@ -11,7 +11,7 @@ import { t as tr } from "../i18n.js";
 import { store, members, fetchMembersOn, fetchDonations, fetchRaidParticipation } from '../store.js';
 import { esc, assetUrl, BLANK_IMG, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, timeAgo, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, mountPagedList, tableData, exportButtons, noDataMessage } from '../ui.js';
-import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, record, recordByMonth, weekStart } from '../stats.js';
+import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, warStarHistory, record, recordByMonth, weekStart } from '../stats.js';
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -62,6 +62,14 @@ function mountWarReportCards(container,{columns,rows,sort,caption,limit=10,noun=
     container.querySelector('[data-report-sort]').addEventListener('change',e=>{key=e.target.value;draw();});
     container.querySelector('[data-report-direction]').addEventListener('click',e=>{dir=dir==='desc'?'asc':'desc';e.target.textContent=dir==='desc'?'Absteigend':'Aufsteigend';draw();});
     draw();return {getSorted,setRows(rows){list=rows;draw();}};
+}
+function drawReportChart(body,id,config) {
+    const canvas=body.querySelector('#'+id);
+    const hasData=!!config;
+    canvas.parentElement.hidden=!hasData;
+    body.querySelector('#'+id+'Empty').hidden=hasData;
+    if(hasData)chart(canvas,config);
+    else clearChart(canvas);
 }
 /* ---------------- Report definitions ---------------- */
 
@@ -135,7 +143,7 @@ const REPORTS = [
                 ${chips('kind',tr("War type"),warKinds,s.kind)}
                 </div><div class="kpis" id="auKpis"></div>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Attack usage per war")}</h2><p class="card-sub">${tr("Actual attacks divided by available attacks. Only confirmed final totals; each war has equal weight in the average.")}</p></div></div>
-                <div class="chart-box"><canvas id="auChart" aria-label="${tr('Attack usage per war')}"></canvas></div><p id="auEmpty" class="note" hidden>${tr("No data")}</p></section>
+                <div class="chart-box"><canvas id="auChart" aria-label="${tr('Attack usage per war')}"></canvas></div><p id="auChartEmpty" class="note" hidden>${tr("No data")}</p></section>
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("All wars")}</h2></div><div id="auTable"></div></section>`;
             const cols=[
                 {key:'date',label:tr('Date'),value:r=>r.endTime,render:r=>fmtDate(parseCoc(r.endTime)),exportValue:r=>cocDay(r.endTime)},
@@ -158,14 +166,11 @@ const REPORTS = [
                     kpi(tr('Wars'),num(rows.length),rangeLabel(s.range))
                 ].join('');
                 const chronological=[...rows].reverse();
-                const canvas=body.querySelector('#auChart');
-                canvas.parentElement.hidden=!rows.length;
-                body.querySelector('#auEmpty').hidden=!!rows.length;
                 if(rows.length){
                     const config=lineConfig(chronological.map(r=>fmtDay(parseCoc(r.endTime))),chronological.map(r=>r.rate*100),{label:tr('Attack usage'),yMin:0,yMax:100,yFormat:v=>v+'%',tooltipTitle:items=>fmtDate(parseCoc(chronological[items[0].dataIndex].endTime))+' · '+(chronological[items[0].dataIndex].enemy.name||chronological[items[0].dataIndex].enemy.tag)});
                     config.options.plugins.tooltip.callbacks.label=ctx=>{const r=chronological[ctx.dataIndex];return pctCell(r.rate,1)+' · '+r.used+'/'+r.available;};
-                    chart(canvas,config);
-                } else clearChart(canvas);
+                    drawReportChart(body,'auChart',config);
+                } else drawReportChart(body,'auChart',null);
                 if(!table)table=mountWarReportCards(body.querySelector('#auTable'),{columns:cols,rows,sort:{key:'date',dir:'desc'},caption:tr('Attack usage per war'),limit:15,noun:'wars'});
                 else table.setRows(rows);
             };
@@ -188,10 +193,10 @@ const REPORTS = [
                 <div class="kpis five" id="wsKpis"></div>
                 <div class="grid-2">
                     <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Record by month")}</h2><p class="card-sub">${tr("Includes the clan's public war log")}</p></div></div>
-                        <div class="chart-box"><canvas id="wsMonths" aria-label="${tr("Wins, losses and draws by month")}"></canvas></div>
+                        <div class="chart-box"><canvas id="wsMonths" aria-label="${tr("Wins, losses and draws by month")}"></canvas></div><p id="wsMonthsEmpty" class="note" hidden>${tr("No data")}</p>
                         <div class="legend"><span><i style="background:var(--chart-good)"></i>${tr("Wins")}</span><span><i style="background:var(--chart-bad)"></i>${tr("Losses")}</span><span><i style="background:var(--chart-neutral)"></i>${tr("Draws")}</span></div></section>
-                    <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Stars won per war")}</h2><p class="card-sub">${tr("Share of available stars, tracked wars")}</p></div></div>
-                        <div class="chart-box"><canvas id="wsStars" aria-label="${tr("Share of stars won per war")}"></canvas></div></section>
+                    <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Stars won per war")}</h2><p class="card-sub">${tr("Share of available stars, confirmed war results")}</p></div></div>
+                        <div class="chart-box"><canvas id="wsStars" aria-label="${tr("Share of stars won per war")}"></canvas></div><p id="wsStarsEmpty" class="note" hidden>${tr("No data")}</p></section>
                 </div>
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("All wars")}</h2></div><div id="wsTable"></div></section>`;
             const columns = [
@@ -211,12 +216,13 @@ const REPORTS = [
             const draw = () => {
                 const list = entries();
                 const rec = record(list);
+                const scores=warStarHistory(list);
                 const tracked = store.wars.filter(w => s.kind === 'all' || w.kind === s.kind);
                 const t = clanWarTotals(tracked,store.archiveWars);
                 body.querySelector('#wsKpis').innerHTML = [
                     kpi(tr("Record"), `${rec.win}–${rec.loss}–${rec.draw}`, tr("{0} wars (W–L–D)", rec.total)),
                     kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—'),
-                    kpi(tr("Star rate"), pctCell(t.starRate), 'Erfasste Kriege'),
+                    kpi(tr("Star rate"), pctCell(scores.length?scores.reduce((sum,e)=>sum+e.rate,0)/scores.length:null), tr("{0} wars",scores.length)),
                     kpi(tr("Avg stars / attack"), fix(t.avgStars)),
                     kpi(tr("3-star rate"), pctCell(t.tripleRate))
                 ].join('');
@@ -226,14 +232,15 @@ const REPORTS = [
                 const months = recordByMonth(list);
                 const keys = [...months.keys()].slice(-18);
                 const ds = (label, k, color) => ({ label, data: keys.map(m => months.get(m)[k]), backgroundColor: color, borderRadius: 3, stack: 's' });
-                chart(body.querySelector('#wsMonths'), {
+                drawReportChart(body,'wsMonths',keys.length?{
                     type: 'bar',
                     data: { labels: keys.map(fmtMonth), datasets: [ds(tr("Wins"), 'win', cssVar('--chart-good')), ds(tr("Losses"), 'loss', cssVar('--chart-bad')), ds(tr("Draws"), 'draw', cssVar('--chart-neutral'))] },
                     options: { scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { precision: 0 } } } }
-                });
-                const done = [...tracked].filter(w => w.state === 'warEnded').reverse();
-                chart(body.querySelector('#wsStars'), lineConfig(done.map(w => fmtDay(parseCoc(w.startTime))), done.map(w => +(w.clan.stars / (w.teamSize * 3) * 100).toFixed(1)),
-                    { label: tr("Stars won"), color: cssVar('--accent-solid'), yMin: 0, yMax: 100, yFormat: v => `${v}%`, tooltipTitle: (items) => `${items[0].label} · vs ${done[items[0].dataIndex].opponent.name}` }));
+                }:null);
+                const config=scores.length?lineConfig(scores.map(w=>fmtDay(parseCoc(w.endTime))),scores.map(w=>+(w.rate*100).toFixed(1)),
+                    {label:tr("Stars won"),color:cssVar('--accent-solid'),yMin:0,yMax:100,yFormat:v=>`${v}%`,tooltipTitle:items=>{const w=scores[items[0]?.dataIndex];return w?fmtDate(parseCoc(w.endTime))+' · '+(w.opponent?.name||w.opponent?.tag||'—'):'';}}):null;
+                if(config)config.options.plugins.tooltip.callbacks.label=ctx=>{const w=scores[ctx.dataIndex];return w?`${w.clanStars}/${w.teamSize*3} ★ · ${pctCell(w.rate,1)}`:'';};
+                drawReportChart(body,'wsStars',config);
             };
             bindToggle(body, 'kind', v => { s.kind = v; draw(); });
             draw();
@@ -242,7 +249,7 @@ const REPORTS = [
                     { name: tr("Wars"), ...tableData(columns, table.getSorted()) },
                     { name: tr("By month"), header: [tr("Month"), tr("Wins"), tr("Losses"), tr("Draws")], body: [...recordByMonth(entries())].map(([m, r]) => [m, r.win, r.loss, r.draw]) }
                 ], { subtitle: kindLabel(s.kind) }),
-                pdf: () => exportPdf(tr("Clan war statistics"), kindLabel(s.kind), [tableData(columns, table.getSorted())], { charts: [body.querySelector('#wsMonths')] })
+                pdf: () => exportPdf(tr("Clan war statistics"), kindLabel(s.kind), [tableData(columns, table.getSorted())], { charts: ['wsMonths','wsStars'].map(id=>body.querySelector('#'+id)).filter(c=>!c.parentElement.hidden) })
             };
         }
     },
