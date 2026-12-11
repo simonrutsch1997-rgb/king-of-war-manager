@@ -60,6 +60,24 @@ export function cwlProjectedStars(players,bases,targets,odds){
     return [...board.values()].reduce((s,d)=>s+d.reduce((n,p,i)=>n+p*i,0),0);
 }
 
+// Evaluate the actual effect of a manual target edit, keeping all other
+// assignments unchanged. Duplicate targets only earn marginal stars.
+export function assessCwlTargets({players,bases,targets,odds,attacker,departed=new Set()}){
+    const available=players.filter(p=>!departed.has(p.tag)||p.attacks?.length);
+    if(!available.some(p=>p.tag===attacker.tag&&!p.attacks?.length))return [];
+    const baseline=cwlProjectedStars(available,bases,targets,odds);
+    const without={...targets};delete without[attacker.tag];
+    const noAttack=cwlProjectedStars(available,bases,without,odds);
+    const choices=bases.map(b=>{
+        const o=odds(attacker.tag,memberTh(attacker),memberTh(b),b.tag);
+        const known=valid(o?.distribution);
+        const score=known?cwlProjectedStars(available,bases,{...targets,[attacker.tag]:b.tag},odds):null;
+        return {base:b,score,delta:known?score-baseline:null,p3:known?o.distribution[3]:null,mu:known?o.distribution.reduce((sum,v,i)=>sum+i*v,0):null};
+    });
+    const best=Math.max(-Infinity,...choices.filter(c=>c.score!==null).map(c=>c.score));
+    return choices.map(c=>({...c,grade:c.score===null?'unknown':c.score-noAttack<.05||best-c.score>.65||c.mu<1.8?'risk':best-c.score>.15||c.p3<.3?'tradeoff':c.p3>=.6?'better':'neutral'}));
+}
+
 // Compare the published targets against the same board and attendance odds.
 export function cwlDynamicSuggestion({players,bases,odds,published,departed=new Set(),threshold=.15}){
     if(!published?.confirmed||published.strategy==='free'||published.updateMode==='static')return null;

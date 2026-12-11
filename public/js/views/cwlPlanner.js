@@ -1,4 +1,4 @@
-import {cwlTacticPlan,cwlProjectedStars,defaultCwlTactic,cwlDynamicSuggestion} from '../cwl-tactics.js';
+import {cwlTacticPlan,cwlProjectedStars,defaultCwlTactic,cwlDynamicSuggestion,assessCwlTargets} from '../cwl-tactics.js';
 import {cwlTacticalOdds} from '../cwl-simulation.js';
 import {targetDifficulty} from './warPlanCard.js';
 import {leagueDisplay} from '../league-display.js';
@@ -33,6 +33,12 @@ const request=async(s,body)=>{
 
 // Preserve a visible, identifiable control across full redraws and simulation
 // height changes. Restoring scrollY alone would still move the clicked row.
+export function cwlTargetMenu(tag,choices,current,strategy){
+    const labels={better:['win','Optimal'],neutral:['draw','Ausgeglichen'],tradeoff:['warn','Riskant'],risk:['loss','Ungeeignet'],unknown:['prep','Keine Prognose']};
+    const signed=v=>(v>=0?'+':'')+num(v,2);
+    return `<details class="cwl-swap-menu"><summary>Ziel bearbeiten · Vergleich</summary><p class="note">Bewertung gegenüber den anderen Zielen bei unveränderten übrigen Angriffen.</p><div class="cwl-swap-options"><button type="button" class="btn" data-cwl-target-choice="" data-cwl-target="${esc(tag)}">${strategy==='manual'?'Freie Zielwahl':'Automatisch'}</button>${choices.map(c=>{const [tone,label]=labels[c.grade],b=c.base;return `<button type="button" class="btn cwl-swap-choice" data-cwl-target-choice="${esc(b.tag)}" data-cwl-target="${esc(tag)}" aria-pressed="${current===b.tag}"><span class="cwl-swap-main"><strong>#${b.mapPosition} · ${esc(b.name)} · RH${b.townhallLevel}</strong><span class="badge ${tone}">${label}</span></span><span class="note">${c.p3===null?'Keine Prognosedaten':Math.round(c.p3*100)+'% 3★ · '+num(c.mu,2)+' ★ erwartet · Team: '+signed(c.delta)+' ★'}${current===b.tag?' · Aktuelles Ziel':''}</span></button>`;}).join('')}</div></details>`;
+}
+
 export function cwlSwapMenu(out,options,isBlocked=()=>false){
     const labels={better:['win','▲ Besser'],neutral:['draw','● Gleichwertig'],tradeoff:['warn','◐ Kompromiss'],risk:['loss','! Risiko']};
     const signed=v=>(v>=0?'+':'')+num(v,2);
@@ -228,7 +234,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster'){
         const tacticalCard=p=>{
             const attack=p.attacks?.[0],target=bases.find(b=>b.tag===(attack?.defenderTag||tactic.targets[p.tag]||recommendation?.targets[p.tag])),fit=target?targetDifficulty(p,target,odds):null;
             const locked=tactic.locks.includes(p.tag),canChange=tacticalEditable&&!attack&&!tacticalContext.departed.has(p.tag)&&tactic.strategy!=='free';
-            return `<article class="cw-combat-card cwl-planner-match"><div class="cw-matchup-title"><span>Angreifer</span><strong>#${p.mapPosition}</strong><span>${recommendation?'Empfehlung':'Angriffsziel'}</span></div><div class="cw-matchup-grid"><div>${lineupPlayerHtml({...p,th:p.townhallLevel},{own:true,showPosition:true,position:p.mapPosition})}</div><div>${target?lineupPlayerHtml({...target,th:target.townhallLevel},{showPosition:true,position:target.mapPosition}):'<span class="note">Freie Zielwahl</span>'}</div></div>${attack?`<p class="note">Ausgeführt · ${attack.stars} ★ · ${num(attack.destructionPercentage,1)}%</p>`:tacticalContext.departed.has(p.tag)?'<p class="note down">Clan verlassen · nicht automatisch eingeplant</p>':fit?`<div class="cw-matchup-estimate cwl-tactical-estimate"><span class="badge ${fit.tone}">${esc(fit.label)}</span><strong>${fit.pct}% 3★ · ${num(fit.mu,2)} ★ erwartet</strong><div class="scout-bar-track"><i class="scout-own" style="width:${fit.pct??0}%"></i></div></div>`:'<p class="note">Kein verbindliches Angriffsziel</p>'}${canChange?`<label class="field"><span>Ziel bearbeiten</span><select class="select" data-cwl-target="${esc(p.tag)}"><option value="">${tactic.strategy==='manual'?'Freie Zielwahl':'Automatisch'}</option>${bases.map(b=>`<option value="${esc(b.tag)}" ${tactic.targets[p.tag]===b.tag?'selected':''}>#${b.mapPosition} · ${esc(b.name)} · RH${b.townhallLevel}</option>`).join('')}</select></label>${tactic.targets[p.tag]?`<label class="cwl-plan-lock"><input type="checkbox" data-cwl-lock="${esc(p.tag)}" ${locked?'checked':''}> Ziel fixieren</label>`:''}`:''}${!attack?swapControl(p):''}</article>`;
+            return `<article class="cw-combat-card cwl-planner-match"><div class="cw-matchup-title"><span>Angreifer</span><strong>#${p.mapPosition}</strong><span>${recommendation?'Empfehlung':'Angriffsziel'}</span></div><div class="cw-matchup-grid"><div>${lineupPlayerHtml({...p,th:p.townhallLevel},{own:true,showPosition:true,position:p.mapPosition})}</div><div>${target?lineupPlayerHtml({...target,th:target.townhallLevel},{showPosition:true,position:target.mapPosition}):'<span class="note">Freie Zielwahl</span>'}</div></div>${attack?`<p class="note">Ausgeführt · ${attack.stars} ★ · ${num(attack.destructionPercentage,1)}%</p>`:tacticalContext.departed.has(p.tag)?'<p class="note down">Clan verlassen · nicht automatisch eingeplant</p>':fit?`<div class="cw-matchup-estimate cwl-tactical-estimate"><span class="badge ${fit.tone}">${esc(fit.label)}</span><strong>${fit.pct}% 3★ · ${num(fit.mu,2)} ★ erwartet</strong><div class="scout-bar-track"><i class="scout-own" style="width:${fit.pct??0}%"></i></div></div>`:'<p class="note">Kein verbindliches Angriffsziel</p>'}${canChange?`${cwlTargetMenu(p.tag,assessCwlTargets({players,bases,targets:tactic.targets,odds,attacker:p,departed:tacticalContext.departed}),tactic.targets[p.tag],tactic.strategy)}${tactic.targets[p.tag]?`<label class="cwl-plan-lock"><input type="checkbox" data-cwl-lock="${esc(p.tag)}" ${locked?'checked':''}> Ziel fixieren</label>`:''}`:''}${!attack?swapControl(p):''}</article>`;
         };
         const tacticalCards=players.filter(p=>!p.attacks?.length).map(tacticalCard).join('');
         const completedCards=players.filter(p=>p.attacks?.length).map(tacticalCard).join('');
@@ -332,6 +338,12 @@ export function renderPlanner(root,seasonParam,initialTab='roster'){
         if(target.dataset.roundView){roundView=target.dataset.roundView;draw();return;}
         if(target.dataset.focusRound){focusedRound=Number(target.dataset.focusRound);roundView='lineup';draw();return;}
         if(!editable())return;
+        if(target.hasAttribute('data-cwl-target-choice')){
+            const tag=target.dataset.cwlTarget,value=target.dataset.cwlTargetChoice,t=structuredClone(tacticalContext.plan);
+            if(t.strategy==='free'||!tacticalContext.players.some(p=>p.tag===tag&&!p.attacks?.length)||tacticalContext.departed.has(tag)||value&&!tacticalContext.bases.some(b=>b.tag===value))return;
+            if(value){t.targets[tag]=value;t.locks=[...new Set([...t.locks,tag])];}else{delete t.targets[tag];t.locks=t.locks.filter(x=>x!==tag);}
+            draft.tactics={...draft.tactics,[focusedRound]:t};dirty=true;draw();return;
+        }
         if(target.dataset.swapChoice){
             const r=focusedRound,t=target.dataset.swapChoice,old=target.dataset.swap,existing=currentLineups()[r];
             if(fixedRounds().find(x=>x.round===r)?.fixed||!draft.selected.includes(t)||existing.includes(t)||(draft.unavailable[t]||[]).includes(r)||(old&&!existing.includes(old))||(draft.lineupLocks?.[r]||[]).includes(old))return;

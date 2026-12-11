@@ -63,3 +63,11 @@ test('dynamic improvement compares the published plan, preserves fixed and compl
  assert.equal(cwlDynamicSuggestion({players,bases,odds,published:{...published,updateMode:'static'}}),null);
  assert.equal(cwlDynamicSuggestion({players,bases,odds,published:proposal.plan}),null);
 });
+
+test('target ratings penalize duplicate attacks despite a perfect personal matchup',async()=>{
+ const {assessCwlTargets}=await import('../public/js/cwl-tactics.js');
+ const choices=assessCwlTargets({players,bases,targets:{'#A':'#Y','#B':'#X'},odds:()=>({distribution:[0,0,0,1]}),attacker:players[0]});
+ assert.equal(choices.find(c=>c.base.tag==='#X').grade,'risk');
+ assert.equal(choices.find(c=>c.base.tag==='#X').delta,-3);
+ assert.equal(choices.find(c=>c.base.tag==='#Y').grade,'better');
+});
