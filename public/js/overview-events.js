@@ -17,8 +17,8 @@ export function overviewRaid(raids,now=Date.now()){
     const live=valid.find(r=>r.state==='ongoing'&&time(r.endTime)>now);
     const raid=live||valid.filter(r=>r.state==='ended'&&time(r.endTime)<=now).sort((a,b)=>time(b.startTime)-time(a.startTime))[0];
     if(!raid)return null;
-    const {participants,remaining}=raidTotals(raid);
-    return {raid,live:!!live,participants,remaining};
+    const {participants,remaining,used,available}=raidTotals(raid);
+    return {raid,live:!!live,participants,remaining,used,available};
 }
 export function overviewGames(seasons,now=Date.now()){
     const valid=(seasons||[]).filter(s=>Number.isFinite(time(s.start))&&time(s.start)<=now);

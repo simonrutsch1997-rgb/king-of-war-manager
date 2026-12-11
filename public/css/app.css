@@ -2960,3 +2960,41 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-benchmark-focus strong{font-size:22px;overflow-wrap:anywhere;min-width:0}
 .dashboard-benchmark-focus .benchmark-league-label{white-space:normal;font-size:15px}
 @media(max-width:500px){.dashboard-benchmark-focus{grid-template-columns:1fr}}
+
+/* Dashboard refinement: distinct headline, evidence and comparison levels. */
+.overview-dashboard .dashboard-kpis .kpi{display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;min-width:0;padding:16px;border-top:2px solid var(--series-1)}
+.overview-dashboard .dashboard-kpis .kpi-value{font-size:clamp(24px,3vw,34px);line-height:1.15;font-variant-numeric:tabular-nums}
+.overview-dashboard .dashboard-kpis .kpi-sub{font-size:11px;line-height:1.4;margin:0}
+.overview-dashboard .dashboard-kpis .dashboard-kpi-visual{align-self:end}
+.activity-participation-grid{display:grid;grid-template-columns:1fr;gap:0}
+.activity-participation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none}
+.activity-participation-row:last-child{border-bottom:0}
+.activity-participation-row strong{font-size:19px;font-variant-numeric:tabular-nums}
+.activity-participation-row .overview-meter,.activity-participation-row .note{grid-column:1/-1}
+.activity-participation-row .overview-meter{height:5px}
+.activity-participation-label{font-weight:600}
+.action-overview-lead{padding:10px 12px;background:var(--surface-2);border-radius:8px;align-items:center}
+.dashboard-action-row{border-left:3px solid var(--line);padding-left:12px}
+.dashboard-action-row[data-tone="danger"]{border-left-color:var(--bad)}
+.dashboard-action-row[data-tone="warning"]{border-left-color:var(--warn)}
+.dashboard-action-row[data-tone="info"]{border-left-color:var(--info)}
+.dashboard-action-row .li-sub{white-space:normal;overflow-wrap:anywhere}
+.overview-dashboard .dashboard-comparison-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+.dashboard-comparison-evidence{display:grid;gap:3px;border-top:1px solid var(--line);padding-top:7px}
+.dashboard-comparison-pair .note{font-size:10px}
+.overview-dashboard .dashboard-comparison-value{font-size:clamp(17px,2vw,25px)}
+.dashboard-comparison-prior{font-size:clamp(13px,1.4vw,18px)}
+.dashboard-detail-matchup{background:var(--surface-2);align-items:start}
+.dashboard-detail-matchup .dashboard-matchup-position{align-self:center;border:1px solid var(--line);border-radius:5px;padding:4px 2px;text-align:center}
+.dashboard-detail-player-metrics{border-top:1px solid var(--line);padding-top:8px}
+.dashboard-detail-identity strong{font-size:14px}
+.dashboard-detail-player-metrics .note{font-size:11px}
+.dashboard-detail-attacks>span{border:1px solid var(--line)}
+.dashboard-event-lead{display:grid;gap:5px;margin:12px 0;padding:12px;background:var(--surface-2);border-radius:8px}
+.dashboard-event-lead strong{font-size:clamp(25px,3vw,34px);line-height:1.15;font-variant-numeric:tabular-nums}
+.dashboard-event-lead small{font-size:15px;color:var(--muted)}
+.overview-event-card .overview-event-metrics{border-top:0;padding-top:0;gap:12px}
+.dashboard-games-tiers>div.reached{border-top:2px solid var(--good)}
+#dashboardClanFeed .dashboard-feed-timeline{grid-template-columns:minmax(0,1fr);gap:0}
+#dashboardClanFeed .overview-list-row{background:transparent;border-bottom:1px solid var(--line);border-radius:0}
+@media(max-width:500px){.overview-dashboard .dashboard-comparison-pair{grid-template-columns:1fr}.overview-dashboard .dashboard-kpis .kpi{padding:11px}}
