@@ -7,7 +7,7 @@ import { t as tr } from "../i18n.js";
  * Route: #/raids or #/raids/<startTime>
  */
 import { store, members } from '../store.js';
-import { esc, assetUrl, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
+import { esc, assetUrl, icons, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
@@ -58,6 +58,18 @@ export function drawParticipation(body, rows) {
         {key:'used',label:tr('Attacks'),num:true,value:r=>r.used,render:r=>r.used==null?'—':r.available==null?num(r.used):fraction(r.used,r.available)},
         {key:'attackUsage',label:tr('Attack usage'),num:true,value:r=>r.attackUsage,render:r=>pct(r.attackUsage)}
     ]});
+}
+
+function raidIdentity(m,raid,status) {
+    const th=m.townHallLevel ?? m.townhallLevel ?? raid.rosterTownHalls?.[m.tag];
+    const hasHall=Number.isInteger(th)&&th>0;
+    const icon=hasHall?`<img class="th-img" src="${thImg(th)}" alt="RH ${th}">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`;
+    return `<div class="member-identity">${icon}<div class="li-main"><p class="li-title">${esc(m.name)}</p><p class="li-sub">${[hasHall?'RH '+th:'',status].filter(Boolean).map(esc).join(' · ')}</p></div></div>`;
+}
+
+export function raidMemberCard(m,raid,status) {
+    return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}">${raidIdentity(m,raid,status)}
+        <div class="matrix-player-values"><span><b>${fraction(m.attacks,m.limit)}</b><span>Angriffe</span></span><span><b>${num(m.capitalResourcesLooted)}</b><span>Gold</span></span></div></a>`;
 }
 
 export function playerRows(raid) {
@@ -124,17 +136,16 @@ export function render(root, { start, tab='current' }) {
         kpi('Angriffe genutzt',fraction(totals.used,totals.available),'Erfasste Teilnehmer'))+
         kpi('Hauptstadtgold',num(raid.capitalTotalLoot),'Gesamtes Wochenende')+
         kpi('Bezirke zerstört',num(raid.enemyDistrictsDestroyed),num(raid.raidsCompleted)+' Hauptstädte geräumt')+'</div>';
+    const openPlayers=live?.players.filter(m=>m.remaining>0) || [];
+    const preview=openPlayers.length?`<div class="matrix-detail-grid">${openPlayers.slice(0,3).map(m=>raidMemberCard(m,raid,m.attacks?'In Arbeit':'Nicht begonnen')).join('')}</div>`:'';
     const progress = live ? `<section class="card"><div class="card-head"><h2 class="card-title">Beteiligung</h2><a class="btn" href="#/raids/players/open">Offene Spieler →</a></div>
         <div class="prob-bar" aria-hidden="true">${groups.filter(g=>g[1]).map(([,n,color])=>`<span style="flex:${n};background:${color}"></span>`).join('')}</div>
-        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}</div></section>` : '';
-    const personalTh = live ? personal?.th : raid.members?.find(m=>m.tag===personal?.tag)?.townHallLevel;
+        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}</div>${preview}</section>` : '';
     const personalState = {done:'Fertig', started:'In Arbeit', notStarted:'Nicht begonnen', unknown:'Limit offen'}[personal?.raidStatus];
     const myStatus = personal ? `<section class="card raid-week-personal">
         <h2 class="card-title">Mein Wochenende</h2>
         <div class="raid-week-personal-row">
-            <div class="cell-player">${Number.isInteger(personalTh)&&personalTh>0?`<img src="${thImg(personalTh)}" alt="RH ${personalTh}">`:''}
-                <div><a class="player-link" href="#/members/${encodeURIComponent(personal.tag.slice(1))}">${esc(personal.name)}</a>
-                ${personalState?`<div class="note">${personalState}</div>`:''}</div></div>
+            <a class="player-link" href="#/members/${encodeURIComponent(personal.tag.slice(1))}">${raidIdentity(personal,raid,personalState)}</a>
             <div class="raid-week-value"><span class="note">Angriffe</span><strong>${fraction(personal.attacks,personal.limit)}</strong></div>
             <div class="raid-week-value"><span class="note">Hauptstadtgold</span><strong>${num(personal.capitalResourcesLooted)}</strong></div>
         </div></section>` : '';
@@ -151,7 +162,7 @@ export function render(root, { start, tab='current' }) {
         <div class="stack">
             ${combat?seg('tab', tr("Raid view"), [{ value: 'attacks', label: tr("Our raids") }, { value: 'defenses', label: tr("Defenses") }], state.tab, { submenu: true }):''}
             ${combat?'<div class="kpis" data-raid-combat-kpis></div>':metrics+progress+myStatus}
-            ${combat?'<section class="cw-analysis-grid" id="raidEncounters" aria-label="Gefechte"></section>':!live?`<details class="card"><summary>Erfasste Spieler · ${players.length}</summary><div class="cw-analysis-grid">${players.map(p=>`<article class="card"><strong>${esc(p.name)}</strong><p>${fraction(p.attacks,p.limit)} Angriffe · ${num(p.capitalResourcesLooted)} Gold</p></article>`).join('')}</div></details>`:''}
+            ${combat?'<section class="cw-analysis-grid" id="raidEncounters" aria-label="Gefechte"></section>':!live?`<details class="card"><summary>Erfasste Spieler · ${players.length}</summary><div class="matrix-detail-grid">${players.map(p=>raidMemberCard(p,raid,'')).join('')}</div></details>`:''}
         </div>`;
 
     const playerCols = [
