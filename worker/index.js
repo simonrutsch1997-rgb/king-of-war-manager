@@ -14,7 +14,6 @@ import { getRaidParticipation } from './raid-participation.js';
 import { collect, warDeadlineSoon, halfHourWarDue, refreshMembers } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo, previewScenario, previewClanTag, isSnapshotPreview } from './preview.js';
-import { handleCwlBonus } from './cwl-bonus.js';
 import { handleCwlPlan } from './cwl-plans.js';
 import { handleMemberValue } from './member-value.js';
 import { handleActivityRules } from './activity.js';
@@ -356,7 +355,7 @@ export default {
                     return withSecurityHeaders(privateJson(result));
                 }
                 if (!user.shared && (url.pathname.startsWith('/api/cwl-plans/') || url.pathname === '/api/donations')) return withSecurityHeaders(privateJson({error:'Forbidden'},403));
-                if (url.pathname.startsWith('/api/cwl-bonus/')) return withSecurityHeaders(privateJson(await handleCwlBonus(req,env,url.pathname.slice('/api/cwl-bonus/'.length),user)));
+                if (url.pathname.startsWith('/api/cwl-bonus/')) return withSecurityHeaders(privateJson({error:'Not found'},404));
                 if (url.pathname.startsWith('/api/cwl-published/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-published/'.length),user,env.DB,true)));
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
                 if (url.pathname === '/api/activity-monitor') return withSecurityHeaders(await handleActivityMonitor(req,env,user));

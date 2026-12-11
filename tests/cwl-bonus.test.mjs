@@ -20,9 +20,11 @@ test('rotation can outrank weaker core; pending is not a missed attack',()=>{
     assert.equal(rankBonuses([player('miss',7,6,18,100,1)],7,{excludeMissed:false})[0].eligible,true);
 });
 
-test('bonus endpoint rejects member and guest reads before database access',async()=>{
-    const {handleCwlBonus}=await import('../worker/cwl-bonus.js');
-    for(const user of [{shared:false,tag:'#PLAYER',role:'member'},{shared:false,role:'guest'}]){
-        await assert.rejects(handleCwlBonus(new Request('https://example.test/api/cwl-bonus/2026-12'),{},'2026-12',user),/Forbidden/);
-    }
+test('bonus dashboard is read-only and the former write API is retired',async()=>{
+    const {readFile}=await import('node:fs/promises');
+    const view=await readFile(new URL('../public/js/views/cwlBonus.js',import.meta.url),'utf8');
+    const worker=await readFile(new URL('../worker/index.js',import.meta.url),'utf8');
+    assert.doesNotMatch(view,/apiPost|data-bonus-auto|data-bonus-confirm|data-bonus-tag|:manual/);
+    assert.match(view,/Bonus empfohlen/);
+    assert.match(worker,/cwl-bonus\/.*Not found/);
 });
