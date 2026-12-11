@@ -26,9 +26,13 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
     const season=store.cwl.find(s=>s.season===(war?.season||context));
     const side=war&&(war.clan?.tag===tag?war.clan:war.opponent);
     const registered=season?.group?.clans?.find(c=>c.tag===tag);
-    const fallback=side||registered||allWars.flatMap(w=>[w.clan,w.opponent]).find(c=>c?.tag===tag)||{tag,name:tag};
+    const historical=allWars.filter(w=>w.clan?.tag===tag||w.opponent?.tag===tag).sort((a,b)=>String(b.endTime||'').localeCompare(String(a.endTime||'')));
+    const historicalSide=historical.map(w=>w.clan.tag===tag?w.clan:w.opponent).find(c=>c.members?.length);
+    const savedProfile=historical.find(w=>w.opponentProfile?.tag===tag)?.opponentProfile;
+    const logged=(store.history?.warlog||[]).filter(w=>w.opponent?.tag===tag&&['win','lose','tie'].includes(w.result)&&(w.attacksPerMember||2)===2);
+    const fallback={...(logged[0]?.opponent||{tag,name:tag}),...historicalSide,...savedProfile,...registered,...side};
     let clan={...fallback,memberList:[]}, liveRoster=[], loaded=new Set(), resultKey=null;
-    const warRoster=(side?.members||[]).map(normalize);
+    const warRoster=(side?.members?.length?side.members:!war?historicalSide?.members||[]:[]).map(normalize);
     const observedCwl=season ? [...new Map((season.wars||[]).slice().sort((a,b)=>(a.round||0)-(b.round||0)).flatMap(w=>{
         const s=w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
         return (s?.members||[]).map(m=>[m.tag,normalize(m)]);
@@ -44,14 +48,14 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
     const [ownSide,enemySide]=war?[side,side===war.clan?war.opponent:war.clan]:[null,null];
     if(warRoster.length) scope='war'; else if(cwlRoster.length)scope='cwl';
     const rowsNow=()=>scope==='war'?warRoster:scope==='cwl'?cwlRoster:liveRoster;
-    const back=context==='overview'?'#/':war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
-    root.innerHTML=`<a class="back-link" href="${back}">${icons.back}${context==='overview'?tr('Overview'):war?tr('War details'):season?'CWL':'CW'}</a>
+    const back=context==='history'?'#/wars/history':context==='overview'?'#/':war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
+    root.innerHTML=`<a class="back-link" href="${back}">${icons.back}${context==='history'?'Kriegshistorie':context==='overview'?tr('Overview'):war?tr('War details'):season?'CWL':'CW'}</a>
         <div class="page-head"><div class="row"><img id="scoutBadge" class="th-img" alt=""><div><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><div id="scoutLeagues" class="row-wrap"></div><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
         <div class="stack">
             <section class="card scout-history"><h2 class="card-title">Historische Kampfleistung</h2><div id="scoutKpis" class="scout-kpis"></div><div id="scoutLogNote" class="note"></div><div id="scoutResults"></div></section>
             <div id="scoutWar"></div><section class="card"><h2 class="card-title">Taktische Einschätzung</h2><div id="scoutInsights"></div></section>
             <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Roster')}</h2><p class="card-sub">${tr('Live offense levels; historical war lineups are shown separately.')}</p><p class="card-sub">${eligible?'Spielerleistung: letzte 90 Tage (CW und CWL, clanübergreifend); lokale Daten als Rückfall.':season?tr('Player statistics: selected CWL season {0}',esc(season.season)):tr('Player statistics: all recorded CW and CWL')}</p></div></div>
-                ${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:tr('War lineup')}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}
+                ${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:war?tr('War lineup'):'Letzter erfasster Kriegskader'}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}
                 <div class="scout-structure"><div><h3 class="card-title">Rathausverteilung</h3><div id="scoutDistribution" class="scout-ths"></div></div><div><h3 class="card-title">Offensiver Ausbauzustand</h3><div id="scoutRush"></div></div></div><div class="controls">${seg('scoutFilter','Spielerfilter',[{value:'all',label:'Alle'},{value:'strong',label:'Starke Angreifer'},{value:'rush',label:'Rush-Verdacht'}],'all')}${select('scoutSort','Sortierung',[{value:'position',label:'Kartenposition / Rathaus'},{value:'stars',label:'Ø Sterne'},{value:'triples',label:'Dreisternequote'},{value:'usage',label:'Angriffsquote'},{value:'offense',label:'Offensiver Ausbaugrad'}],sort)}</div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutDetails"></div><div id="scoutTable" class="scout-roster-cards"></div>
                 <p class="note">${'Bestätigte Angriffe auch aus unvollständigen Kriegsdaten. Teilnahme und verpasste Angriffe nur bei vollständiger Angriffserfassung.'}</p>
             </section>
@@ -62,11 +66,15 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         const rows=rowsNow();
         const completed=allWars.filter(w=>w.state==='warEnded'&&w.kind==='regular'&&(w.clan?.tag===tag||w.opponent?.tag===tag));
         const distinct=[...new Map(completed.map(w=>[w.id,w])).values()];
+        const logOnly=logged.filter(l=>!distinct.some(w=>Math.abs(+parseCoc(w.endTime)- +parseCoc(l.endTime))<3600000));
+        const count=distinct.length+logOnly.length;
         const sideOf=w=>w.clan.tag===tag?w.clan:w.opponent;
         const knownSlots=distinct.map(w=>({w,s:sideOf(w),slots:warAttackSlots(w,sideOf(w))})).filter(x=>x.slots.remaining!==null);
-        const destruction=distinct.map(w=>sideOf(w).destructionPercentage).filter(v=>Number.isFinite(v)&&v>=0&&v<=100);
-        const localRecent=distinct.length?{wars:distinct.length,wins:distinct.filter(w=>warResult(w)===(w.clan.tag===tag?'win':'loss')).length,attackUsage:knownSlots.length?knownSlots.reduce((n,x)=>n+x.s.attacks/(x.w.teamSize*x.slots.limit),0)/knownSlots.length:null,attackUsageWars:knownSlots.length,destruction:destruction.length?destruction.reduce((a,b)=>a+b,0)/destruction.length:null,destructionWars:destruction.length}:null;
-        const recent=clan.recent||localRecent, logSource=clan.recent?'öffentliches Log':'lokal erfasst';
+        const destruction=[...distinct.map(w=>sideOf(w).destructionPercentage),...logOnly.map(w=>w.opponent.destructionPercentage)].filter(v=>Number.isFinite(v)&&v>=0&&v<=100);
+        const logUsage=logOnly.filter(w=>Number.isInteger(w.teamSize)&&w.teamSize>0&&Number.isInteger(w.opponent.attacks)&&w.opponent.attacks>=0&&w.opponent.attacks<=w.teamSize*2).map(w=>w.opponent.attacks/(w.teamSize*2));
+        const usage=[...knownSlots.map(x=>x.s.attacks/(x.w.teamSize*x.slots.limit)),...logUsage];
+        const localRecent=count?{wars:count,wins:distinct.filter(w=>warResult(w)===(w.clan.tag===tag?'win':'loss')).length+logOnly.filter(w=>w.result==='lose').length,attackUsage:usage.length?usage.reduce((a,b)=>a+b,0)/usage.length:null,attackUsageWars:usage.length,destruction:destruction.length?destruction.reduce((a,b)=>a+b,0)/destruction.length:null,destructionWars:destruction.length}:null;
+        const recent=clan.recent||localRecent, logSource=clan.recent?'öffentliches Log':'lokal erfasst · direkte Begegnungen';
         const compareBar=(label,a,b,max,format,sub='')=>{
             const bar=(v,cls)=>`<div class="scout-bar-track"><i class="${cls}" style="width:${Number.isFinite(v)?Math.max(0,Math.min(100,100*v/max)):0}%"></i></div>`;
             return `<div class="scout-compare-metric"><strong>${label}</strong><div class="scout-dual-bar"><b>${format(a)}</b>${bar(a,'scout-own')}${bar(b,'scout-enemy')}<b>${format(b)}</b></div>${sub?'<small class="note">'+sub+'</small>':''}</div>`;
@@ -129,10 +137,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
             ['Offensiver Ausbau',rated.length?rushed+' von '+rated.length+' bewerteten Spielern unter 85 % Ausbaugrad.':'Ausbaudaten noch nicht verfügbar',rushed?'win':''],
             ['Starke Einzelspieler',strong.length?strong.length+' Spieler mit mindestens 65 % Dreisternequote und mindestens 5 bestätigten Angriffen.':'Keine entsprechend belegten Spieler in dieser Auswahl.',strong.length?'warn':'']
         ].map(([label,detail,tone])=>`<div class="scout-insight"><span class="badge ${tone}">${label}</span><p>${esc(detail)}</p></div>`).join('');
-        const trackedResults=allWars.filter(w=>w.kind==='regular'&&w.state==='warEnded'&&w.endTime&&(w.clan?.tag===tag||w.opponent?.tag===tag)).sort((a,b)=>b.endTime.localeCompare(a.endTime)).map(w=>{
-            const result=warResult(w);
-            return result==='draw'?'tie':(result==='win')===(w.clan.tag===tag)?'win':'lose';
-        });
+        const trackedResults=[...distinct.filter(w=>w.endTime).map(w=>({endTime:w.endTime,result:warResult(w)==='draw'?'tie':(warResult(w)==='win')===(w.clan.tag===tag)?'win':'lose'})),...logOnly.map(w=>({endTime:w.endTime,result:w.result==='win'?'lose':w.result==='lose'?'win':'tie'}))].sort((a,b)=>String(b.endTime).localeCompare(String(a.endTime))).map(w=>w.result);
         const publicResults=(clan.results||[]).filter(r=>['win','lose','tie'].includes(r));
         const latest=(publicResults.length?publicResults:trackedResults).slice(0,10).reverse();
         const key=latest.join(',');
@@ -196,6 +201,6 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         }
         if(alive&&war?.startTime&&war?.endTime){try{odds=memberOdds(war);forecast=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000});draw();}catch{}}
     })();
-    fetchClanProfile(tag).then(p=>{if(!alive)return;clan=p;liveRoster=(p.memberList||[]).map(normalize);status='ok';draw();if(scope==='clan')fetchRows();}).catch(()=>{if(alive){status='error';draw();}});
+    fetchClanProfile(tag).then(p=>{if(!alive)return;clan={...clan,...Object.fromEntries(Object.entries(p||{}).filter(([,v])=>v!=null))};liveRoster=(p?.memberList||[]).map(normalize);status='ok';draw();if(scope==='clan')fetchRows();}).catch(()=>{if(alive){status='error';draw();}});
     return ()=>{alive=false;};
 }

@@ -140,3 +140,21 @@ test('nominal scouting counts unused attacks even in a perfect war',()=>{
  assert.equal(trackedPerformance([w],'#A',null,{nominal:true}).get('#P').participation,.5);
  assert.equal(trackedPerformance([w],'#A').get('#P').participation,1);
 });
+
+test('historical log-only clan survives unavailable profile request and returns to history',async()=>{
+ const {store}=await import('../public/js/store.js');
+ const {render}=await import('../public/js/views/clan.js');
+ const {warRow}=await import('../public/js/views/warParts.js');
+ store.wars=[];store.cwl=[];store.history={warlog:[{endTime:'20261201T120000.000Z',result:'lose',teamSize:15,clan:{stars:30},opponent:{tag:'#YYY',name:'Historical rival',stars:40,attacks:27,destructionPercentage:91}}]};
+ globalThis.fetch=async()=>{throw Error('offline');};
+ const nodes=new Map();const getNode=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',addEventListener(){},querySelector:getNode,querySelectorAll:()=>[]});return nodes.get(key);};
+ const root={innerHTML:'',querySelector:getNode};
+ const clean=render(root,{tag:'#YYY',context:'history'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(root.innerHTML,/#\/wars\/history/);
+ assert.equal(getNode('#scoutName').textContent,'Historical rival');
+ assert.match(getNode('#scoutKpis').innerHTML,/90[,.]0%/);
+ assert.match(getNode('#scoutResults').innerHTML,/scout-result-win/);
+ assert.match(warRow({endTime:'20261201T120000.000Z',opponent:{tag:'#YYY',name:'Historical rival'},teamSize:15,result:'loss'},{visual:true}),/#\/clans\/YYY\/history/);
+ clean();
+});

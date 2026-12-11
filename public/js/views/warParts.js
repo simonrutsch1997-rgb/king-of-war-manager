@@ -331,6 +331,6 @@ export function warRow(e,{visual=false}={}) {
     // A CWL season total opens that season's rounds when they were tracked.
     const season = e.kind === 'cwl' ? `${e.endTime.slice(0, 4)}-${e.endTime.slice(4, 6)}` : null;
     if (season && store.cwl.some(s => s.season === season)) return `<a class="war-row" href="#/cwl/${season}">${inner}</a>`;
-    if (e.opponent?.tag && e.opponent?.name) return `<a class="war-row scout-clan-link${visual?' cw-history-card':''}" href="${clanHref(e.opponent.tag)}">${inner}</a>`;
+    if (e.opponent?.tag && e.opponent?.name) return `<a class="war-row scout-clan-link${visual?' cw-history-card':''}" href="${clanHref(e.opponent.tag,visual?'history':'')}">${inner}</a>`;
     return `<div class="war-row${visual?' cw-history-card':''}">${inner}</div>`;
 }
