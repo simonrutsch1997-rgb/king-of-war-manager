@@ -28,7 +28,7 @@ export function resultBadge(result) {
  * Scoreboard card for one war. Countdown elements update via startCountdowns().
  * `review`: also show the pre-war prediction once the war has ended (war detail).
  */
-export function warHero(war, { link = true, title = '', review = false } = {}) {
+export function warHero(war, { link = true, title = '', review = false, combatDetail=false } = {}) {
     const phase = warPhase(war);
     const total = war.teamSize * (war.attacksPerMember ?? (war.kind==='cwl'?1:2));
     const target = phase === 'preparation' ? parseCoc(war.startTime) : phase === 'inWar' ? parseCoc(war.endTime) : null;
@@ -57,6 +57,7 @@ export function warHero(war, { link = true, title = '', review = false } = {}) {
                 <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.opponent.attacks ?? '—', total)}</p></div>
             </a>
         </div>
+        ${combatDetail&&phase!=='preparation'?`<div class="cw-hero-progress">${[[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>`<div><div class="row"><span>${esc(side.name)}</span><strong>${side.attacks??'—'} / ${total}</strong></div><div class="scout-bar-track"><i class="${cls}" style="width:${Number.isInteger(side.attacks)&&total>0?Math.min(100,Math.max(0,100*side.attacks/total)):0}%"></i></div></div>`).join('')}</div>`:''}
         ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}"><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}
         ${link ? `<div class="prob" style="padding-top:0;border-top:0"><a class="btn" href="#/wars/${encodeURIComponent(war.id)}">${tr("Open war details")}</a></div>` : ''}
     </section>`;
@@ -156,7 +157,7 @@ export function predictionHtml(p, war, detailed, pre = null) {
         ${probLegend(p)}
         <p class="prob-stats">${tr("Projected {0} stars", stars(Math.round(p.us.mean), Math.round(p.them.mean)))}</p>
         ${pre && phase === 'inWar' ? prewarLine(pre) : ''}
-        ${detailed ? `<div data-timeline></div>${explainHtml(p, war)}` : ''}`;
+        ${detailed ? `<details class="scout-more"><summary>Prognoseverlauf</summary><div data-timeline></div></details>${explainHtml(p, war)}` : ''}`;
 }
 
 /** Ended war: what we predicted before battle day against what happened. */

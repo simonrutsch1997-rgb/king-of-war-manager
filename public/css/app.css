@@ -2136,3 +2136,40 @@ main .table-scroll-hint[hidden] {display:none;}
 .scout-result-win{top:0;background:var(--good)}.scout-result-tie{top:35px;background:var(--warn)}.scout-result-lose{top:70px;background:var(--bad)}
 .scout-result-column small{position:absolute;top:109px;left:0;right:0;font-size:10px;color:var(--muted)}
 @media(max-width:600px){.scout-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scout-structure{grid-template-columns:1fr}.scout-dual-bar{gap:4px;font-size:12px}.scout-card-top .badge{flex-shrink:0;max-width:38%;white-space:normal}.scout-result-chart{gap:5px}.scout-result-plot{gap:2px}}
+
+/* Current CW: shared scouting design, distinct tactical and observed views. */
+.cw-hero-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-top:12px}
+.cw-hero-progress>div{min-width:0;display:grid;gap:6px}.cw-hero-progress .row{justify-content:space-between;font-size:12px;gap:8px}.cw-hero-progress span{overflow-wrap:anywhere;min-width:0}
+.cw-combat-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:9px 0;min-width:0;display:grid;gap:12px}
+.cw-combat-head,.cw-attack-target{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.cw-combat-head .row,.cw-attack-target .row{flex:1;min-width:0}
+.cw-combat-head strong,.cw-attack-target strong{overflow-wrap:anywhere}
+.cw-combat-grid,.cw-matchup-grid,.cw-attack-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cw-attack-item{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;display:grid;gap:8px;min-width:0}
+.cw-attack-result{display:grid;gap:3px;text-align:right;justify-items:end;flex:none;white-space:nowrap}
+.cw-attack-result>strong{font-variant-numeric:tabular-nums}
+.cw-attack-item .badge{white-space:normal}
+.cw-matchup-title{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;text-align:center;font-size:12px;color:var(--muted)}
+.cw-matchup-title strong{color:var(--text);font-size:14px}
+.cw-matchup-side{display:grid;gap:10px;min-width:0;text-align:center}
+.cw-matchup-side+ .cw-matchup-side{border-left:1px solid var(--line);padding-left:12px}
+.cw-matchup-player,.cw-matchup-estimate,.cw-matchup-actual{display:grid;gap:5px;justify-items:center;min-width:0;overflow-wrap:anywhere}
+.cw-matchup-player .cw-player-name{white-space:normal;overflow-wrap:anywhere;text-align:center}
+.cw-matchup-estimate,.cw-matchup-actual{border-top:1px solid var(--line);padding-top:10px}
+.cw-matchup-estimate .scout-bar-track{width:100%;max-width:180px}
+.cw-matchup-estimate .badge{white-space:normal;max-width:100%}
+.cw-attack-summary{margin:12px 0;display:grid;gap:10px}
+.cw-attack-charts>div{min-width:0;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px}
+.cw-star-chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.cw-star-chart>div{display:grid;gap:4px;text-align:center;font-size:12px}
+.cw-star-bar{height:86px;background:var(--line);display:flex;align-items:end;justify-content:center;border-radius:4px;overflow:hidden}
+.cw-star-bar i{display:block;width:70%;background:var(--accent);border-radius:3px 3px 0 0}
+.cw-open-targets{display:grid;gap:7px;margin-top:10px}
+.cw-open-target{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;min-width:0}
+.cw-open-target summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;cursor:pointer;list-style:none}
+.cw-open-target summary>span{min-width:0;overflow-wrap:anywhere}.cw-open-target small{display:block}
+.cw-target-options{display:grid;gap:8px;margin-top:9px}
+.cw-target-option{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.cw-target-option>div{min-width:0;display:grid;gap:5px;overflow-wrap:anywhere}
+.cw-target-option>strong{text-align:right;font-size:13px}
+@media(max-width:600px){.cw-combat-grid,.cw-attack-charts{grid-template-columns:1fr}.cw-combat-card{padding:10px}.cw-matchup-grid{gap:8px}.cw-matchup-side+.cw-matchup-side{padding-left:8px}.cw-matchup-title{font-size:10px}.cw-hero-progress{grid-template-columns:1fr}.cw-combat-head .th-img{width:35px;height:35px}.cw-attack-target .th-sm{flex:none}.cw-matchup-player strong{font-size:13px}}

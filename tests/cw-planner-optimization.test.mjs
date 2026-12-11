@@ -50,3 +50,15 @@ test('plan score clearly distinguishes assigned targets from the final war predi
  assert.match(html,/Endstandprognose/);
  assert.match(html,/unabhängig von dieser Zielzuordnung/);
 });
+
+test('combat views distinguish observed attacks, missing evidence and preparation',async()=>{
+ const {combatSummary,rosterRow}=await import('../public/js/views/war.js');
+ const m={...war.clan.members[0],attacks:[{defenderTag:'#X',stars:3,destructionPercentage:100,order:1}]};
+ const w={...war,teamSize:2,attacksPerMember:2,clan:{...war.clan,members:[m,war.clan.members[1]],attacks:1},opponent:{...war.opponent,attacks:0}};
+ assert.match(combatSummary(w,w.clan,'inWar'),/25[,.]0%/);
+ assert.match(combatSummary(w,w.clan,'inWar'),/cw-star-chart/);
+ assert.doesNotMatch(combatSummary(w,w.clan,'preparation'),/cw-star-chart/);
+ assert.match(rosterRow(m,new Map(w.opponent.members.map(x=>[x.tag,x])),2,false,'ended',false),/Nicht erfasst/);
+ assert.match(matchupRow(m,w.opponent.members[0],odds,{phase:'preparation'}),/Daten|3★/);
+ assert.doesNotMatch(matchupRow(m,w.opponent.members[0],odds,{phase:'ended'}),/3★/);
+});

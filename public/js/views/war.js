@@ -1,3 +1,4 @@
+import {attackStatistics,warAttackSlots} from '../combat-statistics.js';
 import { t as tr, locale } from "../i18n.js";
 /**
  * War detail: scoreboard, prediction, both sides' attacks and the base-by-base matchup.
@@ -7,7 +8,7 @@ import { esc, thImg, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '
 import { seg, chips, bindToggle, select, bindSelect, kpi, exportButtons, mountPagedList } from '../ui.js';
 import { warHero, fillPredictions, startCountdowns } from './warParts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { planApplies } from '../warPlan.js';
+import { planApplies, effectivePlan, classifyWar, attackWindow } from '../warPlan.js';
 import {memberOdds} from '../predict.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {warNav} from './war-nav.js';
@@ -24,45 +25,35 @@ export function warLineupViews(war) {
     return [...(planApplies(war) ? [{value:'plan',label:tr("War plan")}] : []), {value:'matchup',label:tr("Base matchups")}, {value:'us',label:tr("Our attacks")}, {value:'them',label:tr("Their attacks")}];
 }
 
-function attackCell(a, targets, apm, attackerTh) {
-    if (!a) return `<div class="atk atk-none">${tr("No attack")}</div>`;
-    const t = targets.get(a.defenderTag);
-    const diff = t ? t.townhallLevel - attackerTh : 0;
-    const color = a.stars === 3 ? 'var(--chart-good)' : a.stars === 2 ? 'var(--warn)' : a.stars === 1 ? 'var(--chart-bad)' : 'var(--chart-neutral)';
-    return `<div class="atk">
-        <div class="atk-top"><span class="atk-target">#${t?.mapPosition ?? '?'} ${esc(t?.name || '')} · TH${t?.townhallLevel ?? '?'}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ''}</span>${starsHtml(a.stars)}</div>
-        <div class="row" style="gap:8px"><div class="atk-bar" style="flex:1"><span style="width:${a.destructionPercentage}%;background:${color}"></span></div><span style="font-size:12px;font-weight:600">${a.destructionPercentage}%</span></div>
-    </div>`;
+const pc=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
+const playerLink=(m,enemy,own='')=>enemy?`<button type="button" class="player-link cw-player-name" data-enemy-profile="${esc(m.tag)}" data-own="${esc(own)}">${esc(m.name)}</button>`:`<a class="player-link cw-player-name" href="#/members/${encodeURIComponent(m.tag.replace(/^#/ ,''))}">${esc(m.name)}</a>`;
+const statusLabel={onTarget:'Plan eingehalten',free:'Freie Zielwahl',cleanup:'Erlaubter Aufräumangriff',violation:'Regelverstoß',unclear:'Nicht eindeutig prüfbar',optedOut:'Historische Ausnahme'};
+function attackCell(a,targets,index,phase,confirmed,enemy,attacker,verdict){
+    if(!a)return `<div class="cw-attack-item"><span class="note">Angriff ${index+1}</span><strong>${!confirmed?'Nicht erfasst':phase==='ended'?'Nicht ausgeführt':phase==='preparation'?'Noch nicht begonnen':'Offen'}</strong></div>`;
+    const t=targets.get(a.defenderTag),gap=t?t.townhallLevel-attacker.townhallLevel:null;
+    return `<div class="cw-attack-item"><div class="row-wrap"><span class="note">Angriff ${index+1}</span>${verdict&&statusLabel[verdict.verdict]?`<span class="badge ${verdict.verdict==='violation'?'loss':verdict.verdict==='unclear'?'prep':'win'}" title="${esc(verdict.reason)}">${statusLabel[verdict.verdict]}</span>`:''}</div><div class="cw-attack-target"><div class="row min-w-0">${t?`<img class="th-sm" src="${thImg(t.townhallLevel)}" alt=""><div class="min-w-0"><span class="note">#${t.mapPosition}</span> ${playerLink(t,!enemy,enemy?'':attacker.tag)}<p class="note">RH ${t.townhallLevel}${gap?' · '+(gap>0?'+':'')+gap+' RH':''}</p></div>`:'<span class="note">Ziel nicht erfasst</span>'}</div><div class="cw-attack-result">${starsHtml(a.stars)}<strong>${num(a.destructionPercentage,1)}%</strong></div></div><div class="atk-bar"><span style="width:${Math.max(0,Math.min(100,a.destructionPercentage))}%;background:var(${a.stars===3?'--good':a.stars===2?'--warn':'--bad'})"></span></div></div>`;
 }
-
-function rosterRow(m, targets, apm, enemy=false) {
-    const atks = m.attacks || [];
-    const total = atks.reduce((s, a) => s + a.stars, 0);
-    const cells = Array.from({ length: apm }, (_, i) => attackCell(atks[i], targets, apm, m.townhallLevel)).join('');
-    return `<div class="roster-row">
-        <span class="pos">#${m.mapPosition}</span>
-        <div class="row min-w-0"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-            <div class="min-w-0"><p class="li-title">${enemy?`<button type="button" class="player-link cw-player-name" data-enemy-profile="${esc(m.tag)}">${esc(m.name)}</button>`:esc(m.name)}</p><p class="li-sub">TH${m.townhallLevel}${m.bestOpponentAttack ? tr(" · conceded {0} star{1}", m.bestOpponentAttack.stars, m.bestOpponentAttack.stars === 1 ? '' : 's') : ''}</p></div></div>
-        <div class="attacks" style="--apm:${apm}">${cells}</div>
-        <div class="roster-total"><b>${total}</b><p class="li-sub">${tr("Stars")}</p></div>
-    </div>`;
+export function rosterRow(m,targets,apm,enemy=false,phase='inWar',confirmed=true,verdicts=new Map()){
+    const atks=(m.attacks||[]).slice().sort((a,b)=>a.order-b.order),total=atks.reduce((s,a)=>s+(Number.isInteger(a.stars)?a.stars:0),0);
+    return `<article class="cw-combat-card"><div class="cw-combat-head"><div class="row min-w-0"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><div class="min-w-0"><strong>#${m.mapPosition} · ${playerLink(m,enemy)}</strong><p class="note">RH ${m.townhallLevel} · ${atks.length}/${apm} Angriffe${confirmed?'':' · Erfassung unvollständig'}</p></div></div><div class="cw-attack-result"><strong>${total} ★</strong><small class="note">Angriffssterne</small></div></div><div class="cw-combat-grid">${Array.from({length:apm},(_,i)=>attackCell(atks[i],targets,i,phase,confirmed,enemy,m,verdicts.get(m.tag+'|'+atks[i]?.order))).join('')}</div></article>`;
 }
-
-export function matchupRow(ours, theirs, odds=null) {
-    const fit=(a,b)=>{if(!a||!b)return '';const f=targetDifficulty(a,b,odds);return `<p class="note"><span class="badge ${f.tone}">${esc(f.label)}</span> ${esc(f.odds||'Keine Prognosedaten')}</p>`;};
-
-    const cell = (m, side) => m ? `<div class="row min-w-0" style="${side === 'r' ? 'flex-direction:row-reverse;text-align:right' : ''}">
-        <img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH${m.townhallLevel}">
-        <div class="min-w-0"><p class="li-title">${side==='r'?`<button type="button" class="player-link cw-player-name" data-enemy-profile="${esc(m.tag)}" data-own="${esc(ours?.tag||'')}">${esc(m.name)}</button>`:`<a class="player-link" href="#/members/${encodeURIComponent(m.tag.replace(/^#/,''))}">${esc(m.name)}</a>`}</p><p class="li-sub">TH${m.townhallLevel} · ${m.bestOpponentAttack ? `${m.bestOpponentAttack.destructionPercentage}%` : tr("not attacked")}</p></div></div>` : '<div></div>';
-    return `<div class="roster-row roster-matchup" style="grid-template-columns:34px minmax(0,1fr) auto auto minmax(0,1fr)">
-        <span class="pos">#${(ours || theirs).mapPosition}</span>
-        ${`<div>${cell(ours,'l')}${fit(ours,theirs)}</div>`}
-        <span title="${tr("Stars the opponent took on our base")}">${starsHtml(ours?.bestOpponentAttack?.stars ?? 0)}</span>
-        <span title="${tr("Stars we took on their base")}">${starsHtml(theirs?.bestOpponentAttack?.stars ?? 0)}</span>
-        ${`<div>${cell(theirs,'r')}${fit(theirs,ours)}</div>`}
-    </div>`;
+export function matchupRow(ours,theirs,odds=null,{phase='inWar',confirmed=true}={}){
+    const cell=(m,other,enemy)=>{if(!m)return '<div class="note">Basis nicht erfasst</div>';const fit=other?targetDifficulty(m,other,odds):null,best=m.bestOpponentAttack;
+        return `<div class="cw-matchup-side"><div class="cw-matchup-player"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><strong>${playerLink(m,enemy,ours?.tag)}</strong><span class="note">RH ${m.townhallLevel}</span></div>${phase!=='ended'&&fit?`<div class="cw-matchup-estimate"><span class="note">Angriff auf Spiegel</span><span class="badge ${fit.tone}">${esc(fit.label)}</span>${Number.isFinite(fit.pct)?`<strong>${fit.pct}% 3★</strong><div class="scout-bar-track"><i class="${enemy?'scout-enemy':'scout-own'}" style="width:${fit.pct}%"></i></div><span class="note">${num(fit.mu,2)} ★ erwartet</span>`:'<span class="note">Keine Prognosedaten</span>'}</div>`:''}${phase!=='preparation'?`<div class="cw-matchup-actual"><span class="note">Eigene Basis · bisher</span>${best?`${starsHtml(best.stars)}<strong>${num(best.destructionPercentage,1)}% zerstört</strong>`:`<span>${confirmed?'Nicht angegriffen':'Nicht erfasst'}</span>`}</div>`:''}</div>`;
+    };
+    return `<article class="cw-combat-card cw-matchup-card"><div class="cw-matchup-title"><span>Eigener Clan</span><strong>Spiegel #${(ours||theirs).mapPosition}</strong><span>Gegner</span></div><div class="cw-matchup-grid">${cell(ours,theirs,false)}${cell(theirs,ours,true)}</div></article>`;
 }
-
+export function combatSummary(war,side,phase){
+    if(phase==='preparation')return '<p class="note">Der Kampftag hat noch nicht begonnen.</p>';
+    const other=side===war.clan?war.opponent:war.clan,slots=warAttackSlots(war,side),total=war.teamSize*slots.limit;
+    const stats=attackStatistics((side.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage}))));
+    const usage=slots.remaining===null?null:(total-slots.remaining)/total;
+    const tile=(label,value,sub)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${value}</strong><small class="note">${sub}</small></div>`;
+    const confirmed=warAttackSlots(war,side).players!==null;
+    const bases=other.members||[],known=bases.length===war.teamSize&&confirmed;
+    const categories=[['Nicht angegriffen',bases.filter(m=>!m.bestOpponentAttack).length,'scout-good'],['Teilweise zerstört',bases.filter(m=>m.bestOpponentAttack&&m.bestOpponentAttack.stars<3).length,'scout-warn'],['3 Sterne',bases.filter(m=>m.bestOpponentAttack?.stars===3).length,'scout-bad']];
+    return `<div class="cw-attack-summary"><h3 class="card-title">Kampfleistung · ${esc(side.name||'')}</h3><div class="scout-kpis">${tile('Angriffsquote',pc(usage),slots.remaining===null?'Keine bestätigte Gesamtzahl':(total-slots.remaining)+' / '+total+' Angriffe')}${tile('Dreisternequote',pc(stats.tripleRate),stats.triples+' Dreisterneangriffe')}${tile('Ø Sterne',stats.used?num(stats.avgStars,2)+' ★':'—','Pro bestätigtem Angriff')}${tile('Ø Zerstörung',stats.used?num(stats.avgDestruction,1)+'%':'—','Pro bestätigtem Angriff')}</div><div class="cw-attack-charts"><div><h4 class="card-title">Angriffsergebnisse</h4>${stats.used?`<div class="cw-star-chart">${stats.distribution.map((n,i)=>`<div><strong>${n}</strong><div class="cw-star-bar"><i style="height:${100*n/Math.max(1,...stats.distribution)}%"></i></div><span>${i} ★</span></div>`).join('')}</div>`:'<p class="note">Keine bestätigten Einzelangriffe.</p>'}</div><div><h4 class="card-title">${side===war.opponent?'Unsere Verteidigung':'Gegnerische Basen'}</h4>${known?`<div class="scout-rush-bar">${categories.map(([label,n,cls])=>`<i class="${cls}" style="width:${100*n/war.teamSize}%" title="${label}: ${n}"></i>`).join('')}</div><div class="scout-rush-legend">${categories.map(([label,n,cls])=>`<div><i class="${cls}"></i><span>${label}</span><b>${n}</b></div>`).join('')}</div>`:'<p class="note">Basisstatus nicht vollständig erfasst.</p>'}</div></div><p class="note">${stats.used} bestätigte Einzelangriffe${confirmed?'':' · Daten unvollständig'}. Angriffssterne sind nicht automatisch zusätzliche Clansterne.</p></div>`;
+}
 export function render(root, { id, current=false }) {
     const war = store.wars.find(w => w.id === id);
     if (!war) {
@@ -99,22 +90,14 @@ export function render(root, { id, current=false }) {
         </div>
         ${current?warNav('current'):''}
         <div class="stack cw-layout">
-            ${warHero(war, { link: false, review: true })}
-            ${current?taskCard(warTasks(war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true}):''}
-            ${phase !== 'preparation' ? `<div class="kpis five">
-                ${kpi(tr("Avg stars"), avg(ourAtks, 'stars')?.toFixed(2) ?? '—', tr("opponent {0}", avg(theirAtks, 'stars')?.toFixed(2) ?? '—'))}
-                ${kpi(tr("Avg destruction"), ourAtks.length ? `${avg(ourAtks, 'destructionPercentage').toFixed(1)}%` : '—', tr("opponent {0}", theirAtks.length ? avg(theirAtks, 'destructionPercentage').toFixed(1) + '%' : '—'))}
-                ${kpi(tr("Three-stars"), triples(ourAtks), tr("opponent {0}", triples(theirAtks)))}
-                ${kpi(phase === 'ended' ? tr("Missed attacks") : tr("Attacks left"), left(war.clan.members), tr("opponent {0}", left(war.opponent.members)), phase === 'ended' && left(war.clan.members) ? 'down' : '')}
-                ${kpi(tr("Bases to clean up"), cleanup, tr("{0} not attacked yet", untouched))}
-            </div>` : ''}
+            ${warHero(war, { link: false, review: true, combatDetail:true })}
             <section class="card" aria-labelledby="roster-h">
                 <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
                 ${seg('side', tr("View"), views, state.side, { submenu: true })}
                 ${hasPlan ? planCardHtml(war,{embedded:true}) : ''}
                 <div data-roster-panel>
                 <div class="controls" style="margin:12px 0">
-                    ${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}
+                    <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter','Basisfilter',[{value:'all',label:'Alle'},{value:'open',label:'Offene Gegnerbasen'},{value:'critical',label:'Kritische Matchups'},{value:'done',label:'3 Sterne'}],'all')}</div>
                     ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
 
                 </div>
@@ -126,35 +109,46 @@ export function render(root, { id, current=false }) {
 
     const roster = mountPagedList(root.querySelector('#roster'), { className: 'roster', pageSize: 10, noun: 'bases', emptyHtml: ("<p class=\"empty\">" + tr("No members match this filter.") + "</p>") });
     const head = root.querySelector('#rosterHead');
+    let matchFilter='all';
     const draw = () => {
         const showPlan = state.side==='plan';
         const plan = root.querySelector('[data-plan-card]');
         if(plan) plan.hidden = !showPlan;
         root.querySelector('[data-roster-panel]').hidden = showPlan;
         if(showPlan) return;
-        root.querySelector('[data-roster-panel] .controls').hidden=state.side==='matchup';
+        root.querySelector('#roster').hidden=false;root.querySelector('[data-roster-panel] .controls').hidden=false;
+        root.querySelector('[data-matchup-filters]').hidden=state.side!=='matchup';
+        root.querySelector('[data-attack-filters]').hidden=state.side==='matchup';
+        root.querySelector('[data-select=sort]').closest('label').hidden=state.side==='matchup';
         if (state.side === 'matchup') {
             const n = war.teamSize;
             const byPos = (list) => new Map(list.map(m => [m.mapPosition, m]));
             const a = byPos(war.clan.members), b = byPos(war.opponent.members);
             const positions = Array.from({ length: n }, (_, i) => i + 1);
-            head.innerHTML = `<div class="row roster-matchup-head" style="justify-content:space-between;font-size:12px;color:var(--muted);padding:0 12px 8px"><span>${tr("Our base · stars they took")}</span><span>${tr("Stars we took · their base")}</span></div>`;
-            roster.setItems(positions.filter(p=>a.has(p)||b.has(p)).map(p => matchupRow(a.get(p), b.get(p),odds)));
+            const known=warAttackSlots(war,war.clan).players!==null&&warAttackSlots(war,war.opponent).players!==null;
+            head.innerHTML='<p class="note">Spiegelvergleich, unabhängig vom zugewiesenen Kriegsplan. Prognosen und tatsächlicher Basisstand sind getrennt.</p>';
+            roster.setItems(positions.filter(p=>a.has(p)||b.has(p)).filter(p=>{const x=a.get(p),y=b.get(p);return matchFilter==='all'||matchFilter==='open'&&known&&y&&(y.bestOpponentAttack?.stars??0)<3||matchFilter==='done'&&y?.bestOpponentAttack?.stars===3||matchFilter==='critical'&&x&&y&&['warn','loss'].includes(targetDifficulty(x,y,odds).tone);}).map(p=>matchupRow(a.get(p),b.get(p),odds,{phase,confirmed:known})));
             return;
         }
-        head.innerHTML = '';
+        const side=state.side==='us'?war.clan:war.opponent;
+        head.innerHTML=combatSummary(war,side,phase);
+        if(phase==='preparation'){root.querySelector('#roster').hidden=true;root.querySelector('[data-roster-panel] .controls').hidden=true;return;}
+        const confirmed=warAttackSlots(war,side).players!==null;
+        const saved=store.warPlans?.plans?.[war.id];
+        const verdicts=store.session?.shared===true&&state.side==='us'&&saved&&!saved.frozen?new Map(classifyWar(war,effectivePlan(saved)).rows.filter(r=>r.attack).map(r=>{const savedAt=Date.parse(saved.updatedAt),start=+parseCoc(war.startTime),window=attackWindow(war,r.attack.order);const provable=Number.isFinite(savedAt)&&(saved.revisions?.length||savedAt<=start||(Number.isFinite(window?.from)&&savedAt<=window.from));return [r.attacker.tag+'|'+r.attack.order,provable?r:{verdict:'unclear',reason:'Plan zum Angriffszeitpunkt nicht sicher belegt.'}];})):new Map();
         const list = state.side === 'us' ? war.clan.members : war.opponent.members;
         const targets = state.side === 'us' ? theirMap : ourMap;
         const stars = (m) => (m.attacks || []).reduce((s, x) => s + x.stars, 0);
         const rows = list
             .filter(m => state.filter === 'all'
-                || (state.filter === 'left' && (m.attacks || []).length < apm)
+                || (state.filter === 'left' && confirmed && (m.attacks || []).length < apm)
                 || (state.filter === 'noTriple' && !(m.attacks || []).some(x => x.stars === 3)))
             .sort(state.sort === 'stars' ? (x, y) => stars(y) - stars(x) || x.mapPosition - y.mapPosition
                 : state.sort === 'th' ? (x, y) => y.townhallLevel - x.townhallLevel || x.mapPosition - y.mapPosition
                 : (x, y) => x.mapPosition - y.mapPosition);
-        roster.setItems(rows.map(m => rosterRow(m, targets, apm,state.side==='them')));
+        roster.setItems(rows.map(m => rosterRow(m, targets, apm,state.side==='them',phase,confirmed,verdicts)));
     };
+    bindToggle(root,'matchFilter',v=>{matchFilter=v;draw();});
     bindToggle(root, 'side', v => { state.side = v; draw(); });
     bindToggle(root, 'filter', v => { state.filter = v; draw(); });
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
@@ -163,7 +157,7 @@ export function render(root, { id, current=false }) {
     root.querySelector('#roster').addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);
-        if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:"Spiegelvergleich"});
+        if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:state.side==='matchup'?"Spiegelvergleich":"Tatsächlicher Angriff"});
     });
 
     // Export: one row per attack for both sides.
