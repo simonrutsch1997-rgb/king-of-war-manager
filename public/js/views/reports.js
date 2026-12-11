@@ -9,7 +9,7 @@ import { t as tr } from "../i18n.js";
  * Excel/PDF export.
  */
 import { store, members, fetchMembersOn, fetchDonations, fetchRaidParticipation } from '../store.js';
-import { esc, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, timeAgo, starsHtml } from '../util.js';
+import { esc, assetUrl, BLANK_IMG, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, timeAgo, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, mountPagedList, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, record, recordByMonth, weekStart } from '../stats.js';
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
@@ -26,6 +26,16 @@ const pctCell = (v, digits = 0) => v == null ? '—' : `${(v * 100).toFixed(digi
 const fix = (v, d = 2) => v == null ? '—' : num(v, d);
 const rangeLabel = (r) => rangeOptions.find(o => o.value === r)?.label || tr("All time");
 const playerCell = (r) => `<div class="cell-player"><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>`;
+// Use the original stored API badges; never substitute another clan's emblem.
+export function reportClanCell(clan, id, fallback='—', prefix='') {
+    const name=clan?.name||clan?.tag||fallback;
+    const badge=[clan?.badgeUrls?.small,clan?.badgeUrls?.medium,clan?.badgeUrls?.large].map(assetUrl).find(url=>url!==BLANK_IMG);
+    const text=esc(prefix+name);
+    return `<span class="cw-report-identity">${badge?`<img src="${esc(badge)}" alt="" loading="lazy">`:`<span class="cw-report-icon-placeholder" aria-hidden="true">${icons.shield}</span>`}${id?`<a class="player-link" href="#/wars/${encodeURIComponent(id)}" title="${text}">${text}</a>`:`<span title="${text}">${text}</span>`}</span>`;
+}
+function reportTargetCell(member, name) {
+    return `<span class="cw-report-identity">${member?.townhallLevel?`<img src="${esc(thImg(member.townhallLevel))}" alt="TH${esc(member.townhallLevel)}" loading="lazy">`:''}<span>${esc(name)}</span></span>`;
+}
 const memo = {};
 const warKinds = [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }];
 const kindLabel = (k) => k === 'all' ? tr("all wars") : k === 'cwl' ? tr("CWL wars") : tr("regular wars");
@@ -129,7 +139,7 @@ const REPORTS = [
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("All wars")}</h2></div><div id="auTable"></div></section>`;
             const cols=[
                 {key:'date',label:tr('Date'),value:r=>r.endTime,render:r=>fmtDate(parseCoc(r.endTime)),exportValue:r=>cocDay(r.endTime)},
-                {key:'opponent',label:tr('Opponent'),value:r=>r.enemy.name||r.enemy.tag,render:r=>r.id?`<a class="player-link" href="#/wars/${encodeURIComponent(r.id)}">${esc(r.enemy.name||r.enemy.tag)}</a>`:esc(r.enemy.name||r.enemy.tag)},
+                {key:'opponent',label:tr('Opponent'),value:r=>r.enemy.name||r.enemy.tag,render:r=>reportClanCell(r.enemy,r.id)},
                 {key:'kind',label:tr('Type'),value:r=>r.kind==='cwl'?'CWL':'CW'},
                 {key:'size',label:tr('Size'),num:true,value:r=>r.teamSize,render:r=>`${r.teamSize}v${r.teamSize}`},
                 {key:'used',label:tr('Attacks'),num:true,value:r=>r.used,render:r=>`${r.used}/${r.available}`},
@@ -186,7 +196,7 @@ const REPORTS = [
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("All wars")}</h2></div><div id="wsTable"></div></section>`;
             const columns = [
                 { key: 'date', label: tr("Date"), value: r => r.endTime, render: r => fmtDate(parseCoc(r.endTime)), exportValue: r => cocDay(r.endTime) },
-                { key: 'opp', label: tr("Opponent"), value: r => r.opponent?.name || '', render: r => r.id ? `<a class="player-link" href="#/wars/${encodeURIComponent(r.id)}">${esc(r.opponent?.name)}</a>` : esc(r.opponent?.name || (r.kind === 'cwl' ? tr("CWL season total") : '—')), exportValue: r => r.opponent?.name || (r.kind === 'cwl' ? tr("CWL season total") : '') },
+                { key: 'opp', label: tr("Opponent"), value: r => r.opponent?.name || '', render: r => reportClanCell(r.opponent,r.id,r.kind === 'cwl' ? tr("CWL season total") : '—'), exportValue: r => r.opponent?.name || (r.kind === 'cwl' ? tr("CWL season total") : '') },
                 { key: 'kind', label: tr("Type"), value: r => r.kind, render: r => r.kind === 'cwl' ? ("<span class=\"badge gold\">" + tr("CWL") + "</span>") : tr("Regular"), exportValue: r => r.kind === 'cwl' ? tr("CWL") : tr("Regular") },
                 { key: 'size', label: tr("Size"), num: true, value: r => r.teamSize },
                 { key: 'result', label: tr("Result"), value: r => r.result || '', render: r => r.result ? `<span class="badge ${r.result}">${{ win: tr("Win"), loss: tr("Loss"), draw: tr("Draw") }[r.result]}</span>` : '—', exportValue: r => ({ win: tr("Win"), loss: tr("Loss"), draw: tr("Draw") }[r.result] || '') },
@@ -251,7 +261,7 @@ const REPORTS = [
             const call = { win: tr("Win"), draw: tr("Draw"), loss: tr("Loss") };
             const columns = [
                 { key: 'date', label: tr("Date"), value: r => r.war.endTime, render: r => fmtDate(parseCoc(r.war.endTime)), exportValue: r => cocDay(r.war.endTime) },
-                { key: 'opp', label: tr("Opponent"), value: r => r.war.opponent.name, render: r => `<a class="player-link" href="#/wars/${encodeURIComponent(r.war.id)}">${esc(r.war.opponent.name)}</a>` },
+                { key: 'opp', label: tr("Opponent"), value: r => r.war.opponent.name, render: r => reportClanCell(r.war.opponent,r.war.id) },
                 { key: 'oldWin', label: tr("Previous model: win"), num: true, value: r => r.legacy?.pWin, render:r=>pctCell(r.legacy?.pWin), exportValue:r=>r.legacy?+(r.legacy.pWin*100).toFixed(1):null },
                 { key: 'win', label: tr("Win"), num: true, value: r => r.pre.pWin, render: r => r.pre.outcome === 'win' ? `<b>${pctCell(r.pre.pWin)}</b>` : pctCell(r.pre.pWin), exportValue: r => +(r.pre.pWin * 100).toFixed(1) },
                 { key: 'draw', label: tr("Draw"), num: true, value: r => r.pre.pDraw, render: r => r.pre.outcome === 'draw' ? `<b>${pctCell(r.pre.pDraw)}</b>` : pctCell(r.pre.pDraw), exportValue: r => +(r.pre.pDraw * 100).toFixed(1) },
@@ -350,6 +360,7 @@ const REPORTS = [
                 ? `<div class="card-head"><div><h2 class="card-title">${tr("Plan for this war")}</h2><p class="card-sub">${esc(planSummary(one.war, one.plan))}</p></div>
                         <a class="btn no-print" href="#/wars/${encodeURIComponent(s.war)}">${one.plan.saved ? tr("View plan") : tr("Set up plan")}</a></div>
                     <div class="stack" style="gap:6px">
+                    ${reportClanCell(one.war.opponent,one.war.id)}
                     ${one.plan.saved
                         ? `<p class="note">Saved plan${one.plan.updatedBy?.name ? ` by ${esc(one.plan.updatedBy.name)}` : ''}${one.plan.updatedAt ? `, updated ${timeAgo(one.plan.updatedAt)}` : ''}.${one.plan.optedOut.length ? ` Opted out: ${esc(one.plan.optedOut.map(t => nameOf(one.war, t)).join(', '))}.` : ''}</p>`
                         : `<p class="note"><b>${tr("No plan saved for this war")}</b>, so the default mirror plan is used with nobody opted out.</p>`}
@@ -401,12 +412,12 @@ const REPORTS = [
             const who = (m) => m ? `#${m.mapPosition} ${m.name}` : '';
             const attackCols = [
                 ...(single ? [] : [{ key: 'war', label: tr("War"), value: r => r.war.startTime,
-                    render: r => `<a class="player-link" href="#/wars/${encodeURIComponent(r.war.id)}">${esc(`${fmtDay(parseCoc(r.war.startTime))} vs ${r.war.opponent.name}`)}</a>`, exportValue: r => warLabel(r.war) }]),
+                    render: r => reportClanCell(r.war.opponent,r.war.id,'—',`${fmtDay(parseCoc(r.war.startTime))} · `), exportValue: r => warLabel(r.war) }]),
                 { key: 'seq', label: tr("Order"), num: true, title: tr("Attack order in the war"), value: r => r.seq, render: r => r.attack ? r.attack.order : '—', exportValue: r => r.attack?.order ?? '' },
                 { key: 'attacker', label: tr("Attacker"), sticky: true, value: r => r.attacker.name, render: r => playerCell({ tag: r.attacker.tag, name: who(r.attacker), th: r.attacker.townhallLevel }), exportValue: r => who(r.attacker) },
                 { key: 'nth', label: tr("Attack"), num: true, value: r => r.nth, render: r => r.nth === 1 ? '1st' : r.nth === 2 ? '2nd' : r.nth },
-                { key: 'target', label: tr("Target"), value: r => r.base ? r.base.mapPosition : null, render: r => r.base ? esc(`#${r.base.mapPosition} ${r.base.name}`) : '—', exportValue: r => r.base ? `#${r.base.mapPosition} ${r.base.name}` : '' },
-                { key: 'owner', label: tr("Assigned to"), value: r => r.owner?.mapPosition ?? null, render: r => r.base ? (r.owner ? esc(who(r.owner)) : ("<span class=\"muted\">" + tr("Nobody") + "</span>")) : '—', exportValue: r => r.base ? (who(r.owner) || tr("Nobody")) : '' },
+                { key: 'target', label: tr("Target"), value: r => r.base ? r.base.mapPosition : null, render: r => r.base ? reportTargetCell(r.base,who(r.base)) : '—', exportValue: r => r.base ? `#${r.base.mapPosition} ${r.base.name}` : '' },
+                { key: 'owner', label: tr("Assigned to"), value: r => r.owner?.mapPosition ?? null, render: r => r.base ? (r.owner ? reportTargetCell(r.owner,who(r.owner)) : ("<span class=\"muted\">" + tr("Nobody") + "</span>")) : '—', exportValue: r => r.base ? (who(r.owner) || tr("Nobody")) : '' },
                 { key: 'stars', label: tr("Result"), num: true, value: r => r.attack ? r.attack.stars * 1000 + r.attack.destructionPercentage : null,
                     render: r => r.attack ? `${starsHtml(r.attack.stars)} ${r.attack.destructionPercentage}%` : '—', exportValue: r => r.attack ? `${r.attack.stars} stars, ${r.attack.destructionPercentage}%` : '' },
                 { key: 'verdict', label: tr("Verdict"), value: r => VERDICTS[r.verdict].label, render: r => `<span class="badge ${VERDICTS[r.verdict].tone}">${VERDICTS[r.verdict].label}</span>` },

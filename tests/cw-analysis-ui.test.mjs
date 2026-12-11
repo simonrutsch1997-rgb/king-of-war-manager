@@ -10,3 +10,14 @@ test('report cards preserve primary and expanded metrics, hide export-only colum
  assert.match(html,/Verteidigung/);
  assert.doesNotMatch(html,/secret|<table/);
 });
+
+import {reportClanCell} from '../public/js/views/reports.js';
+test('report clan identity uses valid stored badges, links, and safe fallback',()=>{
+ const badge='https://api-assets.clashofclans.com/badges/70/example.png';
+ const html=reportClanCell({name:'<Clan>',badgeUrls:{medium:badge}},'war/1');
+ assert.match(html,/src="https:\/\/api-assets\.clashofclans\.com\/badges\/70\/example\.png"/);
+ assert.match(html,/war%2F1/);
+ assert.match(html,/&lt;Clan&gt;/);
+ assert.doesNotMatch(reportClanCell({name:'Clan',badgeUrls:{small:'https://example.com/wrong.png'}}),/<img/);
+ assert.match(reportClanCell(null,null,'CWL'),/CWL/);
+});

@@ -2204,3 +2204,11 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-report-sort{margin-bottom:10px}
 .cw-report-body .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr))}
 @media(max-width:600px){.cw-model-compare{grid-template-columns:1fr}.cw-report-data-card{padding:10px}.cw-report-body .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Report identities share the compact war-history emblem proportions. */
+.cw-report-identity{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.cw-report-identity>img,.cw-report-icon-placeholder{width:30px;height:30px;flex:none;object-fit:contain}
+.cw-report-icon-placeholder{display:grid;place-items:center;color:var(--muted)}
+.cw-report-icon-placeholder svg{width:22px;height:22px}
+.cw-report-identity>a,.cw-report-identity>span:not(.cw-report-icon-placeholder){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-report-data-head .cell-player>a{max-width:100%;min-width:0}
+.cw-report-metric .cw-report-identity>img{width:24px;height:24px}
