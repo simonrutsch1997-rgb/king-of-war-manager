@@ -60,9 +60,11 @@ try{
   const season=cwl[0].season;
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(role+': '+e.message));
-  const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','account'];
+  const actual=cwl[0].wars.find(w=>w.ours&&w.round===3)||cwl[0].wars.find(w=>w.ours);
+  const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
+  const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
-  const routes=['member-admin','guest'].includes(role)?['']:role==='admin'?[...common,'members/matrix','members/assessment','members/rules','cwl/planner/'+season]:common;
+  const routes=['member-admin','guest'].includes(role)?['']:role==='admin'?[...common,'members/matrix','members/assessment','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -107,7 +109,7 @@ try{
         const top=body.getBoundingClientRect().top;
         return [...body.querySelectorAll(selector)].map(e=>{const r=e.getBoundingClientRect();return [r.top-top,r.height];});
        },selector);
-       assert.ok(bars.length>=7&&bars.every(([y,h])=>Math.abs(y-bars[0][0])<1&&Math.abs(h-bars[0][1])<1),'CWL aligned bar tracks: '+selector);
+       assert.ok(bars.length>=7&&bars.every(([y,h])=>Math.abs(y-bars[0][0])<1&&Math.abs(h-bars[0][1])<1),'CWL aligned bar tracks: '+selector+' '+JSON.stringify(bars));
       }
 
      }
@@ -115,6 +117,9 @@ try{
       const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
       assert.ok(heights.length===2&&Math.abs(heights[0]-heights[1])<2,'management cards aligned');
      }
+    }
+    if(route==='cwl'||route.startsWith('cwl/rounds/')){
+     await page.locator('.dashboard-unified-war').first().waitFor({timeout:20000});
     }
     if(route==='cwl'&&role==='member'){
      await page.locator('.member-cwl-round').first().waitFor({timeout:20000});

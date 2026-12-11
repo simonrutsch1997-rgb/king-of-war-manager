@@ -3382,16 +3382,26 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 }
 
 /* Stable forecast tracks across all phases, including missing evidence. */
-.dashboard-unified-war .dashboard-round-phase-slot>.prob{display:grid;grid-template-rows:minmax(24px,auto) 12px minmax(24px,auto) minmax(78px,auto);gap:6px}
+.dashboard-unified-war .dashboard-round-phase-slot>.prob{display:grid;grid-template-rows:30px 12px 36px 96px;gap:6px}
 .dashboard-unified-war .dashboard-forecast-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;min-height:24px;column-gap:12px}
 .dashboard-unified-war .dashboard-forecast-head>.note{text-align:right;overflow-wrap:anywhere}
 .dashboard-unified-war .dashboard-forecast-unavailable{margin:0;align-self:center}
 .dashboard-unified-war .dashboard-forecast-grid{align-content:center}
 .dashboard-unified-war .prob-legend{align-self:center}
 @media(max-width:600px){
- .dashboard-unified-war .dashboard-round-phase-slot>.prob{grid-template-rows:48px 12px 48px minmax(78px,auto)}
+ .dashboard-unified-war .dashboard-round-phase-slot>.prob{grid-template-rows:48px 12px 60px 120px}
  .dashboard-unified-war .dashboard-forecast-head{min-height:48px;font-size:12px}
- .dashboard-unified-war .prob-legend{min-height:48px}
+ .dashboard-unified-war .prob-legend{min-height:60px}
  .dashboard-unified-war .dashboard-forecast-grid .dashboard-war-metric{min-height:36px}
  .dashboard-unified-war .dashboard-forecast-grid{min-height:108px}
+}
+
+/* Identical card rhythm in the standalone CW/CWL views as well as the dashboard. */
+.dashboard-unified-war .war-hero-top{min-height:54px}
+.dashboard-unified-war .scoreboard{min-height:115px}
+.dashboard-unified-war .dashboard-war-comparison .dashboard-war-metric{min-height:30px}
+@media(max-width:600px){
+ .dashboard-unified-war .war-hero-top{min-height:70px}
+ .dashboard-unified-war .scoreboard{min-height:138px}
+ .dashboard-unified-war .dashboard-war-comparison .dashboard-war-metric{min-height:36px}
 }

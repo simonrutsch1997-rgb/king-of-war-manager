@@ -192,8 +192,9 @@ export function render(root, { id, current=false }) {
     });
 
     fillPredictions(root, { detailed: store.session?.shared===true });
+    let forecastWorker=null;
     if(season&&['preparation','inWar'].includes(phase))try{
-        const job=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
+        const job=forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
         const update=result=>{
             job.terminate();
             const hero=root.querySelector('.dashboard-unified-war');if(!hero?.isConnected||hero.getAttribute('aria-label')!==documentLabel)return;
@@ -206,5 +207,6 @@ export function render(root, { id, current=false }) {
     }catch{}
     document.title = tr("{0} · Clan Stats", title);
     mountMemberTargets(root);
-    return startCountdowns(root);
+    const stopCountdowns=startCountdowns(root);
+    return ()=>{forecastWorker?.terminate();stopCountdowns();};
 }

@@ -49,7 +49,7 @@ export function targetDifficulty(m,e,odds=null){
         m={...m,townhallLevel:memberTh(m)};e={...e,townhallLevel:memberTh(e)};
         const shift = e.mapPosition - m.mapPosition;
         const where = !Number.isFinite(shift)?'Position unbekannt':shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'nach unten' : 'nach oben'}`;
-        const d = m.townhallLevel - e.townhallLevel;
+        const d = Number.isInteger(m.townhallLevel)&&m.townhallLevel>0&&Number.isInteger(e.townhallLevel)&&e.townhallLevel>0?m.townhallLevel-e.townhallLevel:null;
         const th = !Number.isFinite(d)?'Rathaus unbekannt':`TH${e.townhallLevel}${d === 0 ? ' (gleich)' : ` (${Math.abs(d)} ${d > 0 ? 'unter' : 'über'} TH${m.townhallLevel})`}`;
         const best = e.bestOpponentAttack;
         const taken = best ? (best.stars === 3 ? 'Bereits 3★' : `${best.stars}★ ${best.destructionPercentage}% bisher`) : '';

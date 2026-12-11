@@ -148,7 +148,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const total=season.group.rounds?.length||7;
         let selectedRound=live[0]?.round??completed.at(-1)?.round??1;
         const personal=store.session?.role!=='guest'&&store.session?.tag?.startsWith('#');
-        const roundNav=()=>`<div class="seg submenu cwl-round-tabs overview-round-tabs" role="group" aria-label="Rundenauswahl">${Array.from({length:total},(_,i)=>{const round=i+1,w=ourWars.find(w=>w.round===round),opponent=w?.opponent||scheduledOpponent(round),phase=w?warPhase(w):'future',tone=phase==='ended'?warResult(w):phase==='inWar'?'live':phase==='preparation'?'prep':'';return `<button type="button" data-overview-round="${round}" aria-pressed="${round===selectedRound}" class="round-${tone}"><strong>R${round}</strong>${opponent?.badgeUrls?.small?`<img class="cwl-round-clan-badge" src="${esc(assetUrl(opponent.badgeUrls.small))}" alt="">`:'<span class="round-unknown">?</span>'}<small>${phase==='ended'?({win:'Sieg',loss:'Niederlage',draw:'Remis'}[tone]):phase==='inWar'?'Kampftag':phase==='preparation'?'Vorbereitung':phase==='unconfirmed'?'Unbestätigt':season.state==='ended'?'Nicht erfasst':'Planung'}</small></button>`;}).join('')}</div>`;
+        const roundNav=()=>`<div class="seg submenu cwl-round-tabs overview-round-tabs" role="group" aria-label="Rundenauswahl">${Array.from({length:total},(_,i)=>{const round=i+1,w=ourWars.find(w=>w.round===round),opponent=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast}).opponent,phase=w?warPhase(w):'future',tone=phase==='ended'?warResult(w):phase==='inWar'?'live':phase==='preparation'?'prep':'';return `<button type="button" data-overview-round="${round}" aria-pressed="${round===selectedRound}" class="round-${tone}"><strong>R${round}</strong>${opponent?.badgeUrls?.small?`<img class="cwl-round-clan-badge" src="${esc(assetUrl(opponent.badgeUrls.small))}" alt="">`:'<span class="round-unknown">?</span>'}<small>${phase==='ended'?({win:'Sieg',loss:'Niederlage',draw:'Remis'}[tone]):phase==='inWar'?'Kampftag':phase==='preparation'?'Vorbereitung':phase==='unconfirmed'?'Unbestätigt':season.state==='ended'?'Nicht erfasst':'Planung'}</small></button>`;}).join('')}</div>`;
         const drawRound=()=>{
             const w=ourWars.find(w=>w.round===selectedRound);
             const panel=body.querySelector('#cwlSelectedRound');
@@ -175,7 +175,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             if(store.session?.shared && !personal){
                 const summary=document.createElement('p');
                 summary.className='note';
-                summary.textContent='Aufstellung: '+(lineup?.length?'freigegeben':'offen')+' · Angriffsplan: '+(published?.tactics?.[selectedRound]?(published.tactics[selectedRound].confirmed?'freigegeben':'vorläufig freigegeben'):'offen');
+                summary.textContent='Aufstellung: '+({actual:'Spielaufstellung',released:'vorläufig freigegeben',forecast:'Prognose',partial:'teilweise erfasst',unknown:'offen'}[data.ownSource])+' · Angriffsplan: '+(data.tactic?(data.confirmed?'bestätigt':'vorläufig freigegeben'):'offen');
                 panel.prepend(summary);
             }
             fillPredictions(panel);
@@ -184,8 +184,8 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             ${season.group.previewReplay?'<p class="note">Testsimulation · Kampftag 3 · historische Saison</p>':''}
             <div class="cwl-overview-kpis">${kpi('Platzierung',rank?ordinal(rank)+' / '+table.length:'—')}${kpi('Liga-Sterne',num(table[rank-1]?.stars||0))}${kpi('Angriffsquote',possible?Math.round(used/possible*100)+'%':'—',used+' / '+possible)}${kpi('Abgeschlossene Runden',completed.length+' / '+total)}</div>
             <section class="card overview-round-selector"><h2 class="card-title">Rundenübersicht</h2><div id="cwlRoundNav">${roundNav()}</div></section>
-            ${personal&&season.state!=='ended'?'<div id="memberCwlLineup"></div>':''}
             <div class="stack" id="cwlSelectedRound"></div>
+            ${personal&&season.state!=='ended'?'<div id="memberCwlLineup"></div>':''}
             <section class="card" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2><p class="card-sub">${tr("Stars include the +10 bonus for each war won; ties break on total destruction.")}</p></div></div><div id="standings"></div></section>
             ${season.state!=='ended'?'<section class="card"><h2 class="card-title">Saisonprognose</h2><p class="note">Grundlage: tatsächliche bzw. freigegebene Aufstellungen; ohne Freigabe geschätzter Kader.</p><div id="cwlSeasonForecast" class="note">Prognose wird berechnet …</div></section>':''}
         </div>`;
@@ -218,6 +218,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         if(season.state!=='ended'){
             const renderForecast=sim=>{
                 forecast=sim??{};
+                const nav=body.querySelector("#cwlRoundNav");if(nav)nav.innerHTML=roundNav();
                 drawRound();
                 updateMemberForecast?.(sim??null);
                 const forecastBox=body.querySelector('#cwlSeasonForecast');

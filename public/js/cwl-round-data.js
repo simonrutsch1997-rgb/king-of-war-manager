@@ -6,7 +6,7 @@ import {warPhase} from './util.js';
 const full=(list,size)=>Number.isInteger(size)&&size>0&&Array.isArray(list)&&list.length===size&&new Set(list.map(m=>m?.tag??m)).size===size;
 export function resolveCwlRound({season,clan,round,published=null,forecast=null,now=Date.now()}){
     const war=season.wars.find(w=>w.clan?.tag===clan.tag&&w.round===round);
-    const size=war?.teamSize||season.wars.find(w=>w.clan?.tag===clan.tag&&[15,30].includes(w.teamSize))?.teamSize||published?.teamSize||null;
+    const size=war?.teamSize||season.wars.find(w=>w.clan?.tag===clan.tag&&[15,30].includes(w.teamSize))?.teamSize||published?.teamSize||([15,30].includes(published?.lineups?.[round]?.length)?published.lineups[round].length:null);
     const phase=war?warPhase(war,now):season.state==='ended'?'unconfirmed':'future';
     const fixed=phase==='ended'||phase==='inWar'||phase==='unconfirmed';
     const actual=war?.clan?.members||[],actualEnemy=war?.opponent?.members||[];
@@ -15,13 +15,14 @@ export function resolveCwlRound({season,clan,round,published=null,forecast=null,
     const planned=published?.lineups?.[round]||[];
     const released=full(planned,size)&&planned.every(t=>roster.has(t));
     const estimate=forecast?.dashboardLineups?.[round]||[];
-    const own=fixed?actual:released?planned.map(t=>roster.get(t)):full(actual,size)?actual:estimate;
-    const ownSource=fixed?(full(actual,size)?'actual':actual.length?'partial':'unknown'):released&&full(actual,size)&&planned.every(t=>actual.some(m=>m.tag===t))?'actual':released?'released':full(actual,size)?'actual':own.length?'forecast':'unknown';
+    const sameAsActual=released&&full(actual,size)&&planned.every(t=>actual.some(m=>m.tag===t));
+    const own=fixed||sameAsActual?actual:released?planned.map(t=>roster.get(t)):full(actual,size)?actual:estimate;
+    const ownSource=fixed?(full(actual,size)?'actual':actual.length?'partial':'unknown'):sameAsActual?'actual':released?'released':full(actual,size)?'actual':own.length?'forecast':'unknown';
     const match=season.group?.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(clan.tag));
     const scheduled=match&&(match.clanTag===clan.tag?match.opponentTag:match.clanTag);
     const tactic=published?.tactics?.[round];
     const candidates=forecast?.rounds?.find(r=>r.round===round)?.opponents||[];
-    const opponentTag=war?.opponent?.tag||scheduled||tactic?.opponentTag||candidates[0]?.tag;
+    const opponentTag=war?.opponent?.tag||scheduled||(!fixed&&(tactic?.opponentTag||candidates[0]?.tag));
     const group=season.group?.clans?.find(c=>c.tag===opponentTag);
     const opponent=war?.opponent?.tag?{...group,...war.opponent}:group||null;
     const estimated=!fixed&&group&&size?forecastOpponent(group,season.wars,size,round):[];

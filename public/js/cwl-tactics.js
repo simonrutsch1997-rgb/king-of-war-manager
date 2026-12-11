@@ -117,7 +117,7 @@ export const cwlPublishedVerdict=(...args)=>cwlPublishedDecision(...args)?.verdi
 // A release is only confirmed against the real, complete game lineup.
 export function cwlReleaseConfirmed(war,published){
     const t=published?.tactics?.[war?.round],lineup=published?.lineups?.[war?.round];
-    return !!(t?.confirmed&&war?.opponent?.tag===t.opponentTag&&war.teamSize>0&&war.opponent.members?.length===war.teamSize&&war.clan?.members?.length===war.teamSize&&lineup?.length===war.teamSize&&new Set(lineup).size===war.teamSize&&war.clan.members.every(p=>lineup.includes(p.tag))&&Object.values(t.targets||{}).every(tag=>war.opponent.members.some(p=>p.tag===tag))&&(!t.enemyTags||t.enemyTags.length===war.teamSize&&war.opponent.members.every(p=>t.enemyTags.includes(p.tag))));
+    return !!(t?.confirmed&&war?.opponent?.tag===t.opponentTag&&war.teamSize>0&&war.opponent.members?.length===war.teamSize&&war.clan?.members?.length===war.teamSize&&new Set(war.clan.members.map(p=>p.tag)).size===war.teamSize&&new Set(war.opponent.members.map(p=>p.tag)).size===war.teamSize&&lineup?.length===war.teamSize&&new Set(lineup).size===war.teamSize&&war.clan.members.every(p=>lineup.includes(p.tag))&&Object.entries(t.targets||{}).every(([attacker,tag])=>lineup.includes(attacker)&&war.opponent.members.some(p=>p.tag===tag))&&(!t.enemyTags||t.enemyTags.length===war.teamSize&&war.opponent.members.every(p=>t.enemyTags.includes(p.tag))));
 }
 export function cwlReleaseStatus(war,published,round=war?.round){
     const lineup=published?.lineups?.[round],tactic=published?.tactics?.[round];
