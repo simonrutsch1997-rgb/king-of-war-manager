@@ -241,6 +241,22 @@ export function competitiveBaseline(players,round,teamSize,rating){
     const limits={stars:(tight?1:1.5)*teamSize/15,th:(tight?4:6)*teamSize/15};
     return {baseline,core,benchmark,score,targets,limits,projectedMargin:enemyRating&&enemyPlayers.length===teamSize?margin:null,impacts:Object.fromEntries(impacts.map(x=>[x.m.tag,{marginDrop:x.marginDrop,alternativeMargin:x.alternativeMargin}]))};
 }
+// Evaluate a substitution against the complete lineup rather than comparing
+// two raw TH values. Offensive expectation and defensive margin remain distinct.
+export function assessCwlSwap({lineup,out,incoming,round,teamSize,rating,protection,progress={}}){
+    const targets=round.targets||[];
+    const next=out?lineup.map(m=>m.tag===out.tag?incoming:m):[...lineup,incoming].slice(0,teamSize);
+    const before=bestTargets(lineup,targets,rating).stars,after=bestTargets(next,targets,rating).stars;
+    const enemy=(round.war?.opponent?.members||round.scenarios?.[0]?.players||[]).map(m=>({...m,th:memberTh(m)})).filter(m=>validTh(m.th));
+    const reverse=rating.opponentRating?.(round.war?.opponent?.tag||round.scenarios?.[0]?.tag);
+    const enemyScore=team=>bestTargets(enemy,team.map(m=>({th:m.th,tag:m.tag})),reverse).stars;
+    const marginDelta=reverse&&enemy.length===teamSize&&lineup.length===teamSize&&next.length===teamSize?after-before-(enemyScore(next)-enemyScore(lineup)):null;
+    const gain=marginDelta??after-before, rewardLeft=Math.max(0,REWARD_STARS-(progress[incoming.tag]?.stars||0));
+    const removedCore=!!out&&protection?.core?.includes(out.tag);
+    const weakened=!!protection&&(after<protection.benchmark.stars-protection.limits.stars-1e-8||sum(next.map(m=>m.th))<protection.benchmark.th-protection.limits.th-1e-8);
+    const grade=removedCore||weakened||gain<-.65?'risk':gain>.15?'better':gain>=-.15?'neutral':'tradeoff';
+    return {grade,starDelta:after-before,marginDelta,rewardLeft,removedCore,weakened};
+}
 export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={},lineupLocks={}}){
     const players=roster.filter(m=>selected.includes(m.tag)&&!isAutoBlocked(m.tag,missedRounds,reinstatedMisses)).sort((a,b)=>a.tag.localeCompare(b.tag));
     const byTag=new Map(roster.map(m=>[m.tag,m]));

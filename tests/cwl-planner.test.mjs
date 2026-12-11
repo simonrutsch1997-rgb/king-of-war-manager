@@ -201,3 +201,14 @@ test('rotation budget contracts against a known comparable or stronger opponent'
     assert.deepEqual(result.rounds[1].limits,{stars:1.5,th:6});
     assert.ok(result.rounds.every(r=>r.stars>=r.benchmarkStars-r.limits.stars-1e-8));
 });
+test('swap indicator compares whole roster, defense margin and remaining reward stars',async()=>{
+ const {assessCwlSwap}=await import('../public/js/cwl-planner.js');
+ const a={tag:'a',th:15},b={tag:'b',th:16},c={tag:'c',th:17};
+ const rating=(tag,th)=>({stars:th/10});
+ rating.opponentRating=()=> (tag,th,target)=>({stars:3-target/10});
+ const round={targets:[15,16],scenarios:[{tag:'enemy',players:[{tag:'x',th:15},{tag:'y',th:16}]}]};
+ const result=assessCwlSwap({lineup:[a,b],out:a,incoming:c,round,teamSize:2,rating,progress:{c:{stars:5}}});
+ assert.equal(result.grade,'better');assert.ok(Math.abs(result.starDelta-.2)<1e-8);assert.ok(Math.abs(result.marginDelta-.4)<1e-8);assert.equal(result.rewardLeft,3);
+ const protectedResult=assessCwlSwap({lineup:[a,b],out:a,incoming:c,round,teamSize:2,rating,protection:{core:['a'],benchmark:{stars:3.1,th:31},limits:{stars:1,th:4}}});
+ assert.equal(protectedResult.grade,'risk');
+});
