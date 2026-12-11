@@ -24,6 +24,6 @@ export async function readRules() {
 export function currentActivityRows(settings,donations) {
     return activityRows({
         donations,clan:store.clan, archiveWars:store.archiveWars,warPlans:store.warPlans, members: members(), wars: store.wars, raids: store.raids, games: store.games,
-        history: store.history, memberDates: store.memberDates, available: store.dataAvailability
+        history: store.history, memberDates: store.memberDates, status:store.status, available: store.dataAvailability
     }, settings);
 }

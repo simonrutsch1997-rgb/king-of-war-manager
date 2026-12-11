@@ -371,3 +371,23 @@ test('donation rule uses observed eligible periods, honors grace, and does not p
  f.donations.players.B.splice(15,1);rows=byTag(activityRows(f,settings,NOW));
  assert.equal(rows.B.status,'unknown');
 });
+
+test('donation rule and management metrics use the same valid days across season resets',async()=>{
+ const {donationMetrics}=await import('../public/js/management-assessment.js');
+ const f=fixture(),settings=defaultRules();settings.rules.donations={enabled:true,value:50};
+ const series=(don,rec)=>Array.from({length:31},(_,i)=>[date(30-i),i<15?100+i*don:3+(i-15)*don,i<15?200+i*rec:1+(i-15)*rec,i<15?'old':'new']);
+ f.donations={players:{A:series(5,10),B:series(1,10),C:series(0,10),D:series(0,0).map(r=>[r[0],0,0,r[3]])}};
+ const rows=byTag(activityRows(f,settings,NOW));
+ for(const [tag,status] of [['A','pass'],['B','fail'],['D','pass']]){
+   const a=rows[tag].assessments[0],m=donationMetrics(f.donations,rows[tag],date(30));
+   assert.equal(a.status,status);assert.equal(a.resetDays,1);assert.equal(a.missingDays,0);
+   assert.equal(a.donated,m.donated);assert.equal(a.received,m.received);assert.equal(a.days,m.donationDays);
+ }
+ assert.equal(rows.C.status,'grace');
+ f.donations.players.B.splice(20,1);
+ assert.equal(byTag(activityRows(f,settings,NOW)).B.status,'unknown');
+ f.available={donations:false};assert.equal(byTag(activityRows(f,settings,NOW)).A.status,'unknown');
+ f.available={};f.status={lastSuccess:at(2)};
+ const stale=byTag(activityRows(f,settings,NOW)).A;
+ assert.equal(stale.status,'unknown');assert.equal(donationMetrics(f.donations,stale,date(30)).donated,null);
+});

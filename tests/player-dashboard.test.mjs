@@ -66,3 +66,10 @@ test('overview monthly performance weights observed attacks, deduplicates peer w
  const result=monthlyPerformance([a,{...a,stars:2,destruction:80},b],peers);
  assert.deepEqual(result,[{month:'2026-09',stars:2.5,peer:2.5},{month:'2026-10',stars:null,peer:null},{month:'2026-11',stars:1,peer:null}]);
 });
+
+test('profile does not reconstruct donation history from legacy roster counters',()=>{
+ const daily=[{date:'2026-12-01',donations:500,donations_received:200}];
+ assert.deepEqual(profileDashboard({...base,daily},{now}).donations,[]);
+ const donation=[['2026-12-01',500,200,'old'],['2026-12-02',10,5,'new']];
+ assert.deepEqual(profileDashboard({...base,daily,donation},{now}).donations,donation);
+});

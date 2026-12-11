@@ -82,7 +82,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const cwlRounds=cwl.filter(w=>w.season===season).sort((a,b)=>a.round-b.round);
     return {attacks,appearances,known,used,available,stars,avgStars:metrics.avgStars,avgDestruction:metrics.avgDestruction,defenses,
         peerByWar,matchups,raidRows,raidEligible:eligible.length,raided,cg,cgTarget,cgLifetime:games?.lifetime?.[tag]?.value??null,
-        donations:data.donation?data.donation.filter(d=>inRange(d[0])):daily.filter(d=>inRange(d.date)).map(d=>[d.date,d.donations,d.donations_received]),snapshots:comparable,cwlRounds,season,
+        donations:Array.isArray(data.donation)?data.donation.filter(d=>inRange(d[0])):[],snapshots:comparable,cwlRounds,season,
         cwlSeasons:(kind==='CW'?[]:archive?.cwl?.items||[]).filter(s=>inRange(s.date)&&(scope==='all'||s.clan===clan)).sort((a,b)=>dateMs(a.date)-dateMs(b.date)),
         peerAvg:peers.length?peers.reduce((a,b)=>a+b,0)/peers.length:null,sameThAvg:sameTh.length?sameTh.reduce((a,b)=>a+b,0)/sameTh.length:null,benchmarkCount:benchmark.length};
 }

@@ -1,4 +1,4 @@
-import {donationRange} from './donations.js';
+import {donationRange,donationAssessable} from './donations.js';
 import {confirmedCwlAttendance} from './cwl-planner.js';
 import {cwlPublishedDecision} from './cwl-tactics.js';
 import {warResult} from './util.js';
@@ -28,18 +28,18 @@ const result = (rule, status, value = null, limit = null) => ({ rule, status, va
  * applies to known join dates, and excludes events starting during the grace
  * period even after it expires. For members present before tracking, the
  * first observed date is a lower bound, not an actual join date. */
-/** Complete consecutive daily observations only; never penalize a missing interval.
- * A zero received total means there was no donation obligation. */
+/** Evaluate complete daily observations only; recognized season reset intervals
+ * are excluded, other gaps block evaluation. Zero received means no obligation. */
 export function donationRuleAssessment(records,from,to,target){
     if(!Number.isFinite(from)||!Number.isFinite(to))return result('donations','unknown',null,target);
     const first=new Date(Math.ceil(from/DAY)*DAY).toISOString().slice(0,10),last=new Date(to).toISOString().slice(0,10);
     const days=Math.round((Date.parse(last)-Date.parse(first))/DAY);
-    if(days<7)return result('donations','unknown',null,target);
     const measured=donationRange(records,first,last);
-    if(!measured.complete)return result('donations','unknown',null,target);
+    const coverage={days:measured.days,expectedDays:measured.expectedDays,resetDays:measured.resetDays,missingDays:measured.missingDays};
+    if(days<7||!donationAssessable(measured))return {...result('donations','unknown',null,target),...coverage};
     const {donated:given,received}=measured;
     const value=received>0?100*given/received:null;
-    return {...result('donations',received===0||value>=target?'pass':'fail',value,target),donated:given,received,days};
+    return {...result('donations',received===0||value>=target?'pass':'fail',value,target),donated:given,received,...coverage};
 }
 
 export function activityRows(data, settings, now = Date.now()) {
@@ -81,6 +81,8 @@ export function activityRows(data, settings, now = Date.now()) {
         const inGrace = exact && now < graceUntil;
         const knownFrom = observed && finite(joinedTime) ? Math.max(tracking, joinedTime, exact ? graceUntil : -Infinity) : NaN;
         const eligibleFrom = Math.max(from, knownFrom);
+        const donationSourceFresh=has('status')&&(!data.status||(finite(timestamp(data.status.lastSuccess))&&timestamp(data.status.lastSuccess)<=now&&now-timestamp(data.status.lastSuccess)<DAY&&!String(data.status.lastCollect?.steps?.clan||'').startsWith('error')));
+        const donationWindow=has('donations')&&donationSourceFresh&&observed&&now-latestRoster<2*DAY&&finite(eligibleFrom)?{from:new Date(Math.ceil(eligibleFrom/DAY)*DAY).toISOString().slice(0,10),to:new Date(latestRoster).toISOString().slice(0,10)}:null;
         const eligibleDays = finite(eligibleFrom) ? Math.max(0, Math.ceil((now - eligibleFrom) / DAY)) : 0;
         const daysCovered = eligibleDays ? [...snapshots].filter(d => d >= day(eligibleFrom) && d <= day(now)).length : 0;
         // A whole observation window or a known shorter membership interval is required
@@ -162,7 +164,7 @@ export function activityRows(data, settings, now = Date.now()) {
             let assessment = result(key,'unknown');
             if (key === 'missedCwl' && has('wars')) assessment = result(key,cwlMissed>target?'fail':cwlCommitments.length&&cwlCommitments.every(a=>knownParticipation({...a,usageAvailable:a.available}))?'pass':'unknown',cwlCommitments.length?cwlMissed:null,target);
             else if (inGrace) assessment = result(key,'grace');
-            else if (key === 'donations') assessment=donationRuleAssessment(data.donations?.players?.[tag],eligibleFrom,Math.min(now,latestRoster),target);
+            else if (key === 'donations'&&donationWindow) assessment=donationRuleAssessment(data.donations?.players?.[tag],timestamp(donationWindow.from),timestamp(donationWindow.to),target);
             else if (key === 'games' && gameResult)
                 assessment = result(key,gameResult.points >= target ? 'pass' : 'fail',gameResult.points,target);
             // Completed weekends after known membership/grace are direct
@@ -226,7 +228,7 @@ export function activityRows(data, settings, now = Date.now()) {
             missedCw: has('wars')&&merged.some(a=>a.kind==='CW'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CW').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedCwl: has('wars')&&merged.some(a=>a.kind==='CWL'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CWL').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedEvents: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
-            avgStars, assessments, failures, unknown, status, managementEvents, donationWindow:Number.isFinite(eligibleFrom)&&Number.isFinite(latestRoster)?{from:new Date(Math.ceil(eligibleFrom/DAY)*DAY).toISOString().slice(0,10),to:new Date(Math.min(now,latestRoster)).toISOString().slice(0,10)}:null
+            avgStars, assessments, failures, unknown, status, managementEvents, donationWindow
         };
     });
 }

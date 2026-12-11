@@ -7,13 +7,13 @@ import {valueContext,memberValue} from './member-value.js';
 import {forecastAttackHistory,defenseRisk} from './matchup-history.js';
 import {isNewMember} from './member-new.js';
 import {addDays} from './stats.js';
-import {donationRange} from './donations.js';
+import {donationRange,donationAssessable} from './donations.js';
 
 export function donationMetrics(history,row,start){
     const baseline=addDays(start,-1),from=row.donationWindow?.from??(row.joined&&!row.beforeTracking&&row.joined>baseline?row.joined:baseline);
-    const records=history?.players?.[row.tag]||[],to=row.donationWindow?.to??records.at(-1)?.[0];
-    const g=donationRange(records,from,to),known=g.complete&&g.days>=7;
-    return {donated:known?g.donated:null,received:known?g.received:null,donationDays:g.days,donationRate:known?g.donated/g.days:null,donationFrom:from,donationTo:to,donationComplete:known};
+    const records=history?.players?.[row.tag]||[],to=row.donationWindow?.to??(Object.hasOwn(row,'donationWindow')?null:records.at(-1)?.[0]);
+    const g=donationRange(records,from,to),known=donationAssessable(g);
+    return {donated:known?g.donated:null,received:known?g.received:null,donationDays:g.days,donationRate:known?g.donated/g.days:null,donationFrom:from,donationTo:to,donationComplete:g.complete,donationAssessable:known,donationExpectedDays:g.expectedDays,donationResetDays:g.resetDays,donationMissingDays:g.missingDays};
 }
 import {managementDecision,managementObservation} from './management-policy.js';
 export {recommendationLabels,recommendationTones,recommendationPriority} from './management-policy.js';

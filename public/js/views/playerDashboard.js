@@ -52,7 +52,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-overview-stars','Leistungsentwicklung','Ø Sterne pro Monat · erfasste Angriffe')}
             ${foreign?panel('pd-overview-match','TH-Matchups','Ø Sterne nach tatsächlichem Rathausunterschied'):'<section class="card ps-card" id="pd-overview-activity"></section>'}
             <section class="card ps-card" id="pd-overview-development"></section>
-            ${!showValue?(ownProfile?panel('pd-overview-donations','Spendenentwicklung','Erfasste Änderungen pro Monat'):'<section class="card ps-card" id="pd-overview-league"></section>'):''}
+            ${!showValue?(ownProfile?panel('pd-overview-donations','Spendenentwicklung','Erfasste Änderungen pro Monat · keine Hochrechnung'):'<section class="card ps-card" id="pd-overview-league"></section>'):''}
         </div>
         <div class="kpis profile-kpis-three" data-profile-section="combat" hidden id="pd-combat-kpis"></div>
         <div data-profile-section="combat" hidden>
@@ -74,7 +74,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}
             ${panel('pd-games','CG history','Verified points per completed CG event.')}
         </div>
-        ${showValue||ownProfile?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
+        ${showValue||ownProfile?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; Resetintervalle und andere Lücken bleiben leer.')}</div>`:''}
         ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
         <div class="profile-chart-full" data-profile-section="development" hidden>
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
@@ -157,7 +157,7 @@ export function mountPlayerDashboard(root,data){
                 const months=[...groups.values()],known=months.filter(r=>r.n);
                 set('pd-overview-donations',bar(months.map(r=>fmtMonth(r.month)),[series(tr('Donated'),p.good,months.map(r=>r.n?r.donated:null)),series(tr('Received'),p.b,months.map(r=>r.n?r.received:null))]),known.length,known.length?text(tr('Donated')+': '+num(known.reduce((n,r)=>n+r.donated,0)))+' '+text(tr('Received')+': '+num(known.reduce((n,r)=>n+r.received,0)))+' <button class="btn" type="button" data-overview-tab="activity">Details</button>':'');
             }
-            set('pd-donations',line(days.map(labelDate),gains.map(r=>r?.donated??null),{label:tr('Donated'),second:{label:tr('Received'),data:gains.map(r=>r?.received??null),color:p.b},tooltipTitle:items=>days[items[0]?.dataIndex]}),gains.some(Boolean),text(tr('Donations by day')));
+            set('pd-donations',line(days.map(labelDate),gains.map(r=>r?.donated??null),{label:tr('Donated'),second:{label:tr('Received'),data:gains.map(r=>r?.received??null),color:p.b},tooltipTitle:items=>days[items[0]?.dataIndex]}),gains.some(Boolean),text(gains.filter(Boolean).length+' / '+Math.max(0,days.length-1)+' gemessene Tagesintervalle · Resetintervalle und andere Lücken nicht enthalten'));
         }
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };

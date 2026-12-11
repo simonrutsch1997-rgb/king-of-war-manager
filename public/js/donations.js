@@ -1,6 +1,6 @@
 // A season counter is not an amount donated on a given day. Only an observed
 // cohort reset splits seasons; an isolated decline is unknown, never a gain.
-export const validDonation=v=>Number.isInteger(v)&&v>=0;
+export const validDonation=v=>Number.isSafeInteger(v)&&v>=0;
 const validRow=r=>r&&validDonation(r[1])&&validDonation(r[2]);
 export function observedDonationReset(previous,current){
     const old=new Map(previous.map(m=>[m.tag,m]));let active=0,drops=0;
@@ -34,28 +34,30 @@ export function donationHistory(rows){
     }
     return {players,seasons,identities};
 }
+// A reset proves a new season, not the final value of the old season.
+// Even a same-day reading before the reset cannot prove the unobserved tail.
+export function donationResetInterval(a,b){
+    return !!(validRow(a)&&validRow(b)&&a[3]&&b[3]&&a[3]!==b[3]);
+}
 export function donationDelta(a,b){
-    if(!validRow(a)||!validRow(b))return null;
-    if(a[3]&&b[3]&&a[3]!==b[3]){
-        const prior=b[4];
-        if(prior&&prior[3]===a[3]&&validRow(prior)&&prior[1]>=a[1]&&prior[2]>=a[2])
-            return {donated:prior[1]-a[1]+b[1],received:prior[2]-a[2]+b[2],reset:true};
-        return {donated:b[1],received:b[2],reset:true};
-    }
+    if(!validRow(a)||!validRow(b)||!!a[3]!==!!b[3]||donationResetInterval(a,b))return null;
     if(b[1]<a[1]||b[2]<a[2])return null;
     return {donated:b[1]-a[1],received:b[2]-a[2]};
 }
 export function donationRange(records,first,last){
     const byDate=new Map((records||[]).map(r=>[r[0],r]));
     const from=Date.parse(first),to=Date.parse(last),count=Math.round((to-from)/86400000);
-    let donated=0,received=0,observed=0;
-    if(!Number.isFinite(count)||count<1)return {donated:null,received:null,days:0,complete:false};
+    let donated=0,received=0,observed=0,resetDays=0;
+    if(!Number.isFinite(count)||count<1)return {donated:null,received:null,days:0,expectedDays:0,resetDays:0,missingDays:0,complete:false};
     for(let i=1;i<=count;i++){
         const key=t=>new Date(t).toISOString().slice(0,10),a=byDate.get(key(from+(i-1)*86400000)),b=byDate.get(key(from+i*86400000)),delta=donationDelta(a,b);
-        if(!delta)continue;donated+=delta.donated;received+=delta.received;observed++;
+        if(!delta){if(donationResetInterval(a,b))resetDays++;continue;}
+        donated+=delta.donated;received+=delta.received;observed++;
     }
-    return {donated:observed?donated:null,received:observed?received:null,days:observed,complete:observed===count};
+    return {donated:observed?donated:null,received:observed?received:null,days:observed,expectedDays:count,resetDays,missingDays:count-observed-resetDays,complete:observed===count};
 }
+// Only explicitly recognized reset intervals may be excluded from rule evidence.
+export const donationAssessable=range=>range.days>=7&&range.missingDays===0;
 export function donationSeasonTotals(season,roster=[]){
     const active=new Map(roster.map(p=>[p.tag,p])),rows=new Map(Object.entries(season?.players||{}));
     // The latest official roster is the authoritative current counter even on
