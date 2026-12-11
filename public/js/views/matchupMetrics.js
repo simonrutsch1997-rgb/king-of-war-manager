@@ -23,7 +23,7 @@ export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,no
 
 // Shared personal dashboard layout; mirror the war scoreboard (own on left,
 // opponent on right). Profile links remain real buttons, not extra rows.
-export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label=''}){
+export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label='',attack=null}){
     const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded').map(w=>[w.id,w])).values()];
     const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
     const player=(m,pos,opponent=false)=>{
@@ -34,5 +34,5 @@ export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,en
     const metric=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
     return '<div class="dashboard-compact-matchup">'+(label?'<p class="note dashboard-matchup-status">'+esc(label)+'</p>':'')+
         '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>'+
-        '<div class="dashboard-matchup-kpis">'+metric('3★-Chance',value(fit?.pct,0,'%'))+metric('Erwartete Sterne',value(fit?.mu,2,' ★'))+metric('Gegner Ø Sterne',history?.used?value(history.avgStars,2,' ★'):'—')+'</div></div>';
+        '<div class="dashboard-matchup-kpis">'+(attack?metric('Erreicht',value(attack.stars,0,' ★'))+metric('Zerstörung',value(attack.destructionPercentage,1,'%'))+metric('Erwartet · rekonstr.',value(fit?.mu,2,' ★')):metric('3★-Chance',value(fit?.pct,0,'%'))+metric('Erwartete Sterne',value(fit?.mu,2,' ★'))+metric('Gegner Ø Sterne',history?.used?value(history.avgStars,2,' ★'):'—'))+'</div></div>';
 }
