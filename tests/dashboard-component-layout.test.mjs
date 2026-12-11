@@ -12,3 +12,9 @@ test('period tile shows current and previous values and both observations',()=>{
  const html=comparisonTile({label:'CW',href:'#/wars',current:'95%',previous:'90%',delta:5,coverage:'10 Kriege',previousCoverage:'8 Kriege'});
  assert.match(html,/Aktuell/);assert.match(html,/Vorher/);assert.match(html,/95%/);assert.match(html,/90%/);assert.match(html,/10 Kriege/);assert.match(html,/8 Kriege/);
 });
+
+test('league histogram has three headline indicators and no extra mode card',()=>{
+ const html=leagueDistribution([{leagueTier:{id:105000014,name:'Valkyrie 14'}}]);
+ assert.match(html,/Rangspieler/);assert.match(html,/Median/);assert.match(html,/Höchste Liga/);
+ assert.doesNotMatch(html,/<span class="note">Häufigste Liga<\/span>/);
+});
