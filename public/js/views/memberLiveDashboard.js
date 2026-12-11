@@ -1,4 +1,5 @@
-import {targetSummaryHtml,targetDifficulty} from './warPlanCard.js';
+import {effectivePlan} from '../warPlan.js';
+import {targetSummaryHtml,targetDifficulty,personalSlotsHtml} from './warPlanCard.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {memberOdds} from '../predict.js';
 import {store} from '../store.js';
@@ -31,10 +32,10 @@ export function memberPerformanceHtml(member,now=Date.now()){
 }
 
 export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
-    const cards=tasks.filter(t=>t.targets?.length).map(t=>{
+    const cards=tasks.filter(t=>t.targets?.length||store.warPlans.plans[t.id]?.slots&&t.remaining>0).map(t=>{
         const war=wars.find(w=>w.id===t.id),own=war?.clan?.members?.find(m=>m.tag===tag);
         if(!own)return '';
-        const html=targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
+        const saved=store.warPlans.plans[war.id];const html=saved?.slots?personalSlotsHtml(war,own,effectivePlan(saved),oddsFor(war)):targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
         return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}${t.suggested?' · Spiegelgegner (Vorschlag, keine feste Zuweisung)':''}</p>${html}</div>`:'';
     }).filter(Boolean);
     return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';

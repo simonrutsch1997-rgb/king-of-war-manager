@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {attackSlots,optimizeSlots,expectedGain,combineStars,slotEditable} from '../public/js/war-slots.js';
+import {effectivePlan,baseOwners,classifyWar,lossPlanPenalties} from '../public/js/warPlan.js';
+import {validatePlan,validateRules} from '../worker/plans.js';
+const m=(tag,pos,attacks=[])=>({tag,name:tag,mapPosition:pos,townhallLevel:15,attacks});
+const blank=()=>({target:null,locked:false,manual:false});
+const slot=(target,locked=false,manual=false)=>({target,locked,manual});
+const war=()=>({id:'w',kind:'regular',state:'warEnded',teamSize:2,attacksPerMember:2,startTime:'20261201T100000.000Z',endTime:'20261202T100000.000Z',clan:{tag:'C',stars:3,destructionPercentage:60,attacks:2,members:[m('A',1,[{order:1,defenderTag:'X',stars:2,destructionPercentage:90},{order:2,defenderTag:'Y',stars:1,destructionPercentage:60}]),m('B',2)]},opponent:{tag:'E',stars:4,destructionPercentage:80,attacks:0,members:[m('X',1),m('Y',2)]}});
+test('explicit first and second targets independently evaluated',()=>{
+ const w=war(),p={strategy:'custom',optedOut:[],assignments:{},slots:{A:[slot('X'),slot('Y')],B:[blank(),blank()]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T09:00:00Z'};
+ assert.equal(classifyWar(w,effectivePlan(p)).rows[1].verdict,'onTarget');
+ p.slots.A[1]=slot('X');assert.equal(lossPlanPenalties(w,p).get('A'),1);
+ p.rules.secondAttack='free';assert.equal(lossPlanPenalties(w,p).size,0);
+ p.rules.manualBinding='binding';p.slots.A[1].manual=true;assert.equal(lossPlanPenalties(w,p).get('A'),1);
+});
+test('unknown time of later edit never retroactively sanctions earlier attack',()=>{
+ const w=war(),p={strategy:'custom',optedOut:[],assignments:{},slots:{A:[slot('Y'),slot('X')],B:[blank(),blank()]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T12:00:00Z',revisions:[{at:'2026-12-01T09:00:00Z',strategy:'custom',optedOut:[],assignments:{},slots:{A:[slot('X'),slot('Y')],B:[blank(),blank()]},rules:{secondAttack:'assigned'}}]};
+ assert.equal(lossPlanPenalties(w,p).size,0);
+ w.timeline=[{at:'2026-12-01T11:00:00Z',order:2}];assert.equal(classifyWar(w,effectivePlan(p)).rows[0].verdict,'onTarget');
+ assert.equal(lossPlanPenalties(w,p).size,0);
+});
+test('slot optimizer allocates two targets to strong player and respects locks',()=>{
+ const w=war();w.clan.members.forEach(m=>m.attacks=[]);
+ const p=effectivePlan(null),slots=attackSlots(w,p,baseOwners(w,p));slots.A[0]=slot('X',true);
+ const odds=tag=>({distribution:tag==='A'?[0,0,0,1]:[0,1,0,0]});
+ const result=optimizeSlots(w,p,slots,odds,'max');
+ assert.equal(result.A[0].target,'X');assert.equal(result.A[1].target,'Y');
+ assert.equal(expectedGain([0,0,0,1],[0,0,1,0]),1);
+ assert.deepEqual(combineStars([0,0,1,0],[0,1,0,0]),[0,0,1,0]);
+});
+test('validation accepts two explicit slots including same cleanup target, rejects invalid tag',()=>{
+ const w=war(),body={slots:{A:[slot('X'),slot('X')],B:[blank(),blank()]},rules:{manualBinding:'binding',liveEdits:'second'}};
+ assert.equal(validatePlan(body,w).slots.A[1].target,'X');
+ assert.equal(slotEditable(w,effectivePlan({rules:body.rules}),w.clan.members[1],0,'inWar'),false);
+ assert.equal(slotEditable(w,effectivePlan({rules:body.rules}),w.clan.members[1],1,'inWar'),true);
+ assert.equal(slotEditable(w,effectivePlan({rules:body.rules}),w.clan.members[0],1,'inWar'),false);
+ assert.throws(()=>validateRules({liveEdits:'x'}));
+ body.slots.A[0].target='Z';assert.throws(()=>validatePlan(body,w));
+});

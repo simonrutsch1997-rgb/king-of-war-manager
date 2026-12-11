@@ -1,3 +1,6 @@
+import {warAttackSlots} from '../public/js/combat-statistics.js';
+import {effectivePlan,baseOwners} from '../public/js/warPlan.js';
+import {attackSlots,slotEditable} from '../public/js/war-slots.js';
 /**
  * War plans: who attacks which enemy base in a regular war, who sat it out and
  * the rule settings. All signed-in shared administrators may read and edit. The dashboard's public/js/warPlan.js
@@ -14,7 +17,7 @@
 import { getMeta } from './store.js';
 import { parseCocDate } from './coc.js';
 
-export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free', firstAttack:'assigned', targetRelease:'never', planPenalty:'loss', recommendations:true };
+export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free', firstAttack:'assigned', targetRelease:'never', planPenalty:'loss', recommendations:true, manualBinding:'advisory',liveEdits:'allowed' };
 const MAX_BODY = 16 * 1024;
 const MAX_TARGETS = 2;          // one enemy base per attack
 
@@ -78,7 +81,7 @@ export function validateRules(r) {
     if (typeof cleanup !== 'boolean') throw bad('rules.cleanupSecondAttackOnly must be true or false.');
     const secondAttack=r.secondAttack??'free';
     if(!['free','assigned','cleanup'].includes(secondAttack))throw bad('rules.secondAttack must be free, assigned or cleanup.');
-    const modes={firstAttack:['assigned','free'],targetRelease:['never','any','three'],planPenalty:['loss','always','never']};
+    const modes={firstAttack:['assigned','free'],targetRelease:['never','any','three'],planPenalty:['loss','always','never'],manualBinding:['advisory','binding'],liveEdits:['allowed','second','never']};
     const extra={};
     for(const [key,allowed] of Object.entries(modes)){const value=r[key]??DEFAULT_RULES[key];if(!allowed.includes(value))throw bad('Ungültige Kriegsregel: '+key);extra[key]=value;}
     const recommendations=r.recommendations??true;
@@ -129,7 +132,18 @@ export function validatePlan(body, war) {
         }
     }
     for (const [a, n] of count) if (n > MAX_TARGETS) throw bad(`assignments: ${short(a)} has ${n} targets; the most is ${MAX_TARGETS}, one per attack.`);
-    return { strategy, optedOut: out, assignments, rules: validateRules(body.rules) };
+    const rules=validateRules(body.rules);
+    if(body.slots!=null){
+        if(!isObj(body.slots)||Object.keys(body.slots).some(t=>!ours.has(t)))throw bad('Ungültige Angriffsplätze.');
+        const slots={};
+        for(const t of ours){
+            const pair=body.slots[t];if(!Array.isArray(pair)||pair.length!==2)throw bad('Zwei Angriffsplätze erforderlich.');
+            slots[t]=pair.map(x=>{if(!isObj(x)||(x.target!==null&&!theirs.has(x.target))||typeof x.locked!=='boolean'||typeof x.manual!=='boolean')throw bad('Ungültiges Angriffsziel.');return {target:x.target,locked:x.locked,manual:x.manual};});
+            if(out.includes(t)&&slots[t].some(x=>x.target))throw bad('Ausgesetzte Spieler dürfen keine Ziele haben.');
+        }
+        return {strategy:'custom',optedOut:out,assignments:{},slots,rules};
+    }
+    return { strategy, optedOut: out, assignments, rules };
 }
 
 /** A war has ended when the API says so, or its end time has passed (the final snapshot may be missing). */
@@ -170,8 +184,31 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
     const current = await db.prepare('SELECT updated_at, data FROM war_plans WHERE war_id = ?').bind(id).first();
     if ((current?.updated_at ?? null) !== expected) throw conflict();
     const previous=current?validateRules(JSON.parse(current.data).rules):validateRules((await getDefaults(db)).rules);
-    if(row.state!=='preparation' && ['firstAttack','targetRelease','secondAttack','planPenalty','recommendations'].some(k=>plan.rules[k]!==previous[k]))throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
-    const saved = { ...plan, updatedAt: nextTimestamp(now, current?.updated_at), updatedBy: { tag: user.tag, name: user.name } };
+    if(row.state!=='preparation' && ['firstAttack','targetRelease','secondAttack','planPenalty','recommendations','manualBinding','liveEdits'].some(k=>plan.rules[k]!==previous[k]))throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
+    const old=current?JSON.parse(current.data):null;
+    let revisions=[];
+    if(row.state!=='preparation'){
+        if(!plan.slots&&old?.slots)throw bad('Angriffsplätze dürfen nicht zurückgesetzt werden.');
+        if(plan.slots){
+            if(!warAttackSlots(war,war.clan).players)throw bad('Angriffsstand nicht eindeutig; bitte aktualisieren.');
+            const before=effectivePlan(old,{rules:previous}), oldSlots=attackSlots(war,before,baseOwners(war,before));
+            if(JSON.stringify([...plan.optedOut].sort())!==JSON.stringify([...before.optedOut].sort()))throw bad('Teilnahme kann während der Kampfphase nicht geändert werden.');
+            for(const m of war.clan.members)for(let i=0;i<2;i++){
+                const a=oldSlots[m.tag][i],b=plan.slots[m.tag][i];
+                if(JSON.stringify(a)===JSON.stringify(b))continue;
+                if(!slotEditable(war,before,m,i,warHasEnded(row,now)?'ended':'inWar'))throw bad('Dieser Angriffsplatz ist gesperrt.');
+                if(i===1&&b.target&&previous.secondAttack==='cleanup'&&m.attacks?.length===1){
+                    const hits=war.clan.members.flatMap(p=>p.attacks||[]).filter(a=>a.defenderTag===b.target);
+                    if(!hits.length||hits.some(a=>a.stars===3))throw bad('Nur offene Aufräumziele sind erlaubt.');
+                }
+            }
+            revisions=[...(old?.revisions||[])];
+            if(old&&!old.frozen)revisions.push({at:old.updatedAt,slots:old.slots||null,strategy:old.strategy,assignments:old.assignments,optedOut:old.optedOut,rules:previous});
+            else if(!revisions.length)revisions.push({at:now.toISOString(),slots:oldSlots,strategy:'custom',assignments:{},optedOut:before.optedOut,rules:previous});
+            if(revisions.length>100)throw bad('Maximale Anzahl an Planänderungen erreicht.');
+        }
+    }
+    const saved = { ...plan, ...(revisions.length?{revisions}:{}), updatedAt: nextTimestamp(now, current?.updated_at), updatedBy: { tag: user.tag, name: user.name } };
     // The check above gives a clear answer; the conditional write makes it atomic.
     const r = expected === null
         ? await db.prepare('INSERT INTO war_plans (war_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (war_id) DO NOTHING')
@@ -224,7 +261,7 @@ export async function putDefaults(db, req, user, now = new Date()) {
 
 /** Members receive tactical rules, never internal sanctions. */
 export function memberWarPlans(data){
-    const safe=p=>{if(!p)return p;const {planPenalty,...rules}=p.rules||{};return {...p,rules};};
+    const safe=p=>{if(!p)return p;const {planPenalty,...rules}=p.rules||{};const {revisions,...rest}=p;return {...rest,rules};};
     if(data.plans)return {...data,defaults:safe(data.defaults),plans:Object.fromEntries(Object.entries(data.plans).map(([id,p])=>[id,safe(p)]))};
     if(Object.hasOwn(data,'plan'))return {...data,plan:safe(data.plan),defaults:safe(data.defaults)};
     return safe(data);

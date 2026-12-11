@@ -3,7 +3,7 @@
 import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
-import {lossPlanPenalties} from './warPlan.js';
+import {lossPlanPenalties,classifyWar,effectivePlan,planApplies} from './warPlan.js';
 import {confirmedRaidMembers, raidPlayerEvidence, gameObservation} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
@@ -35,6 +35,8 @@ export function activityRows(data, settings, now = Date.now()) {
     const snapshots = new Set((data.memberDates ?? []).map(timestamp).filter(finite).map(day));
     const wars = has('wars') ? [...new Map((data.wars ?? []).filter(w => w.state === 'warEnded' &&
         between(eventTime(w.endTime), from, now) && Array.isArray(w.clan?.members)&&(!data.clan?.tag||!w.clan.tag||w.clan.tag===data.clan.tag)).map(w=>[[w.clan.tag??data.clan?.tag,w.opponent?.tag??w.id,normalizedDate(w.endTime),w.kind].join('|'),w])).values()] : [];
+    const fidelity=new Map();
+    for(const w of wars){const p=data.warPlans?.plans?.[w.id];if(!p||p.frozen||(!p.revisions?.length&&Date.parse(p.updatedAt)>+parseCoc(w.startTime))||!planApplies(w)||!confirmedWarSide(w,w.clan))continue;for(const r of classifyWar(w,effectivePlan(p)).rows){if(!r.attack||!['onTarget','cleanup','violation'].includes(r.verdict))continue;const entry=fidelity.get(r.attacker.tag)||{total:0,correct:0,violations:0};entry.total++;entry.correct+=Number(r.verdict!=='violation');entry.violations+=Number(r.verdict==='violation');fidelity.set(r.attacker.tag,entry);}}
     const penalties=new Map(wars.map(w=>[w.id,lossPlanPenalties(w,data.warPlans?.plans?.[w.id])]));
     const raidCandidates = has('raids') ? (data.raids ?? []).filter(r => r.state === 'ended' &&
         between(eventTime(r.endTime), from, now)) : [];
@@ -164,6 +166,7 @@ export function activityRows(data, settings, now = Date.now()) {
             failures === 1 ? 'review' : unknown ? 'unknown' : 'active';
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
+            planFidelity:fidelity.get(tag)||null,
             missedWars: eligibleAttackWars.filter(a=>archiveMisses(a)>0).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:archiveMisses(a),planPenalty:a.planPenalty||0})),
 
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,

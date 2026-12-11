@@ -19,7 +19,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},pla
         const used=known?limit-personal.remaining:null;
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
-        const targets=member&&plan&&(!known||limit>used)?(targetsByAttacker(baseOwners(w,plan)).get(tag)||[]).filter(t=>!(member.attacks||[]).some(a=>a.defenderTag===t)).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
+        const targets=member&&plan&&(!known||limit>used)?(plan.slots?plan.slots[tag]?.slice(used||0).map(s=>s.target).filter(Boolean)||[]:targetsByAttacker(baseOwners(w,plan)).get(tag)||[]).filter(t=>!(member.attacks||[]).some(a=>a.defenderTag===t)).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
         // CWL has its own lineup planner, not the regular-war target editor.
         // Show the mirror as a suggestion only, never as an administrator assignment.
         const mirror=w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize

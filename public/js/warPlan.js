@@ -1,3 +1,4 @@
+import {slotOwn,slotBinding} from './war-slots.js';
 /**
  * War plans and rule checks for regular wars (pure functions, no DOM).
  *
@@ -18,7 +19,7 @@
 import { parseCoc, warResult } from './util.js';
 import {confirmedWarSide} from './combat-statistics.js';
 
-export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free', firstAttack:'assigned', targetRelease:'never', planPenalty:'loss', recommendations:true };
+export const DEFAULT_RULES = { openHoursLeft: 8, cleanupSecondAttackOnly: true, secondAttack: 'free', firstAttack:'assigned', targetRelease:'never', planPenalty:'loss', recommendations:true, manualBinding:'advisory',liveEdits:'allowed' };
 
 export const byPos = (list) => [...list].sort((a, b) => a.mapPosition - b.mapPosition);
 
@@ -35,6 +36,7 @@ function cleanRules(r) {
         targetRelease:['never','any','three'].includes(r.targetRelease)?r.targetRelease:'never',
         planPenalty:['loss','always','never'].includes(r.planPenalty)?r.planPenalty:'loss',
         recommendations:r.recommendations!==false,
+        manualBinding:r.manualBinding==='binding'?'binding':'advisory',liveEdits:['allowed','second','never'].includes(r.liveEdits)?r.liveEdits:'allowed',
         secondAttack: ['free','assigned','cleanup'].includes(r.secondAttack)?r.secondAttack:'free',
         openHoursLeft: Number.isFinite(hours) ? Math.min(24, Math.max(0, hours)) : DEFAULT_RULES.openHoursLeft,
         cleanupSecondAttackOnly: r.cleanupSecondAttackOnly === true || r.cleanupSecondAttackOnly === 'true'
@@ -54,6 +56,8 @@ export function effectivePlan(stored, defaults) {
         assignments: Object.fromEntries(Object.entries(stored?.assignments || {}).map(([k, v]) => [k, [...v]])),
         // Existing legacy plans retain the formerly fixed free-second-attack rule.
         rules: cleanRules({ ...DEFAULT_RULES, ...(stored?stored.rules:defaults?.rules) }),
+        slots:stored?.slots?structuredClone(stored.slots):null,
+        revisions:stored?.revisions||[],
         saved: !!stored,
         updatedAt: stored?.updatedAt || null
     };
@@ -71,6 +75,7 @@ export function mirrorOwners(war, optedOut = []) {
 
 /** The plan as enemy base tag -> assigned attacker tag (or null), in map order. */
 export function baseOwners(war, plan) {
+    if(plan.slots){const owners=new Map(byPos(war.opponent.members).map(e=>[e.tag,null]));for(const [tag,slots] of Object.entries(plan.slots))for(const slot of slots)if(slot.target&&owners.has(slot.target)&&!plan.optedOut.includes(tag))owners.set(slot.target,tag);return owners;}
     const owners = plan.strategy === 'custom'
         ? new Map(byPos(war.opponent.members).map(e => [e.tag, null]))
         : mirrorOwners(war, plan.optedOut);
@@ -227,6 +232,18 @@ export function attackEligibility(raw,own,tag,nth,prior,enemyTags,reliable=true)
  * rows: one per attack (plus one per missed attack once the war is over) with
  * { verdict, reason }; members: per-member counts in map order.
  */
+export function revisionForAttack(war,plan,attack){
+    const versions=[...plan.revisions,{at:plan.updatedAt,slots:plan.slots,strategy:plan.strategy,assignments:plan.assignments,optedOut:plan.optedOut,rules:plan.rules}];
+    const start=+parseCoc(war.startTime),window=attackWindow(war,attack.order);
+    let selected=null;
+    for(const v of versions){
+        const at=Date.parse(v.at);
+        if(at<=start||(window&&at<=window.from))selected=v;
+        else if(window&&at>window.to)break;
+        else return null;
+    }
+    return selected;
+}
 export function classifyWar(war, plan, { now = Date.now() } = {}) {
     const owners = baseOwners(war, plan);
     const targets = targetsByAttacker(owners);
@@ -245,7 +262,11 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         if(!enemy.has(a.defenderTag)||!Number.isInteger(a.order)||a.order<=0||!Number.isInteger(nth)||nth<1||nth>apm)
             return {verdict:'unclear',reason:'Angriffsziel oder Angriffsreihenfolge nicht eindeutig.'};
         const reliable=validAttackOrder(all);
-        const allowed=attackEligibility(plan.rules,targets.get(m.tag)||[],m.tag,nth,all.filter(x=>x.order<a.order),[...enemy.keys()],reliable);
+        const version=plan.revisions?.length?revisionForAttack(war,plan,a):plan;
+        if(!version)return {verdict:'unclear',reason:'Zeitpunkt der Zieländerung nicht eindeutig.'};
+        const own=slotOwn(version,m.tag,nth,targetsByAttacker(baseOwners(war,version)).get(m.tag)||[]);
+        const rules=slotBinding(version,m.tag,nth)&&own.length?{...version.rules,...(nth===1?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:version.rules;
+        const allowed=attackEligibility(rules,own,m.tag,nth,all.filter(x=>x.order<a.order),[...enemy.keys()],reliable);
         if(allowed.free)return {verdict:'free',reason:allowed.reason};
         if(allowed.tags.has(a.defenderTag))return {verdict:nth===2&&plan.rules?.secondAttack==='cleanup'?'cleanup':'onTarget',reason:allowed.reason};
         if(allowed.uncertain||(!confirmedWarSide(war,war.clan)&&war.state==='warEnded'&&(plan.rules?.targetRelease!=='never'||plan.rules?.secondAttack==='cleanup')))return {verdict:'unclear',reason:'Angriffsreihenfolge oder Zielstatus nicht eindeutig.'};
@@ -277,7 +298,7 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         const count = (...v) => mine.filter(r => v.includes(r.verdict)).length;
         return {
             tag: m.tag, name: m.name, th: m.townhallLevel, pos: m.mapPosition, optedOut: out.has(m.tag),
-            targets: (targets.get(m.tag) || []).map(t => enemy.get(t)?.mapPosition),
+            targets: (plan.slots?plan.slots[m.tag]?.map(s=>s.target).filter(Boolean)||[]:targets.get(m.tag) || []).map(t => enemy.get(t)?.mapPosition),
             attacks: (m.attacks || []).length, onTarget: count('onTarget'), allowed: count('open', 'free', 'cleanup'),
             violations: count('violation'), unclear: count('unclear'), missed: count('missed'), optedOutAttacks: count('optedOut')
         };
@@ -299,7 +320,7 @@ export function lossPlanPenalties(war,stored){
     for(const row of classifyWar(war,effectivePlan(stored)).rows){
         if(row.verdict!=='violation'||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
         const window=attackWindow(war,row.attack.order);
-        if(saved>start&&(!window||!Number.isFinite(window.from)||saved>window.from))continue;
+        if(!stored.revisions?.length&&saved>start&&(!window||!Number.isFinite(window.from)||saved>window.from))continue;
         penalties.set(row.attacker.tag,1);
     }
     return penalties;

@@ -2075,3 +2075,12 @@ main .table-scroll-hint[hidden] {display:none;}
     .cw-layout .cw-plan-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
     .cw-layout .cw-plan-metrics .card {padding:10px}
 }
+.cw-slot-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.cw-slot {display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
+.cw-slot .row {flex-wrap:wrap;gap:6px}
+.cw-slot .select {width:100%;min-width:0;max-width:100%}
+.cw-slot .member-plan-target {min-width:0}
+.cw-info {font-size:13px;min-width:0}
+.cw-info summary {cursor:pointer;color:var(--muted);font-size:16px;list-style:none;min-height:24px;width:max-content}
+.cw-info[open] p {padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm);overflow-wrap:anywhere}
+@media(max-width:600px){.cw-slot-grid{grid-template-columns:minmax(0,1fr)}.cw-slot .select{min-height:44px}}

@@ -1,0 +1,58 @@
+// Explicit attack slots; legacy plans keep their original interpretation.
+export function attackSlots(war,plan,owners){
+    if(plan.slots)return Object.fromEntries(war.clan.members.map(m=>[m.tag,[0,1].map(i=>({...plan.slots[m.tag]?.[i]||{target:null,locked:false,manual:false}}))]));
+    return Object.fromEntries(war.clan.members.map(m=>[m.tag,[...owners].filter(([,a])=>a===m.tag).map(([target])=>target).concat(null,null).slice(0,2).map(target=>({target,locked:false,manual:false}))]));
+}
+export function slotEditable(war,plan,m,index,phase){
+    if(phase==='preparation')return true;
+    return phase==='inWar'&&(m.attacks?.length||0)<=index&&plan.rules.liveEdits!=='never'&&(plan.rules.liveEdits!=='second'||index===1);
+}
+export function slotOwn(plan,tag,nth,fallback){
+    return plan.slots?[plan.slots[tag]?.[nth-1]?.target].filter(Boolean):fallback;
+}
+export function slotBinding(plan,tag,nth){
+    return plan.rules.manualBinding==='binding'&&(nth===1?plan.rules.firstAttack:plan.rules.secondAttack)==='free'&&plan.slots?.[tag]?.[nth-1]?.manual===true;
+}
+/** Expected increase in best stars, with independent attack distributions. */
+export function expectedGain(p,current){
+    return p.reduce((n,x,i)=>n+x*current.reduce((s,y,j)=>s+y*Math.max(0,i-j),0),0);
+}
+export function combineStars(a,b){
+    const c=[0,0,0,0];for(let i=0;i<4;i++)for(let j=0;j<4;j++)c[Math.max(i,j)]+=a[i]*b[j];return c;
+}
+/** Greedy marginal allocation across both attack slots, respecting locks.
+ * Balanced/mirror finish all first slots before allocating second slots.
+ * Maximum mode allocates globally, with first slot preceding second for each player.
+ */
+export function optimizeSlots(war,plan,slots,odds,mode,eligible=()=>true){
+    const out=structuredClone(slots),bases=war.opponent.members,players=war.clan.members.filter(m=>!plan.optedOut.includes(m.tag));
+    const known=new Map(bases.map(b=>[b.tag,[1,0,0,0]]));
+    const prior=players.flatMap(m=>m.attacks||[]);
+    for(const b of bases){const best=Math.max(0,...prior.filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0));known.set(b.tag,[0,1,2,3].map(i=>Number(i===best)));}
+    const cache=new Map();const dist=(m,b)=>{const key=m.tag+'|'+b.tag;if(!cache.has(key))cache.set(key,odds?.(m.tag,m.townhallLevel,b.townhallLevel,b.tag)?.distribution);return cache.get(key);};
+    const commit=(m,i,b)=>{out[m.tag][i]={target:b.tag,locked:false,manual:false};const p=dist(m,b);if(p)known.set(b.tag,combineStars(known.get(b.tag),p));};
+    for(const m of players)for(let i=0;i<2;i++){
+        const s=out[m.tag][i],b=bases.find(b=>b.tag===s.target);
+        if(s.locked||i<(m.attacks?.length||0)){if(b&&i>=(m.attacks?.length||0)){const p=dist(m,b);if(p)known.set(b.tag,combineStars(known.get(b.tag),p));}}
+        else out[m.tag][i]={target:null,locked:false,manual:false};
+    }
+    const pending=players.flatMap(m=>[0,1].filter(i=>i>=(m.attacks?.length||0)&&!out[m.tag][i].locked).map(i=>({m,i})));
+    if(mode==='mirror')for(const q of pending.filter(q=>q.i===0)){const b=bases.find(b=>b.mapPosition===q.m.mapPosition);if(b&&eligible(q.m,q.i,b))commit(q.m,q.i,b);pending.splice(pending.indexOf(q),1);}
+    while(pending.length){
+        let pick=null;
+        const first=pending.some(q=>q.i===0);
+        for(const q of pending){
+            if(mode!=='max'&&first&&q.i===1)continue;
+            if(q.i===1&&pending.some(x=>x.m===q.m&&x.i===0))continue;
+            for(const b of bases){
+                if(!eligible(q.m,q.i,b))continue;
+                const p=dist(q.m,b);if(!Array.isArray(p)||p.length!==4)continue;
+                const gain=expectedGain(p,known.get(b.tag));
+                if(!pick||gain>pick.gain)pick={q,b,gain};
+            }
+        }
+        if(!pick||pick.gain<=0)break;
+        commit(pick.q.m,pick.q.i,pick.b);pending.splice(pending.indexOf(pick.q),1);
+    }
+    return out;
+}
