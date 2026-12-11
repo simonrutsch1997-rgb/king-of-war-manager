@@ -89,7 +89,7 @@ export function seasonRounds(season,clanTag,teamSize,roster){
         const round=i+1,w=knownWars.find(w=>w.ours&&w.round===round&&w.clan?.tag===clanTag);
         const scheduled=season?.group?.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(clanTag));
         const scheduledTag=scheduled&&(scheduled.clanTag===clanTag?scheduled.opponentTag:scheduled.clanTag);
-        const fixed=season?.state==='ended'||!!(w&&w.state&&w.state!=='notInWar');
+        const fixed=season?.state==='ended'||!!(w&&w.state&&!['notInWar','preparation'].includes(w.state));
         const own=w?.clan?.members||[],enemy=w?.opponent?.members||[];
         // Exclude opponents already assigned elsewhere in the same round and
         // those we have faced (or already have a confirmed matchup against).
@@ -139,6 +139,8 @@ export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options=
         }
         return memo.get(key);
     };
+    const reverseCache=new Map();
+    rating.opponentRating=opponent=>{if(!opponent)return null;return (tag,th,target,targetTag)=>{const key=[opponent,tag,th,target,targetTag].join('|');if(!reverseCache.has(key)){const e=estimateMatchup(history,context,opponent,tag,th,target,PRIOR_SKILL,targetTag);reverseCache.set(key,{stars:e.mu*learnedUsage(history,context,tag,.9)});}return reverseCache.get(key);};};
     return {rating,profile};
 }
 
@@ -217,8 +219,13 @@ export function competitiveBaseline(players,round,teamSize,rating){
         const replacements=alternative.assignments.filter(a=>!baseline.includes(a.tag)).map(a=>byTag.get(a.tag).th);
         return {drop:assignment.stars-alternative.stars,thGap:m.th-Math.max(0,...replacements)};
     };
-    const core=strongest.map(m=>({m,...scoreDrop(m)}))
-        .filter(x=>x.drop>.65+1e-8||x.thGap>=2)
+    const enemyPlayers=(round.war?.opponent?.members||round.scenarios?.[0]?.players||[]).map(m=>({...m,th:memberTh(m)})).filter(m=>validTh(m.th));
+    const enemyRating=rating.opponentRating?.(round.war?.opponent?.tag||round.scenarios?.[0]?.tag);
+    const projectedMargin=members=>bestTargets(members,targets,rating).stars-(enemyRating&&enemyPlayers.length===teamSize?bestTargets(enemyPlayers,members.map(m=>({th:m.th,tag:m.tag})),enemyRating).stars:sum(members.map(m=>m.th))*-DEFENSE_WEIGHT);
+    const margin=projectedMargin(strongest);
+    const impacts=strongest.map(m=>{const alternative=bestTargets(players.filter(p=>p.tag!==m.tag),targets,strength).assignments.map(a=>byTag.get(a.tag));const alternativeMargin=alternative.length===teamSize?projectedMargin(alternative):-Infinity;return {m,...scoreDrop(m),marginDrop:margin-alternativeMargin,alternativeMargin};});
+    const core=impacts
+        .filter(x=>x.drop>.65+1e-8||x.thGap>=2||(enemyRating&&enemyPlayers.length===teamSize&&margin>0&&x.alternativeMargin<=0))
         .sort((a,b)=>b.drop-a.drop||b.m.th-a.m.th||a.m.tag.localeCompare(b.m.tag))
         .map(x=>x.m.tag);
     const score=members=>({stars:bestTargets(members,targets,rating).stars,th:sum(members.map(m=>m.th))});
@@ -228,10 +235,10 @@ export function competitiveBaseline(players,round,teamSize,rating){
     // higher-TH confirmed/forecast rosters, and scale for 30v30.
     const enemyTH=targets.map(targetTh).filter(validTh);
     const known=round.source==='group'||round.estimated===false;
-    const margin=benchmark.th/Math.max(1,strongest.length)-sum(enemyTH)/Math.max(1,enemyTH.length);
-    const tight=known&&margin<.75;
+    const thMargin=benchmark.th/Math.max(1,strongest.length)-sum(enemyTH)/Math.max(1,enemyTH.length);
+    const tight=known&&(thMargin<.75||(enemyRating&&enemyPlayers.length===teamSize&&margin<2));
     const limits={stars:(tight?1:1.5)*teamSize/15,th:(tight?4:6)*teamSize/15};
-    return {baseline,core,benchmark,score,targets,limits};
+    return {baseline,core,benchmark,score,targets,limits,projectedMargin:enemyRating&&enemyPlayers.length===teamSize?margin:null,impacts:Object.fromEntries(impacts.map(x=>[x.m.tag,{marginDrop:x.marginDrop,alternativeMargin:x.alternativeMargin}]))};
 }
 export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={},lineupLocks={}}){
     const players=roster.filter(m=>selected.includes(m.tag)&&!isAutoBlocked(m.tag,missedRounds,reinstatedMisses)).sort((a,b)=>a.tag.localeCompare(b.tag));

@@ -40,3 +40,13 @@ test('simulation honors explicit target rather than silently switching bases',as
  assert.equal(makeSide(attackers,defs)(()=>0.5)[0],3);
  assert.ok(makeSide([{...attackers[0],targetTag:'#Y'}],defs)(()=>0.5)[0]>3);
 });
+
+test('preparation lineup changes are accepted but remain unconfirmed until the game matches',()=>{
+    const roster=Array.from({length:16},(_,i)=>({tag:'p'+i,th:15}));
+    const enemy=Array.from({length:15},(_,i)=>({tag:'e'+i,th:15}));
+    const w={state:'preparation',clan:{members:roster.slice(0,15)},opponent:{tag:'enemy',members:enemy}};
+    const lineup=roster.slice(1).map(m=>m.tag);
+    const plan=validateCwlPlan({teamSize:15,minRounds:3,selected:roster.map(m=>m.tag),unavailable:{},lineups:{4:lineup},tactics:{4:{strategy:'manual',binding:true,opponentTag:'enemy',targets:{p15:'e0'},locks:[]}}},roster,{},15,{4:w});
+    assert.deepEqual(plan.lineups[4],lineup);
+    assert.equal(plan.tactics[4].confirmed,false);
+});

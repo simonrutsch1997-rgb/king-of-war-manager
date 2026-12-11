@@ -87,7 +87,7 @@ test('future opponents are forecast separately with observed selection and actua
     assert.equal(r.opponent,'Enemy');
     const known={round:2,ours:true,state:'preparation',clan:{tag:'own',members:[{tag:'p0'}]},opponent:{tag:'enemy',members:[{tag:'a',townhallLevel:17,mapPosition:1}]}};
     const actual=seasonRounds({...s,wars:[observed,known]},'own',1,roster)[1];
-    assert.equal(actual.estimated,false);assert.equal(actual.fixed,true);assert.equal(actual.targets[0].tag,'a');
+    assert.equal(actual.estimated,false);assert.equal(actual.fixed,false);assert.equal(actual.targets[0].tag,'a');
 });
 
 test('essential high-TH players stay in every available lineup even after reaching 8 stars',()=>{

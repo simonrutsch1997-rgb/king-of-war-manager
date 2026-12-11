@@ -62,7 +62,7 @@ export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=
         }
         for(const m of w?.clan?.members||[])if(m.attacks?.length&&prior[r]?.targets?.[m.tag]&&enemy.has(prior[r].targets[m.tag]))targets[m.tag]=prior[r].targets[m.tag];
         if(t.locks.some(tag=>!targets[tag]))fail('Invalid CWL target lock.');
-        tactics[r]={strategy:t.strategy,binding:t.binding,opponentTag:t.opponentTag,confirmed:!!w&&w.clan?.members?.length===teamSize&&w.opponent?.members?.length===teamSize,targets,locks:[...new Set(t.locks)]};
+        tactics[r]={strategy:t.strategy,binding:t.binding,opponentTag:t.opponentTag,confirmed:!!w&&w.clan?.members?.length===teamSize&&w.opponent?.members?.length===teamSize&&clean[r].every(tag=>w.clan.members.some(m=>m.tag===tag)),targets,locks:[...new Set(t.locks)]};
     }
     for(const [r,t] of Object.entries(prior))if(roundWars[r]?.state==='warEnded')tactics[r]=t;
     return {selected,teamSize,minRounds,unavailable:off,lineups:clean,reinstatedMisses:reinstated,lineupLocks,tactics};
@@ -81,7 +81,7 @@ async function context(db,season,env){
         const w=replay?replayWar(JSON.parse(row.data),row.round,Date.now()):JSON.parse(row.data);
         roundWars[row.round]=w;
         if(w.state==='notInWar')continue;
-        fixed[row.round]=(w.clan?.members||[]).map(m=>m.tag);
+        if(w.state!=='preparation')fixed[row.round]=(w.clan?.members||[]).map(m=>m.tag);
         if([15,30].includes(w.teamSize))actualSize=w.teamSize;
     }
     return {roster:seasonRoster(clan,{group}),fixed,actualSize,roundWars,group};
