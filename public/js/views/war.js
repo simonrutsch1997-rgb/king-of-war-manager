@@ -12,6 +12,7 @@ import { planApplies, effectivePlan, classifyWar, attackWindow } from '../warPla
 import {memberOdds} from '../predict.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {warNav} from './war-nav.js';
+import {roundComparison} from './cwlLineups.js';
 import {taskCard} from './operational.js';
 import {warTasks} from '../operational.js';
 import { planCardHtml, mountPlanCard, targetDifficulty } from './warPlanCard.js';
@@ -37,11 +38,11 @@ export function rosterRow(m,targets,apm,enemy=false,phase='inWar',confirmed=true
     const atks=(m.attacks||[]).slice().sort((a,b)=>a.order-b.order),total=atks.reduce((s,a)=>s+(Number.isInteger(a.stars)?a.stars:0),0);
     return `<article class="cw-combat-card"><div class="cw-combat-head"><div class="row min-w-0"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><div class="min-w-0"><strong>#${m.mapPosition} · ${playerLink(m,enemy)}</strong><p class="note">RH ${m.townhallLevel} · ${atks.length}/${apm} Angriffe${confirmed?'':' · Erfassung unvollständig'}</p></div></div><div class="cw-attack-result"><strong>${total} ★</strong><small class="note">Angriffssterne</small></div></div><div class="cw-combat-grid">${Array.from({length:apm},(_,i)=>attackCell(atks[i],targets,i,phase,confirmed,enemy,m,verdicts.get(m.tag+'|'+atks[i]?.order))).join('')}</div></article>`;
 }
-export function matchupRow(ours,theirs,odds=null,{phase='inWar',confirmed=true}={}){
+export function matchupRow(ours,theirs,odds=null,{phase='inWar',confirmed=true,position=(ours||theirs)?.mapPosition,compacted=false}={}){
     const cell=(m,other,enemy)=>{if(!m)return '<div class="note">Basis nicht erfasst</div>';const fit=other?targetDifficulty(m,other,odds):null,best=m.bestOpponentAttack;
-        return `<div class="cw-matchup-side"><div class="cw-matchup-player"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><strong>${playerLink(m,enemy,ours?.tag)}</strong><span class="note">RH ${m.townhallLevel}</span></div>${phase!=='ended'&&fit?`<div class="cw-matchup-estimate"><span class="note">Angriff auf Spiegel</span><span class="badge ${fit.tone}">${esc(fit.label)}</span>${Number.isFinite(fit.pct)?`<strong>${fit.pct}% 3★</strong><div class="scout-bar-track"><i class="${enemy?'scout-enemy':'scout-own'}" style="width:${fit.pct}%"></i></div><span class="note">${num(fit.mu,2)} ★ erwartet</span>`:'<span class="note">Keine Prognosedaten</span>'}</div>`:''}${phase!=='preparation'?`<div class="cw-matchup-actual"><span class="note">Eigene Basis · bisher</span>${best?`${starsHtml(best.stars)}<strong>${num(best.destructionPercentage,1)}% zerstört</strong>`:`<span>${confirmed?'Nicht angegriffen':'Nicht erfasst'}</span>`}</div>`:''}</div>`;
+        return `<div class="cw-matchup-side"><div class="cw-matchup-player"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><strong>${playerLink(m,enemy,ours?.tag)}</strong><span class="note">RH ${m.townhallLevel}${compacted?' · CWL-Position #'+esc(m.mapPosition):''}</span></div>${phase!=='ended'&&fit?`<div class="cw-matchup-estimate"><span class="note">${compacted?'Vergleichsangriff':'Angriff auf Spiegel'}</span><span class="badge ${fit.tone}">${esc(fit.label)}</span>${Number.isFinite(fit.pct)?`<strong>${fit.pct}% 3★</strong><div class="scout-bar-track"><i class="${enemy?'scout-enemy':'scout-own'}" style="width:${fit.pct}%"></i></div><span class="note">${num(fit.mu,2)} ★ erwartet</span>`:'<span class="note">Keine Prognosedaten</span>'}</div>`:''}${phase!=='preparation'?`<div class="cw-matchup-actual"><span class="note">Eigene Basis · bisher</span>${best?`${starsHtml(best.stars)}<strong>${num(best.destructionPercentage,1)}% zerstört</strong>`:`<span>${confirmed?'Nicht angegriffen':'Nicht erfasst'}</span>`}</div>`:''}</div>`;
     };
-    return `<article class="cw-combat-card cw-matchup-card"><div class="cw-matchup-title"><span>Eigener Clan</span><strong>Spiegel #${(ours||theirs).mapPosition}</strong><span>Gegner</span></div><div class="cw-matchup-grid">${cell(ours,theirs,false)}${cell(theirs,ours,true)}</div></article>`;
+    return `<article class="cw-combat-card cw-matchup-card"><div class="cw-matchup-title"><span>Eigener Clan</span><strong>${compacted?'Aufstellungsplatz':'Spiegel'} #${position}</strong><span>Gegner</span></div><div class="cw-matchup-grid">${cell(ours,theirs,false)}${cell(theirs,ours,true)}</div></article>`;
 }
 export function combatSummary(war,side,phase){
     if(phase==='preparation')return '<p class="note">Der Kampftag hat noch nicht begonnen.</p>';
@@ -62,7 +63,7 @@ export function render(root, { id, current=false }) {
     }
     const phase = warPhase(war);
     let odds=null;try{odds=memberOdds(war);}catch{}
-    const apm = war.attacksPerMember || 2;
+    const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
     const hasPlan = planApplies(war);
     const views = warLineupViews(war);
     if (state.lastWar !== id || state.lastCurrent !== current || !views.some(v=>v.value===state.side)) state.side = views[0].value;
@@ -124,10 +125,10 @@ export function render(root, { id, current=false }) {
             const n = war.teamSize;
             const byPos = (list) => new Map(list.map(m => [m.mapPosition, m]));
             const a = byPos(war.clan.members), b = byPos(war.opponent.members);
-            const positions = Array.from({ length: n }, (_, i) => i + 1);
+            const comparison=war.kind==='cwl'?roundComparison({fixed:true,war},[],n):{compacted:false,rows:Array.from({length:n},(_,i)=>({position:i+1,ours:a.get(i+1),enemy:b.get(i+1)}))};
             const known=warAttackSlots(war,war.clan).players!==null&&warAttackSlots(war,war.opponent).players!==null;
-            head.innerHTML='<p class="note">Spiegelvergleich, unabhängig vom zugewiesenen Kriegsplan. Prognosen und tatsächlicher Basisstand sind getrennt.</p>';
-            roster.setItems(positions.filter(p=>a.has(p)||b.has(p)).filter(p=>{const x=a.get(p),y=b.get(p);return matchFilter==='all'||matchFilter==='open'&&known&&y&&(y.bestOpponentAttack?.stars??0)<3||matchFilter==='done'&&y?.bestOpponentAttack?.stars===3||matchFilter==='critical'&&x&&y&&['warn','loss'].includes(targetDifficulty(x,y,odds).tone);}).map(p=>matchupRow(a.get(p),b.get(p),odds,{phase,confirmed:known})));
+            head.innerHTML='<p class="note">'+(comparison.compacted?'CWL-Aufstellungsreihenfolge nach gespeicherten Kartenpositionen. Die ursprünglichen CWL-Positionen bleiben sichtbar; dies ist keine bestätigte Spiegelzuweisung.':'Spiegelvergleich, unabhängig vom zugewiesenen Kriegsplan.')+' Prognosen und tatsächlicher Basisstand sind getrennt.</p>';
+            roster.setItems(comparison.rows.filter(r=>r.ours||r.enemy).filter(({ours:x,enemy:y})=>matchFilter==='all'||matchFilter==='open'&&known&&y&&(y.bestOpponentAttack?.stars??0)<3||matchFilter==='done'&&y?.bestOpponentAttack?.stars===3||matchFilter==='critical'&&x&&y&&['warn','loss'].includes(targetDifficulty(x,y,odds).tone)).map(({position,ours,enemy})=>matchupRow(ours,enemy,odds,{phase,confirmed:known,position,compacted:comparison.compacted})));
             return;
         }
         const side=state.side==='us'?war.clan:war.opponent;
@@ -157,7 +158,7 @@ export function render(root, { id, current=false }) {
     root.querySelector('#roster').addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);
-        if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:state.side==='matchup'?"Spiegelvergleich":"Tatsächlicher Angriff"});
+        if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:state.side==='matchup'?"Basisvergleich":"Tatsächlicher Angriff"});
     });
 
     // Export: one row per attack for both sides.

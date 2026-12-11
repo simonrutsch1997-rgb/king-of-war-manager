@@ -85,3 +85,13 @@ test('unexpected oversized predictions and repeated positions cannot inflate the
     assert.equal(d.ourCount,2);
     assert.equal(d.rows[1].ours.tag,'#B');
 });
+
+test('historical CWL war detail uses compacted comparison without losing original position',async()=>{
+ const {matchupRow}=await import('../public/js/views/war.js');
+ const m={tag:'#A',name:'Own',mapPosition:19,townhallLevel:15},e={tag:'#B',name:'Enemy',mapPosition:7,townhallLevel:15};
+ const html=matchupRow(m,e,null,{phase:'ended',position:7,compacted:true});
+ assert.match(html,/Aufstellungsplatz #7/);
+ assert.match(html,/CWL-Position #19/);
+ assert.match(html,/Own/);
+ assert.doesNotMatch(html,/Basis nicht erfasst/);
+});

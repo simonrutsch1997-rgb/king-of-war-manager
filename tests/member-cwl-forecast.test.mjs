@@ -35,3 +35,13 @@ test('personal match is outside collapsed lineup and uses actual attacked target
  assert.ok(html.indexOf('Mein Matchup')<html.indexOf('<details>'));
  assert.doesNotMatch(memberCwlHtml(season,war.clan,{tag:'#XXX'},null,null),/Mein Matchup/);
 });
+
+test('sparse confirmed CWL positions use actual roster order and preserve real attack targets',async()=>{
+ const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');
+ const m={tag:'#A',name:'Own',townhallLevel:15,mapPosition:19},e={tag:'#B',name:'Enemy',townhallLevel:15,mapPosition:2};
+ const war={id:'w',teamSize:2,clan:{tag:'#OUR',members:[m,{tag:'#C',name:'First',townhallLevel:16,mapPosition:1}]},opponent:{tag:'#THEM',members:[e,{tag:'#D',name:'First enemy',townhallLevel:16,mapPosition:1}]}};
+ const cards=memberCwlComparison({season:{wars:[war]},clan:war.clan,war,opponent:war.opponent,roster:new Map(),round:1,tag:m.tag,oddsFor:()=>()=>({p3:.65,mu:2.7}),withPersonal:true});
+ assert.match(cards.personal,/Enemy/);
+ assert.match(cards.personal,/CWL-Position #19/);
+ assert.doesNotMatch(cards.comparison,/<strong>#19<\/strong>/);
+});
