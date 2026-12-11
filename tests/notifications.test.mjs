@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
 import {handleNotifications} from '../worker/notifications.js';
-import {notificationIdentity,visibleNotifications} from '../public/js/notification-policy.js';
+import {notificationIdentity,notificationDecisionReasons,visibleNotifications} from '../public/js/notification-policy.js';
 import {previewSql} from '../worker/preview-isolation.js';
 
 test('notification lifecycle: persists precise revisions across admins, requires decisions, never acknowledges operating tasks',async()=>{
@@ -26,9 +26,14 @@ test('notification lifecycle: persists precise revisions across admins, requires
     assert.equal((await req({type:'war',key:'war:123',revision:'1'})).status,400);
     const warning=notificationIdentity('warn','#P0Q',['raid:2']);
     assert.equal((await req(warning)).status,400);
-    assert.equal((await req({...warning,reason:'Bleibt im Clan'})).status,200);
+    const accepted=await (await req({...warning,reason:notificationDecisionReasons.accept})).json();
+    assert.equal(accepted.record.reason,'Vorschlag bestätigt');
+    const kick=notificationIdentity('kickReview','#P0Q',['twoWarnings']);
+    const rejected=await (await req({...kick,reason:notificationDecisionReasons.reject})).json();
+    assert.equal(rejected.record.reason,'Vorschlag abgelehnt');
+    assert.deepEqual(visibleNotifications([{notification:warning},{notification:kick}],(await (await req(null)).json()).records),[]);
     assert.equal((await req(next)).status,200);
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM notification_acknowledgements').get().n,3);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM notification_acknowledgements').get().n,4);
     assert.deepEqual(visibleNotifications([{notification:next}],(await (await req(null)).json()).records),[]);
     assert.match(previewSql('SELECT * FROM notification_acknowledgements'),/anonymous_v1_notification_acknowledgements/);
     sqlite.close();

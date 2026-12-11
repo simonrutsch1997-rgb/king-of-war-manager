@@ -1,5 +1,5 @@
 import {readNotifications,acknowledgeNotification} from '../notification-data.js';
-import {notificationModes,visibleNotifications,notificationIdentity,acknowledged} from '../notification-policy.js';
+import {notificationModes,notificationDecisionReasons,visibleNotifications,notificationIdentity,acknowledged} from '../notification-policy.js';
 import {overviewRaid} from '../overview-events.js';
 import {liveRaidMetrics} from '../event-evidence.js';
 import {comparisonTile,comparisonLeague} from './overviewComparison.js';
@@ -88,7 +88,14 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         const cwlReviews=reviews.map(r=>({...r,notification:r.status==='optimization'?notificationIdentity('optimization',r.season+'|'+r.round,{changes:r.changes.slice().sort((a,b)=>a.tag.localeCompare(b.tag))}):null})).filter(r=>!acknowledged(r.notification,notificationRecords));
         const alerts=visibleNotifications(currentAlerts({wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity,clanTag:tag,rules:ruleSettings,notificationRecords,monitorHistory,warPlans:store.warPlansState==='ok'?store.warPlans:null},now),notificationRecords);
         notificationByKey=new Map([...alerts,...cwlReviews].filter(a=>a.notification).map(a=>[a.notification.key,a.notification]));
-        const ackButton=identity=>identity&&notificationState==='ready'?`<button type="button" class="btn dashboard-ack-button" data-notification-key="${esc(identity.key)}" ${pendingAck?'disabled':''}>${notificationModes[identity.type]==='decision'?'Entscheiden':'Zur Kenntnis'}</button>`:'';
+        const ackButton=identity=>{
+            if(!identity||notificationState!=='ready')return '';
+            const key=esc(identity.key),disabled=pendingAck?'disabled':'';
+            if(notificationModes[identity.type]==='decision'){
+                return `<div class="dashboard-decision-actions" role="group" aria-label="Vorschlag entscheiden"><button type="button" class="btn dashboard-decision-button is-accept" data-notification-key="${key}" data-notification-choice="accept" aria-label="Vorschlag bestätigen" title="Vorschlag bestätigen (keine automatische Maßnahme)" ${disabled}>✓</button><button type="button" class="btn dashboard-decision-button is-reject" data-notification-key="${key}" data-notification-choice="reject" aria-label="Vorschlag ablehnen" title="Vorschlag ablehnen" ${disabled}>×</button></div>`;
+            }
+            return `<button type="button" class="btn dashboard-ack-button" data-notification-key="${key}" ${disabled}>Zur Kenntnis</button>`;
+        };
         const managementTypes=['recruitKick','kickReview','warn','watch'];
         const reasons={newIncident:'Neue Auffälligkeit',twoWarnings:'Zwei aktive Verwarnungen',recruitment:'Aufnahmekriterien nicht erfüllt',recruitRush:'Rush-Risiko',defense:'Defensivrisiko',inactivity:'Inaktivität','rule:games':'Clanspiele','rule:raids':'Überfallteilnahme','rule:raidAttacks':'Raid-Angriffsquote','rule:cw':'Kriegsteilnahme','rule:missed':'Nichtangriffe / Plan','rule:missedCwl':'CWL-Nichtangriff','rule:stars':'Ø Sterne','rule:donations':'Spendenverhältnis'};
         const titles={cwPlan:()=> 'CW · Angriffsplan fehlt',war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),raid:a=>tr('{0} members with open raid attacks',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>'Neues Mitglied · '+a.names[0]};
@@ -117,8 +124,9 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         if(ack){
             const identity=notificationByKey.get(ack.dataset.notificationKey);
             if(!identity||pendingAck||notificationState!=='ready')return;
-            const reason=notificationModes[identity.type]==='decision'?window.prompt('Warum bleibt der Fall ohne weitere Maßnahme? (Die Bewertung bleibt bestehen.)'):'';
-            if(reason===null||notificationModes[identity.type]==='decision'&&!reason.trim())return;
+            const decision=notificationModes[identity.type]==='decision';
+            const reason=decision?notificationDecisionReasons[ack.dataset.notificationChoice]:'';
+            if(decision&&!reason)return;
             pendingAck=true;actionError='';drawActions();
             try{const record=await acknowledgeNotification(identity,reason);notificationRecords=[...notificationRecords.filter(r=>r.key!==record.key),record];}
             catch(e){actionError=e.message;}finally{pendingAck=false;if(alive)drawActions();}

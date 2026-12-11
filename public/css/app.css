@@ -3455,3 +3455,12 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .war-matchup-extra .cw-slot-actions{margin-top:6px;flex-wrap:wrap}
 
 .cwl-planner-match-grid.war-shared-planner-grid{grid-template-columns:minmax(0,1fr)}
+
+/* Advisory choices: equally sized, accessible icon buttons; no reason form. */
+.dashboard-decision-actions{display:flex;align-items:center;gap:6px;flex:none}
+.dashboard-decision-button{display:grid;place-items:center;width:34px;height:34px;min-width:34px;padding:0;font-size:19px;font-weight:700;line-height:1}
+.dashboard-decision-button.is-accept{color:var(--good)}
+.dashboard-decision-button.is-reject{color:var(--bad)}
+.dashboard-decision-button.is-accept:hover{border-color:var(--good)}
+.dashboard-decision-button.is-reject:hover{border-color:var(--bad)}
+@media(max-width:560px){.dashboard-decision-actions{margin-left:auto;margin-bottom:6px}}

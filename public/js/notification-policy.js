@@ -1,6 +1,8 @@
 // Acknowledgement is not completion. Only advisory/decision cases can be
 // acknowledged; operational work remains visible until its source resolves it.
 export const notificationModes=Object.freeze({watch:'acknowledge',warn:'decision',kickReview:'decision',recruitKick:'decision',new:'acknowledge',recruitment:'decision',optimization:'decision'});
+// Record explicit choices in the existing audit reason field, without free text.
+export const notificationDecisionReasons=Object.freeze({accept:'Vorschlag bestätigt',reject:'Vorschlag abgelehnt'});
 export function notificationIdentity(type,subject,evidence){
     if(!Object.hasOwn(notificationModes,type)||typeof subject!=='string'||!subject||!evidence)return null;
     return {type,key:type+':'+subject,revision:JSON.stringify(evidence)};
