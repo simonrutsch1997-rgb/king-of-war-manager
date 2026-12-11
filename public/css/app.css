@@ -3392,3 +3392,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-week-kpis.raid-player-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:0; }
 .raid-player-period { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
 @media(max-width:480px){ .raid-player-kpis .kpi { padding:8px; } .raid-player-kpis .kpi-label { overflow-wrap:anywhere; } }
+
+.capital-tier-key { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.capital-tier-item { display:grid; align-content:start; gap:3px; padding:7px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); }
+.capital-tier-item small { color:var(--muted); font-variant-numeric:tabular-nums; }
+.capital-tier-item.is-current { border-color:var(--accent-solid); }
