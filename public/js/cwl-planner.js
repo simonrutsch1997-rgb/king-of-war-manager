@@ -77,7 +77,7 @@ export function forecastOpponent(clan,wars,size,beforeRound=8){
             if(p){appearances+=recency;for(const a of p.attacks||[]){const other=w.clan?.tag===clan.tag?w.opponent:w.clan;const target=other?.members?.find(x=>x.tag===a.defenderTag);if(validTh(memberTh(p))&&validTh(memberTh(target))&&Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3){stars+=recency*neutralAttackStars(a.stars,memberTh(p)-memberTh(target));attacks+=recency;}}}
         }
         const th=memberTh(m),frequency=(appearances+1)/(weight+2),performance=(stars+4*PRIOR_SKILL)/(attacks+4);
-        return {tag:m.tag,name:m.name||m.tag,th,frequency,score:th*.75+frequency*4+performance*.5};
+        return {tag:m.tag,name:m.name||m.tag,th,frequency,score:th*.15+frequency*8+performance*.5};
     }).sort((a,b)=>b.score-a.score||b.th-a.th||a.tag.localeCompare(b.tag)).slice(0,size);
 }
 export function seasonRounds(season,clanTag,teamSize,roster){

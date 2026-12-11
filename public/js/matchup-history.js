@@ -103,21 +103,21 @@ export function buildDefenseEvidence(attacks,before){
         const cap=a.gap>=-1?3:a.gap===-2?2.4:a.gap===-3?2:1.6;
         const expected=clamp(skill+shift(a.gap),.05,cap);
         const rows=byDefender.get(a.defender)||[];
-        rows.push({th:a.targetTh,kind:a.kind,end:a.end,tag:a.tag,delta:a.stars-expected,dest:a.dest,stars:a.stars,weight:weight(a)});
+        rows.push({th:a.targetTh,gap:a.gap,kind:a.kind,end:a.end,tag:a.tag,delta:a.stars-expected,dest:a.dest,stars:a.stars,weight:weight(a)});
         byDefender.set(a.defender,rows);
     }
     return byDefender;
 }
-export function defenseAdjustment(history,context,targetTag,targetLevel){
+export function defenseAdjustment(history,context,targetTag,targetLevel,attackGap=null){
     const rows=history.defense?.get(targetTag)||[];
     // Only the same TH is comparable; limit repeated cleanup attempts by
     // equally weighting one attacker per war and weighting different formats down.
     const distinct=new Map();
     for(const r of rows){if(r.th!==targetLevel)continue;const k=[r.end,r.tag].join('|');const old=distinct.get(k);if(!old)distinct.set(k,r);}
     let n=0,v=0;const dest=[[],[],[],[]];
-    for(const r of distinct.values()){const w=r.weight*(r.kind===kind(context)?1:.35);n+=w;v+=w*r.delta;if(Number.isFinite(r.dest))dest[r.stars].push([r.dest,w*.35]);}
+    for(const r of distinct.values()){const similarity=attackGap===null||!Number.isFinite(r.gap)?1:Math.max(.15,.65**Math.abs(r.gap-attackGap));const w=r.weight*(r.kind===kind(context)?1:.35)*similarity;n+=w;v+=w*r.delta;if(Number.isFinite(r.dest))dest[r.stars].push([r.dest,w*.35]);}
     if(!n)return null;
-    return {n:distinct.size,weight:n,delta:Math.max(-.55,Math.min(.55,v/(n+8))),dest};
+    return {n:distinct.size,weight:n,delta:Math.max(-2.5,Math.min(2.5,v/(n+3))),dest};
 }
 /** Older games, different war format and old TH levels contribute less.
  * 90-day half life, other format 35%, adjacent TH 50%, no borrowing >2 TH.
@@ -142,7 +142,7 @@ export function matchupEvidence(history, context, clan, tag, level, targetLevel,
         const bucket=row.tag===tag?personal:pool;
         bucket.n++;bucket.weight+=w;bucket.counts[row.stars]+=w;bucket.dest[row.stars].push([row.dest,w]);
     }
-    return {personal,pool,rush:rushAdjustment(history.rush,tag,level,targetTag,targetLevel),defense:defenseAdjustment(history,context,targetTag,targetLevel)};
+    return {personal,pool,rush:rushAdjustment(history.rush,tag,level,targetTag,targetLevel),defense:defenseAdjustment(history,context,targetTag,targetLevel,gap)};
 }
 
 /** Pool is shrunk toward the original model, personal evidence toward that

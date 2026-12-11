@@ -41,10 +41,17 @@ export function attackDistribution(skill,gap,evidence){
     const base=evidence?applyRushAdjustment(learnedDistribution(prior,evidence),evidence.rush):prior;
     const delta=evidence?.defense?.delta||0;
     if(!delta)return base;
-    // Transfer probability one star at a time; the historical residual is
-    // already shrunk, and cannot create impossible probabilities.
-    const adjusted=base.slice(),fraction=Math.min(.55,Math.abs(delta))*.7;
-    for(let i=0;i<4;i++){const j=i+Math.sign(delta);if(j<0||j>3)continue;const mass=base[i]*fraction;adjusted[i]-=mass;adjusted[j]+=mass;}
+    // The residual is measured in stars, not a probability fraction.
+    // Move mass toward the relevant endpoint to realize that expected-star
+    // correction even for severely rushed targets, keeping probabilities valid.
+    const mean=expectedFromDistribution(base);
+    // Rush and observed defense can describe the same weakness; blend rather
+    // than applying the full overlapping correction twice.
+    const correction=delta*(evidence.rush?.some(v=>v!==0)?0.75:1);
+    const target=Math.max(0,Math.min(3,mean+correction));
+    const endpoint=target>mean?3:0;
+    const fraction=Math.abs(endpoint-mean)>1e-9?Math.abs(target-mean)/Math.abs(endpoint-mean):0;
+    const adjusted=base.map((v,i)=>v*(1-fraction)+(i===endpoint?fraction:0));
     return adjusted;
 }
 export const expectedFromDistribution=p=>p.reduce((sum,v,i)=>sum+i*v,0);

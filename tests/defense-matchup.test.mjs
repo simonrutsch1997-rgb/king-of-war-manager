@@ -26,3 +26,12 @@ test('destruction evidence is conditional on stars and live observations never c
  const d=defenseAdjustment(h,{...ctx,kind:'regular'},'#B',17);
  assert.equal(d.n,1);assert.deepEqual(d.dest[1],[[49,.35]]);assert.equal(d.dest[2].length,0);
 });
+test('extremely weak defense can overcome the theoretical TH penalty with repeated local evidence',()=>{
+ const attacks=Array.from({length:8},(_,i)=>({tag:'#A'+i,clan:'#C',defender:'#RUSH',th:14,targetTh:17,gap:-3,stars:3,dest:100,kind:'cwl',end:'2026-12-05T00:00:00Z'}));
+ const h={byGap:new Map(),defense:buildDefenseEvidence(attacks,before)};
+ const weak=estimateMatchup(h,ctx,'#OWN','#P',14,17,PRIOR_SKILL,'#RUSH');
+ const unknown=estimateMatchup(h,ctx,'#OWN','#P',14,17,PRIOR_SKILL,'#UNKNOWN');
+ assert.ok(weak.mu>unknown.mu+0.8);
+ assert.ok(weak.p3>unknown.p3+.2);
+ assert.ok(weak.distribution.every(p=>p>=0&&p<=1));
+});

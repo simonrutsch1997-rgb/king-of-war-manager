@@ -94,9 +94,9 @@ function sampler(side,other,history,context,form,now,war,targets={}){
     const usage=new Map(members.map(m=>[m.tag,learnedUsage(history,context,m.tag,form.usage)]));
     const start=war&&parseCoc(war.startTime)?.getTime(),end=war&&parseCoc(war.endTime)?.getTime();
     const tau=war?.state==='inWar'&&end>start?clamp((now-start)/(end-start),0,.995):0;
-    const pace=paceScenarios(members,m=>usage.get(m.tag),1,1-(1-tau)**1.4,tau**3,.25);
-    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace.slot(i),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases));
-    return r=>{const u=r();return draws[u<.25?0:u<.75?1:2](r,pace.draw(r()));};
+    const pace=tau>0?paceScenarios(members,m=>usage.get(m.tag),1,1-(1-tau)**1.4,tau**3,.25):null;
+    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace?pace.slot(i):usage.get(m.tag),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases));
+    return r=>{const u=r();return draws[u<.25?0:u<.75?1:2](r,pace?pace.draw(r()):null);};
 }
 const stat=xs=>{const s=xs.slice().sort((a,b)=>a-b);return {mean:sum(xs)/xs.length,lo:s[Math.floor(.1*(s.length-1))],hi:s[Math.floor(.9*(s.length-1))]};};
 const accumulator=()=>({s:[],t:[],d:[],e:[],w:0,l:0,draw:0,n:0,opponents:new Map(),observed:0});
