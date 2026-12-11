@@ -2,7 +2,7 @@ import {seasonRoster,seasonRounds,makeCwlRating,competitiveBaseline} from './cwl
 import {simulateCwl} from './cwl-simulation.js';
 
 // Overview does not depend on private planner access or an existing saved plan.
-export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200}){
+export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200,detailRound=null}){
     const ownTag=clan.tag;
     const teamSize=season.wars.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
     if(!teamSize)return {reason:'No confirmed CWL team size yet.'};
@@ -11,5 +11,7 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     const {rating}=makeCwlRating(historyWars,ownTag,cutoff,roster,archiveWars,{matchupProfiles});
     const rounds=seasonRounds(season,ownTag,teamSize,roster);
     const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?r.actual:competitiveBaseline(roster,r,teamSize,rating).baseline]));
-    return simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars,archiveWars,matchupProfiles,now,sims});
+    const result=simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars,archiveWars,matchupProfiles,now,sims});
+    if(detailRound){const round=rounds.find(r=>r.round===detailRound);if(round)result.detail={round,planned:roster.filter(m=>lineups[detailRound]?.includes(m.tag)),teamSize};}
+    return result;
 }

@@ -2239,3 +2239,18 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-rank-track { height:8px; border-radius:8px; overflow:hidden; background:var(--surface-2); }
 .cwl-rank-track>span { display:block; height:100%; border-radius:8px; background:var(--good); }
 @media(max-width:600px){ .cwl-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* CWL round cards: consistent rhythm and explicit detail navigation. */
+#cwlBody .cwl-overview-layout { display:flex; flex-direction:column; gap:20px; }
+.cwl-overview-layout > .card { min-width:0; }
+.cwl-overview-layout > .card > .card-title { margin-bottom:12px; }
+.cwl-overview-layout .cwl-overview-round { padding:14px 0; gap:10px; align-items:start; }
+.cwl-overview-layout .cwl-overview-forecast { display:grid; gap:7px; grid-column:1 / -1; }
+.cwl-overview-layout .cwl-overview-forecast .prob-legend { margin-top:0; }
+.cwl-round-action { grid-column:1 / -1; display:flex; justify-content:flex-end; }
+.cwl-future-match { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:var(--radius-sm); }
+.operational-person-identity { display:flex; align-items:center; gap:8px; min-width:0; }
+.operational-person-identity img { width:32px; height:32px; object-fit:contain; flex:none; }
+.operational-person-identity strong,.operational-person-identity small { display:block; overflow-wrap:anywhere; }
+.operational-person { padding:10px; }
+@media(max-width:600px){ #cwlBody .cwl-overview-layout {gap:16px} .cwl-round-action .btn{width:100%;text-align:center} .operational-person b{max-width:45%;white-space:normal;text-align:right} }

@@ -11,3 +11,8 @@ test('completed round bar represents observed stars rather than prediction',()=>
   assert.match(html,/width:60%/);assert.match(html,/width:40%/);assert.match(html,/30 ★/);assert.match(html,/20 ★/);
   assert.match(cwlRoundResultBar({clan:{stars:0},opponent:{stars:0}}),/class="d" style="width:100%"/);
 });
+test('round details distinguish recorded war and future planning route',async()=>{
+  const {cwlRoundHref}=await import('../public/js/views/cwl.js');
+  assert.equal(cwlRoundHref('2026-12-01',5),'#/cwl/2026-12-01/round-5');
+  assert.equal(cwlRoundHref('2026-12-01',1,{id:'cwl_123'}),'#/wars/cwl_123');
+});
