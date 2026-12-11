@@ -37,3 +37,14 @@ test('war history uses the shared attack usage including stored log-only wars',a
  assert.match(html,/90[,.]0%/);
  assert.match(html,/1 \/ 1 Kriege mit bestätigter Angriffsanzahl/);
 });
+
+test('monthly war chart keeps calendar gaps and missing attack data distinct from zero',async()=>{
+ const {historyTrendChart}=await import('../public/js/views/wars.js');
+ const html=historyTrendChart([{month:'2026-09',count:2,win:0,stars:.8,usage:null},{month:'2026-11',count:1,win:1,stars:.9,usage:1}]);
+ assert.match(html,/Oct|Okt/);
+ assert.equal((html.match(/class="cw-trend-point"/g)||[]).length,5);
+ assert.equal((html.match(/class="cw-trend-line"/g)||[]).length,5);
+ assert.match(html,/0[,.]0%/);
+ assert.doesNotMatch(html,/NaN/);
+ assert.match(historyTrendChart([]),/Keine bestätigten Ergebnisse/);
+});

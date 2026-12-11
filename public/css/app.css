@@ -2497,15 +2497,22 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-action-block .cwl-round-release{background:var(--surface);padding:10px}
 
 /* CW archive: comparable monthly rates rather than result-only dots. */
-.cw-history-trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:12px 0}
-.cw-history-month{background:var(--surface-2,var(--card));border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:8px}
-.cw-history-month>.row{justify-content:space-between}
-.cw-history-bar{display:grid;grid-template-columns:90px minmax(30px,1fr) 54px;gap:8px;align-items:center;font-size:.8rem}
-.cw-history-bar strong{text-align:right;font-variant-numeric:tabular-nums}
-.cw-history-bar .atk-bar{height:7px}
-.cw-history-bar .cw-trend-win{background:var(--good)}
-.cw-history-bar .cw-trend-stars{background:var(--accent-solid)}
-.cw-history-bar .cw-trend-usage{background:var(--warn)}
+.cw-trend-legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0;color:var(--muted);font-size:.85rem}
+.cw-trend-legend span{display:inline-flex;align-items:center;gap:7px}
+.cw-trend-legend i{width:20px;height:3px;background:currentColor;border-radius:4px}
+.cw-trend-win{color:var(--good)}
+.cw-trend-stars{color:var(--accent-solid)}
+.cw-trend-usage{color:var(--info)}
+.cw-trend-scroll{overflow-x:auto;max-width:100%;margin:8px 0}
+.cw-trend-chart{display:block;width:100%;height:auto;max-height:350px}
+.cw-trend-chart text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.cw-trend-grid{stroke:var(--line);stroke-width:1}
+.cw-trend-line{stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.cw-trend-point{fill:currentColor;stroke:var(--surface);stroke-width:1.5}
+.cw-trend-details{margin:8px 0 12px;font-size:.85rem}
+.cw-trend-details summary{cursor:pointer;color:var(--muted)}
+.cw-trend-details table{width:100%;min-width:440px}
+
 
 /* Roster KPI layout: compact labels and fixed alert/identity slots. */
 .member-kpi-card {gap:10px;grid-template-rows:auto 1fr;align-content:stretch;container-type:inline-size}
