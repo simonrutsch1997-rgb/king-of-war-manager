@@ -28,6 +28,25 @@ export function resultBadge(result) {
     return result ? `<span class="badge ${result}">${resultLabel[result]}</span>` : '';
 }
 
+export function dashboardDepartedPlayersHtml(players,{season=false}={}){
+    if(!players?.length)return '';
+    const identity=player=>{
+        const tag=player.tag;
+        const history=store.history?.lastTownHalls?.[tag];
+        const hall=[player.townhallLevel,player.townHallLevel,player.th,history?.level].find(n=>Number.isInteger(n)&&n>0);
+        const event=(store.history?.events||[]).filter(e=>e.tag===tag&&e.name).at(-1);
+        const name=player.name&&player.name!==tag?player.name:event?.name||tag;
+        return {...player,name,hall};
+    };
+    const rows=players.map(identity).sort((a,b)=>(b.hall??0)-(a.hall??0)||a.name.localeCompare(b.name,'de'));
+    return '<section class="card dashboard-round-departed"><div class="raid-week-heading"><div><h2 class="card-title down">Kriegsteilnehmer haben den Clan verlassen</h2>'+
+        '<p class="card-sub">'+(season?'CWL-Kader · gesamte Saison':'Offene Angriffe bleiben verpflichtend.')+'</p></div><span class="badge loss">'+rows.length+' Spieler</span></div>'+
+        '<div class="dashboard-departed-players">'+rows.map(m=>'<article class="dashboard-departed-player">'+
+        (Number.isInteger(m.hall)&&m.hall>0?'<img src="'+thImg(m.hall)+'" alt="">':'')+
+        '<div><strong>'+esc(m.name)+'</strong>'+(Number.isInteger(m.hall)&&m.hall>0?'<small class="note">Rathaus '+m.hall+'</small>':'')+'</div>'+
+        '<span class="badge loss">Ausgetreten</span></article>').join('')+'</div></section>';
+}
+
 function dashboardAttackUsage(war,phase){
     const pending=['future','preparation'].includes(phase);
     const total=war.teamSize?war.teamSize*(war.attacksPerMember??(war.kind==='regular'?2:1)):null;
