@@ -1,5 +1,5 @@
 import {matchupRow} from './war.js';
-import {roundSimulationHtml} from './cwlSimulation.js';
+import {roundSimulationHtml,rankDistributionHtml} from './cwlSimulation.js';
 import {mountMemberCwl} from './memberCwl.js';
 import {confirmedCwlHistory,confirmedCwlSeason} from '../cwl-confirmed-history.js';
 import {warTasks} from '../operational.js';
@@ -199,7 +199,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                 updateMemberForecast?.(sim??null);
                 const forecastBox=body.querySelector('#cwlSeasonForecast');
                 const own=sim?.standings?.find(r=>r.tag===ourTag);
-                if(forecastBox)forecastBox.innerHTML=own?`<div class="cwl-overview-kpis">${kpi('Erwarteter Platz',num(own.rank.mean,1))}${kpi('Erwartete Liga-Sterne',num(own.stars.mean,1))}</div><div class="cwl-rank-distribution">${(own.rankProbabilities||[]).map((p,i)=>`<div><span>Platz ${i+1}</span><span class="cwl-rank-track"><span style="width:${p*100}%"></span></span><b>${chance(p)}</b></div>`).join('')}</div>`:'Keine belastbare Saisonprognose verfügbar.';
+                if(forecastBox)forecastBox.innerHTML=own?`<div class="cwl-overview-kpis">${kpi('Erwarteter Platz',num(own.rank.mean,1))}${kpi('Erwartete Liga-Sterne',num(own.stars.mean,1))}</div>${rankDistributionHtml(own.rankProbabilities,sim.observedMatches===sim.possibleMatches)}`:'Keine belastbare Saisonprognose verfügbar.';
                 for(const box of body.querySelectorAll('[data-cwl-forecast]')){
                     const round=sim?.rounds?.find(r=>r.round===Number(box.dataset.cwlForecast));
                     box.innerHTML=cwlRoundForecastBar(round);

@@ -2233,11 +2233,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-overview-kpis>* { min-width:0; overflow-wrap:anywhere; }
 .cwl-overview-round .cell-player { min-width:0; }
 .cwl-overview-round .cell-player img { width:28px; height:28px; object-fit:contain; flex:none; }
-.cwl-rank-distribution { display:grid; gap:8px; margin-top:14px; }
-.cwl-rank-distribution>div { display:grid; grid-template-columns:64px minmax(0,1fr) 48px; align-items:center; gap:10px; }
-.cwl-rank-distribution b { text-align:right; }
-.cwl-rank-track { height:8px; border-radius:8px; overflow:hidden; background:var(--surface-2); }
-.cwl-rank-track>span { display:block; height:100%; border-radius:8px; background:var(--good); }
 @media(max-width:600px){ .cwl-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
 /* CWL round cards: consistent rhythm and explicit detail navigation. */
@@ -2431,8 +2426,14 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-forecast-chance {display:grid;gap:5px;min-width:72px}
 .cwl-forecast-chance .scout-bar-track {height:4px}
 .cwl-forecast-section .cwl-simulation-plot {margin:0}
-.cwl-rank-distribution {display:grid;gap:10px;padding:12px;background:var(--surface-2);border-radius:var(--radius-sm)}
-.cwl-rank-bars {display:grid;grid-template-columns:repeat(auto-fit,minmax(32px,1fr));gap:8px}
-.cwl-rank-bar {display:grid;grid-template-rows:auto 76px auto;gap:5px;text-align:center;font-size:12px;min-width:0}
-.cwl-rank-track {display:flex;align-items:end;justify-content:center;background:var(--surface);border-radius:4px;overflow:hidden}
-.cwl-rank-track i {display:block;width:100%;max-width:48px;background:var(--series-1);border-radius:3px 3px 0 0}
+/* Shared placement probability chart, fixed 0–100% horizontal scale. */
+.cwl-rank-distribution {display:grid;gap:8px;padding:14px;background:var(--surface-2);border-radius:var(--radius-sm);min-width:0;margin-top:8px}
+.cwl-rank-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cwl-rank-row,.cwl-rank-axis {display:grid;grid-template-columns:64px minmax(0,1fr) 54px;align-items:center;gap:10px;min-width:0;font-size:12px}
+.cwl-rank-axis > div {display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
+.cwl-rank-row > b {text-align:right;font-variant-numeric:tabular-nums}
+.cwl-rank-track {display:block;height:14px;border-radius:4px;overflow:hidden;background:var(--surface);background-image:linear-gradient(to right,transparent calc(100% - 1px),var(--line) calc(100% - 1px));background-size:25% 100%}
+.cwl-rank-track > span {display:block;height:100%;border-radius:3px;background:var(--muted)}
+.cwl-rank-row.is-most-likely {font-weight:700;color:var(--text)}
+.cwl-rank-row.is-most-likely .cwl-rank-track > span {background:var(--series-1)}
+@media(max-width:480px){.cwl-rank-distribution{padding:10px}.cwl-rank-row,.cwl-rank-axis{grid-template-columns:48px minmax(0,1fr) 44px;gap:6px}.cwl-rank-axis > div span:nth-child(2),.cwl-rank-axis > div span:nth-child(4){display:none}}

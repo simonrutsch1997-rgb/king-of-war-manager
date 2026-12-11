@@ -120,6 +120,6 @@ test('season forecast separates KPIs, ranking table and progression and displays
  const html=leagueSimulationHtml(sim,'#A',[],'2026-12');
  assert.match(html,/Wahrscheinlichkeit je Platzierung/);
  assert.equal((html.match(/class="card cwl-forecast-section"/g)||[]).length,3);
- assert.match(html,/height:50%/);
+ assert.match(html,/width:50%/);
  assert.match(html,/polygon/);
 });
