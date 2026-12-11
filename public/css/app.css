@@ -3393,7 +3393,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-player-period { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
 @media(max-width:480px){ .raid-player-kpis .kpi { padding:8px; } .raid-player-kpis .kpi-label { overflow-wrap:anywhere; } }
 
-.capital-tier-key { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
-.capital-tier-item { display:grid; align-content:start; gap:3px; padding:7px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); }
-.capital-tier-item small { color:var(--muted); font-variant-numeric:tabular-nums; }
-.capital-tier-item.is-current { border-color:var(--accent-solid); }
+.capital-limits table { width:100%; max-width:32rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.capital-limits caption { padding:8px 0; text-align:start; color:var(--muted); }
+.capital-limits th,.capital-limits td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:end; }
+.capital-limits th:first-child { text-align:start; }
+.capital-limits img { vertical-align:middle; }
+.capital-limits .is-current { color:var(--accent-solid); font-weight:700; }
