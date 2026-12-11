@@ -1,44 +1,49 @@
 import {cwlLeagueIcon} from '../cwl-league-assets.js';
-import {t as tr} from '../i18n.js';
 import {esc,num,leagueName,fmtSeason} from '../util.js';
 import {store,members} from '../store.js';
 import {benchmarkComparison,latestCwlLineup,recordedCombat} from '../clan-benchmark.js';
-const crest=(name,size=32)=>{const src=cwlLeagueIcon(name);return src?`<img class="benchmark-league-icon" src="${esc(src)}" width="${size}" height="${size}" alt="" loading="lazy">`:'';};
-const leagueLabel=(name,size)=>`<span class="benchmark-league-label">${crest(name,size)}<span>${esc(leagueName(name))}</span></span>`;
+import {normalizedDate} from '../combat-evidence.js';
+
+const crest=name=>{const src=cwlLeagueIcon(name);return src?'<img class="benchmark-league-icon" src="'+esc(src)+'" width="24" height="24" alt="" loading="lazy">':'';};
+const leagueLabel=name=>'<span class="benchmark-league-label">'+crest(name)+'<span>'+esc(leagueName(name))+'</span></span>';
 const leagueNames=['Bronze','Silver','Gold','Crystal','Master','Champion','Titan'].flatMap(n=>['III','II','I'].map(r=>n+' League '+r)).concat('Legend League');
 const canonical=s=>String(s??'').trim().toLowerCase().replace(/\s+league\s+/,' ').replace(/\b3\b/g,'iii').replace(/\b2\b/g,'ii').replace(/\b1\b/g,'i');
-const valueText=(value,digits,suffix='')=>Number.isFinite(value)?num(value,digits)+suffix:'—';
-const pct=(value,max)=>Math.min(100,Math.max(0,100*value/max));
-export function benchmarkGauge({label,own,current,next,max,digits=1,suffix='',coverage='',description=''}){
-    const fmt=v=>valueText(v,digits,suffix);
-    const marker=(v,kind)=>Number.isFinite(v)?`<i class="benchmark-gauge-marker ${kind}" style="left:${pct(v,max)}%" aria-hidden="true"></i>`:'';
-    return `<div class="benchmark-gauge"><div class="benchmark-gauge-head"><span>${esc(label)}</span><strong>${fmt(own)}${coverage?`<small class="note"> · ${esc(coverage)}</small>`:''}</strong></div><div class="benchmark-gauge-track" role="img" aria-label="${esc(label+': Unser Clan '+fmt(own)+', aktuelle Liga '+fmt(current)+', nächste Liga '+fmt(next))}">${Number.isFinite(own)?`<span class="benchmark-gauge-fill" style="width:${pct(own,max)}%"></span>`:''}${marker(current,'current')}${marker(next,'next')}</div><div class="benchmark-gauge-reference"><span>Aktuelle Liga: ${fmt(current)}</span><span>Nächste Liga: ${fmt(next)}</span></div>${description?'<small class="note benchmark-gauge-description">'+esc(description)+'</small>':''}</div>`;
-}
+const fmt=(v,d,s='')=>Number.isFinite(v)?num(v,d)+s:'—';
+const month=w=>String(w?.season||normalizedDate(w?.startTime)||'').slice(0,7);
+const signed=(v,d,s)=>Number.isFinite(v)?(v>0?'+':v<0?'−':'')+num(Math.abs(v),d)+s:'—';
+const tone=v=>v==null?'':v>0?'up':v<0?'down':'';
+const bar=({label,value,kind,league},max,d,s='')=>'<div class="benchmark-bar-row '+kind+'"><span class="benchmark-bar-label">'+(league?leagueLabel(league):esc(label))+'</span><div class="benchmark-bar-track">'+(Number.isFinite(value)?'<i style="width:'+Math.min(100,Math.max(0,100*value/max))+'%"></i>':'')+'</div><strong>'+fmt(value,d,s)+'</strong></div>';
+const delta=(label,own,ref,d,s)=>{const v=Number.isFinite(own)&&Number.isFinite(ref)?own-ref:null;return '<div class="benchmark-delta"><span class="note">'+esc(label)+'</span><strong class="'+tone(v)+'">'+signed(v,d,s)+'</strong></div>';};
+const deltas=(own,current,next,d,s)=>'<div class="benchmark-deltas">'+delta('Zur aktuellen Liga',own,current,d,s)+delta('Zur nächsten Liga',own,next,d,s)+'</div>';
+const assessment=(label,own,ref,d)=>{if(!Number.isFinite(own)||!Number.isFinite(ref))return '<div class="benchmark-insight"><span class="badge draw">—</span><strong>'+label+' nicht vergleichbar</strong></div>';const diff=Number((own-ref).toFixed(d));return '<div class="benchmark-insight"><span class="badge '+(diff>0?'win':diff<0?'warn':'draw')+'">'+(diff>0?'↑':diff<0?'↓':'=')+'</span><strong>'+label+' '+(diff>0?'über':diff<0?'unter':'auf')+' Ligadurchschnitt</strong></div>';};
+
 export function benchmarkHtml(reference,clan,roster,lineup,scope,wars,archiveWars=[]){
-    const league=clan.warLeague?.name,selected=scope==='lineup'?lineup?.clan.members||[]:roster;
-    const {mean,actual}=benchmarkComparison(reference,league,selected);
-    const order=leagueNames.findIndex(name=>canonical(name)===canonical(league)),nextName=order>=0?leagueNames[order+1]:null;
+    const league=clan.warLeague?.name,order=leagueNames.findIndex(name=>canonical(name)===canonical(league)),nextName=order>=0?leagueNames[order+1]:null;
+    const season=reference?.season||month(lineup),format=reference?.format||lineup?.teamSize;
+    const matched=!!lineup&&month(lineup)===season&&lineup.teamSize===format;
+    const selected=matched?lineup.clan.members:[],{mean,actual}=benchmarkComparison(reference,league,selected);
     const next=reference?.leagues?.find(r=>canonical(r.name)===canonical(nextName));
-    const combat=recordedCombat(wars,clan.tag,'cwl',archiveWars);
-    const now=Date.now(),profiles=store.matchupProfiles||[];
-    const offense=selected.map(m=>profiles.filter(p=>p.tag===m.tag&&p.th===(m.townHallLevel??m.townhallLevel)&&Number.isFinite(p.score)&&Date.parse(p.at)<=now&&now-Date.parse(p.at)<=6*86400000).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]?.score).filter(Number.isFinite);
-    const ownOffense=offense.length?offense.reduce((a,b)=>a+b,0)/offense.length:null;
-    const scale=Math.max(19,mean||0,actual?.meanTH||0,next?.meanTH||0);
-    return `<div class="benchmark-head benchmark-mockup-head"><div><h2 class="card-title">Clanbenchmark</h2><p class="card-sub">Vergleich mit Clans derselben und der nächsthöheren Kriegsliga</p></div><div class="seg" data-benchmark-scope><button type="button" data-value="clan" aria-pressed="${scope==='clan'}">${tr('Whole clan')}</button><button type="button" data-value="lineup" aria-pressed="${scope==='lineup'}" ${lineup?'':'disabled'}>${tr('CWL lineup')}</button></div></div>
-    <div class="benchmark-league-pair"><div><span class="note">Aktuelle Liga</span><strong>${league?leagueLabel(league,24):'—'}</strong></div><div><span class="note">Nächsthöhere Liga</span><strong>${nextName?leagueLabel(nextName,24):order===leagueNames.length-1?'Höchste Liga erreicht':'—'}</strong></div></div>
-    <div class="benchmark-gauges">
-    ${benchmarkGauge({label:'Ø Rathausstufe',own:mean,current:actual?.meanTH,next:next?.meanTH,max:scale})}
-    ${benchmarkGauge({label:'Offensiv-Fortschritt',own:ownOffense,current:actual?.offense,next:next?.offense,max:100,suffix:'%',coverage:offense.length?offense.length+'/'+selected.length+' Spieler':'',description:'Ausbau von Helden, Truppen, Zaubern und Begleitern gegenüber dem Maximum der vorherigen Rathausstufe. Ausrüstung und Verteidigung zählen nicht. Ligareferenz nur bei vorhandenen Vergleichsdaten.'})}
-    ${benchmarkGauge({label:'Ø Sterne je CWL-Angriff',own:combat.stars,current:actual?.stars,next:next?.stars,max:3,digits:2,suffix:' ★',description:'Historische Angriffe des gesamten Clans; der Kader-Umschalter verändert nur Rathaus und Offensive.'})}
-    </div><div class="benchmark-gauge-legend"><span><i class="own"></i>Eigener Wert</span><span><i class="current"></i>Ø aktuelle Liga</span><span><i class="next"></i>Nächste Liga</span></div>
-    <p class="note benchmark-gauge-source">${reference?esc(fmtSeason(reference.season))+(reference.format?' · '+reference.format+' vs '+reference.format:'')+' · Importierte Ligareferenz':'Keine Ligareferenz importiert.'} · Ø Sterne: gespeicherte CWL-Angriffe des Clans, unabhängig vom gewählten Kader. Fehlende Referenzen werden nicht geschätzt.</p>`;
+    // Archive appearances alone do not identify CWL team size. Only confirmed
+    // local wars of the imported season and format can support this comparison.
+    const eligible=wars.filter(w=>w.kind==='cwl'&&month(w)===season&&w.teamSize===format&&w.state==='warEnded'&&w.clan?.tag===clan.tag);
+    const combat=recordedCombat(eligible,clan.tag,'cwl',[]);
+    const rows=(reference?.leagues||[]).filter(r=>{const idx=leagueNames.findIndex(n=>canonical(n)===canonical(r.name));return order>=0&&idx>=Math.max(0,order-2)&&idx<=order+3;}).map(r=>({label:r.name,league:r.name,value:r.meanTH,kind:canonical(r.name)===canonical(league)?'current':canonical(r.name)===canonical(nextName)?'next':'reference',order:r.order}));
+    rows.push({label:'Unser CWL-Kader',value:mean,kind:'own',order:-1});
+    rows.sort((a,b)=>a.value==null?1:b.value==null?-1:b.value-a.value||b.order-a.order);
+    const scale=Math.max(19,...rows.map(r=>r.value||0));
+    const starRows=[{label:'Unser Clan',value:combat.stars,kind:'own'},{label:league||'Aktuelle Liga',league,value:actual?.stars,kind:'current'},{label:nextName||'Nächste Liga',league:nextName,value:next?.stars,kind:'next'}];
+    const thDiff=mean!=null&&actual?.meanTH!=null?mean-actual.meanTH:null,starDiff=combat.stars!=null&&actual?.stars!=null?combat.stars-actual.stars:null;
+    const conclusion=thDiff!=null&&starDiff!=null?(thDiff<0&&starDiff>0?'Die Angriffsleistung gleicht einen Teil des Rathausnachteils aus.':thDiff>0&&starDiff<0?'Die höhere Rathausstufe schlägt sich noch nicht in entsprechend guten Angriffsergebnissen nieder.':'Kaderstärke und Angriffsleistung getrennt beurteilen; beide Werte sind keine Aufstiegsgarantie.'):'Für eine gemeinsame Einordnung fehlen vergleichbare Kader- oder Angriffsdaten.';
+    return '<div class="benchmark-head"><div><h2 class="card-title">Clanbenchmark</h2><p class="card-sub">Wettbewerbsfähigkeit innerhalb der Kriegsliga'+(format?' · '+format+' vs. '+format:'')+(season?' · '+esc(fmtSeason(season)):'')+'</p></div></div>'+
+    '<div class="benchmark-league-pair"><div><span class="note">Aktuelle Liga</span><strong>'+(league?leagueLabel(league):'—')+'</strong><small class="note">Eigene Referenzliga</small></div><div><span class="note">Nächste Liga</span><strong>'+(nextName?leagueLabel(nextName):'—')+'</strong><small class="note">'+(nextName?'Aufstiegsziel':order===leagueNames.length-1?'Höchste Liga erreicht':'Nicht verfügbar')+'</small></div></div>'+
+    '<section class="benchmark-section"><h3 class="card-title">Kaderstärke</h3><p class="card-sub">Rathausdurchschnitt im Ligavergleich</p><div class="benchmark-bars">'+rows.map(r=>bar(r,scale,1)).join('')+'</div>'+deltas(mean,actual?.meanTH,next?.meanTH,1,' RH')+'<p class="note">'+(matched?'Eigener Wert: letzter vollständig erfasster Spielkader · '+selected.length+' Spieler.':'Kein bestätigter CWL-Kader im Vergleichsmonat und Format.')+'</p></section>'+
+    '<section class="benchmark-section"><h3 class="card-title">Kampfleistung</h3><p class="card-sub">Durchschnittliche Sterne pro CWL-Angriff</p><div class="benchmark-bars benchmark-stars">'+starRows.map(r=>bar(r,3,2,' ★')).join('')+'<div class="benchmark-axis"><span></span><div><span>0 ★</span><span>1 ★</span><span>2 ★</span><span>3 ★</span></div><span></span></div></div>'+deltas(combat.stars,actual?.stars,next?.stars,2,' ★')+'<p class="note">'+combat.attacks+' bestätigte Angriffe aus '+eligible.length+' abgeschlossenen CWL-Kriegen im Vergleichsmonat. Archivdaten ohne bestätigte Kriegsgröße werden nicht zugerechnet.</p></section>'+
+    '<section class="benchmark-section"><h3 class="card-title">Einordnung des Clans</h3><div class="benchmark-insights">'+assessment('Kaderstärke',mean,actual?.meanTH,1)+assessment('Angriffsleistung',combat.stars,actual?.stars,2)+'<p class="note">'+esc(conclusion)+'</p></div></section><p class="note benchmark-gauge-source">'+(reference?'Importierte Ligareferenz · '+esc(fmtSeason(reference.season)):'Keine Ligareferenz importiert.')+' · Fehlende Referenzen werden nicht geschätzt.</p>';
 }
 export function mountClanBenchmark(root,onReference=()=>{}){
-    let alive=true,reference=null,scope='clan';
-    const lineup=latestCwlLineup(store.wars,store.clan.tag);
-    const draw=()=>{if(alive)root.innerHTML=benchmarkHtml(reference,store.clan,members(),lineup,scope,[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],store.archiveWars);};
+    let alive=true,reference=null;
+    const draw=()=>{if(!alive)return;const wars=[...new Map([...store.cwl.flatMap(s=>s.wars||[]),...store.wars].map(w=>[w.id,w])).values()];const lineup=latestCwlLineup(wars.filter(w=>!reference||month(w)===reference.season&&w.teamSize===reference.format),store.clan.tag);root.innerHTML=benchmarkHtml(reference,store.clan,members(),lineup,'lineup',wars,store.archiveWars);};
     draw();
-    root.addEventListener('click',e=>{const b=e.target.closest('[data-benchmark-scope] button');if(!b||b.disabled)return;scope=b.dataset.value;draw();});
     fetch('api/clan-benchmark',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(alive){reference=data?.reference||null;draw();onReference(reference);}}).catch(()=>{});
     return ()=>{alive=false;};
 }

@@ -48,11 +48,11 @@ test('all imported CWL league rows use the eight shared official family crests',
  const {benchmarkHtml}=await import('../public/js/views/clanBenchmark.js');
  const html=benchmarkHtml(seed,{tag:'#A',warLeague:{name:'Crystal League III'}},[{townHallLevel:16}],null,'clan',[]);
  assert.match(html,/benchmark-league-pair/);
- assert.equal((html.match(/class="benchmark-gauge"/g)||[]).length,3);
- assert.match(html,/Nächsthöhere Liga/);assert.match(html,/Crystal II/);
+ assert.match(html,/Kaderstärke/);assert.match(html,/Kampfleistung/);assert.match(html,/Einordnung des Clans/);
+ assert.match(html,/Nächste Liga/);assert.match(html,/Crystal II/);
  assert.doesNotMatch(html,/benchmark-chart-columns|benchmark-combat-table/);
- assert.equal((html.match(/benchmark-gauge-marker next/g)||[]).length,2);
- assert.match(html,/Offensiv-Fortschritt/);assert.match(html,/vorherigen Rathausstufe/);
+ assert.match(html,/benchmark-bar-row next/);
+ assert.doesNotMatch(html,/Offensiv-Fortschritt|benchmark-gauge-marker/);
 });
 
 test('league display uses distinct player and CWL crests and official capital family icons',async()=>{
@@ -77,11 +77,14 @@ test('combat comparison includes archived own clan attacks without double counti
  assert.deepEqual(recordedCombat([war,war],'#A','cw',[a,older,{...older,clan:'#OTHER'}],now),{attacks:3,stars:2,dest:80,triples:100/3});
 });
 
-test('benchmark gauge never draws markers or a fill for missing evidence',async()=>{
- const {benchmarkGauge}=await import('../public/js/views/clanBenchmark.js');
- const html=benchmarkGauge({label:'Offensivausbau',own:null,current:null,next:null,max:100,suffix:'%'});
- assert.doesNotMatch(html,/class="benchmark-gauge-marker|class="benchmark-gauge-fill/);
- assert.match(html,/Aktuelle Liga: —/);assert.match(html,/Nächste Liga: —/);
- const known=benchmarkGauge({label:'Ø Sterne',own:2.5,current:2.4,next:2.7,max:3});
- assert.match(known,/class="benchmark-gauge-marker current"/);assert.match(known,/class="benchmark-gauge-marker next"/);
+test('benchmark compares only matching CWL season and format',async()=>{
+ const {benchmarkHtml}=await import('../public/js/views/clanBenchmark.js');
+ const {default:seed}=await import('../worker/clan-benchmark-seed.js');
+ const clan={tag:'#A',warLeague:{name:'Crystal League III'}};
+ const lineup={kind:'cwl',season:'2026-12',teamSize:15,clan:{tag:'#A',members:Array.from({length:15},()=>({townHallLevel:16}))}};
+ const html=benchmarkHtml(seed,clan,[],lineup,'lineup',[]);
+ assert.match(html,/15 vs. 15/);assert.match(html,/15 Spieler/);assert.match(html,/16,0/);
+ const missing=benchmarkHtml(seed,clan,[],{...lineup,teamSize:30},'lineup',[]);
+ assert.match(missing,/Kein bestätigter CWL-Kader/);
+ assert.match(missing,/Kaderstärke nicht vergleichbar/);
 });
