@@ -1,4 +1,4 @@
-import {esc,num} from '../util.js';
+import {esc,num,thImg} from '../util.js';
 import {store} from '../store.js';
 import {trackedPerformance} from '../scouting.js';
 
@@ -19,4 +19,20 @@ export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,no
         tile(attack?'Zerstörung':'Erwartet',attack?value(attack.destructionPercentage,1,'%'):value(fit?.mu,2,' ★'))+
         tile('Basisstatus',best?value(best.stars,0,' ★')+' · '+value(best.destructionPercentage,0,'%'):'—')+'</div>'+
         '<p class="note matchup-evidence">'+(attack?'Tatsächliches Angriffsergebnis':'Prognose · keine verbindliche Zielzuweisung')+' · Gegnerhistorie: '+(enemyHistory?.used?enemyHistory.used+' Angriffe':'Keine Historie')+'</p>';
+}
+
+// Shared personal dashboard layout; mirror the war scoreboard (own on left,
+// opponent on right). Profile links remain real buttons, not extra rows.
+export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label=''}){
+    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded').map(w=>[w.id,w])).values()];
+    const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
+    const player=(m,pos,opponent=false)=>{
+        const level=th(m),name=esc(m?.name||m?.tag||'—');
+        const title=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="Gegnerprofil öffnen">'+name+'</button>':'<strong>'+name+'</strong>';
+        return '<div class="dashboard-matchup-player'+(opponent?' is-opponent':'')+'">'+(Number.isFinite(level)?'<img src="'+thImg(level)+'" alt="">':'')+'<div>'+title+'<small>#'+esc(pos??m?.mapPosition??'—')+' · RH '+esc(level??'—')+'</small></div></div>';
+    };
+    const metric=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
+    return '<div class="dashboard-compact-matchup">'+(label?'<p class="note dashboard-matchup-status">'+esc(label)+'</p>':'')+
+        '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>'+
+        '<div class="dashboard-matchup-kpis">'+metric('3★-Chance',value(fit?.pct,0,'%'))+metric('Erwartete Sterne',value(fit?.mu,2,' ★'))+metric('Gegner Ø Sterne',history?.used?value(history.avgStars,2,' ★'):'—')+'</div></div>';
 }

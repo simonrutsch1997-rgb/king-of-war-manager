@@ -3289,3 +3289,29 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:none}
 #dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:flex;justify-content:flex-end;min-height:0}
 #dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head>strong{display:none}
+
+/* Personal dashboard matches the mirrored war scoreboard, without nested cards
+   or redundant status/KPI rows. All CWL rounds retain their shared grid tracks. */
+.dashboard-compact-matchup{display:grid;gap:6px;min-width:0}
+.dashboard-matchup-status{margin:0;text-align:center;font-size:11px}
+.dashboard-matchup-versus{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;gap:8px;padding:2px 0}
+.dashboard-matchup-versus>.note{text-align:center;font-size:11px}
+.dashboard-matchup-player{display:flex;align-items:center;gap:6px;min-width:0}
+.dashboard-matchup-player>img{width:30px;height:30px;object-fit:contain;flex:none}
+.dashboard-matchup-player>div{display:grid;gap:2px;min-width:0;line-height:1.2}
+.dashboard-matchup-player strong,.dashboard-matchup-name{font-size:13px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.dashboard-matchup-player small{font-size:11px;color:var(--muted)}
+.dashboard-matchup-player.is-opponent{flex-direction:row-reverse;text-align:right}
+.dashboard-matchup-name{font-family:inherit;color:var(--text);border:0;background:transparent;padding:0;text-align:inherit;cursor:pointer}
+.dashboard-matchup-name:hover,.dashboard-matchup-name:focus-visible{color:var(--accent);text-decoration:underline}
+.dashboard-matchup-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 0;background:var(--surface-2);border-radius:7px;text-align:center}
+.dashboard-matchup-kpis>div{display:grid;align-content:center;gap:2px;min-width:0;padding:0 3px}
+.dashboard-matchup-kpis>div+div{border-left:1px solid var(--line)}
+.dashboard-matchup-kpis .note{font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.dashboard-matchup-kpis strong{font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dashboard-war-personal{gap:6px;padding:10px 12px}
+.dashboard-war-personal .dashboard-task-targets,.member-live-card .dashboard-task-targets{gap:6px}
+.dashboard-war-personal .dashboard-task-targets>.note,.member-live-card .dashboard-task-targets>.note{text-align:center;font-size:11px}
+#dashboardCwlRounds .dashboard-round-personal{gap:6px;padding:10px 12px}
+#dashboardCwlRounds .dashboard-round-personal .card-head{margin-bottom:0}
+@media(max-width:420px){.dashboard-matchup-versus{gap:4px;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr)}.dashboard-matchup-player{gap:4px}.dashboard-matchup-player>img{width:24px;height:24px}.dashboard-matchup-player strong,.dashboard-matchup-name{font-size:12px}.dashboard-matchup-kpis strong{font-size:14px}}

@@ -62,3 +62,15 @@ test('selected round shows exactly one personal lineup, including a player-admin
  assert.match(html,/Runde 2/);assert.match(html,/Meine Aufstellung/);assert.doesNotMatch(html,/Runde 3/);
  assert.equal((html.match(/class="card member-cwl-round"/g)||[]).length,1);
 });
+
+test('dashboard personal CWL renders compact mirrored matchup without changing full lineup comparison',async()=>{
+ const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');
+ const m={tag:'#PYP',name:'Own',townhallLevel:15,mapPosition:1},e={tag:'#QQQ',name:'Enemy',townhallLevel:16,mapPosition:1};
+ const war={id:'w',teamSize:1,clan:{tag:'#AAA',members:[m]},opponent:{tag:'#BBB',members:[e]}};
+ const result=memberCwlComparison({season:{wars:[war]},clan:war.clan,war,opponent:war.opponent,roster:new Map(),round:1,tag:m.tag,oddsFor:()=>()=>({p3:.65,mu:2.7}),withPersonal:true,compactPersonal:true});
+ assert.match(result.personal,/dashboard-compact-matchup/);
+ assert.match(result.personal,/65%/);
+ assert.match(result.personal,/data-cwl-attacker="#PYP"/);
+ assert.doesNotMatch(result.personal,/member-cwl-match-head|Offensive|Basisstatus/);
+ assert.match(result.comparison,/member-cwl-comparison/);
+});
