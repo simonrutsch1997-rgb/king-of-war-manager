@@ -43,9 +43,16 @@ export async function handleActivityMonitor(req,env,user){
     if(user?.shared!==true)return response({error:'Forbidden'},403);
     const db=env.DB;
     if(req.method==='GET'){
+        const requested=new URL(req.url).searchParams.get('tag');
+        if(requested!==null){
+            const tag=normalizeTag(requested);
+            if(!tag||tag!==requested)return response({error:'Invalid tag'},400);
+            const notes=await db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at,author_tag,author_name FROM activity_monitor_notes WHERE tag=? ORDER BY id DESC').bind(tag).all();
+            return response({notes:notes.results});
+        }
         const [history,notes,scoreHistory]=await Promise.all([
             db.prepare('SELECT date,data FROM activity_monitor_daily ORDER BY date DESC LIMIT 90').all(),
-            db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at FROM activity_monitor_notes ORDER BY id DESC LIMIT 1000').all(),
+            db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at,author_tag,author_name FROM activity_monitor_notes ORDER BY id DESC LIMIT 1000').all(),
             db.prepare(`SELECT d.date,
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.score') END) AS score,
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.coverage') END) AS coverage,
@@ -68,7 +75,7 @@ export async function handleActivityMonitor(req,env,user){
     const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
     if(!tag||tag!==b.tag||!['warning','note','absence'].includes(kind)||!text||text.length>1000||
         (kind==='absence'&&(!validDate(b.start)||!validDate(b.end)||b.start>b.end)))return response({error:'Invalid entry'},400);
-    if(!await db.prepare('SELECT 1 FROM member_daily WHERE tag=? AND date=(SELECT MAX(date) FROM member_daily)').bind(tag).first())return response({error:'Roster changed'},409);
-    await db.prepare('INSERT INTO activity_monitor_notes(tag,kind,text,start_date,end_date,created_at) VALUES(?,?,?,?,?,?)').bind(tag,kind,text,kind==='absence'?b.start:null,kind==='absence'?b.end:null,new Date().toISOString()).run();
+    if(!await db.prepare(kind==='note'?'SELECT 1 FROM member_daily WHERE tag=? LIMIT 1':'SELECT 1 FROM member_daily WHERE tag=? AND date=(SELECT MAX(date) FROM member_daily)').bind(tag).first())return response({error:'Roster changed'},409);
+    await db.prepare('INSERT INTO activity_monitor_notes(tag,kind,text,start_date,end_date,created_at,author_tag,author_name) VALUES(?,?,?,?,?,?,?,?)').bind(tag,kind,text,kind==='absence'?b.start:null,kind==='absence'?b.end:null,new Date().toISOString(),user.tag||null,user.tag==='shared-admin'?'Admin (gemeinsamer Zugang)':user.name||user.tag||null).run();
     return response({ok:true});
 }

@@ -87,3 +87,18 @@ test('history series preserves daily gaps, historical roster and rule revisions'
     assert.deepEqual(h.revisions,[1,null,2]);
     assert.ok(monitorPriority({recommendation:'kickReview',status:'active'})>monitorPriority({recommendation:'warn',status:'violation'}));
 });
+
+test('profile notes persist authenticated author and exact timestamp; former members may receive notes',async()=>{
+    const {sqlite,db}=memoryDb();
+    sqlite.prepare('INSERT INTO member_daily(date,tag,data) VALUES(?,?,?)').run('2026-12-09','#P0Y','{}');
+    sqlite.prepare('INSERT INTO member_daily(date,tag,data) VALUES(?,?,?)').run('2026-12-10','#P0Q','{}');
+    const req=b=>new Request('https://example.test/api/activity-monitor',{method:'POST',headers:{Origin:'https://example.test','X-Requested-With':'fetch','Content-Type':'application/json'},body:JSON.stringify(b)});
+    const admin={shared:true,tag:'#P0Q',name:'Alex'};
+    assert.equal((await handleActivityMonitor(req({tag:'#P0Y',kind:'note',text:'Beobachten',author_name:'Forged'}),{DB:db},admin)).status,200);
+    const read=new Request('https://example.test/api/activity-monitor?tag=%23P0Y');
+    const {notes}=await (await handleActivityMonitor(read,{DB:db},admin)).json();
+    assert.equal(notes.length,1);assert.equal(notes[0].author_name,'Alex');assert.equal(notes[0].author_tag,'#P0Q');assert.ok(Number.isFinite(Date.parse(notes[0].created_at)));
+    assert.equal((await handleActivityMonitor(read,{DB:db},{shared:false})).status,403);
+    assert.equal((await handleActivityMonitor(req({tag:'#P0Y',kind:'warning',text:'Warnung'}),{DB:db},admin)).status,409);
+    sqlite.close();
+});

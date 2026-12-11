@@ -8,7 +8,7 @@ import { t as tr } from "../i18n.js";
 import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
 import {activityBadge} from '../member-activity.js';
 import {readManagementAssessment} from '../management-data.js';
-import {ruleDetailsHtml,managementNotesHtml} from './managementDetails.js';
+import {ruleDetailsHtml,noteMeta} from './managementDetails.js';
 import {recommendationLabels,recommendationTones} from '../management-assessment.js';
 import {renderAccountSummary,renderLeagueSummary,renderLeagueRankKpi,renderClanSummary} from './playerSummary.js';
 import {villageHistoryHtml} from './villageHistory.js';
@@ -75,10 +75,12 @@ export function render(root, { tag }) {
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
                     <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plRecommendation" class="row-wrap"></span><span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
+                ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button">Notiz erstellen</button>':''}
                 ${exportButtons()}
             </div>
             <nav class="seg submenu profile-tabs" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
             <div class="stack player-profile-sections">
+                ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm"><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div><button class="btn btn-primary" type="submit">Notiz speichern</button></div><p class="note" role="status"></p></form><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
                 ${current&&showValue?'<section class="card" data-profile-section="overview" id="playerQuickAssessment"><p class="note">'+tr('Loading…')+'</p></section>':''}
                 <div id="playerDashboard" class="stack"></div>
@@ -145,6 +147,24 @@ export function render(root, { tag }) {
         root.querySelector('.profile-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
         dashboard.update({openHistory:()=>activateTab('history')});
         activateTab('overview');
+        const noteForm=root.querySelector('#playerNoteForm');
+        if(noteForm){
+            const list=root.querySelector('#playerNoteList'),msg=noteForm.querySelector('[role=status]'),button=noteForm.querySelector('button');
+            const loadNotes=async()=>{
+                try{
+                    const r=await fetch('api/activity-monitor?tag='+encodeURIComponent(tag),{cache:'no-store',credentials:'same-origin'});
+                    if(!r.ok)throw Error();const data=await r.json();if(cancelled)return;
+                    list.innerHTML=(data.notes||[]).map(n=>`<article class="monitor-note"><div class="row-wrap"><span class="badge ${n.kind==='warning'?'warn':'draw'}">${({note:'Notiz',warning:'Verwarnung',absence:'Abwesenheit'})[n.kind]||'Notiz'}</span><span class="note">${noteMeta(n)}</span></div><p>${esc(n.text)}</p>${n.kind==='absence'?'<p class="note">'+esc(n.start_date)+' – '+esc(n.end_date)+'</p>':''}</article>`).join('')||'<p class="note">Noch keine Notizen.</p>';
+                }catch{if(!cancelled)list.textContent='Notizen nicht verfügbar.';}
+            };
+            noteForm.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;msg.textContent='Speichern…';try{
+                const r=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({tag,kind:'note',text:noteForm.elements.text.value})});
+                if(!r.ok)throw Error();if(cancelled)return;noteForm.reset();msg.textContent='Notiz gespeichert.';await loadNotes();
+            }catch{if(!cancelled)msg.textContent='Notiz konnte nicht gespeichert werden.';}finally{if(!cancelled)button.disabled=false;}});
+            root.querySelector('#playerNoteJump')?.addEventListener('click',()=>{activateTab('overview');noteForm.elements.text.focus();noteForm.scrollIntoView({block:'center',behavior:'smooth'});});
+            void loadNotes();
+        }
+
         if(current&&showValue)readManagementAssessment().then(result=>{
             if(cancelled)return;
             const row=result.rows.find(r=>r.tag===tag);if(!row)return;
@@ -157,7 +177,7 @@ export function render(root, { tag }) {
             const fmt=n=>n==null?'—':num(n);
             root.querySelector('#playerQuickAssessment').innerHTML=`<h2 class="card-title">${tr('Management assessment')}</h2><p><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span> · ${tr('Rule violations')}: ${row.failures}</p><button type="button" class="btn">${tr('Management')}</button>`;
             root.querySelector('#playerQuickAssessment button').addEventListener('click',()=>activateTab('management'));
-            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div>${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><div class="profile-management-notes">${managementNotesHtml(row,!!result.monitor)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
+            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div>${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 
             const snapshots=result.monitor?.history||[];
             if(snapshots.length){

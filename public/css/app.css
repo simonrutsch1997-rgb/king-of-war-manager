@@ -2607,3 +2607,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .score-weight-bar{display:flex;height:14px;overflow:hidden;border-radius:6px;background:var(--surface-3);margin:12px 0}
 .score-weight-bar i{display:block;height:100%}
 @media(max-width:720px){.rule-settings-grid{grid-template-columns:1fr}}
+.player-notes-card textarea{min-height:84px;resize:vertical;width:100%}
+.player-notes-card .monitor-note p{white-space:pre-wrap;overflow-wrap:anywhere}
+.player-notes-card #playerNoteList{max-height:360px;overflow:auto;scrollbar-gutter:stable}
