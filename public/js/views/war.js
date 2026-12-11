@@ -1,3 +1,4 @@
+import {cwlPlanOutput} from './cwlPlanOutput.js';
 import {attackStatistics,warAttackSlots} from '../combat-statistics.js';
 import { t as tr, locale } from "../i18n.js";
 /**
@@ -23,7 +24,7 @@ const fmtWhen = (d) => d.toLocaleString(locale, { month: 'short', day: 'numeric'
 const state = { side: 'plan', filter: 'all', sort: 'pos' };
 
 export function warLineupViews(war) {
-    return [...(planApplies(war) ? [{value:'plan',label:tr("War plan")}] : []), {value:'matchup',label:tr("Base matchups")}, {value:'us',label:tr("Our attacks")}, {value:'them',label:tr("Their attacks")}];
+    return [...((planApplies(war)||war.kind==='cwl') ? [{value:'plan',label:tr("War plan")}] : []), {value:'matchup',label:tr("Base matchups")}, {value:'us',label:tr("Our attacks")}, {value:'them',label:tr("Their attacks")}];
 }
 
 const pc=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
@@ -95,7 +96,7 @@ export function render(root, { id, current=false }) {
             <section class="card" aria-labelledby="roster-h">
                 <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
                 ${seg('side', tr("View"), views, state.side, { submenu: true })}
-                ${hasPlan ? planCardHtml(war,{embedded:true}) : ''}
+                ${war.kind==='cwl'?cwlPlanOutput(war,odds):hasPlan?planCardHtml(war,{embedded:true}):''}
                 <div data-roster-panel>
                 <div class="controls" style="margin:12px 0">
                     <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter','Basisfilter',[{value:'all',label:'Alle'},{value:'open',label:'Offene Gegnerbasen'},{value:'critical',label:'Kritische Matchups'},{value:'done',label:'3 Sterne'}],'all')}</div>
@@ -155,10 +156,10 @@ export function render(root, { id, current=false }) {
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
     draw();
     if(hasPlan)mountPlanCard(root, war,{readOnly:true});
-    root.querySelector('#roster').addEventListener('click',event=>{
+    root.addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);
-        if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:state.side==='matchup'?"Basisvergleich":"Tatsächlicher Angriff"});
+        if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:state.side==='matchup'?"Basisvergleich":state.side==='plan'?"Angriffsplan":"Tatsächlicher Angriff"});
     });
 
     // Export: one row per attack for both sides.

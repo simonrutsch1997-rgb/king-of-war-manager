@@ -2344,3 +2344,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-tactic-tabs button {min-height:44px}
 .cwl-planner-match-grid[hidden],.cwl-round-panel > [hidden] {display:none!important}
 .cwl-planner-match .cw-matchup-estimate {padding:10px 0}
+
+.cwl-round-release {margin:0;gap:12px}
+.cwl-round-release .controls {display:flex;flex-wrap:wrap;gap:8px}
+.cwl-round-release .controls .btn {flex:1 1 190px}
+.cwl-planner-overview .kpis[hidden] {display:none!important}
+.cwl-round-tabs button small {display:block;white-space:normal}

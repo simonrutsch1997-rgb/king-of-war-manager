@@ -69,7 +69,7 @@ export function cwlPublishedDecision(war,tag,attack,history=[]){
     if(!Number.isFinite(from)||!Number.isFinite(to))return null;
     for(const s of war.timeline||[]){const t=Date.parse(s.at);if(!Number.isFinite(t))continue;if(s.order<attack.order)from=Math.max(from,t);else{to=Math.min(to,t);break;}}
     let selected=null,penalty='loss';
-    for(const revision of history){const t=Date.parse(revision.at);if(t<=from){selected=revision.tactics?.[war.round];penalty=revision.penalty||'loss';}else if(t<=to)return null;else break;}
+    for(const revision of history){const t=Date.parse(revision.at),next=revision.tactics?.[war.round],mode=revision.roundPenalties?.[war.round]||revision.penalty||'loss';if(t<=from){selected=next;penalty=mode;}else if(t<=to){if(JSON.stringify(next??null)!==JSON.stringify(selected??null)||mode!==penalty)return null;}else break;}
     const target=selected?.targets?.[tag];
     if(!selected?.binding||!selected.confirmed||selected.strategy==='free'||selected.opponentTag!==war.opponent?.tag||!target||!war.opponent.members?.some(m=>m.tag===target))return null;
     return {verdict:target===attack.defenderTag?'onTarget':'violation',penalty};

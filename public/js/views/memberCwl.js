@@ -44,14 +44,18 @@ export function memberCwlHtml(season,clan,session,published,forecast){
         const opponent=w?.opponent?.tag?w.opponent:season.group?.clans?.find(c=>c.tag===opponentTag);
         const ended=w?.state==='warEnded'||season.state==='ended';
         const prediction=ended?(w?.state==='warEnded'?'<span class="note">Ergebnis: '+num(w.clan.stars)+' – '+num(w.opponent.stars)+' ★</span>':''):(f?.available&&!f.observed?'<span class="note">Prognose: <b>'+num(f.us.mean,1)+' – '+num(f.them.mean,1)+' ★</b> · '+esc(chance(f.pWin))+' Siegchance</span>':'<span class="note">'+(forecast===undefined?'Prognose wird berechnet …':'Prognose nicht verfügbar')+'</span>');
-        const lineup=confirmed?actual.map(m=>m.tag):published?.lineups?.[round];
+        const planned=published?.lineups?.[round];
+        const lineup=confirmed&&w.state!=='preparation'?actual.map(m=>m.tag):planned?.length?planned:confirmed?actual.map(m=>m.tag):null;
         const selected=lineup?.includes(tag),own=confirmed?actual.find(m=>m.tag===tag):null;
+        const prepNote=w?.state==='preparation'&&planned?.length&&planned.includes(tag)!==!!own?'<p class="note">Freigegebene Planung weicht von der aktuellen Spielaufstellung ab.</p>':'';
         const status=!lineup?.length?'Keine Aufstellung bestätigt':selected?(confirmed?(own?.attacks?.length?'Angriff erledigt':w.state==='warEnded'?'Kein Angriff erfasst':'Aufgestellt'):'Eingeplant'):'Nicht aufgestellt';
-        const tactic=published?.tactics?.[round],targetTag=tactic?.opponentTag===opponent?.tag?tactic?.targets?.[tag]:null;
+        const releasedLineup=published?.lineups?.[round]||[];
+        const validRelease=!confirmed||releasedLineup.length===actual.length&&actual.every(p=>releasedLineup.includes(p.tag));
+        const tactic=validRelease?published?.tactics?.[round]:null,targetTag=tactic?.opponentTag===opponent?.tag?tactic?.targets?.[tag]:null;
         const target=(w?.opponent?.members||opponent?.members||[]).find(m=>m.tag===targetTag);
         const assignment=selected&&!ended&&!own?.attacks?.length&&tactic?'<div class="member-cwl-personal"><strong>Mein Angriffsziel</strong>'+ (tactic.strategy==='free'?'<p class="note">Freie Zielwahl</p>':target?'<div class="row"><img class="th-sm" src="'+thImg(memberTh(target))+'" alt=""><div><strong>'+esc(target.name||target.tag)+'</strong><p class="note">RH '+esc(memberTh(target))+' · '+(tactic.confirmed&&confirmed?(tactic.binding?'Verbindlich':'Empfehlung'):'Vorläufige Empfehlung')+'</p></div></div>':'<p class="note">Noch kein bestätigtes Ziel</p>')+'</div>':'';
         const cards=memberCwlComparison({season,clan,war:w,opponent,lineup,roster,round,tag,withPersonal:true});
-        return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+'<div><strong>Runde '+round+' · '+esc(opponent?.name||'Gegner noch nicht bekannt')+'</strong></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div><div class="member-cwl-forecast">'+prediction+'</div>'+assignment+cards.personal+'<details><summary>Aufstellungen und Angriffschancen ansehen</summary>'+cards.comparison+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+'">Krieg ansehen</a>':'')+'</details></article>';
+        return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+'<div><strong>Runde '+round+' · '+esc(opponent?.name||'Gegner noch nicht bekannt')+'</strong></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div><div class="member-cwl-forecast">'+prediction+'</div>'+prepNote +assignment+(assignment?'':cards.personal)+'<details><summary>Aufstellungen und Angriffschancen ansehen</summary>'+cards.comparison+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+'">Krieg ansehen</a>':'')+'</details></article>';
     }).join('')+'</div></section>';
 }
 export function mountMemberCwl(root,season,clan,session){

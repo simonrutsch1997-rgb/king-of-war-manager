@@ -34,7 +34,7 @@ const request=async(s,body)=>{
 // Preserve a visible, identifiable control across full redraws and simulation
 // height changes. Restoring scrollY alone would still move the clicked row.
 export function preservePlannerViewport(content, update){
-    const selector='[data-round-view],[data-cwl-target],[data-cwl-lock],[data-lineup-lock],#cwlTacticStrategy,#cwlTacticBinding,[data-planner-tab],[data-player],[data-availability],[data-focus-round],[data-reinstate],[data-swap],#cwlTeamSize,#cwlMinRounds,#cwlGenerate,#cwlSave,#cwlPublish,#cwlSelectAll,#cwlClear,#cwlOpponentChoice,#cwlRosterTable,#cwlAvailability,#cwlRoundSimulation,#cwlLeagueSimulation';
+    const selector='#cwlReleaseLineup,#cwlReleaseTactics,[data-round-view],[data-cwl-target],[data-cwl-lock],[data-lineup-lock],#cwlTacticStrategy,#cwlTacticBinding,[data-planner-tab],[data-player],[data-availability],[data-focus-round],[data-reinstate],[data-swap],#cwlTeamSize,#cwlMinRounds,#cwlGenerate,#cwlSave,#cwlPublish,#cwlSelectAll,#cwlClear,#cwlOpponentChoice,#cwlRosterTable,#cwlAvailability,#cwlRoundSimulation,#cwlLeagueSimulation';
     const key=e=>e.id?'id:'+e.id:JSON.stringify([e.tagName,e.dataset.player,e.dataset.availability,e.dataset.round,e.dataset.focusRound,e.dataset.reinstate,e.dataset.swap,e.dataset.roundView,e.dataset.cwlTarget,e.dataset.cwlLock,e.dataset.lineupLock]);
     const controls=[...content.querySelectorAll(selector)];
     const active=document.activeElement;
@@ -52,7 +52,7 @@ export function preservePlannerViewport(content, update){
     if(window.scrollX!==x||Math.abs(window.scrollY-targetY)>0.5)window.scrollTo({left:x,top:targetY,behavior:'instant'});
 }
 
-export function renderPlanner(root,seasonParam){
+export function renderPlanner(root,seasonParam,initialTab='roster'){
     if(!store.clan){root.innerHTML=noDataMessage();return;}
     const existing=store.cwl.map(s=>s.season);
     const seasons=[...new Set([...existing,...[nextSeason(),today()].filter(m=>!existing.some(s=>s.slice(0,7)===m))])].sort().reverse();
@@ -69,7 +69,7 @@ export function renderPlanner(root,seasonParam){
     let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=league?.wars?.find(w=>w.ours&&w.state==='inWar')?.round||league?.wars?.find(w=>w.ours&&w.state==='preparation')?.round||1,solution=null,refreshing=false;
     let simWorker=null,simKey='',simResult=null,archiveRevision=0;
     const opponentChoice={};
-    let rosterTable=null,activePlannerTab="roster",roundView="lineup",tacticalContext=null,effectiveTactics={};
+    let rosterTable=null,activePlannerTab=initialTab,roundView="lineup",tacticalContext=null,effectiveTactics={};
     const rosterColumns=['','Player','TH','CWL stars','Attacks','Attack usage','Expected stars vs same TH','Planned rounds','Planning status','Availability'].map((label,i)=>({
         key:'col'+i,label:label?tr(label):'',sortable:false,render:r=>label&&i>=2&&i<=7?`<span class="cwl-mobile-label">${tr(label)}</span>${r.cells[i]}`:r.cells[i]
     }));
@@ -77,6 +77,9 @@ export function renderPlanner(root,seasonParam){
     function switchPlannerTab(tab){
         if(!plannerTabs.some(([id])=>id===tab))return;
         activePlannerTab=tab;
+        const path='#/cwl/'+(tab==='roster'?'planner':tab)+'/'+encodeURIComponent(season);
+        if(location.hash!==path)history.replaceState(null,'',path);
+        root.querySelectorAll('nav[aria-label="CWL"] a').forEach(a=>{if(a.getAttribute('href')===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
         for(const button of content.querySelectorAll('[data-planner-tab]')){
             const selected=button.dataset.plannerTab===tab;
             button.setAttribute('aria-selected',String(selected));
@@ -84,6 +87,7 @@ export function renderPlanner(root,seasonParam){
             button.tabIndex=selected?0:-1;
         }
         for(const panel of content.querySelectorAll('[data-planner-panel]'))panel.hidden=panel.dataset.plannerPanel!==tab;
+        const kpis=content.querySelector('.cwl-planner-overview .kpis');if(kpis)kpis.hidden=tab!=='roster';
     }
     function drawSimulation(){
         const leagueBox=content.querySelector('#cwlLeagueSimulation'),roundBox=content.querySelector('#cwlRoundSimulation');
@@ -104,10 +108,11 @@ export function renderPlanner(root,seasonParam){
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p>${store.clan.warLeague?`<p class="page-sub league-context">${tr("Current CWL league")}: ${leagueDisplay(store.clan.warLeague,"cwl",32)}</p>`:''}</div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
-        <div class="stack">${cwlNav('planner',season)}
+        <div class="stack">${cwlNav(activePlannerTab,season)}
         <div id="cwlPlannerContent" class="stack cwl-planner-layout"><p class="note">${tr('Loading…')}</p></div></div>`;
-    bindSelect(root,'planner-season',v=>location.hash='#/cwl/planner/'+v);
+    bindSelect(root,'planner-season',v=>location.hash='#/cwl/'+(activePlannerTab==='roster'?'planner':activePlannerTab)+'/'+v);
     const content=root.querySelector('#cwlPlannerContent');
+    root.querySelector('nav[aria-label="CWL"]')?.addEventListener('click',e=>{const a=e.target.closest('a');const tab=a?.getAttribute('href')?.match(/^#\/cwl\/(planner|rounds|forecast)\//)?.[1];if(tab&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();switchPlannerTab(tab==='planner'?'roster':tab);}});
     const eligible=new Set(roster.map(m=>m.tag));
     const fixedRounds=()=>seasonRounds(league,identity,draft.teamSize,roster);
     const missed=()=>missedCwlRounds(league,identity);
@@ -193,6 +198,9 @@ export function renderPlanner(root,seasonParam){
         const tactic=tacticalContext.plan,players=tacticalContext.players,bases=tacticalContext.bases;
         const ended=active.war?.state==='warEnded'||league?.state==='ended';
         const live=active.war?.state==='inWar';
+        const released=doc?.plan?.published, releasedLineup=released?.lineups?.[active.round]||[],releasedTactic=released?.tactics?.[active.round];
+        const lineupMatches=releasedLineup.length===draft.teamSize&&releasedLineup.every(t=>lineups[active.round].includes(t));
+        const targetsMatch=!!releasedTactic&&tactic.confirmed&&JSON.stringify(releasedTactic)===JSON.stringify(tactic);
         const tacticalEditable=editable()&&!ended&&bases.length>0;
         const mirror=cwlTacticPlan({players,bases,odds,settings:{strategy:'mirror'},opponentTag:tactic.opponentTag,departed:tacticalContext.departed});
         const recommendation=tactic.strategy==='free'?cwlTacticPlan({players,bases,odds,settings:{strategy:'max'},opponentTag:tactic.opponentTag,departed:tacticalContext.departed}):null;
@@ -218,11 +226,10 @@ export function renderPlanner(root,seasonParam){
             return `<article class="cw-combat-card cwl-planner-match"><div class="cw-matchup-title"><span>Eigener Clan</span><strong>Aufstellungsplatz #${position}</strong><span>Gegner</span></div><div class="cw-matchup-grid"><div class="cwl-planner-match-side">${lineupPlayerHtml(m,{own:true,core:core.has(m?.tag),showPosition:comparison.compacted})}</div><div class="cwl-planner-match-side">${lineupPlayerHtml(enemy,{showPosition:comparison.compacted})}</div></div><div class="cwl-planner-match-metrics"><div><span class="note">CWL-Sterne</span><strong>${m?stars+'/8 ★':'—'}</strong></div>${m&&!active.fixed&&protection?`<div><span class="note">Rotation</span><strong>${core.has(m.tag)?'Unverzichtbar':protection.baseline.includes(m.tag)?'Empfohlen':'Rotierbar'}</strong></div>`:''}</div>${!active.fixed&&editable()&&m?`<label class="row"><input type="checkbox" data-lineup-lock="${esc(m.tag)}" ${(draft.lineupLocks?.[active.round]||[]).includes(m.tag)?'checked':''}> Spieler fixieren</label>`:''}${!active.fixed&&editable()&&offOptions.length&&!(draft.lineupLocks?.[active.round]||[]).includes(m?.tag)?`<label class="field"><span>${tr(m?'Replace player':'Add player')}</span><select class="select" data-swap="${esc(m?.tag||'')}" aria-label="${esc(tr(m?'Replace player':'Add player'))}"><option value="">${tr(m?'Replace player':'Add player')}</option>${swapOptions}</select></label>`:''}</article>`;
 
         }).join('');
-        content.innerHTML=`<section class="card cwl-planner-overview"><div class="card-head"><div><h2 class="card-title">Saisonübersicht</h2><p class="card-sub">${fmtSeason(season)} · ${draft.teamSize} vs ${draft.teamSize}</p></div><span class="badge ${filled===slots&&chosen.length?'win':'prep'}">${filled===slots&&chosen.length?'Aufstellung vollständig':'Planung offen'}</span></div>        <div class="kpis">${kpi(tr('Selected players'),chosen.length,roster.length+' '+tr('Eligible players'))}${kpi(tr('Planned slots'),filled+' / '+slots)} ${kpi('Mindesteinsätze',draft.minRounds,'Bis acht Sterne erreicht sind')}${kpi(tr('Fixed rounds'),rr.filter(r=>r.fixed).length+' / 7')}</div><div class="controls cwl-planner-global-actions">            <button type="button" class="btn" id="cwlSave" ${editable()&&dirty?'':'disabled'}>Entwurf speichern</button><button type="button" class="btn btn-primary" id="cwlPublish" ${editable()&&(filled>0||rr.some(r=>r.fixed&&r.actual.length))?'':'disabled'}>Plan freigeben</button></div><p class="note">${doc?.plan?.published?'Freigabe: '+esc(doc.plan.published.at):'Noch keine Aufstellung für Mitglieder freigegeben.'} · Speichern allein ändert die Freigabe nicht.</p>
+        content.innerHTML=`<section class="card cwl-planner-overview"><div class="card-head"><div><h2 class="card-title">Planungsstand</h2><p class="card-sub">${fmtSeason(season)} · ${draft.teamSize} vs ${draft.teamSize}</p></div><span class="badge ${filled===slots&&chosen.length?'win':'prep'}">${filled===slots&&chosen.length?'Aufstellung vollständig':'Planung offen'}</span></div>        <div class="kpis" ${activePlannerTab==='roster'?'':'hidden'}>${kpi(tr('Selected players'),chosen.length,roster.length+' '+tr('Eligible players'))}${kpi(tr('Planned slots'),filled+' / '+slots)} ${kpi('Mindesteinsätze',draft.minRounds,'Bis acht Sterne erreicht sind')}${kpi(tr('Fixed rounds'),rr.filter(r=>r.fixed).length+' / 7')}</div><div class="controls cwl-planner-global-actions">            <button type="button" class="btn" id="cwlSave" ${editable()&&dirty?'':'disabled'}>Entwurf speichern</button></div><p class="note">${doc?.plan?.published?'Letzte Freigabe: '+esc(new Date(doc.plan.published.at).toLocaleString('de-DE')):'Noch keine Aufstellung für Mitglieder freigegeben.'} · Speichern allein ändert die Freigabe nicht.</p>
             <p class="note" role="status" id="cwlPlannerMessage">${dirty?tr('Unsaved changes.'):doc?.plan?tr('Saved plan'):tr('No saved plan yet.')}</p>
 </section>
-<div class="seg submenu cwl-planner-tabs" role="tablist" aria-label="CWL-Planer">${plannerTabs.map(([id,label])=>`<button type="button" id="planner-tab-${id}" data-planner-tab="${id}" role="tab" tabindex="${activePlannerTab===id?0:-1}" aria-controls="planner-panel-${id}" aria-selected="${activePlannerTab===id}" aria-pressed="${activePlannerTab===id}">${label}</button>`).join('')}</div>
-<div class="stack cwl-planner-panel" id="planner-panel-roster" role="tabpanel" aria-labelledby="planner-tab-roster" data-planner-panel="roster" ${activePlannerTab==='roster'?'':'hidden'}>
+<div class="stack cwl-planner-panel" id="planner-panel-roster"  data-planner-panel="roster" ${activePlannerTab==='roster'?'':'hidden'}>
 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL planning settings')}</h2><p class="card-sub">${tr('Competitive lineup first; rotate for eight stars where team strength permits.')}</p></div><span class="badge ${editable()?'win':'draw'}">${tr(edit?'Editable':'Read only')}</span></div>
             <div class="cwl-planner-settings"><label class="field"><span>${tr('Team size')}</span><select id="cwlTeamSize" class="input" ${!editable()||actualSize?'disabled':''}><option value="15" ${draft.teamSize===15?'selected':''}>15 vs 15</option><option value="30" ${draft.teamSize===30?'selected':''}>30 vs 30</option></select></label>
             <label class="field"><span>${tr('Minimum opportunities until eight stars')}</span><input id="cwlMinRounds" class="input" type="number" min="0" max="7" value="${draft.minRounds}" ${editable()?'':'disabled'}></label>
@@ -235,15 +242,17 @@ export function renderPlanner(root,seasonParam){
         <div id="cwlRosterTable"></div><p class="note">R1–R7: Häkchen = verfügbar; ausgegraute Runden sind bereits bestätigt.</p></section>
         <section class="card cwl-reward-progress"><div class="card-head"><div><h2 class="card-title">Spielereinsatz und Belohnungsfortschritt</h2><p class="card-sub">Bestätigte Sterne und geplante Einsätze getrennt – acht Sterne für die volle Belohnung.</p></div></div><div class="kpis">${kpi('Belohnungsziel erreicht',rewarded.length+' / '+chosen.length)}${kpi('Unter Mindesteinsätzen',belowMinimum)}${kpi('Offene Einsatzplätze',Math.max(0,slots-filled))}</div><details id="cwlRewardDetails" ${rewardOpen?'open':''}><summary>Fortschritt je Spieler · ${chosen.length}</summary><div class="cwl-reward-grid">${chosen.map(m=>{const stars=earned[m.tag]?.stars||0,played=earned[m.tag]?.attacks||0,c=count(m.tag);return `<article class="cwl-reward-card"><div class="row"><img class="th-sm" src="${thImg(m.th)}" alt=""><strong title="${esc(m.name)}">${esc(m.name)}</strong></div><div class="row-wrap"><span class="note">Einsätze</span><strong>${played} Angriffe · ${c} Einsätze gesamt</strong></div><div class="scout-bar-track"><i class="scout-own" style="width:${draft.minRounds?Math.min(100,100*c/draft.minRounds):100}%"></i></div><div class="row-wrap"><span class="note">Sterne</span><strong>${stars} / 8 ★</strong></div><div class="scout-bar-track"><i class="scout-own" style="width:${Math.min(100,100*stars/8)}%"></i></div></article>`;}).join('')}</div></details></section>
 </div>
-<div class="stack cwl-planner-panel" id="planner-panel-rounds" role="tabpanel" aria-labelledby="planner-tab-rounds" data-planner-panel="rounds" ${activePlannerTab==='rounds'?'':'hidden'}>
+<div class="stack cwl-planner-panel" id="planner-panel-rounds"  data-planner-panel="rounds" ${activePlannerTab==='rounds'?'':'hidden'}>
         <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Round lineups')}</h2><p class="card-sub">${tr('Forecasts use historical matchups and likely opponent rosters. Real lineups supersede forecasts.')}</p></div></div>
-        <div class="seg submenu cwl-round-tabs" role="tablist" aria-label="${tr('Round lineups')}">${rr.map(r=>`<button role="tab" aria-selected="${r.round===focusedRound}" aria-pressed="${r.round===focusedRound}" type="button" data-focus-round="${r.round}"><strong>R${r.round}</strong><small>${r.war?.state==='warEnded'?'Beendet':r.war?.state==='inWar'?'Kampftag':r.war?.state==='preparation'?'Vorbereitung':r.fixed?'Bestätigt':'Planung'}</small></button>`).join('')}</div>
+        <div class="seg submenu cwl-round-tabs" role="tablist" aria-label="${tr('Round lineups')}">${rr.map(r=>`<button role="tab" aria-selected="${r.round===focusedRound}" aria-pressed="${r.round===focusedRound}" type="button" data-focus-round="${r.round}"><strong>R${r.round}</strong><small>${r.war?.state==='warEnded'?'Beendet':r.war?.state==='inWar'?'Kampftag':r.war?.state==='preparation'?'Vorbereitung':r.fixed?'Bestätigt':'Planung'}</small><small>${doc?.plan?.published?.tactics?.[r.round]?'Angriffsplan':doc?.plan?.published?.lineups?.[r.round]?.length?'Kader frei':r.fixed?'':'Entwurf'}</small></button>`).join('')}</div>
         <div role="tabpanel" class="stack cwl-round-panel">
         <h3 class="card-title">R${active.round} · ${opponentLabel}</h3><div class="kpis">${kpi('Aufstellung',comparison.ourCount+' / '+draft.teamSize)}${kpi('Gegnerkader',comparison.enemyCount+' / '+draft.teamSize)}${live?kpi('Angriffe offen',players.filter(p=>!p.attacks?.length).length):''}</div>
         <p class="note">${active.war?.state==='preparation'?'Vorbereitung · geplante Änderungen müssen im Spiel übernommen werden':active.fixed?tr('Real game lineup'):active.estimated?tr('Predicted opponent lineup'):tr('Known opponent TH distribution')}</p>
         <div id="cwlRoundSimulation" class="cwl-round-prognosis"></div>
+        ${ended?'':`<div class="card cwl-round-release"><div class="row-wrap"><span class="badge ${lineupMatches?'win':'prep'}">${lineupMatches?'Aufstellung freigegeben':'Aufstellung nicht freigegeben / geändert'}</span><span class="badge ${targetsMatch?'win':'prep'}">${targetsMatch?'Angriffsplan freigegeben':'Angriffsplan nicht freigegeben / geändert'}</span></div><div class="controls"><button type="button" class="btn" id="cwlReleaseLineup" ${editable()&&lineups[active.round].length===draft.teamSize?'':'disabled'}>Aufstellung freigeben</button><button type="button" class="btn btn-primary" id="cwlReleaseTactics" ${editable()&&lineupMatches&&tactic.confirmed?'':'disabled'}>Angriffsplan freigeben</button></div><p class="note">Nur Runde ${active.round}. Angriffsziele benötigen bestätigte Spielaufstellungen und eine freigegebene Aufstellung. Änderungen bleiben bis zur Freigabe intern.</p>${releasedLineup.length&&!lineupMatches?'<p class="note down">Bei erneuter Aufstellungsfreigabe wird der bisherige Angriffsplan dieser Runde zurückgezogen.</p>':''}</div>`}
+
         ${active.war?.state==='preparation'?`<details><summary>Aktuelle Spielaufstellung · ${active.actual.length} Spieler</summary><div class="cwl-reward-grid">${(active.war.clan.members||[]).map(m=>lineupPlayerHtml({...m,th:m.townhallLevel},{own:true})).join('')}</div></details>`:''}
-        ${!active.fixed&&protection&&rm.length?`<p class="note">${tr('Strongest lineup reference')}: ${num(protection.benchmark.stars,1)} ★ · ${tr('Protected core')}: ${core.size} · ${tr('Rotation budget: up to {0} expected stars and {1} total TH levels below reference.',num(protection.limits.stars,1),num(protection.limits.th,0))}</p>`:''}
+        ${!active.fixed&&protection?.core.some(t=>!lineups[active.round].includes(t))?`<p class="note down">Aufstellung prüfen: empfohlene Stammspieler fehlen – ${protection.core.filter(t=>!lineups[active.round].includes(t)).map(t=>esc(playerByTag.get(t)?.name||t)).join(', ')}.</p>`:''}${!active.fixed&&protection&&rm.length?`<p class="note">${tr('Strongest lineup reference')}: ${num(protection.benchmark.stars,1)} ★ · ${tr('Protected core')}: ${core.size} · ${tr('Rotation budget: up to {0} expected stars and {1} total TH levels below reference.',num(protection.limits.stars,1),num(protection.limits.th,0))}</p>`:''}
         ${ended?'':`<div class="cwl-comparison-head"><div><h3 class="card-title">Gegnerdaten</h3><p class="note">${tr(comparison.mode==='actual'?'Confirmed opposing lineup':comparison.mode==='forecast'?'Estimated opposing lineup':'No opposing lineup available yet.')}${comparison.mode==='forecast'?' · '+tr('Order is estimated, not actual map positions.'):''}</p></div>
         ${comparison.candidates.length>1?`<label class="field"><span>${tr('Possible opponent')}</span><select class="input" id="cwlOpponentChoice">${comparison.candidates.map(c=>`<option value="${esc(c.tag)}" ${c.tag===comparison.scenario?.tag?'selected':''}>${esc(c.name||c.tag)}</option>`).join('')}</select></label>`:''}</div>`}
         ${ended?'':`<details><summary>Kadervergleich & Angriffsquoten</summary>${summary}</details>`}
@@ -255,7 +264,7 @@ export function renderPlanner(root,seasonParam){
         ${!rm.length?`<p class="note">${tr('No lineup planned yet.')}</p>`:''}</section>
 
 </div>
-<div class="stack cwl-planner-panel" id="planner-panel-forecast" role="tabpanel" aria-labelledby="planner-tab-forecast" data-planner-panel="forecast" ${activePlannerTab==='forecast'?'':'hidden'}>
+<div class="stack cwl-planner-panel" id="planner-panel-forecast"  data-planner-panel="forecast" ${activePlannerTab==='forecast'?'':'hidden'}>
         <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL league simulation')}</h2><p class="card-sub">${tr('Simulates all group matches, including opposing clans playing each other.')}</p></div></div><div id="cwlLeagueSimulation"></div></section></div>
 `;
         // Reattach the same table host so paging state survives selection,
@@ -314,10 +323,10 @@ export function renderPlanner(root,seasonParam){
         else if(target.id==='cwlClear'){draft.selected=[];draft.unavailable={};draft.reinstatedMisses={};draft.lineupLocks={};mark();}
         else if(target.id==='cwlGenerate'){
             recalculate();dirty=true;draw();
-        }else if(['cwlSave','cwlPublish'].includes(target.id)){
+        }else if(['cwlSave','cwlReleaseLineup','cwlReleaseTactics'].includes(target.id)){
             saving=true;draw();
             try{
-                doc=await request(season,{...draft,lineups:currentLineups(),tactics:effectiveTactics,lineupLocks:Object.fromEntries(Object.entries(draft.lineupLocks||{}).map(([r,tags])=>[r,tags.filter(t=>currentLineups()[r]?.includes(t))])),expectedRevision:doc.revision,publish:target.id==='cwlPublish'});
+                doc=await request(season,{...draft,lineups:currentLineups(),tactics:{...effectiveTactics,...(target.id==='cwlReleaseTactics'?{[focusedRound]:tacticalContext.plan}:{})},lineupLocks:Object.fromEntries(Object.entries(draft.lineupLocks||{}).map(([r,tags])=>[r,tags.filter(t=>currentLineups()[r]?.includes(t))])),expectedRevision:doc.revision,release:target.id==='cwlSave'?undefined:{round:focusedRound,kind:target.id==='cwlReleaseLineup'?'lineup':'tactics'}});
                 if(!alive)return;draft=doc.plan;dirty=false;generated=true;
                 if(doc.plan.published){store.warPlans.cwlPublished??={};store.warPlans.cwlPublished[season.slice(0,7)]={published:doc.plan.published,history:doc.plan.publicationHistory||[]};}
             }catch(err){if(!alive)return;saving=false;draw();message(root,tr(err.message));return;}

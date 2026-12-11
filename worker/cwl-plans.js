@@ -67,6 +67,29 @@ export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=
     for(const [r,t] of Object.entries(prior))if(roundWars[r]?.state==='warEnded')tactics[r]=t;
     return {selected,teamSize,minRounds,unavailable:off,lineups:clean,reinstatedMisses:reinstated,lineupLocks,tactics};
 }
+// Copy only the requested round. A lineup change invalidates its old tactical
+// release, not releases for other days. Legacy season-wide releases remain readable.
+export function releaseCwlRound(plan,prior,release,roundWars,at){
+    if(!release||!Number.isInteger(release.round)||release.round<1||release.round>7||!['lineup','tactics'].includes(release.kind))fail('Invalid CWL round release.');
+    const r=release.round,w=roundWars[r];
+    if(w?.state==='warEnded')fail('Completed CWL rounds cannot be released.');
+    if(plan.lineups[r]?.length!==plan.teamSize)fail('Complete the round lineup before releasing.');
+    const result={lineups:{...prior?.lineups},tactics:{...prior?.tactics},rounds:{...prior?.rounds},teamSize:plan.teamSize,at};
+    const old=result.lineups[r]||[],next=plan.lineups[r];
+    const same=old.length===next.length&&old.every(t=>next.includes(t));
+    const status={...result.rounds[r]};
+    if(release.kind==='lineup'){
+        result.lineups[r]=next.slice();status.lineupAt=at;
+        if(!same){delete result.tactics[r];delete status.tacticsAt;}
+    }else{
+        const t=plan.tactics[r];
+        if(!same)fail('Release the current lineup before releasing attack targets.');
+        if(!t?.confirmed||!w||!['preparation','inWar'].includes(w.state))fail('Attack targets require confirmed game lineups.');
+        result.tactics[r]=t;status.tacticsAt=at;
+    }
+    result.rounds[r]=status;
+    return result;
+}
 async function context(db,season,env){
     const clan=await getClan(db);
     if(!clan)throw new HttpError(409,'Current clan roster unavailable.');
@@ -94,7 +117,7 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     if(publicOnly){
         if(req.method!=='GET'||(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest')))throw new HttpError(403,'Forbidden');
         const published=row?JSON.parse(row.data).published:null;
-        return {published:published?{lineups:published.lineups,teamSize:published.teamSize,at:published.at,...(Object.keys(published.tactics||{}).length?{tactics:published.tactics}:{})}:null};
+        return {published:published?{lineups:published.lineups,teamSize:published.teamSize,at:published.at,...(Object.keys(published.tactics||{}).length?{tactics:published.tactics}:{}),...(published.rounds?{rounds:published.rounds}:{})}:null};
     }
     if(!user.shared)throw new HttpError(403,'Forbidden');
     if(req.method==='GET')return {plan:row?JSON.parse(row.data):null,revision:row?.revision??0,updatedAt:row?.updated_at??null,canEdit:user.shared===true};
@@ -109,11 +132,11 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const plan=validateCwlPlan(body,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
     const updatedAt=new Date().toISOString();
     const prior=row?JSON.parse(row.data).published:null;
-    plan.published=body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt,tactics:plan.tactics}:prior||null;
+    plan.published=body.release?releaseCwlRound(plan,prior,body.release,ctx.roundWars,updatedAt):body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt,tactics:plan.tactics}:prior||null;
     plan.publicationHistory=Array.isArray(old.publicationHistory)?old.publicationHistory:[];
-    if(body.publish===true){
+    if(body.publish===true||body.release){
         const previous=plan.publicationHistory.at(-1)?.tactics;
-        if(JSON.stringify(previous)!==JSON.stringify(plan.tactics))plan.publicationHistory.push({at:updatedAt,tactics:plan.tactics,penalty:(await getMeta(db,'war_plan_defaults'))?.rules?.planPenalty||'loss'});
+        if(JSON.stringify(previous)!==JSON.stringify(plan.published.tactics)){const penalty=(await getMeta(db,'war_plan_defaults'))?.rules?.planPenalty||'loss',last=plan.publicationHistory.at(-1),roundPenalties={...last?.roundPenalties};for(const r of Object.keys(plan.published.tactics||{})){roundPenalties[r]=JSON.stringify(previous?.[r])===JSON.stringify(plan.published.tactics[r])?(roundPenalties[r]||last?.penalty||'loss'):penalty;}plan.publicationHistory.push({at:updatedAt,tactics:plan.published.tactics,penalty,roundPenalties});}
     }
     const data=JSON.stringify(plan);
     const result=row?await db.prepare('UPDATE cwl_plans SET data=?,revision=revision+1,updated_at=? WHERE season=? AND revision=?').bind(data,updatedAt,season,row.revision).run():

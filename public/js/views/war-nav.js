@@ -10,5 +10,5 @@ export function warNav(current){
 }
 export function cwlNav(current,season){
     const base='#/cwl'+(season?'/'+encodeURIComponent(season):'');
-    return nav('CWL',current,[['standings',base,'Standings & rounds'],...(store.session?.shared===true?[['planner','#/cwl/planner'+(season?'/'+encodeURIComponent(season):''),'CWL lineup planner']]:[]),['scorecard',base+'/scorecard','Member scorecard'],['history','#/cwl/history','Season history']].map(([id,href,label])=>[id,id==='scorecard'&&!season?'#/cwl/scorecard':href,label]));
+    return nav('CWL',current,[['standings',base,'Standings & rounds'],...(store.session?.shared===true?[['roster','#/cwl/planner'+(season?'/'+encodeURIComponent(season):''),'Kaderplanung'],['rounds','#/cwl/rounds'+(season?'/'+encodeURIComponent(season):''),'Kriegsplanung'],['forecast','#/cwl/forecast'+(season?'/'+encodeURIComponent(season):''),'Saisonprognose']]:[]),['scorecard',base+'/scorecard','Member scorecard'],['history','#/cwl/history','Season history']].map(([id,href,label])=>[id,id==='scorecard'&&!season?'#/cwl/scorecard':href,label]));
 }

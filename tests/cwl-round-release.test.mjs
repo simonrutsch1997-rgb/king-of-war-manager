@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {releaseCwlRound} from '../worker/cwl-plans.js';
+const at='2026-12-11T00:00:00Z',teamSize=15,players=Array.from({length:15},(_,i)=>'p'+i),old=players.slice(),next=[...players.slice(1),'p15'];
+const t={confirmed:true,opponentTag:'#E',strategy:'manual',binding:true,targets:{p1:'e1'},locks:[]};
+const plan={teamSize,lineups:{3:old,4:next,5:old},tactics:{3:t,4:t,5:t}};
+const prior={teamSize,lineups:{3:old,4:old},tactics:{3:t,4:t},at};
+test('lineup release only replaces selected round, withdrawing incompatible targets',()=>{
+ const r=releaseCwlRound(plan,prior,{round:4,kind:'lineup'},{4:{state:'preparation'}},at);
+ assert.deepEqual(r.lineups[3],old);assert.deepEqual(r.tactics[3],t);assert.deepEqual(r.lineups[4],next);assert.equal(r.tactics[4],undefined);assert.equal(r.lineups[5],undefined);
+ const p=releaseCwlRound(plan,r,{round:4,kind:'tactics'},{4:{state:'preparation'}},at);
+ assert.deepEqual(p.tactics[4],t);assert.equal(p.rounds[4].tacticsAt,at);assert.deepEqual(p.tactics[3],t);
+});
+test('tactical release requires same published lineup and confirmed active opponent',()=>{
+ assert.throws(()=>releaseCwlRound(plan,prior,{round:4,kind:'tactics'},{4:{state:'preparation'}},at),/lineup/);
+ assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{3:{state:'warEnded'}},at),/Completed/);
+ assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{},at),/confirmed/);
+});

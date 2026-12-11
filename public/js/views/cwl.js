@@ -73,7 +73,7 @@ function ordinal(n) {
 }
 
 export function render(root, { season: seasonParam, tab = 'standings' }) {
-    if(seasonParam==='planner'){if(store.session?.shared!==true){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}return renderPlanner(root,tab==='standings'?undefined:tab);}
+    if(['planner','rounds','forecast'].includes(seasonParam)){if(store.session?.shared!==true){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}return renderPlanner(root,tab==='standings'?undefined:tab,seasonParam==='planner'?'roster':seasonParam);}
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("CWL")}</h1>${noDataMessage()}`; return; }
     const seasons = store.cwl;
     if (seasonParam==='scorecard') { seasonParam=undefined; tab='scorecard'; }

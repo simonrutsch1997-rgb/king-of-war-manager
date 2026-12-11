@@ -20,8 +20,9 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwl
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
         const targets=member&&plan&&(!known||limit>used)?(plan.slots?plan.slots[tag]?.slice(used||0).map(s=>s.target).filter(Boolean)||[]:targetsByAttacker(baseOwners(w,plan)).get(tag)||[]).filter(t=>!(member.attacks||[]).some(a=>a.defenderTag===t)).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
-        const tactic=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published?.tactics?.[w.round]:null;
-        const matching=tactic?.opponentTag===w.opponent?.tag&&tactic?.confirmed;
+        const release=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published:null;
+        const tactic=release?.tactics?.[w.round],released=release?.lineups?.[w.round];
+        const matching=tactic?.opponentTag===w.opponent?.tag&&tactic?.confirmed&&released?.length===roster?.length&&roster?.every(p=>released.includes(p.tag));
         const target=matching&&tactic.strategy!=='free'?w.opponent.members?.find(e=>e.tag===tactic.targets?.[tag]):null;
         const mirror=!matching&&w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
             ?w.opponent.members.find(e=>e.mapPosition===member.mapPosition):null;

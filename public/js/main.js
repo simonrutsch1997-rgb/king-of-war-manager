@@ -146,7 +146,7 @@ function updateFreshness() {
 // Never redraw the planner or an editor: their unsaved state belongs to the user.
 function autoRefreshRoute() {
     const {view,params} = route();
-    return view === overview || (view === cwl && params?.season !== 'planner');
+    return view === overview || (view === cwl && !['planner','rounds','forecast'].includes(params?.season));
 }
 let autoRefreshing = false;
 async function refreshDashboard() {
