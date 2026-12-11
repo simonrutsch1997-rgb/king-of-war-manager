@@ -55,8 +55,17 @@ function capitalCrestMarkers(markers) {
     };
 }
 
+// Clan Capital thresholds (https://clashlevels.com/clan-capital), independent of player leagues.
+const capitalTiers=[{name:'Unranked',min:0},
+    ...[['Bronze',200,400,600],['Silver',800,1000,1200],['Gold',1400,1600,1800],
+        ['Crystal',2000,2200,2400],['Master',2600,2800,3000],['Champion',3200,3500,3800],
+        ['Titan',4100,4400,4700]].flatMap(([family,...limits])=>limits.map((min,i)=>({name:family+' League '+['III','II','I'][i],min}))),
+    {name:'Legend League',min:5000}
+];
+const capitalTierFor=points=>Number.isFinite(points)?capitalTiers.findLast(tier=>points>=tier.min):null;
+
 function mountCapitalHistory(body) {
-    const daily=(store.history?.clanDaily||[]).filter(d=>Number.isFinite(d.capital_points)||d.capital_league);
+    const daily=(store.history?.clanDaily||[]).filter(d=>Number.isFinite(d.capital_points)||d.capital_league).map(d=>({...d,capital_league:capitalTierFor(d.capital_points)?.name??d.capital_league}));
     const section=document.createElement('section');
     section.className='card raid-history-panel';
     body.append(section);
@@ -72,17 +81,27 @@ function mountCapitalHistory(body) {
     const changes=[];
     let before=null;
     for(const d of daily){
-        const rank=capitalLeagueRank(d.capital_league);
+        const rank=d.capital_league==='Unranked'?0:capitalLeagueRank(d.capital_league);
         if(rank==null)continue;
         if(before&&before.rank!==rank)changes.push({date:d.date,from:before.name,to:d.capital_league,up:rank>before.rank,adjacent:addDays(before.date,1)===d.date});
         before={rank,name:d.capital_league,date:d.date};
     }
+    const low=capitalTierFor(scored.reduce((n,d)=>Math.min(n,d.capital_points),Infinity));
+    const high=capitalTierFor(scored.reduce((n,d)=>Math.max(n,d.capital_points),-Infinity));
+    const current=capitalTierFor(last?.capital_points);
+    const relevant=low&&high?capitalTiers.slice(Math.max(0,capitalTiers.indexOf(low)-1),capitalTiers.indexOf(high)+2):[];
+    const tierItem=tier=>{
+        const next=capitalTiers[capitalTiers.indexOf(tier)+1];
+        const range=next?num(tier.min)+'–'+num(next.min-1):'ab '+num(tier.min);
+        return '<span class="capital-tier-item'+(tier===current?' is-current':'')+'">'+leagueDisplay({name:tier.name},'capital',24)+'<small>'+range+' 🏆</small>'+(tier===current?'<small>Letzter Stand</small>':'')+'</span>';
+    };
+    const legend=relevant.length?'<div class="capital-tier-key" aria-label="Ligagrenzen im Diagrammbereich">'+relevant.map(tierItem).join('')+'</div><details><summary>Alle Ligagrenzen</summary><div class="capital-tier-key">'+capitalTiers.map(tierItem).join('')+'</div></details>':'';
     section.innerHTML='<div class="raid-week-heading"><div><h2 class="card-title">Clanstadt-Entwicklung</h2><span class="note">'+fmtDate(dates[0])+' – '+fmtDate(dates.at(-1))+'</span></div></div>'+
         '<div class="raid-week-kpis">'+kpi('Trophäen',num(last?.capital_points),last?fmtDate(last.date):'')+
         kpi('Veränderung',delta==null?'—':(delta>0?'+':'')+num(delta),'Erster bis letzter Messwert')+
         kpi('Höchststand',scored.length?num(scored.reduce((n,d)=>Math.max(n,d.capital_points),0)):'—')+
         kpi('Letzte erfasste Liga',before?leagueDisplay({name:before.name},'capital',24):'—',before?fmtDate(before.date):'')+'</div>'+
-        '<div class="chart-box"><canvas aria-label="Clanstadt-Verlauf"></canvas></div><p class="note" data-capital-note></p>'+
+        '<div class="chart-box"><canvas aria-label="Clanstadt-Verlauf"></canvas></div><p class="note" data-capital-note></p>'+legend+
         (changes.length?'<details><summary>Ligawechsel · '+changes.length+'</summary>'+changes.slice().reverse().map(c=>'<div class="raid-week-heading"><strong>'+fmtDate(c.date)+' · '+(c.adjacent?(c.up?'Aufstieg':'Abstieg'):'Änderung seit letztem Ligastand')+'</strong><span>'+leagueDisplay({name:c.from},'capital',20)+' → '+leagueDisplay({name:c.to},'capital',20)+'</span></div>').join('')+'</details>':'');
     const canvas=section.querySelector('canvas');
     const values=dates.map(date=>byDate.get(date)?.capital_points??null);
@@ -103,6 +122,16 @@ function mountCapitalHistory(body) {
     if(!scored.length)return;
     const config=lineConfig(dates.map(fmtDay),values,{label:'Clanstadt-Trophäen',yFormat:numValue=>num(numValue),tooltipTitle:items=>fmtDate(dates[items[0].dataIndex])});
     Object.assign(config.data.datasets[0],{tension:0,spanGaps:false,pointRadius:dates.length>45?1:3,pointHitRadius:10});
+    if(low&&high){
+        const y=config.options.scales.y;
+        const upper=capitalTiers[capitalTiers.indexOf(high)+1];
+        y.min=low.min;
+        y.max=upper?.min??scored.reduce((n,d)=>Math.max(n,d.capital_points),high.min+200);
+        const thresholds=capitalTiers.filter(t=>t.min>=y.min&&t.min<=y.max);
+        y.afterBuildTicks=scale=>{scale.ticks=thresholds.map(t=>({value:t.min}));};
+        y.ticks.callback=v=>leagueName(capitalTierFor(v)?.name);
+        y.ticks.maxTicksLimit=8;
+    }
     config.options.layout={padding:{top:34,right:12}};
     config.options.plugins.tooltip.callbacks.afterLabel=ctx=>{
         const name=byDate.get(dates[ctx.dataIndex])?.capital_league;
