@@ -46,7 +46,7 @@ function route() {
             if (a === 'assessment') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'inactive', memberSection: true, arg: b } };
             if (a === 'composition') return { view: reports, section, params: { id: 'roster', memberSection: true } };
             if (a === 'donations') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'donations', memberSection: true } };
-            if (a === 'history') return { view: reports, section, params: { id: 'membership', memberSection: true } };
+            if (a === 'history') return { view: reports, section, params: { id: 'roster', memberSection: true } };
             if (a === 'value') return { view: canViewMemberValue() ? memberValue : members, section };
             if (a === 'activity' || a === 'rules' || a === 'recruitment') return { view: activity, section, params: { tab: a, status: b } };
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };

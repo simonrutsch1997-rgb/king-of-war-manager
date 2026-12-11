@@ -38,7 +38,7 @@ test('regular members see no management tab or recommendation badge',()=>{
     try{
         store.session={shared:false,tag:'#P0Y'};
         assert.doesNotMatch(memberNav('roster'),/members\/assessment/);
-        assert.match(memberNav('roster'),/members\/history/);
+        assert.match(memberNav('roster'),/members\/composition/);
         const m={tag:'#P0Y',name:'Player',townHallLevel:17,expLevel:1,trophies:1,role:'member'};
         assert.doesNotMatch(card(m,undefined,null,true,null,null,Date.now(),false,null,false,{state:'flagged',days:7},{recommendation:'kickReview',failures:2}),/Kick prüfen|Review removal|No activity observed/);
         store.session={shared:true};

@@ -7,8 +7,7 @@ export function memberNav(current) {
     const tabs = [
         ['roster', '#/members', tr("Squad")],
         ...(canViewMemberSettings() ? [['matrix', '#/members/matrix', tr("Performance matrix")],['activity', '#/members/assessment', 'Mitgliederbewertung']] : []),
-        ['composition', '#/members/composition', 'Kaderstruktur'],
-        ['history', '#/members/history', tr("Membership history")],
+        ['composition', '#/members/composition', 'Kaderentwicklung'],
         ...(canViewMemberSettings() ? [['donations', '#/members/donations', tr("Donations")],['rules', '#/members/rules', tr("Rulebook")]] : [])
     ];
     return `<nav class="seg submenu member-subnav" aria-label="${esc(tr("Members"))}">${tabs.map(([id, href, label]) =>

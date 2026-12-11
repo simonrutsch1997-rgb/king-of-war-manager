@@ -1,3 +1,4 @@
+import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav,raidPlayerStats} from './event-nav.js';
 import {warNav} from './war-nav.js';
@@ -8,7 +9,7 @@ import { t as tr } from "../i18n.js";
  * Shared report renderers for the respective feature areas, with controls and
  * Excel/PDF export.
  */
-import { store, members, fetchMembersOn, fetchDonations, fetchRaidParticipation } from '../store.js';
+import { store, members, fetchRaidParticipation } from '../store.js';
 import { esc, assetUrl, BLANK_IMG, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, mountPagedList, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, warStarHistory, record, recordByMonth, weekStart } from '../stats.js';
@@ -36,7 +37,6 @@ export function reportClanCell(clan, id, fallback='—', prefix='') {
 function reportTargetCell(member, name) {
     return `<span class="cw-report-identity">${member?.townhallLevel?`<img src="${esc(thImg(member.townhallLevel))}" alt="TH${esc(member.townhallLevel)}" loading="lazy">`:''}<span>${esc(name)}</span></span>`;
 }
-const memo = {};
 const warKinds = [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }];
 const kindLabel = (k) => k === 'all' ? tr("all wars") : k === 'cwl' ? tr("CWL wars") : tr("regular wars");
 
@@ -456,97 +456,8 @@ const REPORTS = [
             };
         }
     },
-    {
-        id: 'membership', icon: icons.members, title: tr("Membership"),
-        desc: tr("Members over time, weekly joins and departures, and how long each member has been in the clan."),
-        render(body) {
-            const daily = store.history?.clanDaily || [];
-            const events = [...(store.history?.events || [])].reverse();
-            const joined = store.history?.joinedAt || {};
-            body.innerHTML = `<div class="grid-2">
-                    <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Members over time")}</h2><p class="card-sub">${tr("Daily snapshot count")}</p></div></div>
-                        <div class="chart-box"><canvas id="msCount" aria-label="${tr("Members per day")}"></canvas></div></section>
-                    <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Joins and departures")}</h2><p class="card-sub">${tr("Per week")}</p></div></div>
-                        <div class="chart-box"><canvas id="msChurn" aria-label="${tr("Joins and departures per week")}"></canvas></div>
-                        <div class="legend"><span><i style="background:var(--chart-good)"></i>${tr("Joined")}</span><span><i style="background:var(--chart-bad)"></i>${tr("Left")}</span></div></section>
-                </div>
-                <div class="grid-2">
-                    <section class="card"><div class="card-head"><h2 class="card-title">${tr("Roster changes")}</h2></div><div id="msEvents"></div></section>
-                    <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Tenure")}</h2><p class="card-sub">${tr("Current members by join date")}</p></div></div><div id="msTenure"></div></section>
-                </div>`;
-            if (daily.length) {
-                chart(body.querySelector('#msCount'), lineConfig(daily.map(d => fmtDay(d.date)), daily.map(d => d.member_count), { label: tr("Members"), color: cssVar('--series-1') }));
-                const weeks = new Map();
-                for (const d of daily) weeks.set(weekStart(d.date), { join: 0, leave: 0 });
-                for (const e of store.history.events || []) { const w = weeks.get(weekStart(e.date)); if (w) w[e.type]++; }
-                const keys = [...weeks.keys()];
-                chart(body.querySelector('#msChurn'), {
-                    type: 'bar',
-                    data: { labels: keys.map(k => tr("Week of {0}", fmtDay(k))), datasets: [
-                        { label: tr("Joined"), data: keys.map(k => weeks.get(k).join), backgroundColor: cssVar('--chart-good'), borderRadius: 3, stack: 's' },
-                        { label: tr("Left"), data: keys.map(k => -weeks.get(k).leave), backgroundColor: cssVar('--chart-bad'), borderRadius: 3, stack: 's' }] },
-                    options: { plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${Math.abs(c.raw)}` } } },
-                        scales: { x: { stacked: true, grid: { display: false }, ticks: { display: false } }, y: { stacked: true, ticks: { precision: 0, callback: v => Math.abs(v) } } } }
-                });
-            }
-            const evCols = [
-                { key: 'date', label: tr("Date"), value: r => r.date, render: r => fmtDate(r.date) },
-                { key: 'type', label: tr("Change"), value: r => r.type, render: r => `<span class="badge ${r.type === 'join' ? 'win' : 'loss'}">${r.type === 'join' ? tr("Joined") : tr("Left")}</span>`, exportValue: r => r.type === 'join' ? tr("Joined") : tr("Left") },
-                { key: 'name', label: tr("Player"), value: r => r.name, render: r => playerCell({ ...r, th: r.townHall }) },
-                { key: 'th', label: 'TH', num: true, value: r => r.townHall }
-            ];
-            const tenure = members().map(m => ({ tag: m.tag, name: m.name, th: m.townHallLevel, role: m.role, since: joined[m.tag]?.date, before: joined[m.tag]?.beforeTracking }));
-            const tnCols = [
-                { key: 'name', label: tr("Player"), value: r => r.name, render: playerCell },
-                { key: 'role', label: tr("Role"), value: r => roleNames[r.role] },
-                { key: 'since', label: tr("Member since"), value: r => r.since, render: r => r.since ? `${r.before ? 'before ' : ''}${fmtDate(r.since)}` : '—', exportValue: r => r.since ? `${r.before ? 'before ' : ''}${r.since}` : '' },
-                { key: 'days', label: tr("Days"), num: true, value: r => r.since ? Math.round((Date.now() - Date.parse(r.since)) / 86400000) : null, render: r => r.since ? `${r.before ? '>' : ''}${Math.round((Date.now() - Date.parse(r.since)) / 86400000)}` : '—' }
-            ];
-            mountTable(body.querySelector('#msEvents'), { columns: evCols, rows: events, caption: tr("Roster changes"), noun: 'changes' });
-            mountTable(body.querySelector('#msTenure'), { columns: tnCols, rows: tenure, sort: { key: 'days', dir: 'desc' }, caption: tr("Tenure"), noun: 'members' });
-            return {
-                xlsx: () => exportExcel(tr("Membership"), [
-                    { name: tr("Members per day"), header: [tr("Date"), tr("Members"), 'Clan level', tr("War wins"), tr("War losses")], body: daily.map(d => [d.date, d.member_count, d.clan_level, d.war_wins, d.war_losses]) },
-                    { name: tr("Roster changes"), ...tableData(evCols, events) },
-                    { name: tr("Tenure"), ...tableData(tnCols, tenure) }
-                ], { subtitle: tr("{0} members", members().length) }),
-                pdf: () => exportPdf(tr("Membership"), tr("{0} members", members().length), [{ title: tr("Roster changes"), ...tableData(evCols, events) }, { title: tr("Tenure"), ...tableData(tnCols, tenure) }], { charts: [body.querySelector('#msCount')] })
-            };
-        }
-    },
-    {
-        id: 'donations', icon: icons.gift, title: tr("Donations"),
-        desc: tr("Troops donated and received this season, with ratios, for any snapshot date."),
-        render(body, s) {
-            s.date ??= store.memberDates[0];
-            body.innerHTML = `<div class="controls">${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i ? fmtDate(d) : `${fmtDate(d)} (latest)` })), s.date)}</div>
-                <p class="note">${tr('Season totals reset monthly.')}</p><div class="kpis" id="dnKpis"></div><section class="card"><div id="dnTable"></div></section>`;
-            const columns = [
-                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => playerCell({ ...r, th: r.townHallLevel }) },
-                { key: 'role', label: tr("Role"), value: r => roleNames[r.role] },
-                { key: 'th', label: 'TH', num: true, value: r => r.townHallLevel },
-                { key: 'don', label: tr("Donated"), num: true, value: r => r.donations, render: r => `<b>${num(r.donations)}</b>` },
-                { key: 'rec', label: tr("Received"), num: true, value: r => r.donationsReceived, render: r => num(r.donationsReceived) },
-                { key: 'net', label: tr("Net"), num: true, value: r => r.donations - r.donationsReceived, render: r => { const n = r.donations - r.donationsReceived; return `<span class="${n >= 0 ? 'up' : 'down'}">${n > 0 ? '+' : ''}${num(n)}</span>`; } },
-                { key: 'ratio', label: tr("Ratio"), num: true, value: r => r.donationsReceived ? r.donations / r.donationsReceived : (r.donations ? Infinity : 0), render: r => r.donationsReceived ? (r.donations / r.donationsReceived).toFixed(2) : (r.donations ? '∞' : '—'), exportValue: r => r.donationsReceived ? +(r.donations / r.donationsReceived).toFixed(2) : '' }
-            ];
-            let table, rows = [];
-            const draw = async () => {
-                rows = s.date === store.memberDates[0] ? members() : (memo[s.date] ??= (await fetchMembersOn(s.date)).members);
-                const given = rows.reduce((a, m) => a + m.donations, 0), got = rows.reduce((a, m) => a + m.donationsReceived, 0);
-                const top = [...rows].sort((a, b) => b.donations - a.donations)[0];
-                body.querySelector('#dnKpis').innerHTML = [kpi(tr("Donated"), num(given)), kpi(tr("Received"), num(got)), kpi(tr("Top donor"), top ? esc(top.name) : '—', top ? num(top.donations) : ''), kpi(tr("Members donating"), rows.filter(m => m.donations > 0).length, tr("of {0}", rows.length))].join('');
-                if (!table) table = mountTable(body.querySelector('#dnTable'), { columns, rows, sort: { key: 'don', dir: 'desc' }, caption: tr("Donations"), noun: 'members' });
-                else table.setRows(rows);
-            };
-            bindSelect(body, 'date', v => { s.date = v; draw(); });
-            draw();
-            return {
-                xlsx: () => exportExcel(tr("Donations {0}", s.date), [{ name: tr("Donations"), ...tableData(columns, table.getSorted()) }], { subtitle: tr("Season to {0}", fmtDate(s.date)) }),
-                pdf: () => exportPdf(tr("Donations"), tr("Season to {0}", fmtDate(s.date)), [tableData(columns, table.getSorted())])
-            };
-        }
-    },
+    {id:'membership',icon:icons.members,title:'Kaderentwicklung',desc:'Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung',render:renderRosterAnalytics},
+    {id:'donations',icon:icons.gift,title:'Spenden',desc:'Saisonspenden und beobachtete Entwicklung',render:renderDonationAnalytics},
     {
         id: 'inactive', icon: icons.clock, title: "Mitgliederbewertung",
         desc: "Regelstatus, Aktivität und Handlungsbedarf",
@@ -705,37 +616,8 @@ const REPORTS = [
             };
         }
     },
-    {
-        id: 'roster', icon: icons.shield, title: tr("Roster composition"),
-        desc: tr("Town Hall levels, roles and leagues across the current roster."),
-        render(body) {
-            const list = members();
-            const group = (fn) => { const m = new Map(); for (const x of list) { const k = fn(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
-            const th = [...group(m => m.townHallLevel)].sort((a, b) => b[0] - a[0]);
-            const roles = [...group(m => m.role)].sort((a, b) => b[1] - a[1]);
-            const leagueByName = new Map(list.map(m=>[leagueName((m.leagueTier||m.league)?.name),m.leagueTier||m.league]));
-            const leagues = [...group(m => leagueName((m.leagueTier || m.league)?.name))].sort((a, b) => b[1] - a[1]);
-            const max = Math.max(...th.map(x => x[1]), 1);
-            body.innerHTML = `<div class="grid-2">
-                <section class="card"><div class="card-head"><h2 class="card-title">${tr("Town Hall levels")}</h2></div>
-                    <div class="list">${th.map(([lv, n]) => `<div class="list-item"><img class="th-sm" src="${thImg(lv)}" alt=""><span style="width:52px;font-weight:600">TH${lv}</span>
-                        <div class="bar-track" style="flex:1" role="img" aria-label="${n} members"><div class="bar-fill" style="width:${n / max * 100}%"></div></div><b style="width:28px;text-align:right">${n}</b></div>`).join('')}</div></section>
-                <div class="stack">
-                    <section class="card"><div class="card-head"><h2 class="card-title">${tr("Roles")}</h2></div><div class="list">${roles.map(([r, n]) => `<div class="list-item"><span class="li-main">${esc(roleNames[r] || r)}</span><b>${n}</b></div>`).join('')}</div></section>
-                    <section class="card"><div class="card-head"><h2 class="card-title">${tr("Leagues")}</h2></div><div class="list">${leagues.map(([l, n]) => `<div class="list-item"><span class="li-main">${leagueByName.get(l)?leagueDisplay(leagueByName.get(l)):esc(l)}</span><b>${n}</b></div>`).join('')}</div></section>
-                </div></div>`;
-            const header = [tr("Player"), 'Tag', tr("Role"), tr("Town Hall"), 'XP', tr("League"), tr("Trophies"), tr("Donated"), tr("Received")];
-            const rowsOut = () => list.map(m => [m.name, m.tag, roleNames[m.role], m.townHallLevel, m.expLevel, leagueName((m.leagueTier || m.league)?.name), m.trophies, m.donations, m.donationsReceived]);
-            return {
-                xlsx: () => exportExcel(tr("Roster"), [
-                    { name: tr("Roster"), header, body: rowsOut() },
-                    { name: tr("Town Halls"), header: [tr("Town Hall"), tr("Members")], body: th.map(([lv, n]) => [lv, n]) },
-                    { name: tr("Roles"), header: [tr("Role"), tr("Members")], body: roles.map(([r, n]) => [roleNames[r] || r, n]) }
-                ], { subtitle: tr("{0} members", list.length) }),
-                pdf: () => exportPdf(tr("Roster composition"), tr("{0} members", list.length), [{ title: tr("Town Halls"), header: [tr("Town Hall"), tr("Members")], body: th.map(([lv, n]) => [`TH${lv}`, n]) }, { title: tr("Roster"), header, body: rowsOut() }])
-            };
-        }
-    }
+    {id:'roster',icon:icons.shield,title:'Kaderentwicklung',desc:'Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung',render:renderRosterAnalytics}
+
 ];
 
 const reportState = {};
@@ -757,7 +639,7 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
     }
 
     root.innerHTML = `${warSection?'<a class="back-link" href="#/wars/analysis">'+icons.back+'Kriegsanalyse</a>':''}<div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
-        ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',donations:'donations'})[id]||'history'):''}
+        ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = (reportState[report.id] ??= {});
     s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });

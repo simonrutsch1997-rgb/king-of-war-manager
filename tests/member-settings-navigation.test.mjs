@@ -9,7 +9,8 @@ test('only tool admins see settings navigation; scores are restricted to managem
         assert.equal(canViewMemberSettings(),session.shared);
         assert.equal(canViewMemberValue(),session.shared);
         assert.equal(memberNav('roster').includes('#/members/rules'),session.shared);
-        assert.equal(memberNav('roster').includes('#/members/history'),true);
+        assert.equal(memberNav('roster').includes('#/members/history'),false);
+        assert.equal(memberNav('roster').includes('#/members/composition'),true);
         assert.equal(memberNav('roster').includes('#/members/assessment'),session.shared);
     }
     store.session=null;
