@@ -244,7 +244,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
     if(isSnapshotPreview(env)) version += '|snapshot-v1';
     if (path === 'cwl') version += '|historical-league-v2';
     // Preview scenario data must never reuse a pre-scenario edge cache entry.
-    if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v2-'+previewScenario(env);
+    if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v3-'+previewScenario(env)+(previewScenario(env)==='snapshot-cwl'?'|'+new Date().toISOString().slice(0,10):'');
     // Clan Games readings land between collections (see games.js).
     if (path === 'clan-games') version += `|${meta.games_version || ''}`;
     return cachedPublic(url, path, route, String(version), ctx);

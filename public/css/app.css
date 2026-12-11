@@ -2226,3 +2226,16 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
     main .cw-report-sort > .field{flex:1 1 0;min-width:0}
     main .cw-report-sort [data-report-sort],main .cw-report-sort [data-report-direction]{height:44px;min-height:44px}
 }
+
+/* CWL operations: live first, standings always visible, compact round history. */
+.cwl-overview-layout { display:grid; gap:16px; }
+.cwl-overview-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.cwl-overview-kpis>* { min-width:0; overflow-wrap:anywhere; }
+.cwl-overview-round .cell-player { min-width:0; }
+.cwl-overview-round .cell-player img { width:28px; height:28px; object-fit:contain; flex:none; }
+.cwl-rank-distribution { display:grid; gap:8px; margin-top:14px; }
+.cwl-rank-distribution>div { display:grid; grid-template-columns:64px minmax(0,1fr) 48px; align-items:center; gap:10px; }
+.cwl-rank-distribution b { text-align:right; }
+.cwl-rank-track { height:8px; border-radius:8px; overflow:hidden; background:var(--surface-2); }
+.cwl-rank-track>span { display:block; height:100%; border-radius:8px; background:var(--good); }
+@media(max-width:600px){ .cwl-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }

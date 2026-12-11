@@ -195,6 +195,6 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
         }
     }
     const rounds=perRound.map((a,i)=>({round:i+1,...result(a),available:a.n===sims}));
-    const standings=complete?[...standing].map(([tag,p])=>({tag,name:clansByTag.get(tag).name,rank:stat(p.ranks),stars:stat(p.stars),wins:stat(p.wins),pFirst:p.ranks.filter(n=>n===1).length/sims,pTop3:p.ranks.filter(n=>n<=3).length/sims,progress:p.progress.map(stat)})).sort((a,b)=>a.rank.mean-b.rank.mean):[];
+    const standings=complete?[...standing].map(([tag,p])=>({tag,name:clansByTag.get(tag).name,rank:stat(p.ranks),stars:stat(p.stars),wins:stat(p.wins),rankProbabilities:tags.map((_,i)=>p.ranks.filter(n=>n===i+1).length/sims),pFirst:p.ranks.filter(n=>n===1).length/sims,pTop3:p.ranks.filter(n=>n<=3).length/sims,progress:p.progress.map(stat)})).sort((a,b)=>a.rank.mean-b.rank.mean):[];
     return {rounds,standings,complete,observedMatches,possibleMatches:tags.length*roundCount/2,sims,scheduleScenarios:new Set(schedules.map(s=>s.map(rd=>rd.map(([a,b])=>pair(a,b)).sort().join(',')).join(';'))).size,liveAttacks:history.attacks.length,form:Object.fromEntries(forms)};
 }

@@ -98,7 +98,7 @@ export async function ensurePreviewCwl(db, now=Date.now()) {
 
 // A stable, independently saved preview war; changing scenarios never deletes
 // the previous CWL or its saved plans.
-export const previewScenario=env=>isDemoPreview(env)&&!isSnapshotPreview(env)?(env.PREVIEW_SCENARIO==='cwl'?'cwl':'regular'):null;
+export const previewScenario=env=>isSnapshotPreview(env)?(env.PREVIEW_SCENARIO==='cwl'?'snapshot-cwl':null):isDemoPreview(env)?(env.PREVIEW_SCENARIO==='cwl'?'cwl':'regular'):null;
 export async function ensurePreviewRegularWar(db,now=Date.now()){
     const id='war_demo_preparation';
     const existing=await db.prepare('SELECT data FROM wars WHERE id=?').bind(id).first();

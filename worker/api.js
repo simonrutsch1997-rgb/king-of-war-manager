@@ -1,3 +1,4 @@
+import {replayWar,replaySeason,replaySchedule} from './snapshot-cwl.js';
 /**
  * Read-only JSON endpoints consumed by the dashboard.
  *
@@ -58,11 +59,14 @@ export async function getMembers(db, date) {
 export async function getWars(db, now = new Date(), scenario=null) {
     const { results } = await db.prepare(
         'SELECT id, kind, season, round, state, end_time, data FROM wars WHERE ours = 1 ORDER BY start_time').all();
+    const replay=scenario==='snapshot-cwl'?await replaySeason(db):null;
     const items = results
         // A preparation snapshot whose end has passed was a cancelled/re-matched search.
         .filter(r => !(r.state === 'preparation' && parseCocDate(r.end_time) < now))
         .filter(r=>scenario==='regular'?(!r.id.startsWith('cwl_demo_')&&(r.state==='warEnded'||r.id==='war_demo_preparation')):scenario==='cwl'?r.id!=='war_demo_preparation':true)
-        .map(r => withFields(r.data, { id: r.id, filename: r.id, kind: r.kind, season: r.season, round: r.round }));
+        .filter(r=>!replay||r.season!==replay||r.round<=4)
+        .filter(r=>!replay||r.kind!=='regular'||r.state==='warEnded')
+        .map(r => withFields(replay&&r.season===replay?JSON.stringify(replayWar(JSON.parse(r.data),r.round,+now)):r.data, { id: r.id, filename: r.id, kind: r.kind, season: r.season, round: r.round }));
     return new RawJson(`[${items.join(',')}]`);
 }
 
@@ -88,10 +92,12 @@ export async function getCwl(db, scenario=null, clanTag=null) {
     if (!groups.length) return new RawJson('[]');
     const wars = (await db.prepare(
         "SELECT id, season, round, data FROM wars WHERE season IS NOT NULL AND kind = 'cwl' AND ours = 0 ORDER BY round").all()).results;
+    const replay=scenario==='snapshot-cwl'?await replaySeason(db):null;
     const bySeason = new Map();
     for (const w of wars) {
+        if(replay===w.season&&w.round>4)continue;
         const list = bySeason.get(w.season) || [];
-        list.push(withFields(w.data, { id: w.id, filename: w.id, kind: 'cwl', ours: false, season: w.season, round: w.round }));
+        list.push(withFields(replay===w.season?JSON.stringify(replayWar(JSON.parse(w.data),w.round,Date.now())):w.data, { id: w.id, filename: w.id, kind: 'cwl', ours: false, season: w.season, round: w.round }));
         bySeason.set(w.season, list);
     }
     const seasons=[];
@@ -101,7 +107,8 @@ export async function getCwl(db, scenario=null, clanTag=null) {
         const confirmed=confirmedCwlSeason(clanTag,g.season);
         if(confirmed){group.warLeague=confirmed.warLeague;group.resultLeague=confirmed.resultLeague;group.leagueSource=confirmed.source;}
         else if(!group.warLeague)group.warLeague=await recordedCwlLeague(db,g.season);
-        seasons.push(`{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(g.state)},"group":${JSON.stringify(group)},"wars":[${(bySeason.get(g.season)||[]).join(',')}]}`);
+        if(replay===g.season){group.state="inWar";group.previewReplay=true;delete group.resultLeague;group.schedule=await replaySchedule(db,replay);group.rounds=group.rounds.map((r,i)=>i<4?r:{warTags:["#0","#0","#0","#0"]});}
+        seasons.push(`{"season":${JSON.stringify(g.season)},"state":${JSON.stringify(replay===g.season?"inWar":g.state)},"group":${JSON.stringify(group)},"wars":[${(bySeason.get(g.season)||[]).join(',')}]}`);
     }
     return new RawJson(`[${seasons.join(',')}]`);
 }
