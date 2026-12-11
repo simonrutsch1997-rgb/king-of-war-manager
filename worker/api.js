@@ -83,13 +83,14 @@ export async function getWars(db, now = new Date(), scenario=null) {
 
 export async function getRaids(db) {
     const { results } = await db.prepare(`SELECT r.data,r.updated_at,c.member_count,
-        (SELECT group_concat(m.tag) FROM member_daily m WHERE m.date=c.date) AS roster_tags
+        (SELECT group_concat(m.tag) FROM member_daily m WHERE m.date=c.date) AS roster_tags,
+        (SELECT json_group_object(m.tag,m.town_hall) FROM member_daily m WHERE m.date=c.date AND m.town_hall>0) AS halls
         FROM raids r LEFT JOIN clan_daily c ON c.date=CASE WHEN substr(r.start_time,5,1)='-' THEN substr(r.start_time,1,10)
         ELSE substr(r.start_time,1,4)||'-'||substr(r.start_time,5,2)||'-'||substr(r.start_time,7,2) END
         ORDER BY r.start_time DESC`).all();
     return new RawJson(`[${results.map(r => {
         const tags=typeof r.roster_tags==='string'?[...new Set(r.roster_tags.split(',').filter(Boolean))]:null;
-        return withFields(r.data,{snapshotUpdatedAt:r.updated_at,rosterTags:tags&&tags.length===r.member_count?tags:null});
+        return withFields(r.data,{snapshotUpdatedAt:r.updated_at,rosterTownHalls:JSON.parse(r.halls||'{}'),rosterTags:tags&&tags.length===r.member_count?tags:null});
     }).join(',')}]`);
 }
 
