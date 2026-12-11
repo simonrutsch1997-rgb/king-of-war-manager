@@ -288,21 +288,6 @@ export function membershipDelta(days) {
     return { now: last.member_count, delta: last.member_count - base.member_count, since: base.date };
 }
 
-/**
- * Troops donated and received between the first and last of a member's daily
- * snapshots ([[date, donated, received], ...], oldest first). The game resets
- * both counters each season, so a drop counts the new value as fresh troops.
- */
-export function donationGain(days) {
-    let donated = 0, received = 0;
-    for (let i = 1; i < days.length; i++) {
-        const d = days[i][1] ?? 0, r = days[i][2] ?? 0, pd = days[i - 1][1] ?? 0, pr = days[i - 1][2] ?? 0;
-        donated += d >= pd ? d - pd : d;
-        received += r >= pr ? r - pr : r;
-    }
-    return { donated, received, from: days[0]?.[0] ?? null, to: days.at(-1)?.[0] ?? null };
-}
-
 export function weekStart(iso) {
     const d = new Date(`${iso}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));

@@ -36,6 +36,6 @@ export async function readManagementAssessment(){
         attempt(fetch('api/clan-benchmark',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('CWL reference unavailable');const data=await r.json();if(!data?.reference)throw Error('CWL reference unavailable');return data;}),'CWL reference unavailable')
     ]);
     if(!canViewMemberValue())throw Error('Forbidden');
-    const build=(updated=monitor)=>assessmentRows(managementData(valueDoc?.villageScores),doc.settings,{settings:valueDoc?.settings,profiles:profileDoc?.scores,evidence,donations,monitor:updated,recruitmentReference},now);
+    const build=(updated=monitor)=>assessmentRows(managementData(valueDoc?.villageScores),doc.settings,{settings:valueDoc?.settings,profiles:profileDoc?.scores,evidence,donations,monitor:updated,recruitmentReference,rulesRevision:doc.revision},now);
     return {doc,valueDoc,monitor,donations,evidence,errors,rows:build(),build};
 }

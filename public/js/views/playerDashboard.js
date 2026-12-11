@@ -1,4 +1,5 @@
-import {addDays,daysBetween,donationGain} from '../stats.js';
+import {addDays,daysBetween} from '../stats.js';
+import {donationDelta} from '../donations.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
 import {select,bindSelect,kpi} from '../ui.js';
@@ -147,9 +148,9 @@ export function mountPlayerDashboard(root,data){
         set('pd-cwl',bar(cwlLabels,[series(tr('Stars'),p.a,cwlStars)],{max:rounds?3:undefined}),cwlKnown,cwlKnown?text(rounds?fmtMonth(d.season):tr('Archived CWL seasons'))+' · '+text(tr('Stars')+': '+num(cwlStars.reduce((a,b)=>a+(b||0),0))):'');
         set('pd-rush',line(d.snapshots.map(r=>labelDate(r.date)),d.snapshots.map(r=>r.score),{label:'Rush',yMax:100,yFormat:v=>v+'%',tooltipTitle:title(d.snapshots)}),d.snapshots.length,text(d.snapshots.length?tr('Reference: previous TH {0}',d.snapshots.at(-1).target):tr('No data')));
         if(showValue||ownProfile){
-            const raw=d.donations,byDay=new Map(raw.map(r=>[r.date,r])),first=raw[0]?.date,last=raw.at(-1)?.date;
+            const raw=d.donations,byDay=new Map(raw.map(r=>[r[0],r])),first=raw[0]?.[0],last=raw.at(-1)?.[0];
             const days=first&&last?Array.from({length:Math.max(0,daysBetween(first,last)+1)},(_,i)=>addDays(first,i)):[];
-            const gains=days.map(day=>{const a=byDay.get(addDays(day,-1)),b=byDay.get(day);return a&&b&&[a.donations,a.donations_received,b.donations,b.donations_received].every(v=>Number.isFinite(v)&&v>=0)?donationGain([[a.date,a.donations,a.donations_received],[b.date,b.donations,b.donations_received]]):null;});
+            const gains=days.map(day=>donationDelta(byDay.get(addDays(day,-1)),byDay.get(day)));
             if(!showValue&&ownProfile){
                 const groups=new Map();
                 days.forEach((date,i)=>{const month=date.slice(0,7),r=groups.get(month)||{month,donated:0,received:0,n:0};if(gains[i]){r.donated+=gains[i].donated;r.received+=gains[i].received;r.n++;}groups.set(month,r);});

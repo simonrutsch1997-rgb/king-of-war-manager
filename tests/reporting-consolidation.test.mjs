@@ -7,7 +7,7 @@ test('profile has one weighted detail and one donation chart, retains raw export
     assert.doesNotMatch(view('player'),/plDonations/);
     assert.match(view('player'),/valueDetailsHtml\(row.value\)/);
     assert.match(view('playerDashboard'),/pd-donations/);
-    assert.match(view('player'),/name: tr\("Donations by day"\)/);
+    assert.match(view('player'),/name: "Spendenzähler je Tagesstand"/);
     assert.match(view('playerDashboard'),/data-matchup-details/);
 });
 test('score ranking shares assessment source and dashboard links to specialist views',()=>{

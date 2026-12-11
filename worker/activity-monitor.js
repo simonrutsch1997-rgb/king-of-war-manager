@@ -7,6 +7,7 @@ import {villageScores} from './village.js';
 import {matchupProfiles} from './matchup-profiles.js';
 import {overviewScores} from './overview.js';
 import {assessmentRows} from '../public/js/management-assessment.js';
+import {advanceWarning} from '../public/js/management-policy.js';
 import {defaultRules,validateRules} from '../public/js/activity-rules.js';
 import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
 import {checkCsrf,readJson} from './auth.js';
@@ -32,9 +33,18 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const profileMap=profiles;
     const donations=rules.rules.donations.enabled?await api.getDonations(db,new Date(now-(rules.periodDays+1)*86400000).toISOString().slice(0,10),date):null;
     const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));
-    const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members,donations},now).map(r=>({
-        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush
+    const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members,donations,rulesRevision:rulesDoc?.revision||0},now).map(r=>({
+        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush,observation:r.observation
     }));
+    // Advance durable warning state before retaining the daily observation.
+    const observations=new Map(rows.map(r=>[r.tag,r.observation]));
+    const active=await db.prepare("SELECT * FROM activity_monitor_notes WHERE kind='warning' AND revoked_at IS NULL AND expired_at IS NULL").all();
+    for(const note of active.results){
+        const observation=observations.get(note.tag);
+        if(!observation)continue;
+        const state=advanceWarning(note,observation);
+        await db.prepare("UPDATE activity_monitor_notes SET warning_state=?,expired_at=? WHERE id=? AND revoked_at IS NULL AND expired_at IS NULL").bind(JSON.stringify(state),state.expiredAt||null,note.id).run();
+    }
     await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0,modelRevision:2})).run();
     // Retain the existing one-year archive; the longest comparison needs 360 days.
     await db.prepare("DELETE FROM activity_monitor_daily WHERE date<date(?,'-365 days')").bind(date).run();
@@ -48,12 +58,12 @@ export async function handleActivityMonitor(req,env,user){
         if(requested!==null){
             const tag=normalizeTag(requested);
             if(!tag||tag!==requested)return response({error:'Invalid tag'},400);
-            const notes=await db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at,author_tag,author_name FROM activity_monitor_notes WHERE tag=? ORDER BY id DESC').bind(tag).all();
+            const notes=await db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at,author_tag,author_name,warning_state,expired_at,revoked_at,revoked_by FROM activity_monitor_notes WHERE tag=? ORDER BY id DESC').bind(tag).all();
             return response({notes:notes.results});
         }
         const [history,notes,scoreHistory]=await Promise.all([
             db.prepare('SELECT date,data FROM activity_monitor_daily ORDER BY date DESC LIMIT 90').all(),
-            db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at,author_tag,author_name FROM activity_monitor_notes ORDER BY id DESC LIMIT 1000').all(),
+            db.prepare('SELECT id,tag,kind,text,start_date,end_date,created_at,author_tag,author_name,warning_state,expired_at,revoked_at,revoked_by FROM activity_monitor_notes ORDER BY id DESC').all(),
             db.prepare(`SELECT d.date,
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.score') END) AS score,
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.coverage') END) AS coverage,
@@ -69,8 +79,13 @@ export async function handleActivityMonitor(req,env,user){
     const b=await readJson(req);
     if(b.action==='delete'){
         if(!Number.isSafeInteger(b.id)||b.id<1)return response({error:'Invalid entry'},400);
-        await db.prepare('DELETE FROM activity_monitor_notes WHERE id=? AND kind<>\'warning\'').bind(b.id).run();
-        return response({ok:true});
+        const result=await db.prepare('DELETE FROM activity_monitor_notes WHERE id=? AND kind<>\'warning\'').bind(b.id).run();
+        return response(result.meta?.changes?{ok:true}:{error:'Entry not removable'},result.meta?.changes?200:409);
+    }
+    if(b.action==='revoke'){
+        if(!Number.isSafeInteger(b.id)||b.id<1)return response({error:'Invalid entry'},400);
+        const result=await db.prepare("UPDATE activity_monitor_notes SET revoked_at=?,revoked_by=? WHERE id=? AND kind='warning' AND revoked_at IS NULL AND expired_at IS NULL").bind(new Date().toISOString(),user.tag==='shared-admin'?'Admin (gemeinsamer Zugang)':user.name||user.tag||'Admin',b.id).run();
+        return response(result.meta?.changes?{ok:true}:{error:'Warning not active'},result.meta?.changes?200:409);
     }
     const tag=normalizeTag(b.tag),kind=b.kind,text=typeof b.text==='string'?b.text.trim():'';
     const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;

@@ -238,9 +238,9 @@ async function handleApi(req, env, url, ctx, meta, user) {
     if (!user.shared && path.startsWith('players/')) {
         const tag=normalizeTag(decodeParam(path.slice('players/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
-        const data=await api.getPlayer(db,tag);
+        const data=await api.getPlayer(db,tag,user.role!=='guest'&&user.tag===tag);
         if(user.role!=='guest'&&user.tag===tag)return privateJson(data);
-        return privateJson({...data,daily:data.daily.map(({donations,donations_received,...row})=>row)});
+        return privateJson({tag:data.tag,daily:data.daily.map(({donations,donations_received,...row})=>row)});
     }
     const route = publicRoute(path, url, db, previewScenario(env),previewClanTag(env));
     if (!route) return json({ error: 'not found' }, 404);

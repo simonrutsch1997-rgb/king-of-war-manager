@@ -1,3 +1,4 @@
+import {cwlMatchupListHtml,cwlRoundOdds} from './cwlMatchupList.js';
 import {cwlTacticalOdds} from '../cwl-simulation.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -121,7 +122,13 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
     </section>`;
 }
 
-export function dashboardWarDetailsHtml(war,{projected=false,comparison=null}={}){
+export function dashboardWarDetailsHtml(war,{projected=false,comparison=null,roundData=null,season=null,round=null}={}){
+    if(roundData){
+        const data=roundData,actual=data.war;
+        const odds=cwlRoundOdds({war:actual,clan:war.clan,opponent:data.opponent,own:data.own,enemy:data.enemy,round,season});
+        return '<details class="card overview-context dashboard-war-details"><summary>Aufstellungen &amp; Kriegsdetails</summary>'+cwlMatchupListHtml({comparison:data.comparison,war:actual,clan:war.clan,opponent:data.opponent,tactic:data.tactic,ownSource:data.ownSource,enemySource:data.enemySource,phase:data.phase,odds})+'</details>';
+    }
+
     const sides=[war.clan,war.opponent],phase=projected?'future':warPhase(war);
     // Use the planner's canonical lineup slots, not the raw registered CWL
     // roster positions. Confirmed CW positions remain authoritative.

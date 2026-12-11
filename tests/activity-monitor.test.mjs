@@ -7,16 +7,16 @@ import {STATEMENTS} from '../worker/schema.js';
 test('donations use only current membership, count season resets and retain unknowns',()=>{
     const history={players:{'#A':[['2026-12-01',100,30],['2026-12-02',150,40],['2026-12-03',20,5],['2026-12-04',30,8]]}};
     const r=donationMetrics(history,{tag:'#A',joined:'2026-12-02'},'2026-12-01');
-    assert.equal(r.donated,30);assert.equal(r.received,8);assert.equal(r.donationDays,2);assert.equal(r.donationRate,15);
+    assert.equal(r.donated,null);assert.equal(r.received,null);assert.equal(r.donationDays,1);assert.equal(r.donationRate,null);
     assert.equal(donationMetrics(history,{tag:'#A',joined:'2026-12-04'},'2026-12-01').donated,null);
     assert.equal(donationMetrics(null,{tag:'#A'},'2026-12-01').donated,null);
 });
 test('confirmed inactivity ranks before rule violations; unknown is not a breach',()=>{
-    const active={status:'active',failures:0,inactivity:{state:'observed'}};
-    const unknown={status:'unknown',failures:0,inactivity:{state:'unknown'}};
-    const violation={status:'violation',failures:2,inactivity:{state:'observed'}};
-    assert.equal(monitorPriority(active),monitorPriority(unknown));
-    assert.ok(monitorPriority({...active,inactivity:{state:'flagged',days:7}})>monitorPriority(violation));
+    const active={status:'active',recommendation:'none',failures:0,inactivity:{state:'observed'}};
+    const unknown={status:'unknown',recommendation:'unknown',failures:0,inactivity:{state:'unknown'}};
+    const violation={status:'violation',recommendation:'warn',failures:2,inactivity:{state:'observed'}};
+    assert.ok(monitorPriority(unknown)<monitorPriority(violation));
+    assert.ok(monitorPriority({...active,recommendation:'kickReview',inactivity:{state:'flagged',days:7}})>monitorPriority(violation));
 });
 test('private monitor notes and histories require shared admin',async()=>{
     for(const user of [null,{shared:false},{shared:'true'}]){
@@ -52,7 +52,10 @@ test('administrator can record warning and absence; invalid dates and foreign ro
     assert.equal((await save({tag:'#P0Q',kind:'note',text:'Not a member'})).status,409);
     const get=async()=>await (await handleActivityMonitor(new Request('https://example.test/api/activity-monitor'),{DB:db},admin)).json();
     const first=await get();assert.equal(first.notes.length,2);
-    assert.equal((await save({action:'delete',id:first.notes.find(n=>n.kind==='warning').id})).status,200);
+    assert.equal((await save({action:'delete',id:first.notes.find(n=>n.kind==='warning').id})).status,409);
+    assert.equal((await save({action:'revoke',id:first.notes.find(n=>n.kind==='warning').id})).status,200);
+    assert.ok((await get()).notes.find(n=>n.kind==='warning').revoked_at);
+    assert.equal((await save({action:'revoke',id:first.notes.find(n=>n.kind==='warning').id})).status,409);
     assert.equal((await get()).notes.length,2);
     assert.equal((await save({action:'delete',id:first.notes.find(n=>n.kind==='absence').id})).status,200);
     assert.equal((await get()).notes.length,1);

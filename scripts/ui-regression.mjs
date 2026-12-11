@@ -66,7 +66,7 @@ try{
   const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
   const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
-  const routes=['member-admin','guest'].includes(role)?['']:role==='admin'?[...common,'members/matrix','members/assessment','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
+  const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl']:role==='guest'?['','members/'+playerTag,'cwl']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -119,6 +119,21 @@ try{
       const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
       assert.ok(heights.length===2&&Math.abs(heights[0]-heights[1])<2,'management cards aligned');
      }
+    }
+    if(route==='members/donations'){
+     await page.locator('.donation-rank-row').first().waitFor({timeout:20000});
+     assert.equal(await page.locator('[data-select="donationSeason"]').inputValue(),'current');
+     await page.locator('[data-select="donationPeriod"]').selectOption('7');
+     assert.ok(await page.locator('.donation-rank-row').count());
+    }
+    if(route==='members/'+playerTag){
+     if(['admin','member-admin'].includes(role)){
+      await page.locator('#playerNotes').waitFor({timeout:20000});
+      assert.equal(await page.locator('#playerNoteForm').isVisible(),false);
+      await page.locator('[data-entry-kind="warning"]').click();
+      assert.equal(await page.locator('#playerNoteForm').isVisible(),true);
+      await page.locator('#playerNoteCancel').click();
+     }else assert.equal(await page.locator('#playerNotes').count(),0);
     }
     if(route==='cwl'||route.startsWith('cwl/rounds/')){
      await page.locator('.dashboard-unified-war').first().waitFor({timeout:20000});

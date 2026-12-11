@@ -3405,3 +3405,30 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
  .dashboard-unified-war .scoreboard{min-height:138px}
  .dashboard-unified-war .dashboard-war-comparison .dashboard-war-metric{min-height:36px}
 }
+/* Private management workspace stays in the profile overview. */
+#playerNotes .card-head{flex-wrap:wrap;gap:10px}
+#playerQuickAssessment{margin:8px 0 12px}
+#playerQuickAssessment .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+#playerQuickAssessment .kpi-value{font-size:clamp(15px,2vw,21px)}
+#playerAbsenceFields[hidden]{display:none!important}
+#playerNoteList .monitor-note:last-child{padding-bottom:0}
+.assessment-identity .player-link{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+/* CWL standings and dashboard share the same horizontal matchup tracks. */
+.cwl-shared-comparison{min-width:0}
+.cwl-shared-comparison [hidden]{display:none!important}
+.cwl-shared-comparison .dashboard-detail-player{min-width:0}
+.cwl-shared-comparison .dashboard-detail-identity>div{min-width:0;overflow-wrap:anywhere}
+.cwl-shared-comparison .dashboard-detail-identity a,.cwl-shared-comparison .dashboard-matchup-name{font-weight:650;overflow-wrap:anywhere}
+.cwl-shared-comparison .dashboard-detail-identity small{display:block}
+.cwl-shared-comparison .dashboard-matchup-filters{justify-content:center}
+.cwl-shared-comparison .dashboard-matchup-kpis strong{font-variant-numeric:tabular-nums}
+.donation-rank-list{display:grid;gap:7px;margin-top:12px}
+.donation-rank-row{display:grid;grid-template-columns:34px minmax(0,1.7fr) repeat(4,minmax(0,1fr));gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);min-width:0}
+.donation-rank-row>div{display:grid;gap:3px;min-width:0}
+.donation-rank-row strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.donation-rank-row .donation-rank-player{display:flex;align-items:center;gap:8px}
+.donation-rank-player img{width:32px;height:32px;object-fit:contain;flex:none}
+.donation-rank-player>div{min-width:0;overflow-wrap:anywhere}
+.donation-rank-player small{display:block}
+.donation-rank-share .overview-meter{height:5px}
+@media(max-width:700px){.donation-rank-row{grid-template-columns:26px repeat(2,minmax(0,1fr));gap:8px}.donation-rank-player{grid-column:span 2}.donation-rank-row>div:nth-child(3),.donation-rank-row>div:nth-child(5){grid-column:2}}

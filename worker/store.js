@@ -1,3 +1,4 @@
+import {observedDonationReset} from '../public/js/donations.js';
 /**
  * D1 writes used by the collector, plus small meta helpers.
  */
@@ -9,7 +10,15 @@ const now = () => new Date().toISOString();
 export async function storeClan(db, clan, date = isoDay()) {
     const members = clan.memberList || clan.members || [];
     const { memberList, ...clanOnly } = clan;
+    const prior=await db.prepare('SELECT tag,donations,donations_received,date FROM member_daily WHERE date=(SELECT MAX(date) FROM member_daily WHERE date<=?)').bind(date).all();
+    const sameDay=prior.results.some(r=>r.date===date);
+    const seqRow=await db.prepare('SELECT MAX(seq) AS seq FROM donation_samples WHERE date=?').bind(date).first();
+    const reset=observedDonationReset(prior.results,members),seq=(seqRow?.seq??0)+Number(sameDay&&reset);
+
     const stmts = [
+        // Preserve today's last known values even if a member leaves or a
+        // clan-wide counter reset occurs before the next daily snapshot.
+        db.prepare('INSERT OR IGNORE INTO donation_samples(date,tag,seq,name,town_hall,donations,donations_received) SELECT date,tag,0,name,town_hall,donations,donations_received FROM member_daily WHERE date=? AND NOT EXISTS(SELECT 1 FROM donation_samples d WHERE d.date=member_daily.date AND d.tag=member_daily.tag)').bind(date),
         db.prepare(`INSERT OR REPLACE INTO clan_daily
             (date, member_count, clan_level, clan_points, capital_points, war_wins, war_losses, war_ties, war_win_streak, data, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
@@ -21,6 +30,10 @@ export async function storeClan(db, clan, date = isoDay()) {
     ];
     for (const m of members) {
         const { playerHouse, ...slim } = m;
+        stmts.push(db.prepare(`INSERT INTO donation_samples(date,tag,seq,name,town_hall,donations,donations_received,reset) VALUES (?,?,?,?,?,?,?,?)
+            ON CONFLICT(date,tag,seq) DO UPDATE SET name=excluded.name,town_hall=excluded.town_hall,donations=excluded.donations,donations_received=excluded.donations_received,reset=MAX(donation_samples.reset,excluded.reset)
+            WHERE donation_samples.name IS NOT excluded.name OR donation_samples.town_hall IS NOT excluded.town_hall OR donation_samples.donations IS NOT excluded.donations OR donation_samples.donations_received IS NOT excluded.donations_received`).bind(date,m.tag,seq,m.name,m.townHallLevel??null,m.donations??null,m.donationsReceived??null,Number(reset)));
+
         stmts.push(db.prepare(`INSERT INTO member_daily
             (date, tag, name, role, town_hall, exp_level, trophies, donations, donations_received, data)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -35,8 +35,8 @@ test('roster card border classes match current management evaluations and disapp
     assert.doesNotMatch(grid.innerHTML,/member-stats|Gespendet|Erhalten/);
     assert.doesNotMatch(root.innerHTML,/value="(?:donations|received)"/);
     const player=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
-    assert.match(player,/d\.donations/);
-    assert.match(player,/d\.donations_received/);
+    assert.match(player,/Spendenzähler je Tagesstand/);
+    assert.match(player,/\(donation\|\|\[\]\)\.map/);
     cleanup();
 });
 

@@ -11,6 +11,8 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS warlog ( end_time TEXT PRIMARY KEY, result TEXT, data TEXT NOT NULL )`,
     `CREATE TABLE IF NOT EXISTS clan_daily ( date TEXT PRIMARY KEY, member_count INTEGER, clan_level INTEGER, clan_points INTEGER, capital_points INTEGER, war_wins INTEGER, war_losses INTEGER, war_ties INTEGER, war_win_streak INTEGER, data TEXT NOT NULL, updated_at TEXT NOT NULL )`,
     `CREATE TABLE IF NOT EXISTS member_daily ( date TEXT NOT NULL, tag TEXT NOT NULL, name TEXT, role TEXT, town_hall INTEGER, exp_level INTEGER, trophies INTEGER, donations INTEGER, donations_received INTEGER, data TEXT NOT NULL, PRIMARY KEY (date, tag) )`,
+    `CREATE TABLE IF NOT EXISTS donation_samples (date TEXT NOT NULL,tag TEXT NOT NULL,seq INTEGER NOT NULL DEFAULT 0,name TEXT,town_hall INTEGER,donations INTEGER,donations_received INTEGER,reset INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(date,tag,seq))`,
+    `CREATE INDEX IF NOT EXISTS donation_samples_tag ON donation_samples(tag,date)`,
     `CREATE INDEX IF NOT EXISTS member_daily_tag ON member_daily (tag, date)`,
     `CREATE TABLE IF NOT EXISTS meta ( key TEXT PRIMARY KEY, value TEXT )`,
     `CREATE TABLE IF NOT EXISTS player_activity_evidence (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL, continuous_since TEXT NOT NULL, last_evidence TEXT)`,
@@ -21,7 +23,7 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS member_value_settings (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS clan_rules (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS activity_monitor_daily (date TEXT PRIMARY KEY,data TEXT NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS activity_monitor_notes (id INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT NOT NULL,kind TEXT NOT NULL,text TEXT NOT NULL,start_date TEXT,end_date TEXT,created_at TEXT NOT NULL,author_tag TEXT,author_name TEXT)`,
+    `CREATE TABLE IF NOT EXISTS activity_monitor_notes (id INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT NOT NULL,kind TEXT NOT NULL,text TEXT NOT NULL,start_date TEXT,end_date TEXT,created_at TEXT NOT NULL,author_tag TEXT,author_name TEXT,warning_state TEXT,expired_at TEXT,revoked_at TEXT,revoked_by TEXT)`,
     // War plans, keyed by war id (data: { strategy, optedOut, assignments, rules, updatedAt }).
     // Clan Games (worker/games.js): each member's Games Champion achievement per season (YYYY-MM, the month it
     // started): the baseline (start_value, read at start_at) and the latest reading. Points = value - start_value.
@@ -54,7 +56,7 @@ export function ensureSchema(db) {
         .then(async()=>{
             const {results}=await db.prepare("PRAGMA table_info(activity_monitor_notes)").all();
             const names=new Set(results.map(r=>r.name));
-            for(const column of ['author_tag','author_name'])if(!names.has(column)){
+            for(const column of ['author_tag','author_name','warning_state','expired_at','revoked_at','revoked_by'])if(!names.has(column)){
                 try{await db.prepare('ALTER TABLE activity_monitor_notes ADD COLUMN '+column+' TEXT').run();}
                 catch(e){if(!/duplicate column name/i.test(String(e)))throw e;}
             }

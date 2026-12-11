@@ -11,7 +11,7 @@ test('donation snapshot does not treat unknown or incomplete counters as zero',(
  assert.equal(donationSnapshot([]).given,null);
 });
 test('donation chart preserves gaps and handles season resets',()=>{
- const r=donationDailySeries({players:{A:[['2026-12-01',90,20],['2026-12-02',5,4],['2026-12-04',10,8]]}},'A',['2026-12-02','2026-12-03','2026-12-04']);
+ const r=donationDailySeries({players:{A:[['2026-12-01',90,20,'old'],['2026-12-02',5,4,'new'],['2026-12-04',10,8,'new']]}},'A',['2026-12-02','2026-12-03','2026-12-04']);
  assert.equal(r[0].donated,5);assert.equal(r[0].received,4);assert.deepEqual(r.slice(1),[null,null]);
 });
 test('league rank is independent of member count and unknown leagues are last',async()=>{

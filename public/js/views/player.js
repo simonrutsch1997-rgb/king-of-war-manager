@@ -1,6 +1,6 @@
 import {rushRiskHtml,riskBadge} from './rushRisk.js';
 import {profileDashboard,dateMs} from '../player-dashboard.js';
-import {chart,lineConfig,cssVar} from '../charts.js';
+import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {addDays,daysBetween} from '../stats.js';
 import {performanceProfiles} from '../member-performance.js';
 import { t as tr } from "../i18n.js";
@@ -34,7 +34,7 @@ export function render(root, { tag }) {
     root.innerHTML = `<a class="back-link" href="#/members">${icons.back}${tr("Members")}</a><p class="empty">${tr("Loading player…")}</p>`;
     let cancelled = false;
 
-    fetchPlayer(tag).then(({ daily }) => {
+    fetchPlayer(tag).then(({ daily,donation }) => {
         if (cancelled) return;
         const last = daily[daily.length - 1];
         const name = current?.name || last?.name || tag;
@@ -69,14 +69,12 @@ export function render(root, { tag }) {
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
                     <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plRecommendation" class="row-wrap"></span><span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
-                ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button" aria-controls="playerNoteForm" aria-expanded="false">Notiz erstellen</button>':''}
                 ${exportButtons()}
             </div>
             <div class="stack player-profile-layout"><nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||ownProfile?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
             <div class="stack player-profile-sections">
-                ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm" hidden><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div class="row-wrap"><button class="btn btn-primary" type="submit">Notiz speichern</button><button class="btn" type="button" id="playerNoteCancel">Abbrechen</button></div></form><p class="note" id="playerNoteMessage" role="status" hidden></p><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
+                ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Management</h2><p class="card-sub">Nur für Admins sichtbar</p></div><div class="row-wrap"><button class="btn" id="playerNoteJump" type="button" data-entry-kind="note" aria-controls="playerNoteForm" aria-expanded="false">Notiz erstellen</button>${current?'<button class="btn" type="button" data-entry-kind="warning" aria-controls="playerNoteForm" aria-expanded="false">Verwarnen</button><button class="btn" type="button" data-entry-kind="absence" aria-controls="playerNoteForm" aria-expanded="false">Abwesenheit</button>':''}</div></div>${current?'<div id="playerQuickAssessment"><p class="note">Laden…</p></div>':''}<form class="stack" id="playerNoteForm" hidden><label class="field"><span id="playerEntryLabel">Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Grund oder Notiz…"></textarea></label><div class="row-wrap" id="playerAbsenceFields" hidden><label class="field">Von<input class="input" type="date" name="start"></label><label class="field">Bis<input class="input" type="date" name="end"></label></div><div class="row-wrap"><button class="btn btn-primary" type="submit">Speichern</button><button class="btn" type="button" id="playerNoteCancel">Abbrechen</button></div></form><p class="note" id="playerNoteMessage" role="status" hidden></p><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
-                ${current&&showValue?'<section class="card" data-profile-section="overview" id="playerQuickAssessment"><p class="note">'+tr('Loading…')+'</p></section>':''}
                 <div id="playerDashboard" class="stack"></div>
                 <section id="playerLeagueRank" data-profile-section="overview" class="kpi player-league-rank"></section>
                 <div id="playerArchive" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
@@ -127,14 +125,14 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,ownProfile,performance:showValue?performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag):null,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,ownProfile,performance:showValue?performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag):null,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,donation,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
         const dashboardRoot=root.querySelector('#playerDashboard');
         drawLeague();
         const importRoot=root.querySelector('#playerVillageImport');if(importRoot)mountVillageImport(importRoot,{tag,alive:()=>!cancelled,onSaved:data=>{village=data;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=villageHistoryHtml(data);}});
         const rank=root.querySelector('#playerLeagueRank');rank.removeAttribute('data-profile-section');dashboardRoot.querySelector('#profileDashboardKpis').append(rank);
         const sections=root.querySelector('.player-profile-sections');sections.prepend(dashboardRoot);
-        const quick=root.querySelector('#playerQuickAssessment'),notes=root.querySelector('#playerNotes');if(quick){quick.removeAttribute('data-profile-section');dashboardRoot.querySelector('#pd-overview-grid').append(quick);}if(notes)dashboardRoot.after(notes);
+        const notes=root.querySelector('#playerNotes');if(notes)dashboardRoot.after(notes);
         const activateTab=id=>{
             for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);
             for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
@@ -143,30 +141,37 @@ export function render(root, { tag }) {
         root.querySelector('#playerProfileNav').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
         dashboard.update({openHistory:()=>activateTab('history'),openCombat:()=>activateTab('combat'),openTab:activateTab});
         activateTab('overview');
+        let managementRow=null,profileNotes=null,renderNotes=()=>{};
         const noteForm=root.querySelector('#playerNoteForm');
         if(noteForm){
-            const list=root.querySelector('#playerNoteList'),msg=root.querySelector('#playerNoteMessage'),button=noteForm.querySelector('[type=submit]'),jump=root.querySelector('#playerNoteJump'),cancel=root.querySelector('#playerNoteCancel');
-            const setEditor=open=>{noteForm.hidden=!open;jump.setAttribute('aria-expanded',String(open));};
+            const list=root.querySelector('#playerNoteList'),msg=root.querySelector('#playerNoteMessage'),button=noteForm.querySelector('[type=submit]'),cancel=root.querySelector('#playerNoteCancel'),entryButtons=[...notes.querySelectorAll('[data-entry-kind]')],dates=root.querySelector('#playerAbsenceFields');
+            let kind='note',sourceButton=entryButtons[0];
+            const setEditor=open=>{noteForm.hidden=!open;for(const b of entryButtons)b.setAttribute('aria-expanded',String(open&&b===sourceButton));dates.hidden=kind!=='absence';};
             const status=text=>{msg.textContent=text;msg.hidden=!text;};
-            const loadNotes=async()=>{
-                try{
-                    const r=await fetch('api/activity-monitor?tag='+encodeURIComponent(tag),{cache:'no-store',credentials:'same-origin'});
-                    if(!r.ok)throw Error();const data=await r.json();if(cancelled)return;
-                    list.innerHTML=(data.notes||[]).map(n=>`<article class="monitor-note"><div class="row-wrap"><span class="badge ${n.kind==='warning'?'warn':'draw'}">${({note:'Notiz',warning:'Verwarnung',absence:'Abwesenheit'})[n.kind]||'Notiz'}</span><span class="note">${noteMeta(n)}</span></div><p>${esc(n.text)}</p>${n.kind==='absence'?'<p class="note">'+esc(n.start_date)+' – '+esc(n.end_date)+'</p>':''}</article>`).join('')||'<p class="note">Noch keine Notizen.</p>';
-                }catch{if(!cancelled)list.textContent='Notizen nicht verfügbar.';}
+            const send=async payload=>{const r=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify(payload)});if(!r.ok)throw Error();};
+            renderNotes=()=>{
+                if(!profileNotes)return;
+                const states=new Map((managementRow?.warningDetails||[]).map(w=>[w.id,w]));
+                const entries=profileNotes.map(n=>{
+                    const w=states.get(n.id),state=w?.status||(n.revoked_at?'revoked':n.expired_at?'expired':'active');
+                    const warning=n.kind==='warning',label=warning?({active:'Aktive Verwarnung',expired:'Verfallen',revoked:'Zurückgenommen'})[state]:n.kind==='absence'?'Abwesenheit':'Notiz';
+                    const action=warning?(state==='active'?'<button class="btn btn-sm" type="button" data-entry-action="revoke" data-entry-id="'+n.id+'">Zurücknehmen</button>':''):'<button class="btn btn-sm" type="button" data-entry-action="delete" data-entry-id="'+n.id+'">Entfernen</button>';
+                    return '<article class="monitor-note"><div class="row-wrap"><span class="badge '+(warning&&state==='active'?'warn':'draw')+'">'+label+'</span><span class="note">'+noteMeta(n)+'</span></div><p>'+esc(n.text)+'</p>'+(n.kind==='absence'?'<p class="note">'+esc(n.start_date)+' – '+esc(n.end_date)+'</p>':'')+(n.revoked_at?'<p class="note">Zurückgenommen · '+esc(fmtDate(new Date(n.revoked_at)))+' · '+esc(n.revoked_by||'Admin')+'</p>':'')+action+'</article>';
+                });
+                list.innerHTML=entries.join('')||'<p class="note">Noch keine Einträge.</p>';
             };
-            noteForm.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;cancel.disabled=true;jump.disabled=true;status('Speichern…');try{
-                const r=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({tag,kind:'note',text:noteForm.elements.text.value})});
-                if(!r.ok)throw Error();if(cancelled)return;noteForm.reset();setEditor(false);status('Notiz gespeichert.');await loadNotes();
-            }catch{if(!cancelled)status('Notiz konnte nicht gespeichert werden.');}finally{if(!cancelled){button.disabled=false;cancel.disabled=false;jump.disabled=false;}}});
-            jump.addEventListener('click',()=>{activateTab('overview');setEditor(true);status('');noteForm.elements.text.focus();noteForm.scrollIntoView({block:'center',behavior:'smooth'});});
-            cancel.addEventListener('click',()=>{noteForm.reset();setEditor(false);status('');jump.focus();});
+            const loadNotes=async()=>{try{const r=await fetch('api/activity-monitor?tag='+encodeURIComponent(tag),{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error();const data=await r.json();if(cancelled)return;profileNotes=data.notes||[];renderNotes();}catch{if(!cancelled)list.textContent='Einträge nicht verfügbar.';}};
+            const refresh=async()=>{await loadNotes();if(current)await refreshManagement();};
+            noteForm.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;status('Speichern…');try{await send({tag,kind,text:noteForm.elements.text.value,start:noteForm.elements.start.value,end:noteForm.elements.end.value});if(cancelled)return;noteForm.reset();setEditor(false);status('Eintrag gespeichert.');await refresh();}catch{if(!cancelled)status('Eintrag konnte nicht gespeichert werden.');}finally{button.disabled=false;}});
+            for(const b of entryButtons)b.addEventListener('click',()=>{activateTab('overview');kind=b.dataset.entryKind;sourceButton=b;noteForm.reset();root.querySelector('#playerEntryLabel').textContent=({note:'Neue Notiz',warning:'Grund der Verwarnung',absence:'Grund der Abwesenheit'})[kind];if(kind==='absence')noteForm.elements.start.value=noteForm.elements.end.value=new Date().toISOString().slice(0,10);setEditor(true);status('');noteForm.elements.text.focus();});
+            cancel.addEventListener('click',()=>{noteForm.reset();setEditor(false);status('');sourceButton.focus();});
+            list.addEventListener('click',async e=>{const b=e.target.closest('[data-entry-action]');if(!b)return;b.disabled=true;try{await send({action:b.dataset.entryAction,id:Number(b.dataset.entryId)});status('Eintrag aktualisiert.');await refresh();}catch{b.disabled=false;status('Änderung fehlgeschlagen.');}});
             void loadNotes();
         }
 
-        if(current&&showValue)readManagementAssessment().then(result=>{
+        const refreshManagement=()=>readManagementAssessment().then(result=>{
             if(cancelled)return;
-            const row=result.rows.find(r=>r.tag===tag);if(!row)return;
+            const row=result.rows.find(r=>r.tag===tag);if(!row)return;managementRow=row;renderNotes();
             const assessment={activity:row.inactivity,daysWithoutEvidence:row.days,lastEvidence:row.lastEvidence};
             root.querySelector('#plActivityStatus').innerHTML=activityBadge(assessment.activity,true);
             const status=statuses[row.status];
@@ -174,9 +179,11 @@ export function render(root, { tag }) {
             root.querySelector('#plRecommendation').innerHTML='<span class="badge '+recommendationTones[row.recommendation]+'">'+tr(recommendationLabels[row.recommendation])+'</span>';
             dashboard.update({activity:assessment,value:row.value,cgTarget:result.doc.settings.rules.games.enabled?result.doc.settings.rules.games.value:null});
 
-            root.querySelector('#playerQuickAssessment').innerHTML=`<div class="card-head"><h2 class="card-title">Management</h2><button type="button" class="btn">Details</button></div><p><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span></p><div class="profile-summary-rows"><div><span>Defensivrisiko</span><b>${riskBadge(row.rush?.defense)}</b></div><div><span>Regelverstöße</span><b class="${row.failures?'down':''}">${row.failures}</b></div><div><span>Verwarnungen</span><b>${result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—'}</b></div><div><span>Spendenverhältnis</span><b>${row.donated==null||row.received==null?'—':row.received===0?(row.donated>0?num(row.donated)+' : 0':'—'):num(row.donated/row.received,1)+' : 1'}</b></div></div><p class="note">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p>`;
+            const active=row.warningDetails.filter(w=>w.status==='active'),latest=active.slice().sort((a,b)=>String(b.created_at).localeCompare(a.created_at))[0];
+            root.querySelector('#playerQuickAssessment').innerHTML=`<div class="card-head"><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span><button type="button" class="btn">Bewertungsdetails</button></div><div class="kpis">${kpi('Verwarnungen',result.monitor?row.activeWarningCount+' / 2':'—')}${kpi('Frühester Verfall',latest?.expiresAt?fmtDate(new Date(latest.expiresAt)):'—')}${kpi('Letzte Auffälligkeit',latest?.state?.lastIncidentAt?fmtDate(new Date(latest.state.lastIncidentAt)):'—')}</div>`;
             root.querySelector('#playerQuickAssessment button').addEventListener('click',()=>activateTab('management'));
-            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi('Score',row.value?.score==null?'—':num(row.value.score,1)+'/100',row.value?tr('Data coverage: {0}%',num(row.value.coverage,0)):'—')}<div><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span><p class="note">${tr('Warnings')}: ${result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—'}</p></div></div>${rushRiskHtml(row.rush)}${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
+            root.querySelectorAll('#playerManagementAssessment canvas').forEach(clearChart);
+            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi('Score',row.value?.score==null?'—':num(row.value.score,1)+'/100',row.value?tr('Data coverage: {0}%',num(row.value.coverage,0)):'—')}<div><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span></div></div><div class="profile-summary-rows"><div><span>Spendenverhältnis</span><b>${row.donated==null||row.received==null?'—':row.received===0?(row.donated>0?num(row.donated)+' : 0':'—'):num(row.donated/row.received,1)+' : 1'}</b></div></div>${rushRiskHtml(row.rush)}${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 
             const snapshots=result.monitor?.history||[];
             if(snapshots.length){
@@ -194,6 +201,7 @@ export function render(root, { tag }) {
             }
             root.querySelector('#playerValue').innerHTML=row.value?valueDetailsHtml(row.value):'<p class="note">'+tr('No data')+'</p>';
         }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment','#playerQuickAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});
+        if(current&&showValue)void refreshManagement();
         void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});refreshCombat(archive);attackTable.setRows(attacks);matchTable.setRows(matchup);warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'),{profile:true});
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
@@ -238,7 +246,7 @@ export function render(root, { tag }) {
                 { name: tr("Attacks"), ...tableData(atkCols, attacks) },
                 { name: tr('Historical TH matchups'), ...tableData(matchCols,matchup) },
                 { name: tr("Raids"), ...tableData(raidCols, raids) },
-                ...(showValue||ownProfile?[{ name: tr("Donations by day"), header: [tr("Date"), tr("Donated"), tr("Received"), tr("Trophies")], body: daily.map(d => [d.date, d.donations, d.donations_received, d.trophies]) }]:[])
+                ...(showValue||ownProfile?[{ name: "Spendenzähler je Tagesstand", header: [tr("Date"), tr("Donated"), tr("Received")], body: (donation||[]).map(d => d.slice(0,3)) }]:[])
             ]),
             pdf: () => exportPdf(title, `${tag} · TH${th}`, [
                 { title: tr("War attacks"), ...tableData(atkCols, attacks) },

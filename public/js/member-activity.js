@@ -39,7 +39,7 @@ export function activityAssessment(tag,snapshot,data={},now=Date.now()){
     const flagged=!observed&&covered&&snapshot.days>=8&&through-since>=7*DAY&&endOfCoverage-start>=7*DAY;
     const daysWithoutEvidence=elapsed===null?null:flagged?elapsed:Math.min(elapsed,snapshot.days-1,6);
     const activity=observed?{state:'observed',lastEvidence}:flagged?{state:'flagged',days:elapsed,since:new Date(start).toISOString()}:{state:'unknown'};
-    return {activity,lastEvidence,daysWithoutEvidence};
+    return {activity,lastEvidence,daysWithoutEvidence,covered};
 }
 export function activityState(tag,snapshot,data={},now=Date.now()){
     return activityAssessment(tag,snapshot,data,now).activity;

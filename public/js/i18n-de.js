@@ -17,7 +17,7 @@ export default {
     "Enter a valid player tag.": "Gib einen gültigen Spielertag ein.",
     "Player tag and village export do not match.": "Spielertag und Dorf-Export stimmen nicht überein.",
 
-    "Remove new recruit": "Neumitglied direkt entfernen",
+    "Remove new recruit": "Direkt entfernen",
     "Recruitment assessment": "Aufnahmebewertung",
     "Recruitment evidence incomplete": "Aufnahmebewertung: zu wenig Daten",
     "Review recruitment fit": "Aufnahme prüfen",

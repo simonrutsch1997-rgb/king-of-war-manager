@@ -6,7 +6,7 @@ import {storeClan} from '../worker/store.js';
 test('same-day snapshots only write changed members, retain historical days and remove departures',async()=>{
     const sql=new DatabaseSync(':memory:');
     for(const statement of STATEMENTS)sql.exec(statement);
-    const db={prepare(statement){let args=[];return {bind(...values){args=values;return this;},async run(){return sql.prepare(statement).run(...args);}};},async batch(stmts){for(const stmt of stmts)await stmt.run();}};
+    const db={prepare(statement){let args=[];return {bind(...values){args=values;return this;},async run(){return sql.prepare(statement).run(...args);},async all(){return {results:sql.prepare(statement).all(...args)};},async first(){return sql.prepare(statement).get(...args);}};},async batch(stmts){for(const stmt of stmts)await stmt.run();}};
     sql.exec("CREATE TABLE changes (verb TEXT); CREATE TRIGGER mi AFTER INSERT ON member_daily BEGIN INSERT INTO changes VALUES ('insert'); END; CREATE TRIGGER mu AFTER UPDATE ON member_daily BEGIN INSERT INTO changes VALUES ('update'); END; CREATE TRIGGER md AFTER DELETE ON member_daily BEGIN INSERT INTO changes VALUES ('delete'); END;");
     const a={tag:'#AAA',name:'A',role:'member',trophies:100},b={tag:'#BBB',name:'B',role:'member',trophies:200};
     const clan={tag:'#CCC',memberList:[a,b]};

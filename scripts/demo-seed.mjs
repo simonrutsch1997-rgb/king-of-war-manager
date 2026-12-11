@@ -451,7 +451,7 @@ if (process.env.DEMO_SESSION) {
 /* ---------- write + apply ---------- */
 // Same tables the Worker creates (worker/schema.js), so the file can be applied to an empty local database.
 const { STATEMENTS } = await import('../worker/schema.js');
-const wipe = ['wars', 'cwl_groups', 'raids', 'warlog', 'clan_daily', 'member_daily', 'clan_games', 'clan_games_seasons', 'games_players', 'war_plans']
+const wipe = ['wars', 'cwl_groups', 'raids', 'warlog', 'clan_daily', 'member_daily', 'donation_samples', 'clan_games', 'clan_games_seasons', 'games_players', 'war_plans']
     .map(t => `DELETE FROM ${t};`);
 const out = [...STATEMENTS.map(s => `${s};`), ...wipe, ...sql].join('\n');
 mkdirSync('.wrangler', { recursive: true });

@@ -1,3 +1,4 @@
+import {donationHistory} from '../public/js/donations.js';
 import {replayWar,replaySeason,replaySchedule} from './snapshot-cwl.js';
 /**
  * Read-only JSON endpoints consumed by the dashboard.
@@ -224,12 +225,13 @@ export async function getHistory(db) {
     return new RawJson(row?.value ?? await rebuildHistory(db));
 }
 
-export async function getPlayer(db, tag) {
+export async function getPlayer(db, tag, includeDonations=true) {
     const { results } = await db.prepare(`SELECT date, name, role, town_hall, exp_level, trophies, donations, donations_received,
         json_extract(data,'$.leagueTier.id') AS league_id, json_extract(data,'$.leagueTier.name') AS league_name,
         COALESCE(json_extract(data,'$.leagueTier.iconUrls.small'),json_extract(data,'$.leagueTier.iconUrls.medium')) AS league_icon
         FROM member_daily WHERE tag = ? ORDER BY date`).bind(tag).all();
-    return { tag, daily: results };
+    const donation=includeDonations?(await getDonations(db)).players[tag]||[]:undefined;
+    return { tag, daily: results, donation };
 }
 
 export const DONATIONS_MAX_DAYS = 400;
@@ -249,11 +251,9 @@ export function donationsSince(from, today = isoDay()) {
 export async function getDonations(db, from, today = isoDay()) {
     const since = donationsSince(from, today);
     // A range on the primary key (date, tag): reads only the rows it returns.
-    const { results } = await db.prepare('SELECT date, tag, donations, donations_received FROM member_daily WHERE date >= ? ORDER BY date')
-        .bind(since).all();
-    const players = {};
-    for (const r of results) (players[r.tag] ??= []).push([r.date, r.donations, r.donations_received]);
-    return { from: since, players };
+    const { results } = await db.prepare(`SELECT date,tag,seq,name,town_hall,donations,donations_received,reset FROM donation_samples WHERE date>=? AND date<=?
+      UNION ALL SELECT date,tag,0,name,town_hall,donations,donations_received,0 FROM member_daily m WHERE date>=? AND date<=? AND NOT EXISTS(SELECT 1 FROM donation_samples d WHERE d.date=m.date AND d.tag=m.tag) ORDER BY date,seq`).bind(since,today,since,today).all();
+    return {from:since,...donationHistory(results)};
 }
 
 /* ---------------- Status ---------------- */

@@ -20,7 +20,7 @@ test('recommendations use existing rule failures, confirmed inactivity and subse
     assert.equal(recommendation({...base,inactivity:{state:'flagged',days:7}},[],now),'kickReview');
     const warned={...base,status:'violation',assessments:[fail],notes:[{kind:'warning',created_at:'2026-12-08T12:00:00Z'}]};
     assert.equal(recommendation(warned,[{date:'2026-12-08',rows:[{tag:base.tag,status:'violation'}]}],now),'watch');
-    assert.equal(recommendation(warned,[{date:'2026-12-09',rows:[{tag:base.tag,status:'violation'}]}],now),'kickReview');
+    assert.equal(recommendation(warned,[{date:'2026-12-09',rows:[{tag:base.tag,status:'violation'}]}],now),'watch'); // repeated status is not a new incident
     const absence={kind:'absence',start_date:'2026-12-10',end_date:'2026-12-11'};
     assert.equal(recommendation({...warned,inactivity:{state:'flagged'},notes:[absence,...warned.notes]},[],now),'absence');
     assert.equal(recommendation({...base,notes:[{...absence,end_date:'2026-12-09'}]},[],now),'none');

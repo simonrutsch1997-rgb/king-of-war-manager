@@ -1,3 +1,4 @@
+import {donationRange} from './donations.js';
 import {confirmedCwlAttendance} from './cwl-planner.js';
 import {cwlPublishedDecision} from './cwl-tactics.js';
 import {warResult} from './util.js';
@@ -34,14 +35,9 @@ export function donationRuleAssessment(records,from,to,target){
     const first=new Date(Math.ceil(from/DAY)*DAY).toISOString().slice(0,10),last=new Date(to).toISOString().slice(0,10);
     const days=Math.round((Date.parse(last)-Date.parse(first))/DAY);
     if(days<7)return result('donations','unknown',null,target);
-    const byDate=new Map((records||[]).map(r=>[r[0],r]));
-    let given=0,received=0;
-    for(let i=1;i<=days;i++){
-        const a=byDate.get(new Date(Date.parse(first)+(i-1)*DAY).toISOString().slice(0,10)),b=byDate.get(new Date(Date.parse(first)+i*DAY).toISOString().slice(0,10));
-        if(!a||!b||![a[1],a[2],b[1],b[2]].every(v=>finite(v)&&v>=0))return result('donations','unknown',null,target);
-        // Same conservative counter-reset semantics as the donation dashboard.
-        given+=b[1]>=a[1]?b[1]-a[1]:b[1];received+=b[2]>=a[2]?b[2]-a[2]:b[2];
-    }
+    const measured=donationRange(records,first,last);
+    if(!measured.complete)return result('donations','unknown',null,target);
+    const {donated:given,received}=measured;
     const value=received>0?100*given/received:null;
     return {...result('donations',received===0||value>=target?'pass':'fail',value,target),donated:given,received,days};
 }
@@ -196,6 +192,14 @@ export function activityRows(data, settings, now = Date.now()) {
             }
             assessments.push(assessment);
         }
+        const failedRules=new Set(assessments.filter(a=>a.status==='fail').map(a=>a.rule));
+        const managementEvents=[];
+        for(const r of eligibleRaids){
+            const ev=historicalRaidEvidence(r,tag);
+            if(ev&&(failedRules.has('raids')&&!ev.participated||failedRules.has('raidAttacks')&&ev.rate!==null&&ev.rate*100<rules.rules.raidAttacks.value))
+                managementEvents.push({key:'raid:'+r.startTime,at:r.endTime});
+        }
+        if(failedRules.has('games')&&closedGame&&gameResult)managementEvents.push({key:'games:'+closedGame.start,at:closedGame.end});
         const failures = assessments.filter(a => a.status === 'fail').length;
         const unknown = assessments.filter(a => a.status === 'unknown').length;
         // Severity depends on enabled rules, not on how many rules exist.
@@ -222,7 +226,7 @@ export function activityRows(data, settings, now = Date.now()) {
             missedCw: has('wars')&&merged.some(a=>a.kind==='CW'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CW').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedCwl: has('wars')&&merged.some(a=>a.kind==='CWL'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CWL').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedEvents: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
-            avgStars, assessments, failures, unknown, status
+            avgStars, assessments, failures, unknown, status, managementEvents, donationWindow:Number.isFinite(eligibleFrom)&&Number.isFinite(latestRoster)?{from:new Date(Math.ceil(eligibleFrom/DAY)*DAY).toISOString().slice(0,10),to:new Date(Math.min(now,latestRoster)).toISOString().slice(0,10)}:null
         };
     });
 }

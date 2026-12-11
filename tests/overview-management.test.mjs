@@ -30,8 +30,8 @@ test('CG counts confirmed positive readings and confirmed zeros, not incomplete 
 });
 test('alerts include live open attacks, active rules and new member, not ended or perfect wars',()=>{
     const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261210T010000.000Z'};
-    const a=currentAlerts({wars:[war,live,{...live,id:'perfect',clan:{...war.clan,stars:6}}],members:[{tag:'a',name:'A'}],joinedAt:{a:{date:'2026-12-08',beforeTracking:false}},activity:[{status:'violation',name:'A'},{status:'unknown',name:'B'}],clanTag:own},now);
-    assert.deepEqual(a.map(x=>[x.type,x.count]),[['war',1],['violation',1],['new',1]]);
+    const a=currentAlerts({wars:[war,live,{...live,id:'perfect',clan:{...war.clan,stars:6}}],members:[{tag:'a',name:'A'}],joinedAt:{a:{date:'2026-12-08',beforeTracking:false}},activity:[{status:'violation',tag:'a',name:'A',recommendation:'warn',requiresAction:true},{status:'unknown',name:'B'}],clanTag:own},now);
+    assert.deepEqual(a.map(x=>[x.type,x.count]),[['war',1],['warn',1]]);
 });
 test('feed contains observed events, sorted and excludes old results',()=>{
     const rows=clanFeed([{type:'join',date:'2026-12-08'},{type:'leave',date:'2026-09-01'}],[{date:'2026-12-07',from:15,to:16}], [{endTime:war.endTime,result:'win',phase:'ended'}],now);
@@ -83,7 +83,7 @@ test('overview inactivity reminders are requested and rendered only for administ
     const source=readFileSync(new URL('../public/js/views/overviewManagement.js',import.meta.url),'utf8');
     assert.match(source,/const showInactivity=canViewMemberSettings\(\)/);
     assert.match(source,/readManagementAssessment\(\)/);
-    assert.match(source,/row.inactivity|r.inactivity/);
+    assert.match(source,/activity,clanTag:tag/);
 });
 
 test('live Clan Games reminders require verified baseline and observed zero progress',()=>{
@@ -105,4 +105,14 @@ test('raid admin reminder appears only during final 24 hours, with confirmed unf
     assert.deepEqual(alerts(end-1000)[0].names,['B','C']);
     assert.deepEqual(alerts(end),[]);
     assert.deepEqual(alerts(end-3600000,{...raid,totalAttacks:10}),[]);
+});
+test('handled warning disappears, new incident reopens one management case, operational tasks stay independent',()=>{
+ const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261210T010000.000Z'};
+ const roster=[{tag:'a',name:'A'},{tag:'b',name:'B'}],joinedAt={a:{date:'2026-12-08',beforeTracking:false}};
+ const row={tag:'a',name:'A',recommendation:'watch',activeWarningCount:1,requiresAction:false,inactivity:{state:'flagged'}};
+ const options={wars:[live,{...live,id:'duplicate'}],members:roster,joinedAt,clanTag:own};
+ assert.deepEqual(currentAlerts({...options,activity:[row]},now).map(a=>a.type),['war']);
+ const pending={...row,recommendation:'warn',requiresAction:true,reasons:['newIncident','inactivity']};
+ const alerts=currentAlerts({...options,activity:[pending,pending]},now);
+ assert.deepEqual(alerts.map(a=>a.type),['war','warn']);assert.deepEqual(alerts[1].reasons,['newIncident','inactivity']);
 });

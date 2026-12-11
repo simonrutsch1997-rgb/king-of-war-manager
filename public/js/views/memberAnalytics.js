@@ -1,9 +1,10 @@
+import {donationDelta,donationSeasonTotals} from '../donations.js';
 import {leagueAssets} from '../league-assets.js';
 import {store,members,fetchMembersOn,fetchDonations,fetchRosterTrends} from '../store.js';
 import {esc,num,thImg,fmtDate,fmtDay,roleNames,leagueName} from '../util.js';
 import {townHallSummaryHtml} from './townHallSummary.js';
 import {leagueIconHtml} from '../league-display.js';
-import {addDays,daysBetween,weekStart,donationGain} from '../stats.js';
+import {addDays,daysBetween,weekStart} from '../stats.js';
 import {kpi,select,bindSelect,mountTable,tableData} from '../ui.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {exportExcel,exportPdf} from '../export.js';
@@ -38,7 +39,7 @@ export function donationSnapshot(rows){
 }
 export function donationDailySeries(history,tag,days){
     const byDate=new Map((history?.players?.[tag]||[]).map(r=>[r[0],r]));
-    return days.map(d=>{const a=byDate.get(addDays(d,-1)),b=byDate.get(d);return a&&b&&[a[1],a[2],b[1],b[2]].every(valid)?donationGain([a,b]):null;});
+    return days.map(d=>{const a=byDate.get(addDays(d,-1)),b=byDate.get(d);return donationDelta(a,b);});
 }
 const signed=(n,d=0)=>Number.isFinite(n)?(n>0?'+':'')+num(n,d):'—';
 const mean=a=>a.length?a.reduce((n,x)=>n+x,0)/a.length:null;
@@ -57,7 +58,7 @@ export function donationPeriod(history,days){
             if(!a&&!b)continue;
             possible++;
             if(!a||!b||![a[1],a[2],b[1],b[2]].every(valid))continue;
-            const gain=donationGain([a,b]);given+=gain.donated;received+=gain.received;count++;
+            const gain=donationDelta(a,b);if(!gain)continue;given+=gain.donated;received+=gain.received;count++;
             const t=totals.get(tag)||{given:0,received:0,days:0};t.given+=gain.donated;t.received+=gain.received;t.days++;totals.set(tag,t);
         }
         return {day,given:count?given:null,received:count?received:null,count,possible};
@@ -108,34 +109,43 @@ export function renderRosterAnalytics(body,s){
     return {xlsx:()=>exportExcel('Kaderentwicklung',sheets()),pdf:()=>exportPdf('Kaderentwicklung','Aktueller Kader und Verlauf',sheets().map(x=>({...x,title:x.name})),{charts:[...body.querySelectorAll('canvas')]})};
 }
 export function renderDonationAnalytics(body,s){
-    const dates=store.dataAvailability.memberDates===false?[]:store.memberDates||[];
-    if(!dates.includes(s.date))s.date=dates[0];
-    s.donationPeriod??='30';
-    let rows=[],table,request=0,ready=false,periodData=null;
-    const columns=[{key:'name',label:'Spieler',sticky:true,value:r=>r.name,render:player},{key:'don',label:'Gespendet',num:true,value:r=>r.given,render:r=>fmt(r.given)},{key:'rec',label:'Erhalten',num:true,value:r=>r.received,render:r=>fmt(r.received)},{key:'share',label:'Anteil',num:true,value:r=>r.share,render:r=>Number.isFinite(r.share)?num(r.share*100,1)+'%':'—'},{key:'days',label:'Messtage',num:true,value:r=>r.days}];
-    body.innerHTML=`<div class="card-head"><div><h2 class="card-title">Spendenanalyse</h2><p class="card-sub">Beobachtete Spenden im Zeitraum</p></div><div class="controls">${select('donationPeriod','Zeitraum',[{value:'30',label:'30 Tage'},{value:'60',label:'60 Tage'},{value:'90',label:'90 Tage'}],s.donationPeriod,{hideLabel:true})}${select('donationDate','Stichtag',dates.map(d=>({value:d,label:fmtDate(d)})),s.date,{hideLabel:true})}</div></div><div class="kpis matrix-kpis" id="donationKpis"></div><section class="card"><h2 class="card-title">Spendenentwicklung</h2><p class="card-sub" id="donationCoverage"></p><div id="donationTrend"></div></section><section class="card"><h2 class="card-title">Spendenverteilung</h2><p class="card-sub">Anteil am beobachteten Spendenaufkommen</p><div id="donationConcentration"></div></section><section class="card"><h2 class="card-title">Spendenrangliste</h2><p class="card-sub">Aktuelle und ehemalige Mitglieder mit erfassten Zähleränderungen</p><div id="donationTable"></div></section>`;
-    async function draw(){
-        const seq=++request,day=s.date,n=Number(s.donationPeriod);ready=false;rows=[];if(table)table.setRows([]);
-        const box=body.querySelector('#donationTrend'),concentration=body.querySelector('#donationConcentration');box.querySelectorAll('canvas').forEach(clearChart);box.innerHTML='';concentration.innerHTML='';body.querySelector('#donationKpis').innerHTML='<p class="note">Laden…</p>';body.querySelector('#donationCoverage').textContent='';
-        if(!day){body.querySelector('#donationKpis').textContent='Keine Tagesstände verfügbar.';return;}
-        try{
-            const [snapshot,history]=await Promise.all([fetchMembersOn(day),fetchDonations(addDays(day,-2*n))]);if(!body.isConnected||seq!==request)return;
-            if(snapshot?.date!==day||!Array.isArray(snapshot.members))throw Error('Ungültiger Tagesstand');
-            const days=Array.from({length:n},(_,i)=>addDays(day,i-n+1)),prev=days.map(d=>addDays(d,-n));
-            const current=donationPeriod(history,days),prior=donationPeriod(history,prev);periodData=current;
-            const comparable=current.complete&&prior.complete,delta=(a,b)=>comparable&&b>0?signed((a-b)/b*100,1)+'% zum Vorzeitraum':'Kein vollständiger Vergleich';
-            const names=new Map([...members(),...snapshot.members].map(m=>[m.tag,m]));for(const e of store.history?.events||[])if(!names.has(e.tag))names.set(e.tag,{name:e.name,townHallLevel:e.townHall});
-            rows=[...current.totals].map(([tag,t])=>({tag,name:names.get(tag)?.name||tag,townHallLevel:names.get(tag)?.townHallLevel,...t,share:current.given>0?t.given/current.given:null}));
-            body.querySelector('#donationKpis').innerHTML=kpi('Gespendet',fmt(current.given),delta(current.given,prior.given))+kpi('Erhalten',fmt(current.received),delta(current.received,prior.received))+kpi('Beteiligung',rows.length?num(current.donors/rows.length*100,0)+'%':'—',current.donors+' von '+rows.length+' gemessenen Spielern')+kpi('Top-5-Anteil',current.top5==null?'—':num(current.top5*100,0)+'%','Anteil am Spendenaufkommen');
-            body.querySelector('#donationCoverage').textContent=current.observed+' / '+n+' Tage mit Messungen · nur aufeinanderfolgende Tagesstände; Teilwerte sind Untergrenzen, kein vollständiger Clanumsatz.';
-            if(table)table.setRows(rows);else table=mountTable(body.querySelector('#donationTable'),{columns,rows,sort:{key:'don',dir:'desc'},caption:'Spenden',noun:'members'});
-            if(current.top5!=null){const portions=[['Top 5',current.top5,'--accent-solid'],['Platz 6–20',current.top20-current.top5,'--info'],['Übrige',1-current.top20,'--muted']];concentration.innerHTML=`<div class="donation-share-bar">${portions.map(([label,share,color])=>`<i style="width:${100*Math.max(0,share)}%;background:var(${color})" title="${label}: ${num(share*100,1)}%"></i>`).join('')}</div><div class="donation-share-legend">${portions.map(([label,share,color])=>`<div><span class="dot" style="background:var(${color})"></span><span>${label}</span><b>${num(share*100,1)}%</b></div>`).join('')}</div>`;}else concentration.innerHTML='<p class="note">Keine messbaren Spenden.</p>';
-            box.innerHTML='<div class="chart-box"><canvas id="donationChart"></canvas></div>';
-            const config=lineConfig(days,current.daily.map(d=>d.given),{label:'Gespendet',color:cssVar('--good'),yMin:0});config.data.datasets.push({...lineConfig(days,current.daily.map(d=>d.received),{label:'Erhalten',color:cssVar('--info')}).data.datasets[0],fill:false});config.data.datasets.forEach(d=>d.spanGaps=false);config.options.plugins.legend={display:true};chart(box.querySelector('canvas'),config);ready=true;
-        }catch{if(body.isConnected&&seq===request){body.querySelector('#donationKpis').textContent='Spendenanalyse nicht verfügbar.';box.textContent='Spendenverlauf nicht verfügbar.';}}
+    s.donationSeason??='current';s.donationPeriod??='30';
+    let rows=[],ready=false,periodData=null,history=null,request=0,selected=null;
+    const columns=[{key:'name',label:'Spieler',value:r=>r.name},{key:'status',label:'Status',value:r=>r.departed?'Ausgetreten':'Mitglied'},{key:'don',label:'Gespendet',value:r=>r.given},{key:'rec',label:'Erhalten',value:r=>r.received},{key:'ratio',label:'Spendenverhältnis',value:r=>r.ratio},{key:'share',label:'Anteil (%)',value:r=>r.share==null?null:r.share*100}];
+    body.innerHTML=`<div class="card-head"><div><h2 class="card-title">Spendensaison</h2><p class="card-sub">Kumulierte Spielzähler · nicht nur Tagesänderungen</p></div><div id="donationSeasonSelect"></div></div><div class="kpis matrix-kpis" id="donationKpis"><p class="note">Laden…</p></div><section class="card"><div class="card-head"><div><h2 class="card-title">Spendenentwicklung</h2><p class="card-sub" id="donationCoverage"></p></div><div id="donationPeriodSelect"></div></div><div id="donationTrend"></div></section><section class="card"><h2 class="card-title">Spendenverteilung</h2><p class="card-sub">Anteil am erfassten Saisonstand</p><div id="donationConcentration"></div></section><section class="card"><div class="card-head"><div><h2 class="card-title">Spendenrangliste</h2><p class="card-sub">Saisonwerte · aktuelle Mitglieder zuerst</p></div></div><div id="donationTable"></div></section>`;
+    const el=id=>body.querySelector('#'+id);
+    const ratio=r=>r.received>0&&r.given!=null?r.given/r.received:null;
+    function draw(){
+        if(!body.isConnected||!history)return;
+        const seasons=history.seasons||[],latest=seasons.at(-1),live=s.donationSeason==='current';
+        selected=live?latest:seasons.find(x=>x.id===s.donationSeason);
+        if(!selected&&!live){s.donationSeason='current';selected=latest;}
+        const current=s.donationSeason==='current',roster=store.dataAvailability.clan!==false?members():[],active=new Set(roster.map(m=>m.tag));
+        const stats=donationSeasonTotals(selected,current?roster:[]);
+        const names=new Map(Object.entries(history.identities||{}));for(const e of store.history?.events||[])if(!names.has(e.tag))names.set(e.tag,{name:e.name,townHallLevel:e.townHall});for(const m of roster)names.set(m.tag,m);
+        rows=stats.totals.map(r=>({...r,name:names.get(r.tag)?.name||r.tag,townHallLevel:names.get(r.tag)?.townHallLevel,departed:store.dataAvailability.clan!==false&&!active.has(r.tag),ratio:ratio(r),share:stats.given>0&&r.given!=null?r.given/stats.given:null})).sort((a,b)=>Number(a.departed)-Number(b.departed)||(b.given??-1)-(a.given??-1)||a.name.localeCompare(b.name));
+        const seasonLabel=current?'Aktuelle Saison':selected?.start?'Saison ab '+fmtDate(selected.start):'Saisonstand';
+        const options=[{value:'current',label:'Aktuelle Saison'},...seasons.slice(0,-1).reverse().map(x=>({value:x.id,label:'Ab '+fmtDate(x.start)+(x.confirmed?'':' · Beginn offen')}))];
+        el('donationSeasonSelect').innerHTML=select('donationSeason','Saison',options,s.donationSeason,{hideLabel:true});
+        bindSelect(el('donationSeasonSelect'),'donationSeason',v=>{s.donationSeason=v;draw();});
+        el('donationKpis').innerHTML=kpi('Gespendet',fmt(stats.given),seasonLabel)+kpi('Erhalten',fmt(stats.received),seasonLabel)+kpi('Spendenverhältnis',Number.isFinite(stats.ratio)?num(100*stats.ratio,1)+'%':'—','Gespendet / erhalten')+kpi('Aktive Spender',stats.known?stats.donors+' / '+stats.known:'—','Spieler mit erfassten Zählern');
+        const ranked=rows.filter(r=>Number.isFinite(r.given)).slice().sort((a,b)=>b.given-a.given),top5=stats.given>0?ranked.slice(0,5).reduce((n,r)=>n+r.given,0)/stats.given:null,top20=stats.given>0?ranked.slice(0,20).reduce((n,r)=>n+r.given,0)/stats.given:null;
+        if(top5!=null){const portions=[['Top 5',top5,'--accent-solid'],['Platz 6–20',top20-top5,'--info'],['Übrige',1-top20,'--muted']];el('donationConcentration').innerHTML=`<div class="donation-share-bar">${portions.map(([label,share,color])=>`<i style="width:${100*Math.max(0,share)}%;background:var(${color})" title="${label}: ${num(share*100,1)}%"></i>`).join('')}</div><div class="donation-share-legend">${portions.map(([label,share,color])=>`<div><span class="dot" style="background:var(${color})"></span><span>${label}</span><b>${num(share*100,1)}%</b></div>`).join('')}</div>`;}else el('donationConcentration').innerHTML='<p class="note">Keine messbaren Spenden.</p>';
+        const card=(r,i)=>`<article class="donation-rank-row"><span class="note donation-rank">#${i+1}</span><div class="donation-rank-player">${r.townHallLevel?'<img src="'+thImg(r.townHallLevel)+'" alt="">':''}<div><a class="player-link" href="#/members/${encodeURIComponent(r.tag.replace(/^#/,''))}">${esc(r.name)}</a><small class="note">${r.departed?'<span class="badge loss">Ausgetreten</span>':r.townHallLevel?'RH '+r.townHallLevel:'Mitglied'}</small></div></div><div><span class="note">Gespendet</span><strong>${fmt(r.given)}</strong></div><div><span class="note">Erhalten</span><strong>${fmt(r.received)}</strong></div><div><span class="note">Verhältnis</span><strong>${r.ratio==null?'—':num(r.ratio*100,0)+'%'}</strong></div><div class="donation-rank-share"><span class="note">Anteil</span><strong>${r.share==null?'—':num(r.share*100,1)+'%'}</strong><div class="overview-meter">${r.share==null?'':'<i style="width:'+100*r.share+'%"></i>'}</div></div></article>`;
+        el('donationTable').innerHTML=rows.length?'<div class="donation-rank-list">'+rows.map(card).join('')+'</div>':'<p class="note">Keine Spendenstände verfügbar.</p>';
+        el('donationPeriodSelect').innerHTML=select('donationPeriod','Zeitraum',[{value:'7',label:'7 Tage'},{value:'30',label:'30 Tage'},{value:'90',label:'90 Tage'},{value:'season',label:'Saison'}],s.donationPeriod,{hideLabel:true});
+        bindSelect(el('donationPeriodSelect'),'donationPeriod',v=>{s.donationPeriod=v;draw();});
+        const end=selected?.last??store.memberDates?.[0],start=selected?.start??end,n=s.donationPeriod==='season'?Math.max(1,daysBetween(start,end)+1):Number(s.donationPeriod);
+        const days=end?Array.from({length:Math.max(1,n)},(_,i)=>addDays(end,i-n+1)).filter(d=>!start||d>=start):[];
+        periodData=donationPeriod(history,days);
+        const chartBox=el('donationTrend');chartBox.querySelectorAll('canvas').forEach(clearChart);chartBox.innerHTML='';
+        el('donationCoverage').textContent=periodData.observed+' / '+days.length+' Tage mit beobachteten Änderungen · '+(selected?.confirmed?'Saisonwechsel erkannt':'Saisonbeginn nicht sicher erfasst')+' · fehlende Intervalle bleiben leer.';
+        if(days.length){chartBox.innerHTML='<div class="chart-box"><canvas id="donationChart"></canvas></div>';const config=lineConfig(days,periodData.daily.map(d=>d.given),{label:'Gespendet',color:cssVar('--good'),yMin:0});config.data.datasets.push({...lineConfig(days,periodData.daily.map(d=>d.received),{label:'Erhalten',color:cssVar('--info')}).data.datasets[0],fill:false});config.data.datasets.forEach(d=>d.spanGaps=false);config.options.plugins.legend={display:true};chart(chartBox.querySelector('canvas'),config);}
+        ready=true;
     }
-    bindSelect(body,'donationDate',v=>{s.date=v;draw();});bindSelect(body,'donationPeriod',v=>{s.donationPeriod=v;draw();});draw();
-    const sheet=()=>tableData(columns,table?.getSorted()||rows);
+    const seq=++request;fetchDonations().then(data=>{if(!body.isConnected||seq!==request)return;history=data;draw();}).catch(()=>{if(body.isConnected)el('donationKpis').innerHTML='<p class="note">Spendenhistorie nicht verfügbar.</p>';});
+    const sheet=()=>tableData(columns,rows);
     const sheets=()=>[{name:'Spenden',...sheet()},{name:'Verlauf',header:['Datum','Gespendet','Erhalten','Gemessene Spieler'],body:periodData.daily.map(d=>[d.day,d.given,d.received,d.count])}];
-    return {xlsx:()=>ready&&exportExcel('Spenden',sheets(),{subtitle:s.date}),pdf:()=>ready&&exportPdf('Spenden',s.date,sheets().map(x=>({...x,title:x.name})),{charts:[...body.querySelectorAll('canvas')]})};
+    const subtitle=()=>s.donationSeason==='current'?'Aktuelle Spendensaison':selected?.start||'Erfasste Saison';
+    return {xlsx:()=>ready&&exportExcel('Spenden',sheets(),{subtitle:subtitle()}),pdf:()=>ready&&exportPdf('Spenden',subtitle(),sheets().map(x=>({...x,title:x.name})),{charts:[...body.querySelectorAll('canvas')]})};
 }

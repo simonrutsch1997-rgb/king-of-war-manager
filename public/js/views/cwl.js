@@ -1,5 +1,5 @@
 import {resolveCwlRound} from '../cwl-round-data.js';
-import {matchupRow} from './war.js';
+import {cwlMatchupListHtml,cwlRoundOdds,bindCwlLineupFilters} from './cwlMatchupList.js';
 import {roundSimulationHtml,rankDistributionHtml} from './cwlSimulation.js';
 import {mountMemberCwl,memberCwlComparison,bindCwlOpponentProfiles} from './memberCwl.js';
 import {seasonHistoryHtml} from './cwlHistory.js';
@@ -41,9 +41,7 @@ export function cwlRoundHref(season,round,war){
 }
 export function futureMatchupCards(comparison,matchupOdds={}){
     if(!comparison?.rows?.length)return '<p class="note">Keine belastbaren Aufstellungsdaten verfügbar.</p>';
-    const normalize=(m,position)=>m?{...m,townhallLevel:m.th??m.townhallLevel??m.townHallLevel,mapPosition:position}:null;
-    const odds=(tag,th,targetTh,target)=>matchupOdds[tag+'|'+target];
-    return (comparison.strategy?'<p class="note">Vorläufig freigegeben · '+({mirror:'Spiegelangriff',max:'Maximale Sterneausbeute',manual:'Manuelle Zielzuweisung',free:'Freie Zielwahl'}[comparison.strategy]||'')+'</p>':'')+comparison.rows.map(r=>matchupRow(normalize(r.ours,r.position),normalize(r.enemy,r.enemy?.mapPosition??r.position),odds,{phase:'preparation',position:r.position,estimated:true})).join('');
+    return cwlMatchupListHtml({comparison,phase:'future',ownSource:'forecast',enemySource:'forecast',odds:(tag,th,targetTh,target)=>matchupOdds[tag+'|'+target]});
 }
 function renderFutureRound(root,season,round){
     const base='#/cwl/'+encodeURIComponent(season.season),ownTag=store.clan.tag;
@@ -55,10 +53,9 @@ function renderFutureRound(root,season,round){
         const box=root.querySelector('#futureRoundForecast');if(!box)return;
         const data=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast:result});
         box.innerHTML=futureCwlHero({round,clan:store.clan,opponent:data.opponent,teamSize:data.size,season:season.season,ownRoster:data.own,enemyRoster:data.enemy,forecast:result?.rounds?.find(r=>r.round===round)??null});
-        const detail=result?.detail;
         const target=root.querySelector('#futureRoundLineup');
-        if(!detail){target.innerHTML='<p class="note">Keine belastbaren Aufstellungsdaten verfügbar.</p>';return;}
-        target.innerHTML=futureMatchupCards(detail.comparison,result.matchupOdds);
+        target.innerHTML=memberCwlComparison({season,clan:store.clan,opponent:data.opponent,round,lineup:data.lineup,roster:data.roster,tactic:data.tactic,roundData:data});
+        bindCwlLineupFilters(target);
 
     };
     try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{show(data.result);worker.terminate();};worker.onerror=()=>{show(null);worker.terminate();};worker.postMessage({overview:true,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,detailRound:round,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{show(null);}
@@ -164,7 +161,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                 const archivePlan=store.session?.shared&&published?.lineups?.[selectedRound];
                 const names=new Map(season.group.clans.flatMap(c=>(c.members||[]).map(m=>[m.tag,m.name])));
                 panel.innerHTML=(w?warHero(w,{overview:true,roundDashboard:true,title:'Runde '+selectedRound,link:false})+'<a class="btn" href="'+cwlRoundHref(season.season,selectedRound,w)+'">Rundenergebnis und Angriffe</a>':'<section class="card"><h2>Runde '+selectedRound+'</h2><p>Rundendaten fehlen.</p></section>')+
-                    (personal?'<section class="card"><h2 class="card-title">Mein Einsatz</h2><p>'+status+'</p></section>':'')+
+                    (personal?'<section class="card"><h2 class="card-title">Mein Einsatz</h2><p>'+status+'</p></section>':'')+(w?'<details class="card dashboard-war-details"><summary>Aufstellungen &amp; Angriffsergebnisse</summary>'+memberCwlComparison({season,clan:store.clan,war:w,opponent:data.opponent,lineup:data.lineup,roster:data.roster,round:selectedRound,tag:personal?store.session.tag:null,tactic:data.tactic,roundData:data})+'</details>':'')+
                     (archivePlan?'<details class="card"><summary>Damaliger Rundenplan</summary>'+archivePlan.map(t=>{const target=published.tactics?.[selectedRound]?.targets?.[t];return '<p>'+esc(names.get(t)||t)+(target?' → '+esc(names.get(target)||target):'')+'</p>';}).join('')+'</details>':'');
                 fillPredictions(panel);return;
             }
