@@ -28,6 +28,20 @@ export function resultBadge(result) {
     return result ? `<span class="badge ${result}">${resultLabel[result]}</span>` : '';
 }
 
+function dashboardAttackUsage(war,phase){
+    const pending=['future','preparation'].includes(phase);
+    const total=war.teamSize?war.teamSize*(war.attacksPerMember??(war.kind==='regular'?2:1)):null;
+    return '<div class="dashboard-war-usage"><div class="dashboard-war-metric-label">Angriffsnutzung</div><div class="cw-hero-progress">'+
+        [[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>{
+            const used=pending?0:side?.attacks;
+            const known=Number.isInteger(used)&&total>0&&used>=0&&used<=total;
+            return '<div><div class="scout-bar-track">'+(known&&!pending?'<i class="'+cls+'" style="width:'+100*used/total+'%"></i>':'')+'</div>'+
+                '<div class="dashboard-war-usage-label"><strong>'+(pending?'Nicht begonnen':known?used+' / '+total:'—')+'</strong></div></div>';
+        }).join('')+'</div></div>';
+}
+
+const dashboardMetricRow=(label,a,b)=>'<div class="dashboard-war-metric"><strong>'+a+'</strong><span class="note">'+label+'</span><strong>'+b+'</strong></div>';
+
 /**
  * Scoreboard card for one war. Countdown elements update via startCountdowns().
  * `review`: also show the pre-war prediction once the war has ended (war detail).
@@ -39,34 +53,34 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
     const res = phase === 'ended' ? scoreResult(war.clan.stars, war.opponent.stars, war.clan.destructionPercentage, war.opponent.destructionPercentage) : null;
     const scoreClass = res === 'win' ? 'up' : res === 'loss' ? 'down' : '';
     const label = phase === 'preparation' ? tr("Battle starts in") : tr("Ends in");
-    const predicted = phase === 'preparation' || phase === 'inWar' || ((roundDashboard || (store.session?.shared===true && review)) && phase === 'ended');
+    const predicted = phase === 'preparation' || phase === 'inWar' || ((roundDashboard || (store.session?.shared===true && review)) && phase === 'ended') || (roundDashboard && phase==='unconfirmed');
 
     const predictionSlot=predicted ? `<div class="prob" data-prediction="${esc(war.id)}" ${roundDashboard&&phase==='preparation'?'data-round-forecast-bar':''}><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : '';
     return `<section class="card war-hero ${roundDashboard?'dashboard-unified-war':''}" aria-label="${esc(title || tr("War against {0}", war.opponent.name))}">
         <div class="war-hero-top">
-            <div class="row-wrap">${phaseBadge(phase, war.kind, war.round)}${resultBadge(res)}</div>
+            <div class="row-wrap">${phaseBadge(phase, war.kind, war.round)}${roundDashboard?'':resultBadge(res)}</div>
             <span class="countdown">${target ? `${label} <span data-countdown="${target.getTime()}">${countdown(target)}</span>` : fmtDate(parseCoc(war.endTime))}</span>
         </div>
         <div class="scoreboard">
             <div class="team">
                 <img src="${esc(assetUrl(war.clan.badgeUrls?.small))}" alt="">
-                <div class="min-w-0"><p class="team-name">${esc(war.clan.name)}</p><p class="team-sub">${roundDashboard?war.teamSize+' Spieler':tr("{0}/{1} attacks", war.clan.attacks ?? '—', total)}</p></div>
+                <div class="min-w-0"><p class="team-name">${esc(war.clan.name)}</p><p class="team-sub">${roundDashboard?'':tr("{0}/{1} attacks", war.clan.attacks ?? '—', total)}</p></div>
             </div>
             <div class="score">
                 <p class="score-num ${scoreClass}" aria-label="${tr("Score {0} to {1}", war.clan.stars, war.opponent.stars)}">${overview&&phase==='preparation'?'—':war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${overview&&phase==='preparation'?'—':war.opponent.stars}</p>
-                ${roundDashboard&&['inWar','ended'].includes(phase)?'<p class="score-sub">'+(phase==='ended'?'Endergebnis':'Aktueller Stand')+'</p>':''}
+                ${roundDashboard&&phase==='ended'?'<div class="score-sub">'+resultBadge(res)+'</div>':roundDashboard&&['inWar','unconfirmed'].includes(phase)?'<p class="score-sub">'+(phase==='unconfirmed'?'Endstand unbestätigt':'Aktueller Stand')+'</p>':''}
                 <p class="score-sub">${overview&&phase==='preparation'?tr('Expected final score'):num(war.clan.destructionPercentage, 1)+'% · '+num(war.opponent.destructionPercentage, 1)+'%'}</p>
                 ${roundDashboard&&phase==='preparation'?'<p class="score-sub" data-prep-dest>—</p>':''}
                 <p class="score-sub">${war.teamSize} v ${war.teamSize}</p>
             </div>
             <a class="team right scout-clan-link" href="${clanHref(war.opponent.tag,war.id)}" title="${tr("Open clan profile")}">
                 <img src="${esc(assetUrl(war.opponent.badgeUrls?.small))}" alt="">
-                <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${roundDashboard?war.teamSize+' Spieler':tr("{0}/{1} attacks", war.opponent.attacks ?? '—', total)}</p></div>
+                <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${roundDashboard?'':tr("{0}/{1} attacks", war.opponent.attacks ?? '—', total)}</p></div>
             </a>
         </div>
         ${roundDashboard?predictionSlot:''}
-        ${combatDetail&&phase!=='preparation'?`<div class="cw-hero-progress">${[[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>`<div><div class="row"><span>${esc(side.name)}</span><strong>${side.attacks??'—'} / ${total}</strong></div><div class="scout-bar-track"><i class="${cls}" style="width:${Number.isInteger(side.attacks)&&total>0?Math.min(100,Math.max(0,100*side.attacks/total)):0}%"></i></div></div>`).join('')}</div>`:''}
-        ${roundDashboard&&phase==='unconfirmed'?'<div class="prob"><p class="note">Endstand noch nicht bestätigt.</p></div>':''}
+        ${roundDashboard?dashboardAttackUsage(war,phase):combatDetail&&phase!=='preparation'?`<div class="cw-hero-progress">${[[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>`<div><div class="row"><span>${esc(side.name)}</span><strong>${side.attacks??'—'} / ${total}</strong></div><div class="scout-bar-track"><i class="${cls}" style="width:${Number.isInteger(side.attacks)&&total>0?Math.min(100,Math.max(0,100*side.attacks/total)):0}%"></i></div></div>`).join('')}</div>`:''}
+        
         ${overview?overviewWarComparison(war,phase,forecast):''}
         ${roundDashboard?'':predictionSlot}
         ${link ? `<div class="prob" style="padding-top:0;border-top:0"><a class="btn" href="#/wars/${encodeURIComponent(war.id)}">${tr("Open war details")}</a></div>` : ''}
@@ -80,14 +94,12 @@ export function dashboardWarDetailsHtml(war,{projected=false,comparison=null}={}
     const size=war.teamSize||Math.max(...sides.map(side=>side.members?.length||0));
     const slots=comparison??roundComparison(projected?{fixed:false,scenarios:[{tag:war.opponent?.tag,players:war.opponent?.members||[]}]}:{fixed:true,war},projected?war.clan.members||[]:[],size);
     const sorted=[slots.rows.flatMap(r=>r.ours?[r.ours]:[]),slots.rows.flatMap(r=>r.enemy?[r.enemy]:[])];
-    const stats=sorted.map(list=>attackStatistics(list.flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     let odds=null;if(projected&&war.clan?.tag&&war.opponent?.tag&&sorted.every(l=>l.length)){const opts={archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles};const history=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];const own=cwlTacticalOdds(history,war.clan.tag,opts),enemy=cwlTacticalOdds(history,war.opponent.tag,opts),tags=new Set(sorted[1].map(m=>m.tag));odds=(tag,...args)=>(tags.has(tag)?enemy:own)(tag,...args);}else if(sorted.every(l=>l.length)&&war.startTime)try{odds=memberOdds({...war,clan:{...war.clan,members:sorted[0].map(m=>({...m,townhallLevel:m.townhallLevel??m.townHallLevel??m.th}))},opponent:{...war.opponent,members:sorted[1].map(m=>({...m,townhallLevel:m.townhallLevel??m.townHallLevel??m.th}))}});}catch{}
     const th=m=>m?.townhallLevel??m?.townHallLevel??m?.th;
     const matchup=(a,b)=>a&&b&&odds&&Number.isFinite(th(a))&&Number.isFinite(th(b))?odds(a.tag,th(a),th(b),b.tag):null;
-    const pairs=slots.rows.filter(r=>r.ours||r.enemy).map(({ours:a,enemy:b,position})=>{const fit=matchup(a,b);return {a,b,position,fit,quality:fit?fit.p3>=.6?'good':fit.p3>=.3?'fair':'critical':'unknown',done:phase==='ended'?true:phase==='inWar'&&a?((a.attacks||[]).length>=(war.attacksPerMember??(war.kind==='cwl'?1:2))):null};});
+    const pairs=slots.rows.filter(r=>r.ours||r.enemy).map(({ours:a,enemy:b,position})=>{const fit=phase==='ended'?null:matchup(a,b);return {a,b,position,fit,quality:fit?fit.p3>=.6?'good':fit.p3>=.3?'fair':'critical':'unknown',done:phase==='ended'?true:phase==='inWar'&&a?((a.attacks||[]).length>=(war.attacksPerMember??(war.kind==='cwl'?1:2))):null};});
     // Rows stay in the same slot order as the plan and the game lineup.
     const qualityCounts=['good','fair','critical','unknown'].map(k=>pairs.filter(p=>p.quality===k).length);
-    const metric=(label,values)=>`<div class="dashboard-detail-metric"><strong>${values[0]}</strong><span>${label}</span><strong>${values[1]}</strong></div>`;
     const fmt=v=>v==null?'—':num(v,1);
     const cell=(m,position)=>{
         if(!m)return '<div class="note">Nicht erfasst</div>';
@@ -100,13 +112,13 @@ export function dashboardWarDetailsHtml(war,{projected=false,comparison=null}={}
         if(phase==='ended')return '<div class="dashboard-lineup-center"><span class="note">Kein Angriff erfasst</span></div>';
         return '<div class="dashboard-lineup-center '+quality+'"><strong>'+ (fit?num(fit.p3*100,0)+'%':'—')+'</strong><div class="overview-meter">'+(fit?'<i style="width:'+Math.max(0,Math.min(100,fit.p3*100))+'%"></i>':'')+'</div><small class="note">'+(fit?fmt(fit.mu)+' ★ erw.':'Keine Prognose')+'</small></div>';
     };
-    return `<details class="card overview-context dashboard-war-details"><summary>${projected?'Voraussichtliche Aufstellungen':'Kriegsdetails'}</summary><div class="dashboard-matchup-kpis">${[['Vorteilhaft',qualityCounts[0],'up'],['Ausgeglichen',qualityCounts[1],''],['Kritisch',qualityCounts[2],'down']].map(([label,n,tone])=>`<div><span class="note">${label}</span><strong class="${tone}">${qualityCounts[3]===pairs.length?'—':n}</strong></div>`).join('')}</div>${qualityCounts[3]?'<p class="note">Nicht bewertbar: '+qualityCounts[3]+'</p>':''}<div class="seg dashboard-matchup-filters">${[['all','Alle'],['critical','Kritisch'],...(projected||phase==='preparation'?[]:[['open','Offen'],['done','Abgeschlossen']])].map(([key,label])=>`<button type="button" data-matchup-filter="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('')}</div><div class="dashboard-detail-head"><strong>${esc(sides[0].name)}</strong><span class="note">${phase==='ended'?'Ergebnis':'3★-Chance / Ergebnis'}</span><strong>${esc(sides[1].name)}</strong></div><div class="dashboard-detail-summary">${metric('Ø Rathaus',sorted.map(list=>fmt(townHallStats(list).average)))}${metric('Angriffe',stats.map(s=>projected?'—':s.used))}${metric('Ø Sterne',stats.map(s=>fmt(s.avgStars)))}${metric('Dreierquote',stats.map(s=>s.used?num(s.tripleRate*100,0)+'%':'—'))}</div><div class="dashboard-detail-matchups">${pairs.map(({a,b,position,fit,quality,done})=>`<article class="dashboard-detail-matchup" data-matchup-quality="${quality}" ${a?.tag===store.session?.tag?'data-own-matchup':''} data-matchup-done="${done}">${cell(a,position)}${middle(a,fit,quality)}${cell(b,position)}</article>`).join('')}</div><p class="note">Vergleich nach Aufstellungsreihenfolge, keine verbindliche Zielzuweisung. Angriffschancen sind Prognosen; Ergebnisse zeigen bestätigte eigene Angriffe.</p></details>`;
+    return `<details class="card overview-context dashboard-war-details"><summary>Aufstellungen &amp; Kriegsdetails</summary>${phase==='ended'?'':`<div class="dashboard-matchup-kpis">${[['Vorteilhaft',qualityCounts[0],'up'],['Ausgeglichen',qualityCounts[1],''],['Kritisch',qualityCounts[2],'down']].map(([label,n,tone])=>`<div><span class="note">${label}</span><strong class="${tone}">${qualityCounts[3]===pairs.length?'—':n}</strong></div>`).join('')}</div>${qualityCounts[3]?'<p class="note">Nicht bewertbar: '+qualityCounts[3]+'</p>':''}<div class="seg dashboard-matchup-filters">${[['all','Alle'],['critical','Kritisch'],...(projected||phase==='preparation'?[]:[['open','Offen'],['done','Abgeschlossen']])].map(([key,label])=>`<button type="button" data-matchup-filter="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('')}</div>` }<div class="dashboard-detail-head"><strong>${esc(sides[0].name)}</strong><span class="note">${phase==='ended'?'Ergebnis':'3★-Chance / Ergebnis'}</span><strong>${esc(sides[1].name)}</strong></div><div class="dashboard-detail-matchups">${pairs.map(({a,b,position,fit,quality,done})=>`<article class="dashboard-detail-matchup" data-matchup-quality="${quality}" ${a?.tag===store.session?.tag?'data-own-matchup':''} data-matchup-done="${done}">${cell(a,position)}${middle(a,fit,quality)}${cell(b,position)}</article>`).join('')}</div><p class="note">Vergleich nach Aufstellungsreihenfolge, keine verbindliche Zielzuweisung. Angriffschancen sind Prognosen; Ergebnisse zeigen bestätigte eigene Angriffe.</p></details>`;
 }
 
 /** Future CWL matchup: same scoreboard layout, without invented live war data. */
 export function futureCwlHero({round,clan,opponent,teamSize,season,ownRoster=[],enemyRoster=[],forecast=null}){
     return `<section class="card war-hero cwl-future-hero" aria-label="${esc(tr('Round {0}',round))} · ${esc(tr('CWL forecast'))}">
-        <div class="war-hero-top"><div class="row-wrap"><span class="badge gold">CWL · ${tr('Round {0}',round)}</span><span class="badge prep">${tr('CWL forecast')}</span></div><span class="countdown">${tr('Not started')}</span></div>
+        <div class="war-hero-top"><div class="row-wrap"><span class="badge gold">CWL · ${tr('Round {0}',round)}</span><span class="badge prep">Planung</span></div><span class="countdown">${tr('Not started')}</span></div>
         <div class="scoreboard">
             <div class="team"><img src="${esc(assetUrl(clan.badgeUrls?.small))}" alt=""><div class="min-w-0"><p class="team-name">${esc(clan.name)}</p><p class="team-sub">${tr('Estimated lineup')}</p></div></div>
             <div class="score"><p class="score-num" data-cwl-hero-score="${round}">— – —</p><p class="score-sub">${tr('Expected final score')}</p><p class="score-sub" data-cwl-hero-dest="${round}">—</p><p class="score-sub">${teamSize?teamSize+' v '+teamSize:''}</p></div>
@@ -114,25 +126,22 @@ export function futureCwlHero({round,clan,opponent,teamSize,season,ownRoster=[],
         </div>
 
         <div class="prob" data-cwl-hero-prob="${round}"><p class="note">${tr('Calculating CWL simulation…')}</p></div>
+        ${dashboardAttackUsage({teamSize,kind:'cwl',clan,opponent},'future')}
         ${overviewWarComparison({teamSize,clan:{members:ownRoster},opponent:{members:enemyRoster}},'future',forecast)}
     </section>`;
 }
 export function futureCwlProbabilityHtml(r,{bar=false}={}){
-    if(!r?.available)return `<p class="note">${tr('Forecast unavailable')}</p>`;
-    return dashboardForecastHtml(r,'Planung · voraussichtliche Aufstellungen',bar);
+    return dashboardForecastHtml(r?.available?r:null,'Planung · voraussichtliche Aufstellungen',bar,null,true);
 }
 
-function dashboardForecastHtml(prediction,source,bar=true,result=null){
-    if(!prediction)return '<p class="note">'+source+' · Prognose nicht verfügbar</p>';
-    const outcome=prediction.outcome??[['win',prediction.pWin],['draw',prediction.pDraw],['loss',prediction.pLoss]].sort((a,b)=>b[1]-a[1])[0][0];
-    const p={...prediction,outcome}, {us,them}=p;
-    const pair=(field,unit)=>[us,them].every(side=>Number.isFinite(side?.[field]))
-        ?num(us[field],1)+unit+' – '+num(them[field],1)+unit:'—';
-    const range=[us,them].every(side=>Number.isFinite(side?.lo)&&Number.isFinite(side?.hi))
-        ?us.lo+'–'+us.hi+' / '+them.lo+'–'+them.hi:'—';
-    return (bar?probBar(p,{result}):'')+probHead(p,'<span class="note">'+source+'</span>')+probLegend(p,result)+
-        '<p class="prob-stats">Erwarteter Endstand · <strong>'+pair('mean',' ★')+'</strong> · '+pair('dest',' %')+'</p>'+
-        '<p class="note">80-%-Prognoseintervall der Sterne · '+range+'</p>';
+function dashboardForecastHtml(p,source,bar=true,result=null,upcoming=false){
+    const heading='<div class="dashboard-forecast-head"><strong>Prognose</strong><span class="note">'+source+'</span></div>';
+    const value=(side,field,unit)=>Number.isFinite(side?.[field])?num(side[field],1)+unit:'—';
+    const range=side=>Number.isFinite(side?.lo)&&Number.isFinite(side?.hi)?side.lo+'–'+side.hi+' ★':'—';
+    return heading+(p?(bar?probBar(p):'')+probLegend(p):(bar?'<div class="prob-bar" aria-label="Prognose nicht verfügbar"></div>':'')+'<p class="note dashboard-forecast-unavailable">Prognose nicht verfügbar</p>')+
+        '<div class="dashboard-forecast-grid">'+(upcoming?'':dashboardMetricRow('Erwartete Sterne',value(p?.us,'mean',' ★'),value(p?.them,'mean',' ★'))+
+        dashboardMetricRow('Erw. Zerstörung',value(p?.us,'dest',' %'),value(p?.them,'dest',' %')))+
+        dashboardMetricRow('80-%-Intervall',range(p?.us),range(p?.them))+'</div>';
 }
 
 /**
@@ -149,12 +158,12 @@ export function fillPredictions(root, { detailed = false } = {}) {
             if (!war || !slot.isConnected) continue;
             try {
                 const phase = warPhase(war);
-                const live = phase === 'ended' ? null : predictWar(war, store.wars, { sims: war.teamSize > 30 ? 1200 : 2000 });
+                const live = ['ended','unconfirmed'].includes(phase) ? null : predictWar(war, store.wars, { sims: war.teamSize > 30 ? 1200 : 2000 });
                 const dashboard=!!slot.closest('.dashboard-unified-war');
-                const pre = phase === 'ended' || (!dashboard && phase === 'inWar') ? prewarPrediction(war, store.wars) : null;
+                const pre = ['ended','unconfirmed'].includes(phase) || (!dashboard && phase === 'inWar') ? prewarPrediction(war, store.wars) : null;
                 if(dashboard){
-                    const source=phase==='ended'?'Vor Kampfbeginn · rekonstruiert':phase==='inWar'?'Live-Prognose':'Vorbereitung';
-                    slot.innerHTML=dashboardForecastHtml(live??pre,source,true,phase==='ended'?warResult(war):null);
+                    const source=['ended','unconfirmed'].includes(phase)?'Vor Kampfbeginn · rekonstruiert':phase==='inWar'?'Live-Prognose':'Vorbereitung';
+                    slot.innerHTML=dashboardForecastHtml(live??pre,source,true,phase==='ended'?warResult(war):null,phase==='preparation');
                 }else if(live||pre){
                     slot.innerHTML=live?predictionHtml(live,war,detailed,pre,{bar:slot.hasAttribute('data-round-forecast-bar')}):reviewHtml(pre,war,detailed);
                 }else{slot.innerHTML='';continue;}
@@ -402,7 +411,18 @@ export function overviewWarComparison(war,phase,forecast=null){
     const sides=[war.clan,war.opponent],th=sides.map(s=>townHallStats(s.members||[]));
     const stats=sides.map(s=>attackStatistics((s.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     const format=v=>v==null?'—':num(v,1);
-    const row=(label,a,b)=>`<div class="dashboard-war-metric"><strong>${a}</strong><span class="note">${label}</span><strong>${b}</strong></div>`;
-    const now=Date.now(),profiles=store.matchupProfiles||[];const offense=sides.map(side=>{const roster=side.members||[];const values=roster.map(m=>profiles.find(p=>p.tag===m.tag&&p.th===(m.townhallLevel??m.townHallLevel)&&Date.parse(p.at)<=now&&now-Date.parse(p.at)<=6*86400000)?.score).filter(Number.isFinite);return values.length?num(values.reduce((a,b)=>a+b,0)/values.length,1)+' % · '+values.length+'/'+war.teamSize:'—';});
-    return '<div class="dashboard-war-comparison"><div class="dashboard-war-metric-label">Kadervergleich</div>'+row('Ø Rathaus',...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+row('Offensiv-Fortschritt',...offense) +row(['future','preparation'].includes(phase)?'Ø Sterne / Angriff · Prognose':'Ø Sterne / Angriff',...(['future','preparation'].includes(phase)?[forecast?.available?forecast.us?.mean:null,forecast?.available?forecast.them?.mean:null].map(v=>format(Number.isFinite(v)&&war.teamSize?v/(war.teamSize*(war.attacksPerMember??(war.kind==='regular'?2:1))):null)):stats.map(t=>format(t.avgStars))))+(war.kind==='regular'?row('Dreisternequote',...stats.map(t=>t.tripleRate==null?'—':num(t.tripleRate*100,1)+'%')):'')+'</div>';
+    const row=dashboardMetricRow;
+    const upcoming=['future','preparation'].includes(phase);
+    const now=Date.now(),cutoff=phase==='ended'?+parseCoc(war.startTime):now;
+    const profiles=store.matchupProfiles||[];
+    const offense=sides.map(side=>{
+        const values=(side.members||[]).map(m=>profiles.filter(p=>p.tag===m.tag&&p.th===(m.townhallLevel??m.townHallLevel??m.th)&&Number.isFinite(p.score)&&Date.parse(p.at)<=cutoff&&cutoff-Date.parse(p.at)<=6*86400000).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]?.score).filter(Number.isFinite);
+        return values.length?num(values.reduce((a,b)=>a+b,0)/values.length,1)+' % <small class="note">('+values.length+'/'+war.teamSize+')</small>':'—';
+    });
+    const metrics=upcoming?[forecast?.us,forecast?.them]:stats.map((stat,i)=>Number.isInteger(sides[i].attacks)&&stat.used===sides[i].attacks?stat:null);
+    return '<div class="dashboard-war-comparison"><div class="dashboard-war-metric-label">Kadervergleich</div>'+
+        row('Ø Rathaus',...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+
+        row('Offensivausbau',...offense)+
+        row(upcoming?'Ø Sterne / Angriff · Prognose':'Ø Sterne / Angriff',...metrics.map(t=>format(t?.avgStars)))+
+        row(upcoming?'Dreierquote · Prognose':'Dreierquote',...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'))+'</div>';
 }
