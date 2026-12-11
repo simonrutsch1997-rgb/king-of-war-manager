@@ -171,7 +171,7 @@ export function render(root,params={}) {
         <div class="stack">
             ${memberNav(params.matrix?'matrix':'roster')}
             <div id="memberSummary"></div>
-            ${params.matrix?'':`<div class="member-view-tabs" role="group" aria-label="Ansicht">${[['overall','Übersicht'],['combat','Kampf'],...(showValue?[['activity','Aktivität'],['development','Ausbau']]:[])].map(([mode,label])=>`<button type="button" data-member-mode="${mode}" aria-pressed="${state.mode===mode}">${label}</button>`).join('')}</div>`}
+            ${params.matrix?'':`<div class="seg submenu member-subnav member-view-tabs" role="group" aria-label="Ansicht">${[['overall','Übersicht'],['combat','Kampf'],...(showValue?[['activity','Aktivität'],['development','Ausbau']]:[])].map(([mode,label])=>`<button type="button" data-member-mode="${mode}" aria-pressed="${state.mode===mode}">${label}</button>`).join('')}</div>`}
             <div class="controls">
 
                 <label class="field">${tr('Search players')}<input class="input" id="memberSearch" type="search" value="${esc(state.search)}" placeholder="${tr('Name')} / Tag"></label>
