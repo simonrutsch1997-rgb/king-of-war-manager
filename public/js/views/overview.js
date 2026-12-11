@@ -46,7 +46,7 @@ export function render(root) {
     // Battle day first (during CWL the next round's preparation overlaps it).
     const now=Date.now();
     const active=activeOverviewWars([...new Map([...store.cwl.flatMap(s=>s.wars||[]),...store.wars].filter(w=>w.clan?.tag===c.tag).map(w=>[w.id,w])).values()],now);
-    const raidInfo=overviewRaid(store.raids,now),gamesInfo=overviewGames(store.games?.seasons,now);
+    const raidInfo=overviewRaid(store.raids,now),gamesInfo=store.dataAvailability?.games===false?null:overviewGames(store.games?.seasons,now);
     const management=store.session?.shared===true;
     const personal=personalMember(store.session,members());
     const cwRecent=history.filter(e=>e.kind==='regular'&&e.result&&e.phase==='ended'&&time(e.endTime)>now-30*86400000&&time(e.endTime)<=now);

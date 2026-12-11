@@ -66,7 +66,7 @@ try{
   const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
   const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','games/history','games/players','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
-  const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl']:role==='guest'?['','members/'+playerTag,'cwl']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
+  const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl','games','games/history','games/players']:role==='guest'?['','members/'+playerTag,'cwl','games','games/history','games/players']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -129,6 +129,15 @@ try{
      if(role==='admin'&&width===1440){
       const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
       assert.ok(heights.length===2&&Math.abs(heights[0]-heights[1])<2,'management cards aligned');
+     }
+    }
+    if(route.startsWith('games')){
+     await page.locator('[data-cg-body]').waitFor({timeout:20000});
+     assert.equal(await page.locator('[data-cg-body] table').count(),0,'CG uses KPI views');
+     assert.equal(await page.locator('.event-subnav a[aria-current="page"]').count(),1);
+     if(route==='games'&&await page.locator('.cg-player').count()){
+      assert.equal(await page.locator('[data-game-tiers]').count(),['admin','member-admin'].includes(role)?1:0);
+      if(['admin','guest'].includes(role))assert.equal(await page.locator('[data-cg-body]').getByText('Mein Event',{exact:true}).count(),0);
      }
     }
     if(route==='members/donations'){

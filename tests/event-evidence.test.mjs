@@ -119,3 +119,10 @@ test('event reward limits, partial roster and historical players share canonical
  assert.equal(gameObservation({...s.players[0],value:7000},s).points,null);
  assert.equal(cgParticipation({...s,endConfirmed:false}),null);
 });
+
+test('live late or incomplete baselines are not treated as open personal targets',()=>{
+ const s={start,players:[{tag:'#A',startValue:100,value:100,startAt:start,valueAt:end},{tag:'#B',startValue:100,value:1100,startAt:'2026-11-01',valueAt:end}]};
+ const result=gamesTasks(s,[{tag:'#A'},{tag:'#B'}],4000);
+ assert.deepEqual(result.unobserved.map(p=>p.tag),['#A']);
+ assert.deepEqual(result.players.map(p=>p.tag),['#B']);
+});

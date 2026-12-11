@@ -409,3 +409,13 @@ test('each of the eight rules independently passes at its threshold, fails beyon
     assert.equal(assess().length,0,rule+' disabled');
  }
 });
+
+test('all covered Clan Games in the rules window count, rather than only the latest',()=>{
+ const data=fixture(),rules=defaultRules({demo:true});rules.periodDays=60;
+ const latest=data.games.seasons[0];latest.rosterTags=['A','B','D'];
+ data.games.seasons.push({start:at(46),end:at(40),rosterTags:['A','B'],players:[
+ {tag:'A',startAt:at(47),valueAt:at(39),startValue:10000,value:10000},
+ {tag:'B',startAt:at(47),valueAt:at(39),startValue:10000,value:14000}]});
+ const a=byTag(activityRows(data,rules,NOW)).A;
+ assert.equal(a.assessments.find(x=>x.rule==='games').status,'fail');
+});
