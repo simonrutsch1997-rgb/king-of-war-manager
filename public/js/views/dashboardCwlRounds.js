@@ -1,3 +1,4 @@
+import {setCwlComparisonMode,setCwlComparisonFilter} from './cwlMatchupList.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
 import {leagueDisplay} from '../league-display.js';
 import {cwlStandings} from '../stats.js';
@@ -91,12 +92,16 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
     // contribute to each track, so section boundaries remain aligned.
     const draw=()=>{
         const wasOpen=body.querySelector('.is-active details.dashboard-war-details')?.open;
+        const modes=new Map([...body.children].map(p=>[p.dataset.roundPanel,{mode:p.querySelector('[data-cwl-mode][aria-pressed="true"]')?.dataset.cwlMode,filter:p.querySelector('[data-cwl-filter][aria-pressed="true"]')?.dataset.cwlFilter}]));
         cleanups.forEach(fn=>fn());cleanups=[];
         body.replaceChildren(...rounds.map(r=>{
             const panel=document.createElement('div');
             panel.className='stack dashboard-round-panel';
             panel.dataset.roundPanel=String(r.round);
             drawPanel(r,panel);
+            const prior=modes.get(panel.dataset.roundPanel),box=panel.querySelector('[data-cwl-comparison]');
+            if(prior?.mode)setCwlComparisonMode(box,prior.mode);
+            if(prior?.filter)setCwlComparisonFilter(box?.querySelector('[data-cwl-mode-panel="attack"]'),prior.filter);
             return panel;
         }));
         selectPanel();

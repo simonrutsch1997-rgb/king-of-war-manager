@@ -95,7 +95,8 @@ try{
        if(await comparison.count()){
         await comparison.locator('[data-cwl-mode="roster"]').click();
         assert.equal(await comparison.locator('[data-cwl-mode-panel="roster"]').isVisible(),true);
-        assert.equal(await comparison.locator('[data-cwl-mode-panel="attack"]').isVisible(),false);
+        await comparison.locator('[data-cwl-mode-panel="attack"]').waitFor({state:"hidden",timeout:5000});
+        assert.equal(await comparison.locator('[data-cwl-mode-panel="attack"]').evaluate(e=>e.hidden),true);
         const rows=await comparison.locator('[data-cwl-mode-panel="roster"] .dashboard-detail-matchup').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,client:n.clientWidth,scroll:n.scrollWidth};}));
         assert.ok(rows.length>0&&rows.every(x=>x.left>=-3&&x.right<=width+3&&x.scroll<=x.client+3),'Expanded roster rows fit the viewport '+JSON.stringify(rows));
         await comparison.locator('[data-cwl-mode="attack"]').click();

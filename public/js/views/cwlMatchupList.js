@@ -54,13 +54,25 @@ export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSourc
     const header='<div class="dashboard-detail-head"><strong>'+esc(clan?.name||'Unser Clan')+'</strong><span class="note">'+(phase==='ended'?'Ergebnis':'3★ / Sterne')+'</span><strong>'+esc(opponent?.name||'Gegner offen')+'</strong></div>';
     return '<div class="cwl-shared-comparison" data-cwl-comparison><p class="note">Eigener Kader '+slots.filter(r=>r.ours).length+'/'+size+' · '+formatSource(ownSource)+' · Gegner '+slots.filter(r=>r.enemy).length+'/'+size+' · '+formatSource(enemySource)+'</p><div class="seg dashboard-matchup-filters" role="group" aria-label="Aufstellungsansicht"><button type="button" data-cwl-mode="attack" aria-pressed="'+!showRoster+'">'+title+'</button><button type="button" data-cwl-mode="roster" aria-pressed="'+showRoster+'">Kadervergleich</button></div><div data-cwl-mode-panel="attack"'+(showRoster?' hidden':'')+'>'+(phase==='ended'?'':'<div class="dashboard-matchup-kpis">'+['Vorteilhaft','Ausgeglichen','Kritisch'].map((l,i)=>'<div><span class="note">'+l+'</span><strong>'+(available?counts[i]:'—')+'</strong></div>').join('')+'</div>')+'<div class="seg dashboard-matchup-filters" role="group" aria-label="Angriffsfilter">'+[['all','Alle'],...(phase==='ended'?[]:[['critical','Kritisch']]),...(phase==='inWar'?[['open','Offen'],['done','Abgeschlossen']]:[])].map(([k,l])=>'<button type="button" data-cwl-filter="'+k+'" aria-pressed="'+(k==='all')+'">'+l+'</button>').join('')+'</div>'+header+'<div class="dashboard-detail-matchups">'+(attackRows.length?attackRows.map(r=>r.html).join(''):'<p class="note">Eigene Aufstellung noch nicht verfügbar.</p>')+'</div><p class="note">Geplante oder tatsächliche Ziele; Vorschläge sind keine verbindliche Zuweisung.</p></div><div data-cwl-mode-panel="roster"'+(!showRoster?' hidden':'')+'>'+header+'<div class="dashboard-detail-matchups">'+rosterRows.map(r=>r.html).join('')+'</div><p class="note">Vergleich der Kader nach Aufstellungsreihenfolge. Keine Zielzuweisung.</p></div></div>';
 }
+// Keep interaction state across an asynchronous forecast redraw. A mode
+// switch is always mutually exclusive, including rounds without own players.
+export function setCwlComparisonMode(box,mode){
+    if(!box||!box.querySelector('[data-cwl-mode="'+mode+'"]'))return;
+    box.querySelectorAll('[data-cwl-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.cwlMode===mode)));
+    box.querySelectorAll('[data-cwl-mode-panel]').forEach(x=>x.hidden=x.dataset.cwlModePanel!==mode);
+}
+export function setCwlComparisonFilter(panel,f){
+    if(!panel||!panel.querySelector('[data-cwl-filter="'+f+'"]'))return;
+    panel.querySelectorAll('[data-cwl-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.cwlFilter===f)));
+    panel.querySelectorAll('[data-matchup-quality]').forEach(x=>x.hidden=!(f==='all'||f==='critical'&&x.dataset.matchupQuality==='critical'||f==='open'&&x.dataset.cwlOpen==='true'||f==='done'&&x.dataset.cwlDone==='true'));
+}
 const bound=new WeakSet();
 export function bindCwlLineupFilters(root){
     if(!root||bound.has(root))return;bound.add(root);
     root.addEventListener('click',e=>{
         const b=e.target.closest('[data-cwl-mode],[data-cwl-filter]');if(!b)return;
         const box=b.closest('[data-cwl-comparison]');if(!box)return;
-        if(b.dataset.cwlMode){box.querySelectorAll('[data-cwl-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));box.querySelectorAll('[data-cwl-mode-panel]').forEach(x=>x.hidden=x.dataset.cwlModePanel!==b.dataset.cwlMode);}
-        else{const panel=b.closest('[data-cwl-mode-panel]'),f=b.dataset.cwlFilter;panel.querySelectorAll('[data-cwl-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));panel.querySelectorAll('[data-matchup-quality]').forEach(x=>x.hidden=!(f==='all'||f==='critical'&&x.dataset.matchupQuality==='critical'||f==='open'&&x.dataset.cwlOpen==='true'||f==='done'&&x.dataset.cwlDone==='true'));}
+        if(b.dataset.cwlMode)setCwlComparisonMode(box,b.dataset.cwlMode);
+        else setCwlComparisonFilter(b.closest('[data-cwl-mode-panel]'),b.dataset.cwlFilter);
     });
 }
