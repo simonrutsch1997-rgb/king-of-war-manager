@@ -1,7 +1,7 @@
 import {prewarMemberOdds} from '../predict.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
-import {liveTargetContext,liveRecommendations,resolveCwSlot} from '../cw-live-targets.js';
-export {liveRecommendations} from '../cw-live-targets.js';
+import {liveRecommendations,resolveCwSlot,liveTargetOptions} from '../cw-live-targets.js';
+export {liveRecommendations,liveTargetOptions} from '../cw-live-targets.js';
 import {memberTh} from '../cwl-planner.js';
 import {departedWarMembers} from '../war-availability.js';
 import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars,cwTargetProblem,applyCwFirstTargets} from '../war-slots.js';
@@ -88,17 +88,6 @@ export function planComparisonHtml(war,slots,odds){
 }
 
 /** One distinct next target per available player; maximize incremental expected stars. */
-export function liveTargetOptions(war,plan,odds){
-    const c=liveTargetContext(war,plan,odds);if(!c)return [];
-    return c.bases.filter(b=>b.best<3).map(b=>({...b,options:c.players.filter(p=>!p.allowed.uncertain&&p.allowed.tags.has(b.tag)).map(p=>{
-        const m=c.slots.players.find(m=>m.tag===p.tag),slot=plan.slots?.[p.tag]?.[c.slots.limit-m.remaining];
-        if(slot?.target&&(slot.manual||slot.locked)&&!(m.remaining===2&&p.allowed.free&&plan.rules.firstAttack==='assigned')&&p.allowed.tags.has(slot.target)&&slot.target!==b.tag)return null;
-        const o=odds(p.tag,p.th,b.th,b.tag);
-        if(!Array.isArray(o?.distribution)||o.distribution.length!==4)return null;
-        const gain=o.distribution.reduce((n,v,i)=>n+Math.max(0,i-b.best)*v,0);
-        return gain>0?{m,gain,p3:o.p3}:null;
-    }).filter(Boolean).sort((a,b)=>b.gain-a.gain)})).sort((a,b)=>(b.options[0]?.gain||0)-(a.options[0]?.gain||0)||a.position-b.position);
-}
 function tacticalOverview(war,plan,odds){
     const phase=warPhase(war);if(!['preparation','inWar'].includes(phase))return '';
     const slots=warAttackSlots(war,war.clan,{preparation:phase==='preparation'}),departed=departedWarMembers(war,store.clan);

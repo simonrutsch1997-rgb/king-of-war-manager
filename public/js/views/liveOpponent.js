@@ -3,6 +3,8 @@ import {store} from '../store.js';
 import {memberOdds} from '../predict.js';
 import {effectivePlan,planApplies} from '../warPlan.js';
 import {attackSlots} from '../war-slots.js';
+import {liveTargetOptions} from '../cw-live-targets.js';
+import {departedWarMembers} from '../war-availability.js';
 import {warAttackSlots,validCombatAttack} from '../combat-statistics.js';
 import {offenseDetails,trackedPerformance} from '../scouting.js';
 
@@ -13,12 +15,18 @@ const TTL=5*60*1000;
 const metric=(label,value)=>`<div class="cw-profile-metric"><span class="note">${label}</span><strong>${value}</strong></div>`;
 const percent=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
 const valid=a=>validCombatAttack({stars:a?.stars,destruction:a?.destructionPercentage});
-export function attackerAlternatives(war,enemy,odds,plan,limit=3){
+export function attackerAlternatives(war,enemy,odds,plan,limit=3,now=Date.now()){
     if(!odds||enemy.bestOpponentAttack?.stars===3||!['preparation','inWar'].includes(war.state))return [];
     const slots=warAttackSlots(war,war.clan,{preparation:war.state==='preparation'});
     if(!slots.players)return [];
     const targets=plan?attackSlots(war,plan):{};
-    return slots.players.filter(m=>m.remaining>0).flatMap(m=>{
+    const departed=departedWarMembers(war,store.clan,now);
+    // During CW combat use the same next-attack eligibility and fixed-target
+    // reservations as the planner. An unpublished mirror is not binding.
+    const live=war.kind==='regular'&&war.state==='inWar';
+    const effective=plan?.saved?plan:effectivePlan(null,{rules:{firstAttack:'free',secondAttack:'free',recommendations:plan?.rules?.recommendations}});
+    const options=live?new Map((liveTargetOptions(war,effective,odds,now).find(b=>b.tag===enemy.tag)?.options||[]).map(o=>[o.m.tag,o])):null;
+    return slots.players.filter(m=>m.remaining>0&&!departed.has(m.tag)&&!(m.attacks||[]).some(a=>a.defenderTag===enemy.tag)&&(!options||options.has(m.tag))).flatMap(m=>{
         const o=odds(m.tag,m.townhallLevel,enemy.townhallLevel,enemy.tag);
         if(!o||!Number.isFinite(o.mu)||!Number.isFinite(o.p3))return [];
         const assigned=(targets[m.tag]||[]).slice((m.attacks||[]).length).map(s=>s.target).filter(t=>t&&t!==enemy.tag&&war.opponent.members.find(e=>e.tag===t)?.bestOpponentAttack?.stars!==3&&!m.attacks?.some(a=>a.defenderTag===t));

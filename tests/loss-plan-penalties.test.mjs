@@ -219,3 +219,17 @@ test('first free recommendation does not consume a distinct already planned seco
  assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,rec,0,at).id,'Y');
  assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,rec,1,at).id,'X');
 });
+
+test('opponent profile uses the same live CW eligible attackers as the planner',async()=>{
+ const {effectivePlan}=await import('../public/js/warPlan.js');
+ const {liveTargetOptions}=await import('../public/js/cw-live-targets.js');
+ const {attackerAlternatives}=await import('../public/js/views/liveOpponent.js');
+ const w=make(),at=Date.now(),coc=t=>new Date(t).toISOString().replace(/[-:]/g,'');
+ Object.assign(w,{state:'inWar',startTime:coc(at-3600000),endTime:coc(at+3600000)});
+ w.clan.members=[member('A',1,[attack('X',1,1)]),member('B',2,[attack('Y',2,1)])];w.clan.attacks=2;
+ const p=effectivePlan({...plan,rules:{secondAttack:'cleanup'},slots:{A:[slot('X'),slot(null)],B:[slot('Y'),slot(null)]}});
+ const odds=()=>({distribution:[0,0,0,1],p3:1,mu:3});
+ const alternatives=attackerAlternatives(w,w.opponent.members[0],odds,p,3,at);
+ assert.deepEqual(alternatives.map(x=>x.m.tag),['B']);
+ assert.deepEqual(alternatives.map(x=>x.m.tag),liveTargetOptions(w,p,odds,at).find(x=>x.tag==='X').options.map(x=>x.m.tag));
+});
