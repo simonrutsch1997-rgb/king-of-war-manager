@@ -140,7 +140,27 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const old=row?JSON.parse(row.data):{};
     const resized=ctx.actualSize&&ctx.actualSize!==body.teamSize;
     const reconciled=reconcileRegisteredRoster({...body,...(resized?{teamSize:ctx.actualSize,lineups:{},tactics:{},lineupLocks:{}}:{}),manualRoster:old.manualRoster},ctx.clanTag,ctx.group);
-    const plan=validateCwlPlan(reconciled,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
+    // A round release validates the selected strategy independently. Unrelated
+    // tactical drafts keep their last saved version if game data has changed.
+    const validate=input=>validateCwlPlan(input,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
+    let plan;
+    const deferredRounds=[];
+    if(body.release){
+        const r=body.release.round, tactics=reconciled.tactics||{};
+        const selectedTactic=body.release.kind!=='lineup'&&tactics[r]?{[r]:tactics[r]}:{};
+        plan=validate({...reconciled,tactics:selectedTactic});
+        for(const [round,tactic] of Object.entries(tactics)){
+            if(Object.hasOwn(selectedTactic,round))continue;
+            try{
+                const checked=validate({...reconciled,tactics:{[round]:tactic}});
+                if(checked.tactics[round])plan.tactics[round]=checked.tactics[round];
+            }catch(error){
+                if(!(error instanceof HttpError))throw error;
+                if(old.tactics?.[round])plan.tactics[round]=old.tactics[round];
+                deferredRounds.push(round);
+            }
+        }
+    }else plan=validate(reconciled);
     const manualRoster=body.confirmRoster===true?{teamSize:plan.teamSize,tags:plan.selected.slice()}:old.manualRoster||null;
     if(body.confirmRoster===true&&plan.selected.length<plan.teamSize)fail('Select at least the team size before confirming the CWL roster.');
     const gate=cwlPlanningGate({...ctx,...plan,manualRoster});
@@ -164,5 +184,5 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const result=row?await db.prepare('UPDATE cwl_plans SET data=?,revision=revision+1,updated_at=? WHERE season=? AND revision=?').bind(data,updatedAt,season,row.revision).run():
         await db.prepare('INSERT OR IGNORE INTO cwl_plans (season,data,revision,updated_at) VALUES (?,?,1,?)').bind(season,data,updatedAt).run();
     if(result.meta?.changes!==1)throw new HttpError(409,'CWL plan has changed. Reload before saving.');
-    return {plan,revision:body.expectedRevision+1,updatedAt,canEdit:true};
+    return {plan,deferredRounds,revision:body.expectedRevision+1,updatedAt,canEdit:true};
 }
