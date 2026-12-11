@@ -3378,3 +3378,13 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-hit-list li { padding:6px 0; }
 .raid-hit-id svg { width:24px; height:24px; flex:none; color:var(--muted); }
 @media(max-width:700px){ .raid-encounters { grid-template-columns:minmax(0,1fr); } }
+
+.raid-history-panel .chart-box { margin-top:14px; height:clamp(210px,26vw,310px); }
+.raid-history-panel .raid-week-heading .seg { margin:0; }
+.raid-history-panel .raid-week-kpis:last-child { margin-bottom:0; }
+.raid-history-selection,.raid-history-panel > details { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.raid-history-panel details .raid-week-heading { margin-top:8px; }
+@media(max-width:600px){
+    .raid-history-selection .controls { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:8px; }
+    .raid-history-panel .raid-week-heading .seg { width:100%; }
+}
