@@ -39,8 +39,9 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
     const res = phase === 'ended' ? scoreResult(war.clan.stars, war.opponent.stars, war.clan.destructionPercentage, war.opponent.destructionPercentage) : null;
     const scoreClass = res === 'win' ? 'up' : res === 'loss' ? 'down' : '';
     const label = phase === 'preparation' ? tr("Battle starts in") : tr("Ends in");
-    const predicted = phase === 'preparation' || phase === 'inWar' || (store.session?.shared===true && review && phase === 'ended');
+    const predicted = phase === 'preparation' || phase === 'inWar' || ((roundDashboard || (store.session?.shared===true && review)) && phase === 'ended');
 
+    const predictionSlot=predicted ? `<div class="prob" data-prediction="${esc(war.id)}" ${roundDashboard&&phase==='preparation'?'data-round-forecast-bar':''}><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : '';
     return `<section class="card war-hero ${roundDashboard?'dashboard-unified-war':''}" aria-label="${esc(title || tr("War against {0}", war.opponent.name))}">
         <div class="war-hero-top">
             <div class="row-wrap">${phaseBadge(phase, war.kind, war.round)}${resultBadge(res)}</div>
@@ -53,7 +54,9 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
             </div>
             <div class="score">
                 <p class="score-num ${scoreClass}" aria-label="${tr("Score {0} to {1}", war.clan.stars, war.opponent.stars)}">${overview&&phase==='preparation'?'—':war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${overview&&phase==='preparation'?'—':war.opponent.stars}</p>
-                <p class="score-sub">${overview&&phase==='preparation'?'Prognostizierter Endstand':num(war.clan.destructionPercentage, 1)+'% · '+num(war.opponent.destructionPercentage, 1)+'%'}</p>
+                ${roundDashboard&&['inWar','ended'].includes(phase)?'<p class="score-sub">'+(phase==='ended'?'Endergebnis':'Aktueller Stand')+'</p>':''}
+                <p class="score-sub">${overview&&phase==='preparation'?tr('Expected final score'):num(war.clan.destructionPercentage, 1)+'% · '+num(war.opponent.destructionPercentage, 1)+'%'}</p>
+                ${roundDashboard&&phase==='preparation'?'<p class="score-sub" data-prep-dest>—</p>':''}
                 <p class="score-sub">${war.teamSize} v ${war.teamSize}</p>
             </div>
             <a class="team right scout-clan-link" href="${clanHref(war.opponent.tag,war.id)}" title="${tr("Open clan profile")}">
@@ -61,10 +64,11 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
                 <div class="min-w-0"><p class="team-name">${esc(war.opponent.name)}</p><p class="team-sub">${roundDashboard?war.teamSize+' Spieler':tr("{0}/{1} attacks", war.opponent.attacks ?? '—', total)}</p></div>
             </a>
         </div>
+        ${roundDashboard?predictionSlot:''}
         ${combatDetail&&phase!=='preparation'?`<div class="cw-hero-progress">${[[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>`<div><div class="row"><span>${esc(side.name)}</span><strong>${side.attacks??'—'} / ${total}</strong></div><div class="scout-bar-track"><i class="${cls}" style="width:${Number.isInteger(side.attacks)&&total>0?Math.min(100,Math.max(0,100*side.attacks/total)):0}%"></i></div></div>`).join('')}</div>`:''}
-        ${overview&&!(roundDashboard&&phase==='preparation')?overviewWarComparison(war,phase,forecast):''}
-        ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}" ${roundDashboard&&phase==='preparation'?'data-round-forecast-bar':''}><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}
-        ${overview&&roundDashboard&&phase==='preparation'?overviewWarComparison(war,phase,forecast):''}
+        ${roundDashboard&&phase==='unconfirmed'?'<div class="prob"><p class="note">Endstand noch nicht bestätigt.</p></div>':''}
+        ${overview?overviewWarComparison(war,phase,forecast):''}
+        ${roundDashboard?'':predictionSlot}
         ${link ? `<div class="prob" style="padding-top:0;border-top:0"><a class="btn" href="#/wars/${encodeURIComponent(war.id)}">${tr("Open war details")}</a></div>` : ''}
     </section>`;
 }
@@ -115,9 +119,20 @@ export function futureCwlHero({round,clan,opponent,teamSize,season,ownRoster=[],
 }
 export function futureCwlProbabilityHtml(r,{bar=false}={}){
     if(!r?.available)return `<p class="note">${tr('Forecast unavailable')}</p>`;
-    const outcome=[['win',r.pWin],['draw',r.pDraw],['loss',r.pLoss]].sort((a,b)=>b[1]-a[1])[0][0];
-    const p={...r,outcome};
-    return `${probHead(p)}${bar?probBar(p):''}${probLegend(p)}<p class="prob-stats">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p><p class="note">${tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')}</p>`;
+    return dashboardForecastHtml(r,'Planung · voraussichtliche Aufstellungen',bar);
+}
+
+function dashboardForecastHtml(prediction,source,bar=true,result=null){
+    if(!prediction)return '<p class="note">'+source+' · Prognose nicht verfügbar</p>';
+    const outcome=prediction.outcome??[['win',prediction.pWin],['draw',prediction.pDraw],['loss',prediction.pLoss]].sort((a,b)=>b[1]-a[1])[0][0];
+    const p={...prediction,outcome}, {us,them}=p;
+    const pair=(field,unit)=>[us,them].every(side=>Number.isFinite(side?.[field]))
+        ?num(us[field],1)+unit+' – '+num(them[field],1)+unit:'—';
+    const range=[us,them].every(side=>Number.isFinite(side?.lo)&&Number.isFinite(side?.hi))
+        ?us.lo+'–'+us.hi+' / '+them.lo+'–'+them.hi:'—';
+    return (bar?probBar(p,{result}):'')+probHead(p,'<span class="note">'+source+'</span>')+probLegend(p,result)+
+        '<p class="prob-stats">Erwarteter Endstand · <strong>'+pair('mean',' ★')+'</strong> · '+pair('dest',' %')+'</p>'+
+        '<p class="note">80-%-Prognoseintervall der Sterne · '+range+'</p>';
 }
 
 /**
@@ -130,18 +145,20 @@ export function fillPredictions(root, { detailed = false } = {}) {
     if (!slots.length) return;
     setTimeout(() => {
         for (const slot of slots) {
-            const war = store.wars.find(w => w.id === slot.dataset.prediction);
+            const war = store.wars.find(w => w.id === slot.dataset.prediction) ?? store.cwl.flatMap(s=>s.wars||[]).find(w=>w.id===slot.dataset.prediction);
             if (!war || !slot.isConnected) continue;
             try {
                 const phase = warPhase(war);
                 const live = phase === 'ended' ? null : predictWar(war, store.wars, { sims: war.teamSize > 30 ? 1200 : 2000 });
-                const pre = phase === 'inWar' || phase === 'ended' ? prewarPrediction(war, store.wars) : null;
-                if (!live && !pre) { slot.innerHTML = ''; continue; }
-                slot.innerHTML = live ? predictionHtml(live, war, detailed, pre,{bar:slot.hasAttribute('data-round-forecast-bar')}) : reviewHtml(pre, war, detailed);
-                if(live&&slot.closest('.dashboard-unified-war')){
-                    slot.innerHTML=(phase==='preparation'?probBar(live):'')+probLegend(live)+'<p class="note">'+(phase==='preparation'?'Erwarteter Endstand':'Prognose Endstand')+': '+num(live.us.mean,1)+' – '+num(live.them.mean,1)+' ★ · '+num(live.us.dest,1)+'% – '+num(live.them.dest,1)+'%</p>';
-                }
-                if(live&&phase==='preparation'){const hero=slot.closest('.war-hero');if(hero?.classList.contains('dashboard-unified-war')){const score=hero.querySelector('.score-num');if(score)score.textContent=num(live.us.mean,1)+' – '+num(live.them.mean,1);}const comparison=slot.closest('.war-hero')?.querySelector('.dashboard-war-comparison');if(comparison){const holder=document.createElement('div');holder.innerHTML=overviewWarComparison(war,phase,{...live,available:true});if(comparison.classList.contains('dashboard-round-comparison-slot'))holder.firstElementChild.classList.add('dashboard-round-comparison-slot');comparison.replaceWith(holder.firstElementChild);}}
+                const dashboard=!!slot.closest('.dashboard-unified-war');
+                const pre = phase === 'ended' || (!dashboard && phase === 'inWar') ? prewarPrediction(war, store.wars) : null;
+                if(dashboard){
+                    const source=phase==='ended'?'Vor Kampfbeginn · rekonstruiert':phase==='inWar'?'Live-Prognose':'Vorbereitung';
+                    slot.innerHTML=dashboardForecastHtml(live??pre,source,true,phase==='ended'?warResult(war):null);
+                }else if(live||pre){
+                    slot.innerHTML=live?predictionHtml(live,war,detailed,pre,{bar:slot.hasAttribute('data-round-forecast-bar')}):reviewHtml(pre,war,detailed);
+                }else{slot.innerHTML='';continue;}
+                if(live&&phase==='preparation'){const hero=slot.closest('.war-hero');if(hero?.classList.contains('dashboard-unified-war')){const score=hero.querySelector('.score-num');if(score)score.textContent=num(live.us.mean,1)+' – '+num(live.them.mean,1);const dest=hero.querySelector('[data-prep-dest]');if(dest)dest.textContent=num(live.us.dest,1)+'% · '+num(live.them.dest,1)+'%';}const comparison=slot.closest('.war-hero')?.querySelector('.dashboard-war-comparison');if(comparison){const holder=document.createElement('div');holder.innerHTML=overviewWarComparison(war,phase,{...live,available:true});if(comparison.classList.contains('dashboard-round-comparison-slot'))holder.firstElementChild.classList.add('dashboard-round-comparison-slot');comparison.replaceWith(holder.firstElementChild);}}
                 const saved=store.warPlans?.plans?.[war.id];
                 if(live&&!slot.closest('.dashboard-unified-war')&&war.kind==='regular'&&saved&&!saved.frozen&&store.session?.shared===true){
                     const planned=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000,cwPlan:saved});
