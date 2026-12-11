@@ -196,7 +196,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal(offense.th,m.townHallLevel);
     assert.ok(Number.isFinite(offense.score));
     const {plan}=await (await request('war-plans/'+war.id)).json();
-    assert.equal((await request('war-plans/'+war.id,'PUT',{strategy:'mirror',expectedUpdatedAt:plan?.updatedAt??null})).status,200);
+    assert.equal((await request('war-plans/'+war.id,'PUT',{slots:Object.fromEntries(war.clan.members.map(m=>[m.tag,[{target:war.opponent.members.find(e=>e.mapPosition===m.mapPosition)?.tag??null,locked:false,manual:false},{target:null,locked:false,manual:false}]])),rules:plan?.rules,expectedUpdatedAt:plan?.updatedAt??null})).status,200);
     const cwlPlan={teamSize:15,minRounds:3,selected:clan.memberList.slice(0,15).map(m=>m.tag),unavailable:{},lineups:{1:clan.memberList.slice(0,15).map(m=>m.tag)},expectedRevision:0};
     assert.equal((await request('cwl-plans/2099-01','PUT',cwlPlan)).status,400);
     const confirmed=await request('cwl-plans/2099-01','PUT',{...cwlPlan,lineups:{},confirmRoster:true});

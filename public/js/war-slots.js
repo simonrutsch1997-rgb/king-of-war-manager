@@ -1,15 +1,16 @@
 import {bestTargets} from './cwl-planner.js';
-// Explicit attack slots; legacy plans keep their original interpretation.
-export function attackSlots(war,plan,owners){
-    if(plan.slots)return Object.fromEntries(war.clan.members.map(m=>[m.tag,[0,1].map(i=>({...plan.slots[m.tag]?.[i]||{target:null,locked:false,manual:false}}))]));
-    return Object.fromEntries(war.clan.members.map(m=>[m.tag,[...owners].filter(([,a])=>a===m.tag).map(([target])=>target).concat(null,null).slice(0,2).map(target=>({target,locked:false,manual:false}))]));
+// Two explicit slots; a new unsaved plan starts with a mirror proposal.
+export function attackSlots(war,plan){
+    const blank=()=>({target:null,locked:false,manual:false});
+    const mirror=new Map(war.opponent.members.map(e=>[e.mapPosition,e.tag]));
+    return Object.fromEntries(war.clan.members.map(m=>[m.tag,[0,1].map(i=>plan.slots?{...(plan.slots[m.tag]?.[i]||blank())}:{...blank(),target:i===0?mirror.get(m.mapPosition)||null:null})]));
 }
 export function slotEditable(war,plan,m,index,phase){
     if(phase==='preparation')return true;
     return phase==='inWar'&&(m.attacks?.length||0)<=index&&plan.rules.liveEdits!=='never'&&(plan.rules.liveEdits!=='second'||index===1);
 }
-export function slotOwn(plan,tag,nth,fallback){
-    return plan.slots?[plan.slots[tag]?.[nth-1]?.target].filter(Boolean):fallback;
+export function slotOwn(plan,tag,nth){
+    return [plan.slots?.[tag]?.[nth-1]?.target].filter(Boolean);
 }
 export function slotBinding(plan,tag,nth){
     return plan.rules.manualBinding==='binding'&&(nth===1?plan.rules.firstAttack:plan.rules.secondAttack)==='free'&&plan.slots?.[tag]?.[nth-1]?.manual===true;
@@ -86,7 +87,7 @@ export function optimizePreparation(war,plan,slots,odds,mode,departed=new Set())
  * Maximum mode allocates globally, with first slot preceding second for each player.
  */
 export function optimizeSlots(war,plan,slots,odds,mode,eligible=()=>true){
-    const out=structuredClone(slots),bases=war.opponent.members,players=war.clan.members.filter(m=>!plan.optedOut.includes(m.tag));
+    const out=structuredClone(slots),bases=war.opponent.members,players=war.clan.members;
     const firstTargets=new Set();
     const known=new Map(bases.map(b=>[b.tag,[1,0,0,0]]));
     const prior=players.flatMap(m=>m.attacks||[]);

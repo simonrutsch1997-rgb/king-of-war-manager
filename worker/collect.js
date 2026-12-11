@@ -172,23 +172,13 @@ async function trimStoredCwl(db) {
  * API call):
  * - its last 30 minutes and the 120 after it ends: /currentwar only shows a
  *   finished war until the next search starts, so this catches the final attacks
- * - the 10 minutes before targets open to anyone (the war plan's hours-left
- *   rule), so the violations report knows which attacks came before it
  */
 export async function warDeadlineSoon(db, now = new Date()) {
-    const { results } = await db.prepare(`SELECT w.start_time, w.end_time, w.state, p.data AS plan FROM wars w
-        LEFT JOIN war_plans p ON p.war_id = w.id WHERE w.ours = 1 AND w.state IN ('preparation', 'inWar')`).all();
-    if (!results.length) return false;
-    const defaults = await db.prepare("SELECT value FROM meta WHERE key = 'war_plan_defaults'").first();
-    const hoursOf = (json) => { try { return JSON.parse(json || 'null')?.rules?.openHoursLeft; } catch { return null; } };
-    const MIN = 60_000, t = now.getTime();
-    return results.some(r => {
-        const end = parseCocDate(r.end_time)?.getTime();
-        if (!end) return false;
-        const open = end - Number(hoursOf(r.plan) ?? hoursOf(defaults?.value) ?? 8) * 3600_000;
-        const start = parseCocDate(r.start_time)?.getTime();
-        if(r.state==='preparation'&&start&&t>=start&&t<start+15*MIN)return true;
-        return (t >= end - 30 * MIN && t <= end + 120 * MIN) || (t >= open - 10 * MIN && t <= open);
+    const {results}=await db.prepare("SELECT start_time,end_time,state FROM wars WHERE ours=1 AND state IN ('preparation','inWar')").all();
+    const MIN=60_000,t=now.getTime();
+    return results.some(r=>{
+        const start=+parseCocDate(r.start_time),end=+parseCocDate(r.end_time);
+        return (r.state==='preparation'&&start&&t>=start&&t<start+15*MIN)||(end&&t>=end-30*MIN&&t<=end+120*MIN);
     });
 }
 

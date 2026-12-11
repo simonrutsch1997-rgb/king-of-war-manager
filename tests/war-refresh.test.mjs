@@ -135,3 +135,9 @@ test('identical war snapshots do not rewrite stored data',async()=>{
  await storeWar(db,{...war,state:'inWar'},{kind:'regular',clanTag:own});
  assert.notEqual(sqlite.prepare('SELECT updated_at FROM wars').get().updated_at,'sentinel');
 });
+
+test('obsolete eight-hour target opening no longer triggers a collector refresh',async()=>{
+ const {db}=setup();
+ await storeWar(db,{...war,state:'inWar'},{kind:'regular',clanTag:own});
+ assert.equal(await warDeadlineSoon(db,new Date('2026-12-09T03:55:00Z')),false);
+});

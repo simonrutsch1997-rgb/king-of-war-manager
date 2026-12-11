@@ -1,4 +1,4 @@
-import {effectivePlan,baseOwners,targetsByAttacker,attackEligibility} from './warPlan.js';
+import {effectivePlan,attackEligibility} from './warPlan.js';
 import {slotOwn,slotBinding} from './war-slots.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {departedWarMembers} from './war-availability.js';
@@ -649,15 +649,14 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const release=!historical&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published:null;
     const tactic=release?.tactics?.[war.round],releasedLineup=release?.lineups?.[war.round];
     const targets=cwlReleaseConfirmed(war,release)&&tactic.strategy!=='free'?tactic.targets:{};
-    const plan=!historical&&war.kind==='regular'&&cwPlan&&!cwPlan.frozen?effectivePlan(cwPlan):null;
-    const planTargets=plan?targetsByAttacker(baseOwners(war,plan)):null;
+    const plan=!historical&&war.kind==='regular'&&cwPlan?.slots&&!cwPlan.frozen?effectivePlan(cwPlan):null;
     const priorHits=plan?ourMembers.flatMap(m=>(m.attacks||[]).map(a=>({...a,attackerTag:m.tag}))):null;
     const enemyTags=theirMembers.map(m=>m.tag);
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
         tag:m.tag,prior:priorHits,
         eligible:plan?(round,hits)=>{
             const nth=(m.attacks||[]).length+round+1;
-            const own=slotOwn(plan,m.tag,nth,planTargets.get(m.tag)||[]);
+            const own=slotOwn(plan,m.tag,nth);
             const rules=slotBinding(plan,m.tag,nth)?{...plan.rules,...(nth===1?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules;
             return attackEligibility(rules,own,m.tag,nth,hits,enemyTags).tags;
         }:null,

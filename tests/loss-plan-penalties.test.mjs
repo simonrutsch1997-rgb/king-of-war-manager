@@ -11,7 +11,8 @@ const make=()=>({id:'w',kind:'regular',state:'warEnded',teamSize:2,attacksPerMem
  timeline:[{at:'2026-12-01T11:00:00Z',order:2},{at:'2026-12-01T12:00:00Z',order:4}],
  clan:{tag:'#US',stars:4,destructionPercentage:75,attacks:4,members:[member('A',1,[attack('Y',1),attack('Y',3)]),member('B',2,[attack('X',2),attack('X',4)])]},
  opponent:{tag:'#THEM',stars:5,destructionPercentage:90,attacks:0,members:[member('X',1),member('Y',2)]}});
-const plan={strategy:'mirror',optedOut:[],assignments:{},updatedAt:'2026-12-01T09:00:00Z'};
+const slot=target=>({target,locked:false,manual:false});
+const plan={slots:{A:[slot('X'),slot('X')],B:[slot('Y'),slot('Y')]},updatedAt:'2026-12-01T09:00:00Z'};
 test('verified loss yields one penalty per violating player, not one per violation',()=>{
  const w=make();
  assert.deepEqual([...lossPlanPenalties(w,plan)],[['A',1],['B',1]]);
@@ -45,7 +46,7 @@ test('a free second attack never incurs a penalty, even before opponent target i
  assert.equal(classifyWar(w,effectivePlan(plan)).members[0].missed,1);
 });
 
-test('stored second attack mode controls violations; legacy plans remain free',async()=>{
+test('stored second attack mode controls violations; unspecified rules remain free',async()=>{
  const {classifyWar,effectivePlan}=await import('../public/js/warPlan.js');
  const w=make();
  w.clan.members[0].attacks=[attack('X',1),attack('Y',3)];

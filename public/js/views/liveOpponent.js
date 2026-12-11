@@ -1,7 +1,8 @@
 import {esc,thImg,num} from '../util.js';
 import {store} from '../store.js';
 import {memberOdds} from '../predict.js';
-import {baseOwners,effectivePlan,targetsByAttacker,planApplies} from '../warPlan.js';
+import {effectivePlan,planApplies} from '../warPlan.js';
+import {attackSlots} from '../war-slots.js';
 import {warAttackSlots,validCombatAttack} from '../combat-statistics.js';
 import {offenseDetails,trackedPerformance} from '../scouting.js';
 
@@ -16,11 +17,11 @@ export function attackerAlternatives(war,enemy,odds,plan,limit=3){
     if(!odds||enemy.bestOpponentAttack?.stars===3||!['preparation','inWar'].includes(war.state))return [];
     const slots=warAttackSlots(war,war.clan,{preparation:war.state==='preparation'});
     if(!slots.players)return [];
-    const targets=plan?targetsByAttacker(baseOwners(war,plan)):new Map();
-    return slots.players.filter(m=>m.remaining>0&&!plan?.optedOut?.includes(m.tag)).flatMap(m=>{
+    const targets=plan?attackSlots(war,plan):{};
+    return slots.players.filter(m=>m.remaining>0).flatMap(m=>{
         const o=odds(m.tag,m.townhallLevel,enemy.townhallLevel,enemy.tag);
         if(!o||!Number.isFinite(o.mu)||!Number.isFinite(o.p3))return [];
-        const assigned=(targets.get(m.tag)||[]).filter(t=>t!==enemy.tag&&war.opponent.members.find(e=>e.tag===t)?.bestOpponentAttack?.stars!==3&&!m.attacks?.some(a=>a.defenderTag===t));
+        const assigned=(targets[m.tag]||[]).slice((m.attacks||[]).length).map(s=>s.target).filter(t=>t&&t!==enemy.tag&&war.opponent.members.find(e=>e.tag===t)?.bestOpponentAttack?.stars!==3&&!m.attacks?.some(a=>a.defenderTag===t));
         return [{m,o,assigned:assigned.length,free:m.remaining-assigned.length}];
     }).sort((a,b)=>Number(b.free>0)-Number(a.free>0)||b.o.mu-a.o.mu||b.o.p3-a.o.p3).slice(0,limit);
 }

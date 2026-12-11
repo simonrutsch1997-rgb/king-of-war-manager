@@ -213,18 +213,17 @@ Each tracked war opens a breakdown: scoreboard, prediction (with how it was calc
 ![War detail](demo-images/war-detail.png)
 
 #### War plan
-Regular wars (two attacks each) have a **war plan** on the war page, shared inside the clan. Plans are **private to clan members**: you need to be signed in (see [Clan accounts](#accounts-security-model)) with a player who is in the clan right now to see them (everyone else sees "Sign in as a clan member to see war plans"; the rest of the war page stays public). By default it's **mirror**: everyone's target is the enemy base at their own map position. Leaders and Co-Leaders (signed in) can:
-- see the line-up as a table (position, name, Town Hall, opted out, targets). Each member's targets show as chips with an **×** to remove; **+ Add target** lists only bases nobody has yet (position, name, Town Hall), up to two per member
-- tick who is **opted out**, which frees their base
-- change several members at once: tick them (the top box selects everyone who isn't opted out; Shift-click or the range picker selects a range), then **Move up/down by N** (each one's targets move N bases) or **Reset to mirror**. Anyone who'd land on a base held by someone not selected is left without one and named, so you can give them a target by hand. Two separate gaps take two moves (e.g. with #3 and #6 out: #4–#5 up 1, then #7 down up 2). Enemy bases nobody is attacking are listed in a table under the line-up
+Regular wars have two explicit attack slots per member. The initial unsaved proposal uses mirror targets for first attacks; it is not binding until an administrator publishes it. Administrators can:
+- select the mirror, balanced or maximum-star strategy, then calculate a proposal;
+- set or lock either attack target separately, or leave it free;
+- bulk-edit first targets using position ranges and mirror resets;
+- configure first and second attack rules, target release after a foreign attack, manual binding, recommendations, sanctions and permitted live edits.
 
-The rules are fixed and always apply (there's nothing to set): your first attack goes on your own base; a base nobody is assigned to (opted out, or never given to anyone) is free for anyone at any time; once 8 hours or less are left, anyone may hit a base its assigned attacker hasn't attacked; a base its attacker hit without three stars may be cleaned up with a second attack; anything else is a violation. **Check violations** opens the report below for that war.
+Both attacks remain mandatory for the entire roster. Completed slots cannot be edited; live changes are versioned. A missing or unproven plan never produces a tactical sanction. **Check violations** opens the historical audit.
 
 ![War plan](demo-images/war-plan.png)
 
-The card shows who saved the plan and when. If two people edit at once, the second save is refused ("Someone else saved this plan") and offers to load the latest version, so nobody overwrites a plan they haven't seen. Once a war has ended its plan is part of the record: only the **Leader** can still change it.
-
-All authenticated administrators may edit plans, even for ended wars; concurrent saves remain guarded.
+The card shows who saved the plan and when. If two people edit at once, the second save is refused ("Someone else saved this plan") and offers to load the latest version, so nobody overwrites a plan they haven't seen. Once combat starts, the configured live-edit restrictions apply. Completed slots and historical revisions are preserved.
 
 #### How the prediction works
 Every remaining attack is simulated 2,000 times (1,200 for wars bigger than 30 v 30):
@@ -264,7 +263,7 @@ Open an analysis in its CW, CWL, Members, Raids or Clan Games section, view it, 
 | Member war performance | Attacks used/missed, usage %, stars, avg stars, 3-star rate, avg destruction, TH targeted, stars conceded. Filter by time range, war type, current/former members |
 | Clan war statistics | Record and win rate, star rate, wins/losses/draws by month, stars won per war, every war result |
 | Prediction track record | How the pre-war predictions of recent tracked wars compared with the results, with an accuracy score |
-| War plan violations | Every attack of one war (or the last 5, 10 or all tracked regular wars) checked against its war plan: on target, allowed (open base, free base or clean-up), violation or can't tell, plus missed attacks and opted-out members who attacked anyway. Per-member summary and the reason for each verdict. Wars without a saved plan use mirror with nobody opted out. Clan members only (signed in) |
+| War plan violations | Every attack of a tracked regular war checked against the proven plan revision: on target, free, clean-up, violation or unclear, plus missed attacks. No published plan means no tactical sanction. Administrator analysis. |
 | CWL scorecard | The scorecard above, for any recorded season |
 | Membership | Members per day, weekly joins/departures, roster change log, tenure |
 | Donations | Donated, received, net and ratio for any snapshot date |
@@ -367,7 +366,7 @@ All administrators have identical permissions. There is no individual attributio
 | `GET /api/status` | The last collection: start/finish times and each step's `ok` or `error: <short reason>` |
 | `GET /api/war-plans` | All saved war plans by war id, plus the clan's default rules. Signed-in administrators only |
 | `GET /api/war-plans/:id` | One war's plan (`null` if none is saved) and the default rules. Signed-in administrators only |
-| `PUT /api/war-plans/:id` | Save a regular war's plan: `{ strategy: "mirror" \| "custom", optedOut: [tag], assignments: { memberTag: [enemyTag] }, rules: { openHoursLeft, cleanupSecondAttackOnly }, expectedUpdatedAt }`. Signed-in administrators only; every tag must be in that war, each enemy base can be assigned once. `expectedUpdatedAt` is the `updatedAt` of the plan you loaded (`null` if there was none); if someone saved since, the answer is `409`. Returns the plan with `updatedAt` and `updatedBy: { tag, name }` |
+| `PUT /api/war-plans/:id` | Save a regular war's plan: `{ slots: { memberTag: [{ target, locked, manual }, { target, locked, manual }] }, rules, expectedUpdatedAt }`. Administrators only; each roster member needs exactly two slots, target is an opposing tag or null. Multiple attacks may target the same base. Concurrent saves return 409. |
 | `PUT /api/war-plans/defaults` | Save the default rules: `{ rules: { ... } }`. Administrators only. Wars that have already ended keep the rules they had |
 | `GET /api/auth/me` | Current shared administrator or null; sign-in configuration status |
 | `POST /api/auth/login` | JSON password; creates an administrator session |

@@ -8,7 +8,8 @@ test('only signed-in current members receive personal dashboard',()=>{
  for(const s of [{tag:'#P',shared:true},{tag:'shared-guest',role:'guest'},{tag:'#X',role:'member'},null])assert.equal(personalMember(s,roster),null);
 });
 test('personal live tasks only show own remaining attacks and saved targets',()=>{
- const p={strategy:'custom',assignments:{'#P':['#E']}};
+ const slot=target=>({target,locked:false,manual:false});
+ const p={slots:{'#P':[slot('#D'),slot('#E')],'#Q':[slot(null),slot(null)]}};
  const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[war],plans:{w:p},plansState:'ok',now});
  assert.equal(t.remaining,1);assert.equal(t.targets[0].tag,'#E');
  assert.equal(memberLiveTasks({tag:'#X',clanTag:'#A',wars:[war],now})[0].selected,false);
