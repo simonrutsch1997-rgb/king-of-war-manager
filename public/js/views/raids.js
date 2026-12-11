@@ -117,18 +117,27 @@ export function render(root, { start, tab='current' }) {
     const personal = players.find(p=>p.tag === store.session?.tag);
     const groups = live ? [
         ['Fertig',live.done,'var(--chart-good)'],['In Arbeit',live.started,'var(--series-1)'],
-        ['Nicht begonnen',live.notStarted,'var(--chart-neutral)'],['Limit offen',live.unknown,'var(--text-muted)']
+        ['Nicht begonnen',live.notStarted,'var(--chart-neutral)'],['Limit offen',live.unknown,'var(--muted)']
     ] : [];
-    const metrics = '<div class="kpis">'+kpi('Teilnahme',participation,live?'Aktueller Kader':roster?'Kader am Starttag':'Erfasste Angreifer')+
-        (live?kpi('Angriffe offen',(live.minimum && live.remaining!=null?'mind. ':'')+num(live.remaining),'Aktueller Kader'):
+    const metrics = '<div class="cwl-overview-kpis dashboard-kpis">'+kpi('Teilnahme',participation,live?'Aktueller Kader':roster?'Kader am Starttag':'Erfasste Angreifer')+
+        (live?kpi('Angriffe offen',(live.minimum && live.remaining!=null?'≥ ':'')+num(live.remaining),'Aktueller Kader'):
         kpi('Angriffe genutzt',fraction(totals.used,totals.available),'Erfasste Teilnehmer'))+
         kpi('Hauptstadtgold',num(raid.capitalTotalLoot),'Gesamtes Wochenende')+
         kpi('Bezirke zerstört',num(raid.enemyDistrictsDestroyed),num(raid.raidsCompleted)+' Hauptstädte geräumt')+'</div>';
-    const progress = live ? `<section class="card"><div class="card-head"><h2 class="card-title">Beteiligung</h2><a class="btn" href="#/raids/players/open">Offene Spieler ansehen</a></div>
+    const progress = live ? `<section class="card"><div class="card-head"><h2 class="card-title">Beteiligung</h2><a class="btn" href="#/raids/players/open">Offene Spieler →</a></div>
         <div class="prob-bar" aria-hidden="true">${groups.filter(g=>g[1]).map(([,n,color])=>`<span style="flex:${n};background:${color}"></span>`).join('')}</div>
-        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i>${name} <strong>${n}</strong></span>`).join('')}</div></section>` : '';
-    const myStatus = personal ? `<section class="card"><div class="card-head"><h2 class="card-title">Mein Wochenende</h2><strong>${esc(personal.name)}</strong></div>
-        <div class="kpis">${kpi('Angriffe',fraction(personal.attacks,personal.limit))}${kpi('Hauptstadtgold',num(personal.capitalResourcesLooted))}</div></section>` : '';
+        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}</div></section>` : '';
+    const personalTh = live ? personal?.th : raid.members?.find(m=>m.tag===personal?.tag)?.townHallLevel;
+    const personalState = {done:'Fertig', started:'In Arbeit', notStarted:'Nicht begonnen', unknown:'Limit offen'}[personal?.raidStatus];
+    const myStatus = personal ? `<section class="card raid-week-personal">
+        <h2 class="card-title">Mein Wochenende</h2>
+        <div class="raid-week-personal-row">
+            <div class="cell-player">${Number.isInteger(personalTh)&&personalTh>0?`<img src="${thImg(personalTh)}" alt="RH ${personalTh}">`:''}
+                <div><a class="player-link" href="#/members/${encodeURIComponent(personal.tag.slice(1))}">${esc(personal.name)}</a>
+                ${personalState?`<div class="note">${personalState}</div>`:''}</div></div>
+            <div class="raid-week-value"><span class="note">Angriffe</span><strong>${fraction(personal.attacks,personal.limit)}</strong></div>
+            <div class="raid-week-value"><span class="note">Hauptstadtgold</span><strong>${num(personal.capitalResourcesLooted)}</strong></div>
+        </div></section>` : '';
 
     root.innerHTML = `
         <div class="page-head">
