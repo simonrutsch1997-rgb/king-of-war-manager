@@ -91,6 +91,16 @@ try{
        const summary=details.locator('summary');
        await summary.click();
        assert.equal(await details.evaluate(d=>d.open),true);
+       const comparison=details.locator('[data-cwl-comparison]').first();
+       if(await comparison.count()){
+        await comparison.locator('[data-cwl-mode="roster"]').click();
+        assert.equal(await comparison.locator('[data-cwl-mode-panel="roster"]').isVisible(),true);
+        assert.equal(await comparison.locator('[data-cwl-mode-panel="attack"]').isVisible(),false);
+        const rows=await comparison.locator('[data-cwl-mode-panel="roster"] .dashboard-detail-matchup').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,client:n.clientWidth,scroll:n.scrollWidth};}));
+        assert.ok(rows.length>0&&rows.every(x=>x.left>=-3&&x.right<=width+3&&x.scroll<=x.client+3),'Expanded roster rows fit the viewport '+JSON.stringify(rows));
+        await comparison.locator('[data-cwl-mode="attack"]').click();
+        assert.equal(await comparison.locator('[data-cwl-mode-panel="attack"]').isVisible(),true);
+       }
        await summary.click();
        assert.equal(await details.evaluate(d=>d.open),false);
        await summary.click();

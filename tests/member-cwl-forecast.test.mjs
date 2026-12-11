@@ -32,7 +32,7 @@ test('personal match is outside collapsed lineup and uses actual attacked target
  assert.match(result.personal,/data-cwl-attacker="#PYP"/);
  const season={state:'inWar',wars:[{...war,ours:true,round:1,state:'inWar'}],group:{clans:[war.clan,war.opponent]}};
  const html=memberCwlHtml(season,war.clan,{tag:m.tag},null,null);
- assert.ok(html.indexOf('Mein Matchup')<html.indexOf('<details>'));
+ assert.ok(html.indexOf('Mein Matchup')<html.indexOf('<details'));
  assert.doesNotMatch(memberCwlHtml(season,war.clan,{tag:'#XXX'},null,null),/Mein Matchup/);
 });
 

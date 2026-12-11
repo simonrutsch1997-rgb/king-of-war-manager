@@ -1,3 +1,4 @@
+import {warMatchupRow,warPlayerCell,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
 // Read-only round comparison shared by dashboard and CWL standings.
 import {memberOdds,prewarMemberOdds} from '../predict.js';
 import {memberTh} from '../cwl-planner.js';
@@ -21,36 +22,32 @@ export function cwlTargetFor(player,position,slots,tactic,opponentTag){
     }
     return slots.find(r=>r.position===position)?.enemy||null;
 }
-export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSource,enemySource,phase=war?.state?warPhase(war):war?'preparation':'future',odds,tag=store.session?.tag}){
+export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSource,enemySource,phase=war?.state?warPhase(war):war?'preparation':'future',odds,suggestMirror=true,tag=store.session?.tag}){
     const slots=comparison?.rows||[],size=slots.length;
     if(!slots.some(r=>r.ours||r.enemy))return '<p class="note">Keine belastbaren Aufstellungsdaten verfügbar.</p>';
     const known=phase==='ended'||phase==='inWar'?!!war&&warAttackSlots(war,war.clan).players!==null:false;
     const positions=new Map(slots.filter(r=>r.enemy).map(r=>[r.enemy.tag,r.position]));
     const formatSource=source=>({actual:'Bestätigt',released:'Freigegeben · vorläufig',forecast:'Prognose',partial:'Teilweise erfasst',unknown:'Offen'}[source]||'Offen');
     const cell=(m,position,enemy=false,attacker=null)=>{
-        if(!m)return '<div class="dashboard-detail-player note">'+(enemy&&tactic?.strategy==='free'?'Freie Zielwahl':'Nicht erfasst')+'</div>';
-        const lv=memberTh(m),name=esc((m.name||m.tag)+(m.tag===tag?' · Du':'')),link=enemy&&enemySource==='actual'&&war?.id&&attacker?'<button type="button" class="dashboard-matchup-name" data-cwl-enemy="'+esc(m.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(attacker.tag)+'">'+name+'</button>':!enemy&&m.tag?'<a class="player-link" href="#/members/'+encodeURIComponent(m.tag.replace(/^#/,''))+'">'+name+'</a>':'<strong>'+name+'</strong>';
-        return '<div class="dashboard-detail-player"><div class="dashboard-detail-identity">'+(Number.isInteger(lv)&&lv>0?'<img src="'+thImg(lv)+'" alt="">':'')+'<div><small>#'+esc(position??'—')+' · RH '+esc(lv??'—')+'</small>'+link+'</div></div>'+(!enemy&&known?'<small class="note">'+(m.attacks?.length||0)+' / 1 Angriff</small>':'')+'</div>';
+        const name=esc((m?.name||m?.tag||'—')+(m?.tag===tag?' · Du':''));
+        const link=enemy&&m&&enemySource==='actual'&&war?.id&&attacker?'<button type="button" class="dashboard-matchup-name" data-cwl-enemy="'+esc(m.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(attacker.tag)+'">'+name+'</button>':!enemy&&m?.tag?'<a class="player-link" href="#/members/'+encodeURIComponent(m.tag.replace(/^#/,''))+'">'+name+'</a>':'';
+        return warPlayerCell(m,position,{enemy,ownTag:tag,link,detail:!enemy&&known&&m?'<small class="note">'+(m.attacks?.length||0)+' / 1 Angriff</small>':'',empty:enemy&&tactic?.strategy==='free'?'Freie Zielwahl':'Nicht erfasst'});
     };
     const fitFor=(a,b,provider)=>a&&b?targetDifficulty(a,b,provider):null;
     const history=phase==='ended'||phase==='unconfirmed'||slots.some(r=>r.ours?.attacks?.length)?(war?prewarMemberOdds(war):null):null;
     const rows=(mode)=>slots.filter(r=>mode==='roster'?(r.ours||r.enemy):r.ours).map(r=>{
         const a=r.ours,hit=mode==='attack'?a?.attacks?.find(x=>Number.isInteger(x.stars)&&Number.isFinite(x.destructionPercentage)):null;
-        const b=mode==='roster'?r.enemy:cwlTargetFor(a,r.position,slots,tactic,opponent?.tag);
+        const b=mode==='roster'?r.enemy:(phase==='ended'||phase==='unconfirmed')&&!hit?null:!suggestMirror&&!tactic&&!a?.attacks?.length?null:cwlTargetFor(a,r.position,slots,tactic,opponent?.tag);
         const historical=phase==='ended'||!!hit;
         const fit=fitFor(a,b,historical?history:odds),pct=fit?.pct;
-        const quality=Number.isFinite(pct)&&!hit&&phase!=='ended'&&phase!=='unconfirmed'?(fit.tone==='win'?'good':fit.tone==='prep'?'fair':'critical'):'unknown';
+        const quality=Number.isFinite(pct)&&!hit&&phase!=='ended'&&phase!=='unconfirmed'?warMatchupQuality(fit):'unknown';
         const done=!!hit||known&&phase==='ended';
         const open=known&&phase==='inWar'&&!hit;
         const reverse=mode==='roster'&&a&&b&&phase!=='ended'&&phase!=='unconfirmed'?fitFor(b,a,odds):null;
         const targetLabel=hit?'Tatsächliches Ziel':mode==='roster'?'Positionsvergleich':tactic?.strategy==='free'?'Freie Zielwahl':tactic?.confirmed&&tactic.targets?.[a?.tag]?(tactic.binding?'Bestätigtes Ziel':'Bestätigte Empfehlung'):tactic?'Vorläufiges Ziel':'Spiegel · Vorschlag';
-        let middle=hit?'<strong>'+hit.stars+' ★ <small>'+num(hit.destructionPercentage,1)+'%</small></strong><small class="note">'+targetLabel+'</small>'+(Number.isFinite(pct)?'<small class="note">Rekonstr. '+pct+'% · '+num(fit.mu,2)+' ★</small>':''):
-          phase==='ended'&&mode==='attack'?'<span class="note">'+(known?'Kein Angriff':'Angriff nicht erfasst')+'</span>':
-          mode==='roster'&&phase==='ended'?'<span class="note">Aufstellung</span>':
-          phase==='unconfirmed'?'<span class="note">Daten unbestätigt</span>':
-          Number.isFinite(pct)?'<strong>'+pct+'%</strong><div class="overview-meter"><i style="width:'+pct+'%"></i></div><small class="note">'+num(fit.mu,2)+' ★ erw.</small><small class="note">'+targetLabel+'</small>':'<span class="note">'+(tactic?.strategy==='free'&&mode==='attack'?'Freie Zielwahl':'Keine Prognose')+'</span>';
-        if(Number.isFinite(reverse?.pct))middle+='<small class="note">Gegner '+reverse.pct+'% 3★</small>';
-        return {quality,done,open,html:'<article class="dashboard-detail-matchup" data-matchup-quality="'+quality+'" data-cwl-open="'+open+'" data-cwl-done="'+done+'"'+(a?.tag===tag?' data-own-matchup':'')+'>'+cell(a,r.position,false)+'<div class="dashboard-lineup-center '+quality+'">'+middle+'</div>'+cell(b,positions.get(b?.tag),true,a)+'</article>'};
+        const empty=phase==='ended'&&mode==='attack'?(known?'Kein Angriff':'Angriff nicht erfasst'):mode==='roster'&&phase==='ended'?'Aufstellung':phase==='unconfirmed'?'Daten unbestätigt':tactic?.strategy==='free'&&mode==='attack'?'Freie Zielwahl':'Keine Prognose';
+        const middle=warMatchupMetric({fit,attack:hit,label:targetLabel,empty,historical:phase==='ended'||phase==='unconfirmed',reverse});
+        return {quality,done,open,html:warMatchupRow({own:cell(a,r.position,false),enemy:cell(b,positions.get(b?.tag),true,a),center:middle,quality,open,done,ownMatchup:a?.tag===tag})};
     });
     const attackRows=rows('attack'),rosterRows=rows('roster'),showRoster=!attackRows.length,counts=['good','fair','critical'].map(k=>attackRows.filter(r=>r.quality===k).length),available=counts.some(Boolean);
     const title=phase==='ended'?'Angriffsergebnisse':'Angriffschancen';

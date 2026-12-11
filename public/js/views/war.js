@@ -1,3 +1,5 @@
+import {bindCwlOpponentProfiles} from './memberCwl.js';
+import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
 import {personalMember} from '../member-live-dashboard.js';
 import {personalWarHtml,mountMemberTargets} from './memberLiveDashboard.js';
@@ -34,19 +36,29 @@ const pc=n=>Number.isFinite(n)?num(n*100,1)+'%':'—';
 const playerLink=(m,enemy,own='')=>enemy?`<button type="button" class="player-link cw-player-name" data-enemy-profile="${esc(m.tag)}" data-own="${esc(own)}">${esc(m.name)}</button>`:`<a class="player-link cw-player-name" href="#/members/${encodeURIComponent(m.tag.replace(/^#/ ,''))}">${esc(m.name)}</a>`;
 const statusLabel={onTarget:'Plan eingehalten',free:'Freie Zielwahl',cleanup:'Erlaubter Aufräumangriff',violation:'Regelverstoß',unclear:'Nicht eindeutig prüfbar',optedOut:'Historische Ausnahme'};
 function attackCell(a,targets,index,phase,confirmed,enemy,attacker,verdict){
-    if(!a)return `<div class="cw-attack-item"><span class="note">Angriff ${index+1}</span><strong>${!confirmed?'Nicht erfasst':phase==='ended'?'Nicht ausgeführt':phase==='preparation'?'Noch nicht begonnen':'Offen'}</strong></div>`;
-    const t=targets.get(a.defenderTag),gap=t?t.townhallLevel-attacker.townhallLevel:null;
-    return `<div class="cw-attack-item"><div class="row-wrap"><span class="note">Angriff ${index+1}</span>${verdict&&statusLabel[verdict.verdict]?`<span class="badge ${verdict.verdict==='violation'?'loss':verdict.verdict==='unclear'?'prep':'win'}" title="${esc(verdict.reason)}">${statusLabel[verdict.verdict]}</span>`:''}</div><div class="cw-attack-target"><div class="row min-w-0">${t?`<img class="th-sm" src="${thImg(t.townhallLevel)}" alt=""><div class="min-w-0"><span class="note">#${t.mapPosition}</span> ${playerLink(t,!enemy,enemy?'':attacker.tag)}<p class="note">RH ${t.townhallLevel}${gap?' · '+(gap>0?'+':'')+gap+' RH':''}</p></div>`:'<span class="note">Ziel nicht erfasst</span>'}</div><div class="cw-attack-result">${starsHtml(a.stars)}<strong>${num(a.destructionPercentage,1)}%</strong></div></div><div class="atk-bar"><span style="width:${Math.max(0,Math.min(100,a.destructionPercentage))}%;background:var(${a.stars===3?'--good':a.stars===2?'--warn':'--bad'})"></span></div></div>`;
+    const t=a?targets.get(a.defenderTag):null,gap=t?t.townhallLevel-attacker.townhallLevel:null;
+    const status=!confirmed?'Nicht erfasst':phase==='ended'?'Nicht ausgeführt':phase==='preparation'?'Noch nicht begonnen':'Offen';
+    const flag=verdict&&statusLabel[verdict.verdict]?'<span class="badge '+(verdict.verdict==='violation'?'loss':verdict.verdict==='unclear'?'prep':'win')+'" title="'+esc(verdict.reason)+'">'+statusLabel[verdict.verdict]+'</span>':'';
+    const source=warPlayerCell(attacker,attacker.mapPosition,{enemy,ownTag:store.session?.tag,link:playerLink(attacker,enemy),detail:'<small class="note">Angriff '+(index+1)+'</small>'+flag});
+    const target=warPlayerCell(t,t?.mapPosition,{enemy:!enemy,link:t?playerLink(t,!enemy,enemy?'':attacker.tag):'',detail:gap?'<small class="note">'+(gap>0?'+':'')+gap+' RH</small>':'',empty:a?'Ziel nicht erfasst':'Kein Ziel'});
+    const center=a?warMatchupMetric({attack:a,label:enemy?'Gegnerangriff':'Eigener Angriff'})+'<div class="atk-bar"><span style="width:'+Math.max(0,Math.min(100,a.destructionPercentage))+'%;background:var('+(a.stars===3?'--good':a.stars===2?'--warn':'--bad')+')"></span></div>':warMatchupMetric({empty:status,historical:true});
+    return warMatchupRow({own:enemy?target:source,enemy:enemy?source:target,center,done:!!a,open:!a&&confirmed&&phase==='inWar',ownMatchup:attacker.tag===store.session?.tag||t?.tag===store.session?.tag});
 }
 export function rosterRow(m,targets,apm,enemy=false,phase='inWar',confirmed=true,verdicts=new Map()){
     const atks=(m.attacks||[]).slice().sort((a,b)=>a.order-b.order),total=atks.reduce((s,a)=>s+(Number.isInteger(a.stars)?a.stars:0),0);
-    return `<article class="cw-combat-card"><div class="cw-combat-head"><div class="row min-w-0"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><div class="min-w-0"><strong>#${m.mapPosition} · ${playerLink(m,enemy)}</strong><p class="note">RH ${m.townhallLevel} · ${atks.length}/${apm} Angriffe${confirmed?'':' · Erfassung unvollständig'}</p></div></div><div class="cw-attack-result"><strong>${total} ★</strong><small class="note">Angriffssterne</small></div></div><div class="cw-combat-grid">${Array.from({length:apm},(_,i)=>attackCell(atks[i],targets,i,phase,confirmed,enemy,m,verdicts.get(m.tag+'|'+atks[i]?.order))).join('')}</div></article>`;
+    return `<article class="cw-combat-card"><div class="cw-combat-head"><div class="row min-w-0"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><div class="min-w-0"><strong>#${m.mapPosition} · ${playerLink(m,enemy)}</strong><p class="note">RH ${m.townhallLevel} · ${atks.length}/${apm} Angriffe${confirmed?'':' · Erfassung unvollständig'}</p></div></div><div class="cw-attack-result"><strong>${total} ★</strong><small class="note">Angriffssterne</small></div></div><div class="cw-combat-grid shared-war-slots">${Array.from({length:apm},(_,i)=>attackCell(atks[i],targets,i,phase,confirmed,enemy,m,verdicts.get(m.tag+'|'+atks[i]?.order))).join('')}</div></article>`;
 }
 export function matchupRow(ours,theirs,odds=null,{phase='inWar',confirmed=true,position=(ours||theirs)?.mapPosition,compacted=false,estimated=false,cwl=false}={}){
-    const cell=(m,other,enemy)=>{if(!m)return '<div class="note">Basis nicht erfasst</div>';const fit=other?targetDifficulty(m,other,odds):null,best=m.bestOpponentAttack;
-        return `<div class="cw-matchup-side"><div class="cw-matchup-player"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><strong>${estimated&&enemy?esc(m.name):playerLink(m,enemy,ours?.tag)}</strong><span class="note">RH ${m.townhallLevel}${compacted||estimated||cwl?' · #'+esc(position):''}</span></div>${phase!=='ended'&&fit?`<div class="cw-matchup-estimate"><span class="note">${compacted||estimated?'Vergleichsangriff':'Angriff auf Spiegel'}</span><span class="badge ${fit.tone}">${esc(fit.label)}</span>${Number.isFinite(fit.pct)?`<strong>${fit.pct}% 3★</strong><div class="scout-bar-track"><i class="${enemy?'scout-enemy':'scout-own'}" style="width:${fit.pct}%"></i></div><span class="note">${num(fit.mu,2)} ★ erwartet</span>`:'<span class="note">Keine Prognosedaten</span>'}</div>`:''}${phase!=='preparation'?`<div class="cw-matchup-actual"><span class="note">Eigene Basis · bisher</span>${best?`${starsHtml(best.stars)}<strong>${num(best.destructionPercentage,1)}% zerstört</strong>`:`<span>${confirmed?'Nicht angegriffen':'Nicht erfasst'}</span>`}</div>`:''}</div>`;
+    const fit=ours&&theirs?targetDifficulty(ours,theirs,odds):null,reverse=ours&&theirs?targetDifficulty(theirs,ours,odds):null;
+    const historic=phase==='ended'||phase==='unconfirmed';
+    const cell=(m,enemy)=>{
+        const best=m?.bestOpponentAttack;
+        const defense=phase!=='preparation'&&m?'<div class="war-base-status"><span class="note">Basisstand</span>'+ (best?starsHtml(best.stars)+'<strong>'+num(best.destructionPercentage,1)+'% zerstört</strong>':'<span class="note">'+(confirmed?'Nicht angegriffen':'Nicht erfasst')+'</span>')+'</div>':'';
+        return warPlayerCell(m,position,{enemy,ownTag:store.session?.tag,link:m?(estimated&&enemy?esc(m.name):playerLink(m,enemy,ours?.tag)):'',detail:defense,empty:'Basis nicht erfasst'});
     };
-    return `<article class="cw-combat-card cw-matchup-card"><div class="cw-matchup-title"><span>Eigener Clan</span><strong>${compacted||estimated?'Aufstellungsplatz':'Spiegel'} #${position}</strong><span>Gegner</span></div><div class="cw-matchup-grid">${cell(ours,theirs,false)}${cell(theirs,ours,true)}</div></article>`;
+    const center=warMatchupMetric({fit,reverse,label:compacted||estimated?'Positionsvergleich':'Spiegelvergleich',empty:historic?'Kadervergleich':'Keine Prognose',historical:historic})+(!historic&&Number.isFinite(reverse?.mu)?'<small class="note">Gegner '+num(reverse.mu,2)+' ★ erw.</small>':'');
+    return warMatchupRow({own:cell(ours,false),enemy:cell(theirs,true),center,quality:historic?'unknown':warMatchupQuality(fit),ownMatchup:ours?.tag===store.session?.tag});
+
 }
 export function combatSummary(war,side,phase){
     if(phase==='preparation')return '<p class="note">Der Kampftag hat noch nicht begonnen.</p>';
@@ -165,6 +177,7 @@ export function render(root, { id, current=false }) {
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
     draw();
     if(hasPlan)mountPlanCard(root, war,{readOnly:true});
+    if(war.kind==='cwl')bindCwlOpponentProfiles(root,season||{wars:[war]});
     root.addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);

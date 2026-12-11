@@ -3441,3 +3441,17 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-task-badges{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;min-width:0}
 [data-member-target-changes]:empty{display:none}
 [data-member-target-changes]:not(:empty){padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.war-matchup-extra{grid-column:1/-1;min-width:0;border-top:1px solid var(--line);padding-top:8px}
+.shared-war-slots{grid-template-columns:minmax(0,1fr)}
+.shared-war-slots .war-matchup-extra .note{margin:0}
+.shared-war-slots .dashboard-detail-player .badge{justify-self:start;max-width:100%;white-space:normal}
+.war-base-status{display:grid;gap:3px;border-top:1px solid var(--line);padding-top:6px}
+.war-base-status .stars{justify-self:start}
+.dashboard-detail-player:last-child .war-base-status .stars{justify-self:end}
+.dashboard-detail-matchup>.dashboard-detail-player:nth-child(3){text-align:right}
+.dashboard-detail-matchup>.dashboard-detail-player:nth-child(3) .dashboard-detail-identity{flex-direction:row-reverse;justify-content:flex-start}
+.dashboard-detail-matchup>.dashboard-detail-player:nth-child(3) .badge{justify-self:end}
+.war-matchup-extra select{width:100%;min-width:0;max-width:100%}
+.war-matchup-extra .cw-slot-actions{margin-top:6px;flex-wrap:wrap}
+
+.cwl-planner-match-grid.war-shared-planner-grid{grid-template-columns:minmax(0,1fr)}

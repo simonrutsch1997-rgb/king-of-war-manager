@@ -22,6 +22,8 @@ test('dashboard and standings render the same confirmed lineup and actual non-mi
  assert.match(first,/>Echo</);
  assert.doesNotMatch(first,/>Delta</);
  assert.match(attack,/Kein Angriff/);
+ const second=attack.split('<article class="dashboard-detail-matchup"')[2];
+ assert.doesNotMatch(second,/>Echo</); // No attack does not imply a mirror target.
 });
 test('free target selection never fabricates a fixed mirror target',()=>{
  const tactic={opponentTag:opponent.tag,strategy:'free'};

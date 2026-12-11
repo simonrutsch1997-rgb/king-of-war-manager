@@ -1,3 +1,4 @@
+import {warPlayerCell} from './warMatchupRow.js';
 import {esc,num,thImg,parseCoc} from '../util.js';
 import {store} from '../store.js';
 import {trackedPerformance} from '../scouting.js';
@@ -27,9 +28,9 @@ export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,en
     const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
     const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
     const player=(m,pos,opponent=false)=>{
-        const level=th(m),name=esc(m?.name||m?.tag||'—');
-        const title=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="Gegnerprofil öffnen">'+name+'</button>':'<strong>'+name+'</strong>';
-        return '<div class="dashboard-matchup-player'+(opponent?' is-opponent':'')+'">'+(Number.isFinite(level)?'<img src="'+thImg(level)+'" alt="">':'')+'<div>'+title+'<small>#'+esc(pos??m?.mapPosition??'—')+' · RH '+esc(level??'—')+'</small></div></div>';
+        const name=esc(m?.name||m?.tag||'—');
+        const link=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="Gegnerprofil öffnen">'+name+'</button>':'';
+        return warPlayerCell(m,pos,{personal:true,enemy:opponent,link});
     };
     const metric=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
     return '<div class="dashboard-compact-matchup">'+(label?'<p class="note dashboard-matchup-status">'+esc(label)+'</p>':'')+
