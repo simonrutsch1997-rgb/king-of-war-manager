@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {departedWarMembers} from '../public/js/war-availability.js';
+const war={state:'preparation',clan:{tag:'#C',members:[{tag:'#A'},{tag:'#B'}]}};
+test('complete roster detects departures and returns; partial or mismatched roster does not',()=>{
+ const clan={tag:'#C',members:1,memberList:[{tag:'#A'}]};
+ assert.deepEqual([...departedWarMembers(war,clan)],['#B']);
+ assert.equal(departedWarMembers(war,{...clan,members:2,memberList:[...clan.memberList,{tag:'#B'}]}).size,0);
+ assert.equal(departedWarMembers(war,{...clan,members:2}).size,0);
+ assert.equal(departedWarMembers(war,{...clan,tag:'#X'}).size,0);
+ assert.equal(departedWarMembers({...war,state:'warEnded'},clan).size,0);
+});

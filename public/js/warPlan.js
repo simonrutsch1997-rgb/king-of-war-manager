@@ -258,12 +258,12 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
     const all = war.clan.members.flatMap(m => (m.attacks || []).map(a => ({ ...a, attackerTag: m.tag }))).sort((a, b) => a.order - b.order);
 
     const judge = (a,m,nth,base,ownerTag) => {
-        if (out.has(m.tag)) return {verdict:'optedOut',reason:'Spieler war für den Krieg ausgesetzt.'};
         if(!enemy.has(a.defenderTag)||!Number.isInteger(a.order)||a.order<=0||!Number.isInteger(nth)||nth<1||nth>apm)
             return {verdict:'unclear',reason:'Angriffsziel oder Angriffsreihenfolge nicht eindeutig.'};
         const reliable=validAttackOrder(all);
         const version=plan.revisions?.length?revisionForAttack(war,plan,a):plan;
         if(!version)return {verdict:'unclear',reason:'Zeitpunkt der Zieländerung nicht eindeutig.'};
+        if(version.optedOut?.includes(m.tag))return {verdict:'optedOut',reason:'Historische Planausnahme.'};
         const own=slotOwn(version,m.tag,nth,targetsByAttacker(baseOwners(war,version)).get(m.tag)||[]);
         const rules=slotBinding(version,m.tag,nth)&&own.length?{...version.rules,...(nth===1?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:version.rules;
         const allowed=attackEligibility(rules,own,m.tag,nth,all.filter(x=>x.order<a.order),[...enemy.keys()],reliable);

@@ -1,3 +1,4 @@
+import {departedWarMembers} from './war-availability.js';
 /**
  * War outcome predictor.
  *
@@ -525,7 +526,7 @@ const EMPTY_LOG=[];
 const remember = (key, fn) => { if (!memo.has(key)) { if(memo.size>=4000)memo.delete(memo.keys().next().value);memo.set(key, fn()); } return memo.get(key); };
 const identities = new WeakMap();let nextIdentity=0;
 const identity = x => {if(!identities.has(x))identities.set(x,++nextIdentity);return identities.get(x);};
-const dataKey = (allWars, warlog) => `${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}:${Object.entries(store.warPlans?.plans||{}).map(([id,p])=>id+":"+p.updatedAt).join(",")}`;
+const dataKey = (allWars, warlog) => `${identity(store.clan||EMPTY_LOG)}:${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}:${Object.entries(store.warPlans?.plans||{}).map(([id,p])=>id+":"+p.updatedAt).join(",")}`;
 
 /** Uncalibrated pre-war prediction for a past war (what calibration is learned from). */
 function basePrewar(war, allWars, warlog, model, foreignWars) {
@@ -632,7 +633,8 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const start = parseCoc(war.startTime).getTime(), end = parseCoc(war.endTime).getTime();
     const tau = phase === 'inWar' ? Math.min(1, Math.max(0, (now - start) / (end - start))) : 0;
     const curve = attackCurve(prior);
-    const ourUse = paceScenarios(ourMembers, m => history?learnedUsage(history,war,m.tag,ours.clanUsage):ours.usage(m.tag), apm, curve(tau), LATE_CURVE(tau), OUR_LATE);
+    const departed=historical?new Set():departedWarMembers(war,store.clan,now);
+    const ourUse = paceScenarios(ourMembers, m => (departed.has(m.tag)?0.2:1)*(history?learnedUsage(history,war,m.tag,ours.clanUsage):ours.usage(m.tag)), apm, curve(tau), LATE_CURVE(tau), OUR_LATE);
     const theirUse = paceScenarios(theirMembers, m => history?learnedUsage(history,war,m.tag,oppClan.usage):oppClan.usage, apm, curve(tau), LATE_CURVE(tau), THEIR_LATE);
 
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({

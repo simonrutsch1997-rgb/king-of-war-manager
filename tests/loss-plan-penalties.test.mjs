@@ -25,7 +25,7 @@ test('management and model usage include penalty without modifying attack eviden
  const w=make(),warPlans={plans:{w:plan}};
  const history=completedAttackHistory([w],new Date(now).toISOString(),{warPlans});
  assert.equal(history.attacks.filter(a=>a.tag==='A').length,2);
- assert.equal(history.appearances.find(a=>a.tag==='A').used,1);
+ assert.equal(history.appearances.find(a=>a.tag==='A').used,2);
  const rows=activityRows({clan:w.clan,members:w.clan.members,wars:[w],warPlans}, {...defaultRules({demo:true}),graceDays:0},now);
  assert.equal(rows[0].attackCount,2);
  assert.equal(rows[0].missedEvents,1);

@@ -180,6 +180,7 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
     }
     const war = JSON.parse(row.data);
     const plan = validatePlan(body, war);
+    if(plan.optedOut.length)throw bad("Der Kriegskader ist verbindlich; Spieler können nicht ausgesetzt werden.");
 
     const current = await db.prepare('SELECT updated_at, data FROM war_plans WHERE war_id = ?').bind(id).first();
     if ((current?.updated_at ?? null) !== expected) throw conflict();
@@ -192,7 +193,6 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
         if(plan.slots){
             if(!warAttackSlots(war,war.clan).players)throw bad('Angriffsstand nicht eindeutig; bitte aktualisieren.');
             const before=effectivePlan(old,{rules:previous}), oldSlots=attackSlots(war,before,baseOwners(war,before));
-            if(JSON.stringify([...plan.optedOut].sort())!==JSON.stringify([...before.optedOut].sort()))throw bad('Teilnahme kann während der Kampfphase nicht geändert werden.');
             for(const m of war.clan.members)for(let i=0;i<2;i++){
                 const a=oldSlots[m.tag][i],b=plan.slots[m.tag][i];
                 if(JSON.stringify(a)===JSON.stringify(b))continue;

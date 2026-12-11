@@ -1,3 +1,4 @@
+import {departedWarMembers} from '../war-availability.js';
 import {mountMemberClanDevelopment} from './memberClanDevelopment.js';
 import {personalMember} from '../member-live-dashboard.js';
 import {memberTasksHtml,memberPerformanceHtml,memberTargetsHtml,mountMemberTargets} from './memberLiveDashboard.js';
@@ -50,7 +51,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack overview-war-group">${warHero(w,{title:tr("Current war")})}${personal?memberTargetsHtml(personal,now,w.id):''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section><div class="overview-war-grid">${active.map((w,i)=>`<div class="stack overview-war-group">${warHero(w,{title:tr("Current war")})}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}${personal?memberTargetsHtml(personal,now,w.id):''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
 
     };
     root.innerHTML = `

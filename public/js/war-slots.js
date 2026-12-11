@@ -26,8 +26,8 @@ export function combineStars(a,b){
  * The matching is globally optimal for the sum of conditional first-hit stars,
  * not a prediction of the final result or a multi-attack cleanup simulation.
  */
-export function optimizePreparation(war,plan,slots,odds,mode){
-    const out=structuredClone(slots),players=war.clan.members.filter(m=>!plan.optedOut.includes(m.tag)),bases=war.opponent.members;
+export function optimizePreparation(war,plan,slots,odds,mode,departed=new Set()){
+    const out=structuredClone(slots),players=war.clan.members.filter(m=>!departed.has(m.tag)),bases=war.opponent.members;
     const reserved=new Set();
     for(const m of players)for(let i=0;i<2;i++){
         const s=out[m.tag][i];
