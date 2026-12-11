@@ -130,7 +130,7 @@ function renderRaidPlayers(body, state) {
             if (metrics) content += seg('raidFilter','Spielerfilter',options([['all','Alle'],['open','Offen'],['done','Fertig']]),state.raidFilter || 'all');
             const visible = rows.filter(m => !metrics || !state.raidFilter || state.raidFilter==='all' || (state.raidFilter==='open'?m.remaining>0:m.raidStatus==='done'))
                 .sort((a,b)=>Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||(b.remaining||0)-(a.remaining||0)||a.name.localeCompare(b.name));
-            content += '<div class="operational-list">'+visible.map(m=>raidMemberCard(m,latest,status(m))).join('')+'</div>';
+            content += '<div class="raid-participants">'+visible.map(m=>raidMemberCard(m,latest,status(m))).join('')+'</div>';
             if (recorded && !visible.length) content += '<p class="note">Keine Spieler für diese Auswahl.</p>';
             sheet = {name:'Wochenende',header:['Spieler','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
         } else if (!history.length) content += '<p class="card">Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.</p>';
