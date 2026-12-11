@@ -3403,3 +3403,23 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 [data-raid-membership="Ausgetreten"] { color:var(--bad); }
 [data-raid-membership="Im Clan"] { color:var(--good); }
 [data-raid-membership="Kaderstand offen"] { color:var(--muted); }
+
+/* Dashboard war cards share centered comparison rows and explicitly labeled usage. */
+.dashboard-forecast-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.dashboard-forecast-grid{display:grid;align-content:end;min-height:78px}
+.dashboard-forecast-grid .dashboard-war-metric,.dashboard-war-comparison .dashboard-war-metric{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr);min-height:26px}
+.dashboard-war-usage{display:grid;gap:6px;border-top:1px solid var(--line);padding:10px 16px}
+.dashboard-war-usage .cw-hero-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0;margin:0}
+.dashboard-war-usage .cw-hero-progress>div{display:grid;gap:5px}
+.dashboard-war-usage .scout-bar-track{height:12px;border-radius:999px;margin:0}
+.dashboard-war-usage-label{text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+#dashboardCwlRounds .dashboard-round-phase-slot>.dashboard-war-usage{padding:8px 0 0}
+#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.dashboard-forecast-head{order:-2}
+.dashboard-unified-war .prob{display:grid;gap:6px}
+.dashboard-unified-war .score-sub:empty,.dashboard-unified-war .team-sub:empty{display:none}
+.dashboard-war-comparison .dashboard-war-metric small{font-weight:400}
+
+.dashboard-unified-war .scoreboard,#dashboardCwlRounds .war-hero .scoreboard{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr)}
+.dashboard-unified-war .prob .prob-legend,#dashboardCwlRounds .dashboard-round-phase-slot .prob .prob-legend{margin:0}
+.dashboard-forecast-grid .dashboard-war-metric>span{overflow-wrap:anywhere}
+.dashboard-war-usage-label strong{font-weight:600}
