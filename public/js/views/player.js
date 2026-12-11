@@ -66,12 +66,12 @@ export function render(root, { tag }) {
                     <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
                     <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plRecommendation" class="row-wrap"></span><span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
-                ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button">Notiz erstellen</button>':''}
+                ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button" aria-controls="playerNoteForm" aria-expanded="false">Notiz erstellen</button>':''}
                 ${exportButtons()}
             </div>
             <nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
             <div class="stack player-profile-sections">
-                ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm"><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div><button class="btn btn-primary" type="submit">Notiz speichern</button></div><p class="note" role="status"></p></form><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
+                ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm" hidden><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div class="row-wrap"><button class="btn btn-primary" type="submit">Notiz speichern</button><button class="btn" type="button" id="playerNoteCancel">Abbrechen</button></div></form><p class="note" id="playerNoteMessage" role="status" hidden></p><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
                 ${current&&showValue?'<section class="card" data-profile-section="overview" id="playerQuickAssessment"><p class="note">'+tr('Loading…')+'</p></section>':''}
                 <div id="playerDashboard" class="stack"></div>
@@ -140,7 +140,9 @@ export function render(root, { tag }) {
         activateTab('overview');
         const noteForm=root.querySelector('#playerNoteForm');
         if(noteForm){
-            const list=root.querySelector('#playerNoteList'),msg=noteForm.querySelector('[role=status]'),button=noteForm.querySelector('button');
+            const list=root.querySelector('#playerNoteList'),msg=root.querySelector('#playerNoteMessage'),button=noteForm.querySelector('[type=submit]'),jump=root.querySelector('#playerNoteJump'),cancel=root.querySelector('#playerNoteCancel');
+            const setEditor=open=>{noteForm.hidden=!open;jump.setAttribute('aria-expanded',String(open));};
+            const status=text=>{msg.textContent=text;msg.hidden=!text;};
             const loadNotes=async()=>{
                 try{
                     const r=await fetch('api/activity-monitor?tag='+encodeURIComponent(tag),{cache:'no-store',credentials:'same-origin'});
@@ -148,11 +150,12 @@ export function render(root, { tag }) {
                     list.innerHTML=(data.notes||[]).map(n=>`<article class="monitor-note"><div class="row-wrap"><span class="badge ${n.kind==='warning'?'warn':'draw'}">${({note:'Notiz',warning:'Verwarnung',absence:'Abwesenheit'})[n.kind]||'Notiz'}</span><span class="note">${noteMeta(n)}</span></div><p>${esc(n.text)}</p>${n.kind==='absence'?'<p class="note">'+esc(n.start_date)+' – '+esc(n.end_date)+'</p>':''}</article>`).join('')||'<p class="note">Noch keine Notizen.</p>';
                 }catch{if(!cancelled)list.textContent='Notizen nicht verfügbar.';}
             };
-            noteForm.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;msg.textContent='Speichern…';try{
+            noteForm.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;cancel.disabled=true;jump.disabled=true;status('Speichern…');try{
                 const r=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({tag,kind:'note',text:noteForm.elements.text.value})});
-                if(!r.ok)throw Error();if(cancelled)return;noteForm.reset();msg.textContent='Notiz gespeichert.';await loadNotes();
-            }catch{if(!cancelled)msg.textContent='Notiz konnte nicht gespeichert werden.';}finally{if(!cancelled)button.disabled=false;}});
-            root.querySelector('#playerNoteJump')?.addEventListener('click',()=>{activateTab('overview');noteForm.elements.text.focus();noteForm.scrollIntoView({block:'center',behavior:'smooth'});});
+                if(!r.ok)throw Error();if(cancelled)return;noteForm.reset();setEditor(false);status('Notiz gespeichert.');await loadNotes();
+            }catch{if(!cancelled)status('Notiz konnte nicht gespeichert werden.');}finally{if(!cancelled){button.disabled=false;cancel.disabled=false;jump.disabled=false;}}});
+            jump.addEventListener('click',()=>{activateTab('overview');setEditor(true);status('');noteForm.elements.text.focus();noteForm.scrollIntoView({block:'center',behavior:'smooth'});});
+            cancel.addEventListener('click',()=>{noteForm.reset();setEditor(false);status('');jump.focus();});
             void loadNotes();
         }
 
