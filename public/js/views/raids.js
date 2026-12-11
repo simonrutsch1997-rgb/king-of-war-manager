@@ -7,7 +7,7 @@ import { t as tr } from "../i18n.js";
  * Route: #/raids or #/raids/<startTime>
  */
 import { store, members } from '../store.js';
-import { esc, assetUrl, icons, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
+import { esc, assetUrl, icons, num, thImg, cocDay, parseCoc, fmtDate, fmtDay } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
@@ -66,21 +66,45 @@ export function raidMembershipLabel(tag,raid) {
     if(!tag || store.dataAvailability?.clan===false || !Array.isArray(roster) ||
         (Number.isInteger(clan.members)&&roster.length!==clan.members))return 'Kaderstand offen';
     if(roster.some(m=>m.tag===tag))return 'Im Clan';
-    const wasMember=r=>r?.rosterTags?.includes(tag)||Object.hasOwn(r?.rosterTownHalls||{},tag);
-    if(wasMember(raid)||Object.hasOwn(store.history?.joinedAt||{},tag)||
-        store.history?.events?.some(e=>e.tag===tag&&(e.type==='join'||e.type==='leave'))||
-        store.raids?.some(wasMember))return 'Ausgetreten';
-    return 'Extern';
+    return 'Ausgetreten';
 }
 
-const membershipOrder={'Im Clan':0,'Kaderstand offen':1,'Extern':2,'Ausgetreten':3};
+const membershipOrder={'Im Clan':0,'Kaderstand offen':1,'Ausgetreten':2};
+export function raidMembershipBadge(label) {
+    return '<span data-raid-membership="'+esc(label)+'">'+esc(label)+'</span>';
+}
+
+const validHall=n=>Number.isInteger(n)&&n>0?n:null;
+const playerHall=m=>validHall(m?.townHallLevel)??validHall(m?.townhallLevel);
+export function raidTownHall(player,raid) {
+    const tag=player.tag;
+    const direct=playerHall(player)??validHall(raid?.rosterTownHalls?.[tag]);
+    if(direct||!tag)return direct;
+    const current=playerHall(members().find(m=>m.tag===tag));
+    if(current)return current;
+    let latest='',hall=null;
+    const observe=(date,n)=>{
+        if(date&&validHall(n)&&date>=latest){latest=date;hall=n;}
+    };
+    for(const e of store.history?.events||[])if(e.tag===tag)observe(e.date,e.townHall);
+    for(const r of store.raids||[]){
+        if(r.startTime)observe(cocDay(r.startTime),
+            validHall(r.rosterTownHalls?.[tag])??playerHall(r.members?.find(m=>m.tag===tag)));
+    }
+    for(const w of store.wars||[]){
+        if(w.startTime)observe(cocDay(w.startTime),playerHall(w.clan?.members?.find(m=>m.tag===tag)));
+    }
+    const snapshot=store.history?.lastTownHalls?.[tag];
+    observe(snapshot?.date,snapshot?.level);
+    return hall;
+}
 export function raidMembershipOrder(tags,raid) {
     const ranks=new Map(Array.from(tags,tag=>[tag,membershipOrder[raidMembershipLabel(tag,raid)]]));
     return (a,b)=>ranks.get(a)-ranks.get(b);
 }
 
 function raidIdentity(m,raid,status) {
-    const th=m.townHallLevel ?? m.townhallLevel ?? raid.rosterTownHalls?.[m.tag];
+    const th=raidTownHall(m,raid);
     const hasHall=Number.isInteger(th)&&th>0;
     const icon=hasHall?`<img class="th-img" src="${thImg(th)}" alt="RH ${th}">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`;
     return `<div class="member-identity">${icon}<div class="li-main"><p class="li-title">${esc(m.name)}</p><p class="li-sub">${[hasHall?'RH '+th:'',status].filter(Boolean).map(esc).join(' · ')}</p></div></div>`;
@@ -88,21 +112,20 @@ function raidIdentity(m,raid,status) {
 
 export function raidMemberCard(m,raid,status) {
     const eventTh=m.townHallLevel??m.townhallLevel??raid.rosterTownHalls?.[m.tag];
-    const th=eventTh??members().find(p=>p.tag===m.tag)?.townHallLevel;
+    const th=raidTownHall(m,raid);
     const membership=raidMembershipLabel(m.tag,raid);
-    const label=[membership,eventTh?'Rathaus '+th:th?'Aktuell RH '+th:'',status!=='Erfasst'&&status!=='Extern'&&status!==membership?status:''].filter(Boolean).join(' · ');
+    const label=[eventTh?'RH '+th:th?'Zuletzt RH '+th:'',status!=='Erfasst'&&status!==membership?status:''].filter(Boolean).join(' · ');
     return `<a class="raid-participant" href="#/members/${encodeURIComponent(m.tag.slice(1))}">
         ${th?`<img class="th-img" src="${thImg(th)}" alt="">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`}
-        <span class="raid-participant-id"><strong>${esc(m.name)}</strong><small>${esc(label)}</small></span>
+        <span class="raid-participant-id"><strong>${esc(m.name)}</strong><small>${raidMembershipBadge(membership)}${label?' · '+esc(label):''}</small></span>
         <span class="raid-participant-result"><strong>${fraction(m.attacks,m.limit)} Angriffe</strong><small>${num(m.capitalResourcesLooted)} Gold</small></span>
     </a>`;
 
 }
 
 export function playerRows(raid) {
-    const th = new Map(members().map(m => [m.tag, m.townHallLevel]));
     return (raid.members || []).map(m => ({
-        ...m, th:th.get(m.tag), limit:raidAttackLimit(m), ...raidHitStatistics(raid,m)
+        ...m, th:raidTownHall(m,raid), limit:raidAttackLimit(m), ...raidHitStatistics(raid,m)
     }));
 }
 
@@ -112,12 +135,12 @@ function districtDetails(district,raid,defense) {
     const attacks=district.attacks;
     const hits=Array.isArray(attacks)&&attacks.length ? '<ul class="raid-hit-list">'+attacks.map(hit=>{
         const player=hit.attacker||{};
-        const th=player.townHallLevel??player.townhallLevel??(!defense?raid.rosterTownHalls?.[player.tag]:null);
+        const th=defense?playerHall(player):raidTownHall(player,raid);
         const icon=Number.isInteger(th)&&th>0?`<img class="th-sm" src="${thImg(th)}" alt="RH ${th}">`:icons.user;
         const name=esc(player.name||player.tag||'Unbekannt');
         const membership=defense?'':raidMembershipLabel(player.tag,raid);
         const identity=!defense&&raid.rosterTownHalls?.[player.tag]?`<a class="player-link" href="#/members/${encodeURIComponent(player.tag.slice(1))}">${name}</a>`:name;
-        return `<li><span class="raid-hit-id">${icon}<strong>${identity}${membership?' <small class="note">'+membership+'</small>':''}</strong></span><span>${num(hit.stars)} ★</span><span>${num(hit.destructionPercent)} %</span></li>`;
+        return `<li><span class="raid-hit-id">${icon}<strong>${identity}${membership?' <small class="note">'+raidMembershipBadge(membership)+'</small>':''}</strong></span><span>${num(hit.stars)} ★</span><span>${num(hit.destructionPercent)} %</span></li>`;
     }).join('')+'</ul>' : '<p class="note">'+(district.attackCount===0?'Keine Angriffe.':'Einzelangriffe nicht erfasst.')+'</p>';
     return `<details class="raid-district"><summary><strong>${esc(district.name||'Bezirk')}</strong><span>${num(district.attackCount)} Angr.</span><b>${num(district.destructionPercent)} %</b></summary>${hits}</details>`;
 }
@@ -186,15 +209,15 @@ export function render(root, { start, tab='current' }) {
     const archivedOutside=activeCount==null?null:totals.participants-activeCount;
     const progress=`<div class="raid-week-participation"><div class="raid-week-heading"><h3 class="card-title">Beteiligung</h3>${live?.remaining>0?'<a class="btn" href="#/raids/players/open">Offene Spieler →</a>':''}</div>
         ${groups.length?`<div class="prob-bar" aria-hidden="true">${groups.filter(g=>g[1]).map(([,n,color])=>`<span style="flex:${n};background:${color}"></span>`).join('')}</div>
-        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}${archivedOutside>0?`<span>${num(archivedOutside)} externe Teilnehmer</span>`:''}</div>`:'<p class="note">Kaderbeteiligung für dieses Wochenende nicht belegt.</p>'}</div>`;
+        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}${archivedOutside>0?`<span>${num(archivedOutside)} Teilnehmer außerhalb des Startkaders</span>`:''}</div>`:'<p class="note">Kaderbeteiligung für dieses Wochenende nicht belegt.</p>'}</div>`;
     const myStatus=personal?`<section class="card raid-week-own"><div><h2 class="card-title">Mein Wochenende</h2><a class="player-link" href="#/members/${encodeURIComponent(personal.tag.slice(1))}">${raidIdentity(personal,raid,personalState)}</a></div>
         <div class="raid-week-value"><span class="note">Angriffe</span><strong>${fraction(personal.attacks,personal.limit)}</strong></div>
         <div class="raid-week-value"><span class="note">Hauptstadtgold</span><strong>${num(personal.capitalResourcesLooted)}</strong></div></section>`:'';
-    const hall=p=>p.townHallLevel??p.townhallLevel??raid.rosterTownHalls?.[p.tag]??0;
+    const hall=p=>raidTownHall(p,raid)??0;
     const groupOrder=raidMembershipOrder(players.map(p=>p.tag),raid);
     const sorted=[...players].sort((a,b)=>groupOrder(a.tag,b.tag)||hall(b)-hall(a)||(a.name||a.tag).localeCompare(b.name||b.tag));
     const participants=`<section class="card raid-week-roster"><details open><summary><strong>${live?'Kader und Teilnehmer':'Erfasste Spieler'}</strong> <span class="badge">${num(players.length)}</span></summary>
-        <div class="raid-participants">${sorted.map(p=>raidMemberCard(p,raid,p.outside?'Extern':statusNames[p.raidStatus]||'')).join('')}</div></details></section>`;
+        <div class="raid-participants">${sorted.map(p=>raidMemberCard(p,raid,statusNames[p.raidStatus]||'')).join('')}</div></details></section>`;
     const heading=`<div class="page-head"><div><h1 class="page-title">${combat?'Angriffe &amp; Verteidigung':tr("Raid Weekends")}</h1><div class="page-sub">${league}</div></div>${controls}</div>`;
     root.innerHTML=heading+nav+(combat?`<div class="stack raid-week-layout"><section class="card raid-combat-summary">
         <div class="raid-week-heading"><div><h2 class="card-title">${period}</h2><span class="note">${updated}</span></div><span class="badge ${live?'prep':''}">${phase}</span></div>
@@ -204,7 +227,7 @@ export function render(root, { start, tab='current' }) {
         ${metrics}${progress}</section>${myStatus}${participants}</div>`);
 
     const playerCols = [
-        { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,raidMembershipLabel(r.tag,raid)].filter(Boolean).join(' · '), render: r => `<div class="cell-player">${r.th ? `<img src="${thImg(r.th)}" alt="TH${r.th}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a>${r.outside?' <span class="note">Extern</span>':''}</div>` },
+        { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,raidMembershipLabel(r.tag,raid)].filter(Boolean).join(' · '), render: r => `<div class="cell-player">${r.th ? `<img src="${thImg(r.th)}" alt="TH${r.th}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a>${raidMembershipBadge(raidMembershipLabel(r.tag,raid))}</div>` },
         { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => r.limit==null?`${num(r.attacks)}/—`:`${r.attacks}/${r.limit}${r.minimum?' (+Bonus möglich)':''}` },
         { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalResourcesLooted, render: r => `<b>${num(r.capitalResourcesLooted)}</b>` },
         { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
