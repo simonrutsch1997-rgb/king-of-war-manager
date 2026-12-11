@@ -18,7 +18,7 @@ import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarT
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { playerRows,raidMemberCard } from './raids.js';
+import { playerRows,raidMemberCard,raidMembershipLabel } from './raids.js';
 import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
@@ -261,7 +261,7 @@ function renderRaidPlayers(body, state) {
             content += '<div class="raid-participants">'+visible.map(m=>raidMemberCard(m,latest,status(m))).join('')+'</div>';
             if (recorded && !visible.length) content += '<p class="note">Keine Spieler für diese Auswahl.</p>';
             content+='</section>';
-            sheet = {name:'Wochenende',header:['Spieler','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
+            sheet = {name:'Wochenende',header:['Spieler','Mitgliedschaft','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,raidMembershipLabel(m.tag,latest),m.outside?'Erfasst':status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
         } else if (!history.length) content += '<p class="card">Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.</p>';
         else {
             const tag = [state.raidPlayer,store.session?.tag,...names.keys()].find(t=>names.has(t));
@@ -278,10 +278,11 @@ function renderRaidPlayers(body, state) {
             const sum = (rows,key)=>rows.reduce((n,r)=>n+r[key],0);
             const member=members().find(m=>m.tag===tag);
             const th=member?.townHallLevel??[...history].reverse().map(r=>r.rosterTownHalls?.[tag]).find(n=>n>0);
+            const membership=raidMembershipLabel(tag);
             const orderedNames=[...names].sort((a,b)=>a[1].localeCompare(b[1]));
             content+='<section class="card"><div class="raid-week-heading"><div class="member-identity">'+(th?'<img class="th-img" src="'+thImg(th)+'" alt="">':'')+
-                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(th?(member?'Rathaus ':'Zuletzt erfasst: RH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
-                select('raidPlayer','Spieler',orderedNames.map(([value,label])=>({value,label})),tag)+'</div>'+
+                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?membership+' · ':'')+(th?(member?'Rathaus ':'Zuletzt erfasst: RH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
+                select('raidPlayer','Spieler',orderedNames.map(([value,label])=>({value,label:[label,raidMembershipLabel(value)].filter(Boolean).join(' · ')})),tag)+'</div>'+
                 '<div class="raid-week-kpis raid-player-kpis">'+kpi('Teilnahme',eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—','Belegte Kaderwochenenden')+
                 kpi('Angriffe genutzt',usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—','Einsätze mit bekanntem Limit')+
                 kpi('Gold je Angriff',gold.length?num(sum(gold,'gold')/sum(gold,'used')):'—','Einsätze mit bekanntem Gold')+'</div></section>';
@@ -295,7 +296,7 @@ function renderRaidPlayers(body, state) {
                 {label:'Ungenutzt',data:data.map(d=>d.limit!=null&&d.used!=null?d.limit-d.used:null),backgroundColor:cssVar('--chart-neutral'),maxBarThickness:36}
             ]},options:{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,suggestedMax:6,ticks:{stepSize:1}}},
                 plugins:{legend:{display:true},tooltip:{callbacks:{afterBody:items=>status(data[items[0].dataIndex])}}}}};
-            sheet = {name:'Spielerverlauf',header:['Spieler','Wochenende','Angriffe','Limit','Gold'],body:data.map(d=>[names.get(tag),d.date,d.used,d.limit,d.gold])};
+            sheet = {name:'Spielerverlauf',header:['Spieler','Wochenende','Angriffe','Limit','Gold'],body:data.map(d=>[[names.get(tag),membership].filter(Boolean).join(' · '),d.date,d.used,d.limit,d.gold])};
         }
         body.innerHTML = controls + content;
         if(chartConfig)chart(body.querySelector('canvas'),chartConfig);
@@ -773,7 +774,7 @@ const REPORTS = [
                 { key: 'districts', label: tr("Districts destroyed"), num: true, value: r => r.enemyDistrictsDestroyed }
             ];
             const mxCols = [
-                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => r.th ? playerCell(r) : `<div class="cell-player"><span title="${esc(r.name)}">${esc(r.name)}</span></div>` },
+                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,raidMembershipLabel(r.tag)].filter(Boolean).join(' · '), render: r => r.th ? playerCell(r) : `<div class="cell-player"><span title="${esc(r.name)}">${esc(r.name)}</span></div>` },
                 ...recent.map((r, i) => ({ key: `w${i}`, label: fmtDay(parseCoc(r.startTime)), num: true, value: p => p.gold[i], render: p => p.gold[i] == null ? '<span class="muted">—</span>' : num(p.gold[i]) })),
                 { key: 'total', label: tr("Total"), num: true, value: r => r.gold.some(v=>v!=null)?r.total:null, render: r => `<b>${num(r.gold.some(v=>v!=null)?r.total:null)}</b>` },
                 {key:'attacks',label:tr('Attacks'),num:true,value:r=>r.attacks},
