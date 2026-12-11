@@ -1,3 +1,5 @@
+import {chart,lineConfig,cssVar} from '../charts.js';
+import {addDays,daysBetween} from '../stats.js';
 import {performanceProfiles} from '../member-performance.js';
 import { t as tr } from "../i18n.js";
 /**
@@ -157,6 +159,20 @@ export function render(root, { tag }) {
             root.querySelector('#playerQuickAssessment button').addEventListener('click',()=>activateTab('management'));
             root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div>${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><div class="profile-management-notes">${managementNotesHtml(row,!!result.monitor)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 
+            const snapshots=result.monitor?.history||[];
+            if(snapshots.length){
+                const first=snapshots[0].date,last=snapshots.at(-1).date;
+                const days=Array.from({length:Math.min(90,daysBetween(first,last)+1)},(_,i)=>addDays(last,i-Math.min(90,daysBetween(first,last)+1)+1));
+                const byDay=new Map(snapshots.map(h=>[h.date,h]));
+                const values=days.map(d=>byDay.get(d)?.rows.find(r=>r.tag===tag)?.score??null);
+                const box=document.createElement('section');box.className='profile-management-rules';
+                box.innerHTML='<h3 class="card-title">Score-Verlauf</h3><div class="chart-box"><canvas aria-label="Historischer Score"></canvas></div><p class="note">Tägliche Momentaufnahmen nach damaliger Score-Gewichtung; fehlende Daten bleiben leer.</p>';
+                root.querySelector('#playerManagementAssessment').append(box);
+                const config=lineConfig(days,values,{label:'Score',color:cssVar('--accent-solid'),yMin:0,yMax:100});
+                config.data.datasets[0].spanGaps=false;
+                config.options.plugins.tooltip.callbacks.afterTitle=items=>{const rev=byDay.get(days[items[0]?.dataIndex])?.valueRevision;return rev==null?'':'Score-Revision '+rev;};
+                chart(box.querySelector('canvas'),config);
+            }
             root.querySelector('#playerValue').innerHTML=row.value?valueDetailsHtml(row.value):'<p class="note">'+tr('No data')+'</p>';
         }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment','#playerQuickAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});
         void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'));

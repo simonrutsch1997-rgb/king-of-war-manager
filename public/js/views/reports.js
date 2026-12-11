@@ -548,8 +548,8 @@ const REPORTS = [
         }
     },
     {
-        id: 'inactive', icon: icons.clock, title: tr("Activity and assessment"),
-        desc: tr("Clan rules, inactivity, donations and clan value in one report."),
+        id: 'inactive', icon: icons.clock, title: "Mitgliederbewertung",
+        desc: "Regelstatus, Aktivität und Handlungsbedarf",
         render: renderActivityMonitor
     },
     {

@@ -196,6 +196,8 @@ export function activityRows(data, settings, now = Date.now()) {
             raidRate, cw: has('wars') && (cwCount || sufficient) ? cwCount : null, cwl: has('wars') && (cwlCount || sufficient) ? cwlCount : null,
             attackCount: has('wars') && (merged.length || sufficient) ? validAttacks.length : null,
             missed: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? allMissed : null,
+            missedCw: has('wars')&&merged.some(a=>a.kind==='CW'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CW').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
+            missedCwl: has('wars')&&merged.some(a=>a.kind==='CWL'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CWL').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedEvents: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
             avgStars, assessments, failures, unknown, status
         };

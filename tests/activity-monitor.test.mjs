@@ -78,3 +78,12 @@ test('score archive returns daily clan averages, rated roster and settings revis
     assert.deepEqual(result.scoreHistory,[{date:day,score:40,coverage:70,rated:2,total:3,revision:3}]);
     sqlite.close();
 });
+
+test('history series preserves daily gaps, historical roster and rule revisions',async()=>{
+    const {monitorHistorySeries}=await import('../public/js/views/activityMonitor.js');
+    const h=monitorHistorySeries([{date:'2026-12-01',rulesRevision:1,rows:[{status:'active'},{status:'grace'}]},{date:'2026-12-03',rulesRevision:2,rows:[{status:'violation'}]}]);
+    assert.deepEqual(h.days,['2026-12-01','2026-12-02','2026-12-03']);
+    assert.deepEqual(h.series,[[1,null,0],[0,null,0],[0,null,1],[1,null,0]]);
+    assert.deepEqual(h.revisions,[1,null,2]);
+    assert.ok(monitorPriority({recommendation:'kickReview',status:'active'})>monitorPriority({recommendation:'warn',status:'violation'}));
+});
