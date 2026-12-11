@@ -20,7 +20,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwl
         const used=known?limit-personal.remaining:null;
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]?.slots&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
-        const targets=w.kind!=='cwl'&&member&&plan&&(!known||limit>used)?(plan.slots[tag]?.slice(used||0).map(s=>s.target).filter(Boolean)||[]).filter(t=>!(member.attacks||[]).some(a=>a.defenderTag===t)).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
+        const targets=w.kind!=='cwl'&&member&&plan&&(!known||limit>used)?(plan.slots[tag]?.slice(used||0).map(s=>s.target).filter(Boolean)||[]).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
         const release=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published:null;
         const tactic=release?.tactics?.[w.round],released=release?.lineups?.[w.round];
         const matching=cwlReleaseConfirmed(w,release);

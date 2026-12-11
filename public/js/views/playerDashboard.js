@@ -84,7 +84,7 @@ export function mountPlayerDashboard(root,data){
         const previous=filters.days==='all'?null:profileDashboard(data,{...filters,now:Date.now()-Number(filters.days)*86400000});
         const delta=(a,b,unit='')=>a==null||b==null?'': ' · '+tr('Previous period')+': '+(a-b>=0?'+':'')+num(a-b,2)+unit;
         const model=data.performance;
-        if(showValue)el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi(tr('Attack reliability'),metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
+        if(showValue)el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi('Prognostizierte Zuverlässigkeit',metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
         const text=(s)=>`<span class="note">${esc(s)}</span>`;
         el('profileDashboardKpis').innerHTML=[
             kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),tr('{0} attacks',d.attacks.length)+delta(d.avgStars,previous?.avgStars,' ★')),

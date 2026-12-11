@@ -32,3 +32,10 @@ test('CWL shows open mirror opponent as suggestion only and hides it after attac
  const [done]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[{...cw,clan:war.clan}],now});
  assert.equal(done.targets.length,0);
 });
+
+test('a repeated assigned target remains visible in the second attack slot',()=>{
+ const slot=target=>({target,locked:false,manual:false});
+ const p={slots:{'#P':[slot('#D'),slot('#D')],'#Q':[slot(null),slot(null)]}};
+ const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[war],plans:{w:p},plansState:'ok',now});
+ assert.equal(t.remaining,1);assert.equal(t.targets[0].tag,'#D');
+});

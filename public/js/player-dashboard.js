@@ -1,6 +1,6 @@
 import {combineCombatEvidence} from './combat-evidence.js';
 import {raidPlayerEvidence,gameObservation} from './event-evidence.js';
-import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack} from './combat-statistics.js';
+import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack,confirmedWarSide,nominalCombatEvidence} from './combat-statistics.js';
 /** Pure profile aggregates. Observations, not projected skill or inferred absences. */
 import {parseCoc} from './util.js';
 import {completeWar} from './matchup-history.js';
@@ -13,19 +13,19 @@ const average=(a,key)=>a.length?a.reduce((n,r)=>n+r[key],0)/a.length:null;
 const type=w=>w.kind==='cwl'||w.kind==='CWL'?'CWL':'CW';
 const th=m=>m?.townhallLevel??m?.townHallLevel;
 const attackValid=validCombatAttack;
-function localRows(wars,tag){
+export function localRows(wars,tag){
     const rows=[];
     for(const w of wars){
         if(w.state!=='warEnded'||w.finalizedFromWarLog)continue;
-        const full=completeWar(w);
         const side=[w.clan,w.opponent].find(s=>s?.members?.some(m=>m.tag===tag));
         if(!side)continue;
         const other=side===w.clan?w.opponent:w.clan, m=side.members.find(m=>m.tag===tag);
         if(!other?.tag||!side.tag)continue;
+        const full=confirmedWarSide(w,side);
         const attacks=(m.attacks||[]).map(a=>({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),target:th(other.members?.find(t=>t.tag===a.defenderTag)),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
         const defenses=(other.members||[]).flatMap(x=>(x.attacks||[]).filter(a=>a.defenderTag===tag).map(a=>({date:w.endTime,clan:other.tag,enemy:side.tag,kind:type(w),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:tag})));
         const used=attacks.length, apm=w.attacksPerMember??(type(w)==='CWL'?1:2);
-        rows.push({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),used:full?used:null,available:full?apm:null,usageAvailable:full?(side.stars===w.teamSize*3?Math.max(used,1):apm):null,attacks,defenses,round:w.round,season:w.season,localComplete:full});
+        rows.push({date:w.endTime,clan:side.tag,enemy:other.tag,kind:type(w),th:th(m),used:full?used:null,available:full?apm:null,usageAvailable:full?apm:null,attacks,defenses,round:w.round,season:w.season,localComplete:full});
     }
     return rows;
 }
@@ -36,7 +36,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const inRange=s=>dateMs(s)>=from&&dateMs(s)<=now;
     const matches=w=>(kind==='all'||w.kind===kind)&&(scope==='all'||w.clan===clan)&&inRange(w.date);
     const local=localRows(wars,tag);
-    const appearances=combineCombatEvidence(tag,archive?.appearances||[],local,archive?.attacks?.items||[]).filter(matches).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
+    const appearances=nominalCombatEvidence(combineCombatEvidence(tag,archive?.appearances||[],local,archive?.attacks?.items||[])).filter(matches).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const attacks=appearances.flatMap(w=>(w.attacks||[]).filter(attackValid).map(a=>({...a,date:w.date,clan:w.clan,kind:w.kind})));
     attacks.sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const known=appearances.filter(knownParticipation);

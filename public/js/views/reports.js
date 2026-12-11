@@ -106,12 +106,14 @@ const REPORTS = [
             let table;
             const data = () => {
                 const wars = inRange(store.wars, s.range).filter(w => s.kind === 'all' || w.kind === s.kind);
-                const rows = memberWarStats(wars,store.archiveWars).filter(r => s.current === 'everyone' || r.current);
-                return { wars, rows };
+                const archiveScope=a=>a.clan===store.clan?.tag&&Date.parse(a.date)<=Date.now()&&(s.kind==='all'||a.kind===(s.kind==='cwl'?'CWL':'CW'))&&
+                    inRange([{startTime:a.date.replace(/[-:]/g,'')}],s.range).length>0;
+                const rows = memberWarStats(wars,store.archiveWars,{archiveScope}).filter(r => s.current === 'everyone' || r.current);
+                return { wars, rows, archiveScope };
             };
             const draw = () => {
-                const { wars, rows } = data();
-                const t = clanWarTotals(wars,store.archiveWars);
+                const { wars, rows, archiveScope } = data();
+                const t = clanWarTotals(wars,store.archiveWars,{archiveScope});
                 body.querySelector('#mpKpis').innerHTML = [
                     kpi(tr("Wars"), t.wars, rangeLabel(s.range)),
                     kpi(tr("Avg stars"), fix(t.avgStars), tr("{0} attacks", num(t.attacks))),

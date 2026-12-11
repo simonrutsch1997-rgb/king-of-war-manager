@@ -37,7 +37,7 @@ export function render(root, { tag }) {
         const th = current?.townHallLevel || last?.town_hall;
         const role = current?.role || last?.role;
         const joined = store.history?.joinedAt?.[tag];
-        const stats = memberWarStats(store.wars).find(s => s.tag === tag);
+        const stats = memberWarStats(store.wars,store.archiveWars,{archiveScope:a=>a.clan===store.clan?.tag&&Date.parse(a.date)<=Date.now()}).find(s => s.tag === tag);
 
         // Every attack this member made, newest first.
         const attacks = [];
@@ -89,7 +89,7 @@ export function render(root, { tag }) {
                 ${showValue||store.session?.tag===tag?`<details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
                 <details class="card" id="playerTrackingDetails" data-profile-section="history" hidden><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
                 <details class="card"><summary class="card-title">${tr('Detailed tracking data')}</summary><div class="kpis">
-                    ${kpi(tr("War attacks"), stats ? `${stats.used}<span class="muted" style="font-size:16px"> / ${stats.available}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) + " · " + tr("All tracked wars") : tr("No tracked wars"), stats?.missed ? 'down' : '')}
+                    ${kpi(tr("War attacks"), stats ? `${stats.available?stats.knownUsed:stats.used}<span class="muted" style="font-size:16px"> / ${stats.available||"—"}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) + " · " + tr("All tracked wars") : tr("No tracked wars"), stats?.missed ? 'down' : '')}
                     ${kpi(tr("Avg stars"), stats?.avgStars != null ? num(stats.avgStars, 2) : '—', stats?.used ? tr("{0} three-stars", pct(stats.triples, stats.used)) : '')}
                     ${kpi(tr("Capital gold"), num(raids.reduce((s,x)=>s+(x.m.capitalResourcesLooted||0),0)), tr("{0} raid weekends", raids.length))}
                     ${showValue?kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received))):""}
@@ -133,7 +133,7 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,ownProfile:store.session?.tag===tag,performance:performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars).get(tag),showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,ownProfile:store.session?.tag===tag,performance:performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag),showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
         const activateTab=id=>{
             for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);

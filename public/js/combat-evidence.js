@@ -23,7 +23,15 @@ export function mergeAppearances(...groups){
         const date=normalizedDate(raw.date);
         if(!date)continue;
         const row={...raw,date,attacks:uniqueOrdered(raw.attacks),defenses:uniqueOrdered(raw.defenses)};
-        const k=warKey(row),old=rows.get(k);
+        let k=warKey(row);
+        // Only reconcile a near timestamp when the player, clans, format and
+        // a recorded attack agree. Never merge merely because opponents match.
+        if(!rows.has(k)){
+            const candidates=[...rows.entries()].filter(([,old])=>old.tag===row.tag&&old.clan===row.clan&&old.enemy===row.enemy&&old.kind===row.kind&&
+                Math.abs(Date.parse(old.date)-Date.parse(row.date))<=1000&&row.attacks.some(a=>a.order!=null&&a.defender&&old.attacks.some(b=>b.order===a.order&&b.defender===a.defender)));
+            if(candidates.length===1)k=candidates[0][0];
+        }
+        const old=rows.get(k);
         if(!old){rows.set(k,row);continue;}
         // Preserve recorded attacks missing from either source, while preferring
         // the latest local snapshot for overlapping details.

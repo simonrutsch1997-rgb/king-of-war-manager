@@ -80,3 +80,18 @@ test('complete side evidence rejects invalid attack values and duplicate members
     assert.equal(confirmedWarSide(w,{...side,members:[side.members[0],{tag:'#A'}]}),false);
     assert.equal(confirmedWarSide(w,{...side,members:[{tag:'#A',attacks:[{stars:3,destructionPercentage:80}]},side.members[1]]}),false);
 });
+
+test('perfect CW preserves nominal participation in profile and reports despite tactical archive exemption',()=>{
+ const w={id:'perfect',state:'warEnded',kind:'regular',endTime:'20261201T100000.000Z',teamSize:1,attacksPerMember:2,clan:{tag:clan,stars:3,attacks:1,members:[{tag,townhallLevel:15,attacks:[{stars:3,destructionPercentage:100,defenderTag:'#YQL',order:1}]}]},opponent:{tag:enemy,members:[]}};
+ const archive={tag,clan,enemy,date,kind:'CW',used:1,available:2,usageAvailable:1,attacks:[a]};
+ const p=profileDashboard({tag,clan,wars:[w],archive:{appearances:[archive]}},{now});
+ assert.equal(p.available,2);assert.equal(p.used,1);
+ const r=memberWarStats([w],[archive])[0];assert.equal(r.usage,.5);assert.equal(r.missed,1);
+ const archived=memberWarStats([], [archive], {archiveScope:()=>true})[0];assert.equal(archived.usage,.5);assert.equal(archived.missed,1);
+});
+
+test('one second timestamp drift merges only corroborated war attacks',()=>{
+ const row={tag,clan,enemy,date,kind:'CW',used:1,available:2,attacks:[a]};
+ assert.equal(mergeAppearances([row],[{...row,date:'2026-12-01T10:00:01Z'}]).length,1);
+ assert.equal(mergeAppearances([row],[{...row,date:'2026-12-01T10:00:01Z',attacks:[{...a,defender:'#OTHER'}]}]).length,2);
+});

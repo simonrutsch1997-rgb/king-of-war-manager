@@ -46,3 +46,6 @@ export function confirmedWarSide(w,side){
     return w.state==='warEnded'&&warAttackSlots(w,side).players!==null&&
         side.members.every(m=>(m.attacks||[]).every(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage})));
 }
+
+// Descriptive statistics always use the actual game allowance, not a tactical exemption.
+export const nominalCombatEvidence=rows=>rows.map(w=>({...w,usageAvailable:w.available??null}));
