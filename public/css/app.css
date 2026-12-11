@@ -3399,3 +3399,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .capital-limits th:first-child { text-align:start; }
 .capital-limits img { vertical-align:middle; }
 .capital-limits .is-current { color:var(--accent-solid); font-weight:700; }
+
+[data-raid-membership="Ausgetreten"] { color:var(--bad); }
+[data-raid-membership="Im Clan"] { color:var(--good); }
+[data-raid-membership="Kaderstand offen"] { color:var(--muted); }
