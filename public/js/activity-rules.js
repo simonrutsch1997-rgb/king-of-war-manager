@@ -4,16 +4,17 @@ export const RULE_SPECS = Object.freeze({
     raids: { min: 0, max: 100, step: 1, value: 75 },
     cw: { min: 0, max: 30, step: 1, value: 4 },
     missed: { min: 0, max: 180, step: 1, value: 2 },
+    missedCwl: { min: 0, max: 21, step: 1, value: 0 },
     stars: { min: 0, max: 3, step: 0.1, value: 2 }
 });
 export const PERIODS = [30, 60, 90];
 
-export function defaultRules({ demo = false } = {}) {
+export function defaultRules({ demo = false, strictCwl = false } = {}) {
     return {
         periodDays: 30,
         graceDays: 7,
         rules: Object.fromEntries(Object.entries(RULE_SPECS).map(([k, spec]) =>
-            [k, { enabled: demo && k !== 'stars', value: spec.value }]))
+            [k, { enabled: k === 'missedCwl' ? strictCwl : demo && k !== 'stars', value: spec.value }]))
     };
 }
 
@@ -21,10 +22,10 @@ export function defaultRules({ demo = false } = {}) {
 export function validateRules(input) {
     if (!input || !PERIODS.includes(input.periodDays) || !Number.isInteger(input.graceDays) ||
         input.graceDays < 0 || input.graceDays > 90 || !input.rules ||
-        Object.keys(input.rules).length !== Object.keys(RULE_SPECS).length) return null;
+        Object.keys(input.rules).some(k=>!Object.hasOwn(RULE_SPECS,k))) return null;
     const rules = {};
     for (const [k, spec] of Object.entries(RULE_SPECS)) {
-        const rule = input.rules[k];
+        const rule = input.rules[k] ?? (k==='missedCwl'&&!Object.hasOwn(input.rules,k)?{enabled:true,value:0}:null);
         if (!rule || typeof rule.enabled !== 'boolean' || typeof rule.value !== 'number' ||
             !Number.isFinite(rule.value) || rule.value < spec.min || rule.value > spec.max ||
             Math.abs(rule.value / spec.step - Math.round(rule.value / spec.step)) > 1e-8) return null;

@@ -334,3 +334,21 @@ test('overlapping partial local and full archive war are merged, not dropped or 
     const partial=byTag(evaluateActivityRows(data,settings,NOW)).A;
     assert.equal(partial.missed,null);assert.equal(partial.failures,0);
 });
+
+test('strict CWL no-attack rule is configurable, independent of plan and grace, without double counting',()=>{
+ const data=fixture();
+ data.wars.push({kind:'cwl',state:'warEnded',startTime:at(1),endTime:at(.1),attacksPerMember:1,clan:{members:[{tag:'C',attacks:[]}]}});
+ const settings=defaultRules({strictCwl:true});
+ settings.rules.missed.enabled=true;
+ settings.rules.missed.value=0;
+ let row=byTag(activityRows(data,settings,NOW)).C;
+ assert.equal(row.status,'violation');
+ assert.deepEqual(row.assessments.find(a=>a.rule==='missedCwl'),{rule:'missedCwl',status:'fail',value:1,limit:0});
+ assert.equal(row.assessments.find(a=>a.rule==='missed').status,'grace');
+ settings.rules.missedCwl.value=1;
+ assert.equal(byTag(activityRows(data,settings,NOW)).C.assessments.find(a=>a.rule==='missedCwl').status,'pass');
+ settings.rules.missedCwl.enabled=false;
+ assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'grace');
+ const legacy=defaultRules();delete legacy.rules.missedCwl;
+ assert.deepEqual(validateRules(legacy).rules.missedCwl,{enabled:true,value:0});
+});

@@ -22,7 +22,7 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
         overviewScores(db),getWarPlans(db)
     ]);
     if(!clan?.memberList?.length||clan.snapshotDate!==date||!status.lastSuccess||now-Date.parse(status.lastSuccess)>3*3600000)return;
-    const rules=rulesDoc?validateRules(JSON.parse(rulesDoc.data)):defaultRules();
+    const rules=rulesDoc?validateRules(JSON.parse(rulesDoc.data)):defaultRules({strictCwl:true});
     const settings=valueDoc?validateValueSettings(JSON.parse(valueDoc.data)):defaultValueSettings();
     if(!rules||!settings)return;
     const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');

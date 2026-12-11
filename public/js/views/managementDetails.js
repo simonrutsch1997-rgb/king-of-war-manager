@@ -1,6 +1,6 @@
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,parseCoc} from '../util.js';
-const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Wars with missed attacks',stars:'Avg stars'};
+const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Wars with missed attacks',missedCwl:'Verpasste CWL-Angriffe',stars:'Avg stars'};
 const status={pass:['win','Rule met'],fail:['loss','Rule not met'],unknown:['draw','Insufficient data'],grace:['prep','Grace period']};
 function value(rule,n){return Number.isFinite(n)?num(n,rule==='stars'?2:rule==='raids'?1:0)+(rule==='raids'?'%':''):'—';}
 export function ruleDetailsHtml(row,settings){
@@ -8,9 +8,9 @@ export function ruleDetailsHtml(row,settings){
     return `<div class="management-rule-list"><div class="management-rule-row management-rule-header"><span>${tr('Clan rules')}</span><span>${tr('Actual value')}</span><span>${tr('Target value')}</span><span>${tr('Status')}</span></div>${rules.map(a=>{
         const [tone,label]=status[a.status]||status.unknown;
         const goal=a.limit??settings.rules[a.rule]?.value;
-        const comparator=a.rule==='missed'?'≤':'≥';
+        const comparator=['missed','missedCwl'].includes(a.rule)?'≤':'≥';
         return `<div class="management-rule-row ${a.status==='fail'?'management-rule-failed':''}"><strong>${esc(tr(labels[a.rule]||a.rule))}</strong><span>${value(a.rule,a.value)}</span><span>${goal==null?'—':comparator+' '+value(a.rule,goal)}</span><span class="badge ${tone}">${tr(label)}</span></div>`;
-    }).join('')||'<p class="note">'+tr('Rules not enabled')+'</p>'}</div>${row.planFidelity?`<div class="cw-rules-field"><strong>Plantreue · ${num(row.planFidelity.correct/row.planFidelity.total*100,1)}%</strong><p class="note">${row.planFidelity.correct} / ${row.planFidelity.total} bestätigte verpflichtende Angriffe regelkonform · ${row.planFidelity.violations} Verstöße. Freie Angriffe zählen nicht. Kein zusätzlicher Bewertungsscore.</p></div>`:''}${rules.some(a=>a.rule==='missed'&&a.status==='fail')&&(row.missedWars||[]).length?`<div class="management-missed"><h4>${tr('Missed war attacks')}</h4>${row.missedWars.map(w=>`<div class="management-missed-row"><span>${esc(fmtDate(/^\d{8}T/.test(w.endTime)?parseCoc(w.endTime):new Date(w.endTime)))} · ${w.kind==='cwl'?'CWL':'CW'}</span>${w.id?`<a href="#/wars/${encodeURIComponent(w.id)}">${esc(w.opponent||'—')}</a>`:esc(w.opponent||'—')}<b class="down">${tr('{0} missed',w.missing)}${w.planPenalty?' · Bewerteter Planverstoß':''}</b></div>`).join('')}</div>`:''}`;
+    }).join('')||'<p class="note">'+tr('Rules not enabled')+'</p>'}</div>${row.planFidelity?`<div class="cw-rules-field"><strong>Plantreue · ${num(row.planFidelity.correct/row.planFidelity.total*100,1)}%</strong><p class="note">${row.planFidelity.correct} / ${row.planFidelity.total} bestätigte verpflichtende Angriffe regelkonform · ${row.planFidelity.violations} Verstöße. Freie Angriffe zählen nicht. Kein zusätzlicher Bewertungsscore.</p></div>`:''}${rules.some(a=>['missed','missedCwl'].includes(a.rule)&&a.status==='fail')&&(row.missedWars||[]).length?`<div class="management-missed"><h4>${tr('Missed war attacks')}</h4>${row.missedWars.map(w=>`<div class="management-missed-row"><span>${esc(fmtDate(/^\d{8}T/.test(w.endTime)?parseCoc(w.endTime):new Date(w.endTime)))} · ${w.kind==='cwl'?'CWL':'CW'}</span>${w.id?`<a href="#/wars/${encodeURIComponent(w.id)}">${esc(w.opponent||'—')}</a>`:esc(w.opponent||'—')}<b class="down">${tr('{0} missed',w.missing)}${w.planPenalty?' · Bewerteter Planverstoß':''}</b></div>`).join('')}</div>`:''}`;
 }
 export function managementNotesHtml(row,known){
     if(!known)return '<p class="note">'+tr('Monitoring unavailable')+'</p>';

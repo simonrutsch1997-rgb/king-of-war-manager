@@ -12,6 +12,7 @@ const labels = {
     raids: () => tr("Raid weekend participation (%)"),
     cw: () => tr("CW + CWL appearances per 30 days"),
     missed: () => tr("Maximum wars with missed attacks in period"),
+    missedCwl: () => 'Maximal verpasste CWL-Angriffe im Zeitraum (auch in der Schonfrist)',
     stars: () => tr("Minimum average stars per attack")
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
@@ -124,7 +125,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             <div class="card-head"><div><h2 class="card-title">${tr("Clan rules")}</h2><p class="card-sub">${tr("Shared settings for the clan")}</p></div>
             <span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?"Editable":"Read only")}</span></div>
             <p class="note">${tr("Each rule can be enabled separately. Settings are saved centrally and apply to everyone who uses this dashboard.")}</p>
-            ${canEdit?'':`<p class="note">${tr("Only authorized clan managers can change the shared rules. Access permission must be configured by the site owner.")}</p>`}
+            ${settings.rules.missedCwl.enabled?'<p class="note">CWL-Nichtangriffe werden separat gewertet. Die allgemeine Fehlangriffsregel zählt weiterhin CW und bewertete Planverstöße.</p>':''}${canEdit?'':`<p class="note">${tr("Only authorized clan managers can change the shared rules. Access permission must be configured by the site owner.")}</p>`}
             <form id="activityRuleForm" class="stack">
             <fieldset ${canEdit?'':'disabled'} class="activity-fieldset">
                 <div class="controls">

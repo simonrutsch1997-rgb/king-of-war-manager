@@ -25,7 +25,7 @@ export function recommendation(row, history=[], now=Date.now(), notesKnown=true)
     // A warning alone is not proof of a later breach. Require a later recorded violation.
     const repeated=violations.length&&warnings.some(w=>history.some(h=>h.date>String(w.created_at).slice(0,10)&&h.rows?.some(r=>r.tag===row.tag&&r.status==='violation')));
     if(repeated)return 'kickReview';
-    if(violations.length>1)return 'warn';
+    if(violations.some(a=>a.rule==='missedCwl')||violations.length>1)return 'warn';
     if(violations.length===1)return 'watch';
     if(row.status==='review')return 'watch';
     if(row.status==='unknown'||row.status==='unrated'||row.inactivity?.state==='unknown')return 'unknown';

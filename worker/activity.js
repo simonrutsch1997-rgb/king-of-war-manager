@@ -6,7 +6,7 @@ import { getSession, checkCsrf, readJson } from './auth.js';
 const response = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const read = async (env) => {
     const row = await env.DB.prepare('SELECT data, revision, updated_at FROM clan_rules WHERE id = 1').first();
-    if (!row) return {settings:defaultRules({demo:isDemoPreview(env)}),revision:0,updatedAt:null};
+    if (!row) return {settings:defaultRules({demo:isDemoPreview(env),strictCwl:true}),revision:0,updatedAt:null};
     const settings = validateRules(JSON.parse(row.data));
     if (!settings) throw new Error('Invalid saved clan rules');
     return {settings,revision:row.revision,updatedAt:row.updated_at};

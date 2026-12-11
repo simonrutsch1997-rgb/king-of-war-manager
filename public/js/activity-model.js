@@ -99,7 +99,9 @@ export function activityRows(data, settings, now = Date.now()) {
         const avgStars=attackStatistics(validAttacks).avgStars;
         const relevantAttacks=eligibleAttackWars.flatMap(a=>a.attacks.filter(validCombatAttack));
         const archiveMisses=a=>knownParticipation({...a,usageAvailable:a.available})?Math.min(a.available,a.available-a.used+(a.planPenalty||0)):null;
-        const missed=eligibleAttackWars.filter(a=>archiveMisses(a)>0).length;
+        const missed=eligibleAttackWars.filter(a=>archiveMisses(a)>0&&(!rules.rules.missedCwl.enabled||a.kind!=='CWL'||a.planPenalty>0)).length;
+        const cwlCommitments=merged.filter(a=>a.kind==='CWL'&&(!exact||eventTime(a.date)>=joinedTime));
+        const cwlMissed=cwlCommitments.filter(a=>knownParticipation({...a,usageAvailable:a.available})&&a.used<a.available).length;
         const missedEvents=merged.filter(a=>archiveMisses(a)>0).length;
         const allMissed=merged.reduce((n,a)=>n+(archiveMisses(a)??0),0);
         const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
@@ -137,10 +139,11 @@ export function activityRows(data, settings, now = Date.now()) {
             game.complete;
         const assessments = [];
         for (const [key, rule] of Object.entries(rules.rules)) {
-            if (!rule.enabled) continue;
+            if (!rule.enabled || key==='missedCwl'&&!cwlCommitments.length) continue;
             const target = rule.value;
             let assessment = result(key,'unknown');
-            if (inGrace) assessment = result(key,'grace');
+            if (key === 'missedCwl' && has('wars')) assessment = result(key,cwlMissed>target?'fail':cwlCommitments.length&&cwlCommitments.every(a=>knownParticipation({...a,usageAvailable:a.available}))?'pass':'unknown',cwlCommitments.length?cwlMissed:null,target);
+            else if (inGrace) assessment = result(key,'grace');
             else if (key === 'games' && gameEligible)
                 assessment = result(key,currentPoints >= target ? 'pass' : 'fail',currentPoints,target);
             // Completed weekends after known membership/grace are direct
@@ -172,13 +175,14 @@ export function activityRows(data, settings, now = Date.now()) {
         const unknown = assessments.filter(a => a.status === 'unknown').length;
         // Severity depends on enabled rules, not on how many rules exist.
         // Failing the only enabled rule is a full rule violation.
-        const violation = failures >= 2 || (assessments.length === 1 && failures === 1);
-        const status = !assessments.length ? 'unrated' : inGrace ? 'grace' : violation ? 'violation' :
+        const strictCwl=assessments.some(a=>a.rule==='missedCwl'&&a.status==='fail');
+        const violation = strictCwl || failures >= 2 || (assessments.length === 1 && failures === 1);
+        const status = !assessments.length ? 'unrated' : strictCwl ? 'violation' : inGrace ? 'grace' : violation ? 'violation' :
             failures === 1 ? 'review' : unknown ? 'unknown' : 'active';
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
             planFidelity:fidelity.get(tag)||null,
-            missedWars: eligibleAttackWars.filter(a=>archiveMisses(a)>0).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:archiveMisses(a),planPenalty:a.planPenalty||0})),
+            missedWars: merged.filter(a=>archiveMisses(a)>0&&(eligibleAttackWars.includes(a)||cwlCommitments.includes(a))).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:archiveMisses(a),planPenalty:a.planPenalty||0})),
 
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
             currentPoints, gamesPartial, lifetimePoints: finite(gamesTotal) ? gamesTotal : null,
