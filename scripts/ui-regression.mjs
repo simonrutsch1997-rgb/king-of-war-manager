@@ -66,6 +66,21 @@ try{
     await page.locator('main h1').first().waitFor({state:'attached',timeout:20000});
     await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.includes('Laden'));
     await page.waitForFunction(()=>document.querySelector('.siderail a')!==null);
+    if(route===''){
+     const rounds=page.locator('[data-dashboard-round]');
+     if(await rounds.count()){
+      assert.equal(await rounds.count(),7);
+      await page.locator('[data-dashboard-round="2"]').click();
+      assert.equal(await page.locator('[data-dashboard-round="2"]').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('[data-dashboard-round-body] .war-hero').count(),1);
+      const enemy=page.locator('[data-dashboard-round-body] .dashboard-opponent-roster');
+      assert.ok(await enemy.count()<=1);
+     }
+     if(role==='admin'&&width===1440){
+      const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+      assert.ok(heights.length===2&&Math.abs(heights[0]-heights[1])<2,'management cards aligned');
+     }
+    }
     if(route==='cwl'&&role==='member'){
      await page.locator('.member-cwl-round').first().waitFor({timeout:20000});
      await page.locator('.member-cwl-round details summary').first().click();

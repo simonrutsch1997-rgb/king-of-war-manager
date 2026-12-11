@@ -23,7 +23,7 @@ test('dashboard target cards appear only for assigned open targets',async()=>{
 test('overview renders personal target inside each war group, not as detached list',async()=>{
  const {readFile}=await import('node:fs/promises');
  const source=await readFile(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
- assert.match(source,/overview-war-group[^\n]+warHero\(w,[^\n]+memberTargetsHtml\(personal,now,w.id\)[^\n]+overviewEnemyTH/);
+ assert.match(source,/overview-war-group[^\n]+memberTargetsHtml\(personal,now,w.id\)[^\n]+warHero\(w,[^\n]+overviewEnemyTH/);
  assert.doesNotMatch(source,/memberTargetsHtml\(personal,now\)/);
  const view=await readFile(new URL('../public/js/views/memberLiveDashboard.js',import.meta.url),'utf8');
  assert.match(view,/tasks\.filter\(t=>t.id===warId\)/);
