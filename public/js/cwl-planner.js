@@ -2,7 +2,7 @@ import {attackStatistics} from './combat-statistics.js';
 /** A CWL lineup plans opportunities, not performed attacks. All fixed rounds
  * are immutable; the optimizer protects competitive team strength before allocating reward opportunities. */
 import { forecastAttackHistory, learnedUsage } from './matchup-history.js';
-import { PRIOR_SKILL, estimateMatchup, neutralAttackStars } from './matchup-model.js';
+import { PRIOR_SKILL, estimateMatchup, neutralAttackStars, observedForm } from './matchup-model.js';
 
 export const ROUND_COUNT=7;
 export const nextSeason=(now=new Date())=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString().slice(0,7);
@@ -120,6 +120,7 @@ export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options=
     const own=history.appearances.filter(a=>!a.external&&a.clan===clanTag);
     const usage=(sum(own.map(a=>a.used))+8*.9)/(sum(own.map(a=>a.available))+8);
     const memo=new Map(), profile=new Map();
+    const form=observedForm(history,clanTag,wars,cutoff);
     for(const m of roster){
         const appearances=history.appearances.filter(a=>a.tag===m.tag);
         const verifiedAppearances=appearances;
@@ -133,14 +134,14 @@ export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options=
     const rating=(tag,th,target,targetTag=null)=>{
         const key=[tag,th,target,targetTag].join('|');
         if(!memo.has(key)){
-            const e=estimateMatchup(history,context,clanTag,tag,th,target,PRIOR_SKILL,targetTag);
+            const e=estimateMatchup(history,context,clanTag,tag,th,target,options.clanForm?form.skill:PRIOR_SKILL,targetTag);
             const u=profile.get(tag)?.usage??usage;
             memo.set(key,{conditionalStars:e.mu,conditionalP3:e.p3,stars:e.mu*u,p3:e.p3*u,n:e.n,usage:u});
         }
         return memo.get(key);
     };
-    const reverseCache=new Map();
-    rating.opponentRating=opponent=>{if(!opponent)return null;return (tag,th,target,targetTag)=>{const key=[opponent,tag,th,target,targetTag].join('|');if(!reverseCache.has(key)){const e=estimateMatchup(history,context,opponent,tag,th,target,PRIOR_SKILL,targetTag);reverseCache.set(key,{stars:e.mu*learnedUsage(history,context,tag,.9)});}return reverseCache.get(key);};};
+    const reverseCache=new Map(),forms=new Map();
+    rating.opponentRating=opponent=>{if(!opponent)return null;if(!forms.has(opponent))forms.set(opponent,observedForm(history,opponent,wars,cutoff));const f=forms.get(opponent);return (tag,th,target,targetTag)=>{const key=[opponent,tag,th,target,targetTag].join('|');if(!reverseCache.has(key)){const e=estimateMatchup(history,context,opponent,tag,th,target,f.skill,targetTag);reverseCache.set(key,{stars:e.mu*learnedUsage(history,context,tag,f.usage)});}return reverseCache.get(key);};};
     return {rating,profile};
 }
 

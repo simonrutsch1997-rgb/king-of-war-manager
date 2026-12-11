@@ -9,7 +9,7 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     if(!teamSize)return {reason:'No confirmed CWL team size yet.'};
     const roster=seasonRoster(clan,season);
     const cutoff=new Date(now).toISOString().replace(/[-:]/g,'');
-    const {rating}=makeCwlRating(historyWars,ownTag,cutoff,roster,archiveWars,{matchupProfiles});
+    const {rating}=makeCwlRating([...historyWars,...(season.wars||[])],ownTag,cutoff,roster,archiveWars,{matchupProfiles,clanForm:true});
     const rounds=seasonRounds(season,ownTag,teamSize,roster);
     const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?r.actual:published?.lineups?.[r.round]?.length===teamSize?published.lineups[r.round]:competitiveBaseline(roster,r,teamSize,rating).baseline]));
     const round=rounds.find(r=>r.round===detailRound);

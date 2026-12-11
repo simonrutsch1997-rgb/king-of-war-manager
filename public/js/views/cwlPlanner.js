@@ -65,7 +65,7 @@ export function renderPlanner(root,seasonParam){
     const before=ratingCutoff(league);
     let simulationHistory=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
     let summaryUsage=cwlUsageIndex(simulationHistory,season);
-    let {rating,profile}=makeCwlRating(simulationHistory,identity,before,plannerDisplayRoster(store.clan,league),store.archiveWars);
+    let {rating,profile}=makeCwlRating(simulationHistory,identity,before,plannerDisplayRoster(store.clan,league),store.archiveWars,{clanForm:true,matchupProfiles:store.matchupProfiles});
     let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=league?.wars?.find(w=>w.ours&&w.state==='inWar')?.round||league?.wars?.find(w=>w.ours&&w.state==='preparation')?.round||1,solution=null,refreshing=false;
     let simWorker=null,simKey='',simResult=null,archiveRevision=0;
     const opponentChoice={};
@@ -371,7 +371,7 @@ export function renderPlanner(root,seasonParam){
             if(size){actualSize=size;draft.teamSize=size;}
             simulationHistory=history;
             summaryUsage=cwlUsageIndex(simulationHistory,season);
-            ({rating,profile}=makeCwlRating(simulationHistory,identity,ratingCutoff(league),plannerDisplayRoster(store.clan,league),store.archiveWars));
+            ({rating,profile}=makeCwlRating(simulationHistory,identity,ratingCutoff(league),plannerDisplayRoster(store.clan,league),store.archiveWars,{clanForm:true,matchupProfiles:store.matchupProfiles}));
             if(draft.selected.length&&league?.state!=='ended'&&!generated){recalculate();dirty=edit;}
             draw();
         }catch(e){if(alive)message(root,tr('Could not refresh CWL data.'));}finally{refreshing=false;}

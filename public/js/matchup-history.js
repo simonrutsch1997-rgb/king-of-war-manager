@@ -23,13 +23,13 @@ export function completeWar(w) {
         validSide(w.clan,w.opponent) && validSide(w.opponent,w.clan));
 }
 
-export function completedAttackHistory(wars, before, {includeLive=false,includePartial=false,archiveWars=[],warPlans=store.warPlans}={}) {
+export function completedAttackHistory(wars, before, {includeLive=false,includeLiveRegular=false,includePartial=false,archiveWars=[],warPlans=store.warPlans}={}) {
     const cutoff=Date.parse(normalizedDate(before)), seen=new Set(), local=[], liveRows=[], attacks=[], appearances=[];
     if(!Number.isFinite(cutoff))return {attacks,appearances,byGap:new Map()};
     for(const w of wars){
         const end=normalizedDate(w.endTime), start=normalizedDate(w.startTime);
         const finished=!!(end&&Date.parse(end)<cutoff&&completeWar(w));
-        const live=includeLive&&w.kind==='cwl'&&w.state==='inWar'&&start&&end&&Date.parse(start)<cutoff&&Date.parse(end)>=cutoff;
+        const live=includeLive&&(w.kind==='cwl'||includeLiveRegular)&&w.state==='inWar'&&start&&end&&Date.parse(start)<cutoff&&Date.parse(end)>=cutoff;
         const partial=includePartial&&w.state==='warEnded'&&end&&Date.parse(end)<cutoff&&!finished;
         if(!w.id||seen.has(w.id)||(!finished&&!live&&!partial))continue;
         seen.add(w.id);
@@ -40,7 +40,7 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeP
             for(const m of side.members||[]){
                 if(!m.tag||!validTh(th(m)))continue;
                 const observed=(m.attacks||[]).filter(valid).map(a=>({th:th(m),target:th(targets.get(a.defenderTag)),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag,external:false}));
-                const row={tag:m.tag,clan:side.tag,enemy:other.tag,kind:kind(w)==='cwl'?'CWL':'CW',date:live?normalizedDate(before):end,attacks:observed,external:false};
+                const row={tag:m.tag,clan:side.tag,enemy:other.tag,kind:kind(w)==='cwl'?'CWL':'CW',date:live?normalizedDate(before):end,attacks:observed,external:false,live};
                 if(finished){row.used=observed.length;row.available=side.stars===w.teamSize*3?Math.max(observed.length,1):apm;row.usageAvailable=row.available;}
                 (live?liveRows:local).push(row);
             }
@@ -52,7 +52,7 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeP
         const end=w.date.replace(/[-:]/g,''), k=w.kind==='CWL'?'cwl':'regular';
         for(const a of w.attacks||[]){
             if(!validTh(a.th)||!validTh(a.target)||!validCombatAttack(a))continue;
-            attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,...(a.external?{external:true}:{})});
+            attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,defender:a.defender,enemy:w.enemy,live:!!w.live,...(a.external?{external:true}:{})});
         }
         if(knownParticipation(w))appearances.push({tag:w.tag,clan:w.clan,kind:k,end,used:w.used,available:w.usageAvailable??w.available,...(w.external?{external:true}:{})});
     }
@@ -66,7 +66,8 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeP
 export function forecastAttackHistory(wars,before,options={}){
     const history=completedAttackHistory(wars,before,{...options,includePartial:true});
     const profiles=options.matchupProfiles??store.matchupProfiles;
-    if(!profiles?.length)return history;
+    const defense=buildDefenseEvidence(history.attacks,before);
+    if(!profiles?.length)return {...history,defense};
     const observations=[];
     for(const w of wars){
         if(!completeWar(w))continue;
@@ -79,9 +80,45 @@ export function forecastAttackHistory(wars,before,options={}){
             }
         }
     }
-    return {...history,rush:buildRushModel(profiles,observations,before)};
+    return {...history,defense,rush:buildRushModel(profiles,observations,before)};
 }
 
+// Observed defense is a residual, not the raw stars conceded. Historical
+// offensive strength is estimated from other targets only, so a defender
+// cannot make their attacker look weak and thereby erase their own effect.
+export function buildDefenseEvidence(attacks,before){
+    const cutoff=Date.parse(normalizedDate(before));
+    const local=attacks.filter(a=>!a.external&&a.defender&&validTh(a.th)&&validTh(a.targetTh)&&Number.isFinite(Date.parse(normalizedDate(a.end)))&&(Date.parse(normalizedDate(a.end))<cutoff||a.live&&Date.parse(normalizedDate(a.end))===cutoff));
+    const byAttacker=new Map(),byClan=new Map(),byDefender=new Map();
+    const shift=g=>g>0?.25*Math.min(g,3):.6*g;
+    const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+    const neutral=a=>clamp(a.stars-shift(a.gap),0,3);
+    const weight=a=>2**(-(cutoff-Date.parse(normalizedDate(a.end)))/86400000/90);
+    const add=(map,key,a)=>{let levels=map.get(key);if(!levels)map.set(key,levels=new Map());let v=levels.get(a.th);if(!v)levels.set(a.th,v={n:0,sum:0,defenders:new Map()});const w=weight(a),score=w*neutral(a);v.n+=w;v.sum+=score;const d=v.defenders.get(a.defender)||[0,0];d[0]+=w;d[1]+=score;v.defenders.set(a.defender,d);};
+    for(const a of local){add(byAttacker,a.tag,a);add(byClan,a.clan,a);}
+    const baseline=(levels,a,prior,k)=>{let n=k,v=prior*k;for(let th=a.th-2;th<=a.th+2;th++){const x=levels?.get(th);if(!x)continue;const d=x.defenders.get(a.defender)||[0,0],w=.5**Math.abs(th-a.th);n+=w*(x.n-d[0]);v+=w*(x.sum-d[1]);}return v/n;};
+    for(const a of local){
+        const clan=baseline(byClan.get(a.clan),a,2.2,12);
+        const skill=baseline(byAttacker.get(a.tag),a,clan,6);
+        const cap=a.gap>=-1?3:a.gap===-2?2.4:a.gap===-3?2:1.6;
+        const expected=clamp(skill+shift(a.gap),.05,cap);
+        const rows=byDefender.get(a.defender)||[];
+        rows.push({th:a.targetTh,kind:a.kind,end:a.end,tag:a.tag,delta:a.stars-expected,dest:a.dest,stars:a.stars,weight:weight(a)});
+        byDefender.set(a.defender,rows);
+    }
+    return byDefender;
+}
+export function defenseAdjustment(history,context,targetTag,targetLevel){
+    const rows=history.defense?.get(targetTag)||[];
+    // Only the same TH is comparable; limit repeated cleanup attempts by
+    // equally weighting one attacker per war and weighting different formats down.
+    const distinct=new Map();
+    for(const r of rows){if(r.th!==targetLevel)continue;const k=[r.end,r.tag].join('|');const old=distinct.get(k);if(!old)distinct.set(k,r);}
+    let n=0,v=0;const dest=[[],[],[],[]];
+    for(const r of distinct.values()){const w=r.weight*(r.kind===kind(context)?1:.35);n+=w;v+=w*r.delta;if(Number.isFinite(r.dest))dest[r.stars].push([r.dest,w*.35]);}
+    if(!n)return null;
+    return {n:distinct.size,weight:n,delta:Math.max(-.55,Math.min(.55,v/(n+8))),dest};
+}
 /** Older games, different war format and old TH levels contribute less.
  * 90-day half life, other format 35%, adjacent TH 50%, no borrowing >2 TH.
  */
@@ -105,7 +142,7 @@ export function matchupEvidence(history, context, clan, tag, level, targetLevel,
         const bucket=row.tag===tag?personal:pool;
         bucket.n++;bucket.weight+=w;bucket.counts[row.stars]+=w;bucket.dest[row.stars].push([row.dest,w]);
     }
-    return {personal,pool,rush:rushAdjustment(history.rush,tag,level,targetTag,targetLevel)};
+    return {personal,pool,rush:rushAdjustment(history.rush,tag,level,targetTag,targetLevel),defense:defenseAdjustment(history,context,targetTag,targetLevel)};
 }
 
 /** Pool is shrunk toward the original model, personal evidence toward that
@@ -119,7 +156,7 @@ export function learnedDistribution(prior, evidence) {
 
 export function destructionEvidence(evidence) {
     return evidence.personal.dest.map((rows,i)=>{
-        const points=[...rows,...evidence.pool.dest[i].map(([d,w])=>[d,w*0.25])];
+        const points=[...rows,...evidence.pool.dest[i].map(([d,w])=>[d,w*0.25]),...(evidence.defense?.dest?.[i]||[])];
         let total=0;
         const cdf=points.map(([d,w])=>[d,total+=w]);
         return {total,cdf};

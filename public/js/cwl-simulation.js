@@ -3,7 +3,7 @@
  * simulated once per league run and contributes its stars and win bonus to
  * both sides. Reuses the CW predictor's attack, TH, destruction and pace model. */
 import {makeSide,paceScenarios} from './predict.js';
-import {PRIOR_SKILL,neutralAttackStars,estimateMatchup} from './matchup-model.js';
+import {PRIOR_SKILL,neutralAttackStars,estimateMatchup,observedForm} from './matchup-model.js';
 import {completeWar,forecastAttackHistory,matchupEvidence,destructionEvidence,learnedUsage} from './matchup-history.js';
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {parseCoc,scoreResult} from './util.js';
@@ -64,32 +64,6 @@ function board(side,other){
     const bases=[...best.values()],stars=sum(bases.map(b=>b.best)),dest=sum(bases.map(b=>b.bestDest))/bases.length;
     if(stars!==(side.stars||0)||Math.abs(dest-(side.destructionPercentage||0))>.12||sum(members.map(m=>m.attacks.length))!==(side.attacks||0))return null;
     return {members,bases};
-}
-function observedForm(history,tag,known){
-    const attacks=history.attacks.filter(a=>!a.external&&a.clan===tag);
-    const neutral=a=>neutralAttackStars(a.stars,a.gap);
-    const groups=new Map();
-    for(const a of attacks){const row=groups.get(a.end)||[];row.push(neutral(a));groups.set(a.end,row);}
-    const recent=attacks.slice().sort((a,b)=>b.end.localeCompare(a.end)).slice(0,180);
-    const weight=a=>a.kind==='cwl'?1:.35;
-    let skillSum=sum(recent.map(a=>neutral(a)*weight(a))),skillWeight=sum(recent.map(weight));
-    let extraUsed=0,extraSlots=0;
-    for(const w of known){
-        const side=w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
-        if(!side||completeWar(w)||side.members?.length||!(side.attacks>0)||!Number.isFinite(side.stars))continue;
-        // Score-only observations can still inform rough strength/usage,
-        // but are downweighted because matchup and cleanup are unknown.
-        const n=.25*side.attacks;
-        skillSum+=n*clamp(side.stars/side.attacks,0,3);skillWeight+=n;
-        if(w.state==='warEnded'){extraUsed+=side.attacks;extraSlots+=w.teamSize||side.attacks;}
-    }
-    const skill=(skillSum+12*PRIOR_SKILL)/(skillWeight+12);
-    const daily=[...groups.values()].filter(a=>a.length>=4).map(a=>sum(a)/a.length);
-    const variance=daily.length>1?sum(daily.map(x=>(x-skill)**2))/daily.length:.04;
-    const spread=clamp(Math.sqrt(variance),.10,.35);
-    const appearances=history.appearances.filter(a=>!a.external&&a.clan===tag&&a.kind==='cwl');
-    const usage=clamp((sum(appearances.map(a=>a.used))+extraUsed+8*.9)/(sum(appearances.map(a=>a.available))+extraSlots+8),0,1);
-    return {skill,spread,usage,n:attacks.length};
 }
 export function cwlTacticalOdds(wars,clanTag,{archiveWars=[],matchupProfiles=[],now=Date.now()}={}){
     const context={kind:'cwl',startTime:timeString(now)},known=dedup(wars);
