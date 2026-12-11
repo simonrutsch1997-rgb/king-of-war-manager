@@ -117,8 +117,10 @@ export function activityRows(data, settings, now = Date.now()) {
         const avgStars=attackStatistics(validAttacks).avgStars;
         const relevantAttacks=eligibleAttackWars.flatMap(a=>a.attacks.filter(validCombatAttack));
         const archiveMisses=a=>knownParticipation({...a,usageAvailable:a.available})?Math.min(a.available,a.available-a.used+(a.planPenalty||0)):null;
-        const missed=eligibleAttackWars.filter(a=>archiveMisses(a)>0&&(!rules.rules.missedCwl.enabled||a.kind!=='CWL'||a.planPenalty>0)).length;
-        const cwlCommitments=merged.filter(a=>a.kind==='CWL'&&(!exact||eventTime(a.date)>=joinedTime));
+        const generalWars=eligibleAttackWars.filter(a=>a.kind!=='CWL'||a.planPenalty>0);
+        const generalMisses=a=>a.kind==='CWL'?(a.planPenalty||0):archiveMisses(a);
+        const missed=generalWars.filter(a=>generalMisses(a)>0).length;
+        const cwlCommitments=merged.filter(a=>a.kind==='CWL'&&(!exact||eventTime(localKeys.has(warKey(a))?a.start:a.date)>=joinedTime));
         const cwlMissed=cwlCommitments.filter(a=>knownParticipation({...a,usageAvailable:a.available})&&a.used<a.available).length;
         const physicalMisses=a=>knownParticipation({...a,usageAvailable:a.available})?a.available-a.used:null;
         const missedEvents=merged.filter(a=>physicalMisses(a)>0).length;
@@ -159,7 +161,7 @@ export function activityRows(data, settings, now = Date.now()) {
         const gameResult=completedGameObservation(closedGame,tag);
         const assessments = [];
         for (const [key, rule] of Object.entries(rules.rules)) {
-            if (!rule.enabled || key==='missedCwl'&&!cwlCommitments.length) continue;
+            if (!rule.enabled || key==='missedCwl'&&!cwlCommitments.length&&has('wars')) continue;
             const target = rule.value;
             let assessment = result(key,'unknown');
             if (key === 'missedCwl' && has('wars')) assessment = result(key,cwlMissed>target?'fail':cwlCommitments.length&&cwlCommitments.every(a=>knownParticipation({...a,usageAvailable:a.available}))?'pass':'unknown',cwlCommitments.length?cwlMissed:null,target);
@@ -182,10 +184,10 @@ export function activityRows(data, settings, now = Date.now()) {
                 // Incomplete coverage must never turn a lower count into a breach.
                 const value = enteredWars || complete ? enteredWars : null;
                 assessment = result(key, value !== null && value >= need ? 'pass' : complete ? 'fail' : 'unknown', value, need);
-            } else if (key === 'missed' && has('wars') && (eligibleAttackWars.length||archiveEligible.some(a=>archiveMisses(a)!==null))) {
+            } else if (key === 'missed' && has('wars') && generalWars.length) {
                 // A proven breach remains a breach even with gaps; a pass needs
                 // complete coverage, otherwise additional missed attacks are unknown.
-                assessment = result(key,missed > target ? 'fail' : sufficient && !missingWarDetails && eligibleAttackWars.every(a=>archiveMisses(a)!==null) ? 'pass' : 'unknown',missed,target);
+                assessment = result(key,missed > target ? 'fail' : sufficient && !missingWarDetails && generalWars.every(a=>generalMisses(a)!==null) ? 'pass' : 'unknown',missed,target);
             } else if (key === 'stars' && has('wars') && relevantAttacks.length >= 3) {
                 // Three recorded attacks provide an observed average, even if
                 // other criteria or earlier war history are not yet available.
@@ -214,7 +216,7 @@ export function activityRows(data, settings, now = Date.now()) {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
             planFidelity:fidelity.get(tag)||null,
             penalizedPlanWars:has('wars')?merged.filter(a=>a.planPenalty>0).length:null,
-            missedWars: merged.filter(a=>archiveMisses(a)>0&&(eligibleAttackWars.includes(a)||cwlCommitments.includes(a))).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:physicalMisses(a),planPenalty:a.planPenalty||0})),
+            missedWars: merged.filter(a=>archiveMisses(a)>0&&(eligibleAttackWars.includes(a)||cwlCommitments.includes(a))).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:physicalMisses(a),planPenalty:a.planPenalty||0,generalEligible:generalWars.includes(a),cwlEligible:cwlCommitments.includes(a)})),
 
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
             currentPoints, gamesPartial, lifetimePoints: finite(gamesTotal) ? gamesTotal : null,

@@ -29,7 +29,7 @@ export function managementObservation(row,now=Date.now(),revision=null){
     if((row.assessments||[]).some(a=>['missed','missedCwl'].includes(a.rule)&&a.status==='fail'))for(const w of row.missedWars||[]){
         if(!Number.isFinite(stamp(w.endTime))||!(w.missing>0||w.planPenalty>0))continue;
         const strict=(row.assessments||[]).some(a=>a.rule==='missedCwl'&&a.status==='fail'),general=(row.assessments||[]).some(a=>a.rule==='missed'&&a.status==='fail');
-        if(!(w.kind==='cwl'&&strict&&w.missing>0||general&&(w.kind!=='cwl'||w.planPenalty>0||!strict)))continue;
+        if(!(w.kind==='cwl'&&strict&&w.cwlEligible!==false&&w.missing>0||general&&w.generalEligible!==false&&(w.kind!=='cwl'||w.planPenalty>0)))continue;
         events.push({key:'war:'+w.kind+':'+iso(stamp(w.endTime)),at:iso(stamp(w.endTime))});
     }
     return {at:iso(now),revision,groups,events:[...new Map(events.map(e=>[e.key,{...e,at:iso(stamp(e.at))}])).values()],covered:row.managementCoverage!==false&&groups.inactivity==='pass'&&Object.values(groups).every(v=>v!=='unknown')};
@@ -56,9 +56,12 @@ export function advanceWarning(note,observation){
         }
     }
     const contiguous=state.lastAt?day(at)===day(stamp(state.lastAt))||day(at-DAY)===day(stamp(state.lastAt)):day(at)===day(issued)||day(at-DAY)===day(issued);
-    const clean=observation.covered&&!newIncident;
-    let cleanSince=clean?(contiguous?(state.cleanSince||(!state.lastAt?note.created_at:observation.at)):observation.at):null;
-    if(newIncident)cleanSince=observation.covered?observation.at:null;
+    // Complete data alone is not evidence of recovery. Every applicable group
+    // must pass; missing coverage or a continuing fault interrupts the period.
+    const clean=observation.covered&&Object.values(observation.groups||{}).every(v=>v==='pass');
+    const previousClean=Object.values(previous).every(v=>v==='pass');
+    const carry=contiguous&&sameRevision&&previousClean&&!newIncident;
+    let cleanSince=clean?(carry?(state.cleanSince||(!state.lastAt?note.created_at:observation.at)):!state.lastAt&&contiguous&&!newIncident?note.created_at:observation.at):null;
     const groups=sameRevision?{...previous}:{};for(const [k,v] of Object.entries(observation.groups||{}))if(v!=='unknown')groups[k]=v;
     state={lastIncidentAt:iso(latest),cleanSince,lastAt:observation.at,groups,seen:[...seen],revision:observation.revision,expiredAt:cleanSince&&at>=addWarningMonths(stamp(cleanSince))?iso(at):null};
     return state;
@@ -66,7 +69,7 @@ export function advanceWarning(note,observation){
 export function warningDetails(row,now=Date.now(),observation=managementObservation(row,now)){
     return (row.notes||[]).filter(n=>n.kind==='warning').map(n=>{
         const state=advanceWarning(n,observation),status=n.revoked_at?'revoked':n.expired_at||state.expiredAt?'expired':'active';
-        return {...n,status,state,expiresAt:status==='active'?iso(addWarningMonths(stamp(state.cleanSince||state.lastIncidentAt||n.created_at))):null};
+        return {...n,status,state,expiresAt:status==='active'&&Number.isFinite(stamp(state.cleanSince))?iso(addWarningMonths(stamp(state.cleanSince))):null};
     });
 }
 export function managementDecision(row,now=Date.now(),notesKnown=true,observation=managementObservation(row,now)){

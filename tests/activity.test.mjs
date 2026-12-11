@@ -70,7 +70,7 @@ test('failed sources, open events, missing history and disabled rules do not cre
     assert.equal(noHistory.raidCount,null);
     assert.equal(noHistory.failures,0);
 });
-test('a confirmed CWL miss counts even when no regular CW or earlier roster history exists',()=>{
+test('CWL nonattacks are independent of the general rule, even with incomplete history',()=>{
     const data=fixture();
     data.wars=[{kind:'cwl',state:'warEnded',startTime:at(3),endTime:at(2),attacksPerMember:1,
         clan:{members:[{tag:'A',attacks:[{stars:3}]},{tag:'B'}]}}];
@@ -81,27 +81,22 @@ test('a confirmed CWL miss counts even when no regular CW or earlier roster hist
     settings.graceDays=0;
     settings.rules.missed={enabled:true,value:0};
     let rows=byTag(activityRows(data,settings,NOW));
+    assert.equal(rows.B.missed,1);
+    assert.equal(rows.B.cwl,1);
+    assert.equal(rows.B.failures,0);
+    assert.equal(rows.B.assessments[0].status,'unknown');
+    settings.rules.missedCwl={enabled:true,value:0};
+    rows=byTag(activityRows(data,settings,NOW));
     assert.equal(rows.B.status,'violation');
     assert.equal(rows.B.failures,1);
-    assert.equal(rows.B.cwl,1);
-    assert.equal(rows.B.cw,null);
-    assert.equal(rows.B.missed,1);
-    assert.deepEqual(rows.B.assessments,[{rule:'missed',status:'fail',value:1,limit:0}]);
-    assert.equal(rows.A.status,'unknown'); // incomplete coverage cannot prove a pass
-    assert.notEqual(rows.C.status,'violation'); // not in the lineup
-    settings.rules.cw.enabled=true;
-    rows=byTag(activityRows(data,settings,NOW));
-    assert.equal(rows.B.status,'review');
-    assert.equal(rows.B.assessments.find(a=>a.rule==='cw').status,'unknown');
-    settings.rules.cw.enabled=false;
-    settings.rules.missed.value=1;
-    assert.notEqual(byTag(activityRows(data,settings,NOW)).B.status,'violation');
+    assert.equal(rows.B.assessments.find(a=>a.rule==='missedCwl').status,'fail');
+    assert.equal(rows.A.assessments.find(a=>a.rule==='missedCwl').status,'pass');
+    assert.notEqual(rows.C.status,'violation');
+    settings.rules.missedCwl.value=1;
+    assert.equal(byTag(activityRows(data,settings,NOW)).B.failures,0);
     settings.rules.missed.enabled=false;
-    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'unrated');
-    settings.rules.missed={enabled:true,value:0};
-    data.available={history:false,memberDates:false};
-    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
-    data.available.wars=false;
+    settings.rules.missedCwl.value=0;
+    data.available={wars:false};
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'unknown');
 });
 test('sole enabled rule breaches are red; multiple enabled rules keep yellow and red tiers',()=>{
@@ -125,7 +120,7 @@ test('missed attacks evaluation still excludes ongoing wars, prior memberships a
     let rows=byTag(activityRows(data,settings,NOW));
     assert.equal(rows.B.missed,8); // historical total remains visible
     assert.equal(rows.B.failures,0); // previous membership not penalized
-    data.wars.push({kind:'cwl',state:'warEnded',startTime:at(1),endTime:at(0.5),clan:{members:[{tag:'B'}]}});
+    data.wars.push({kind:'regular',state:'warEnded',startTime:at(1),endTime:at(0.5),clan:{members:[{tag:'B'}]}});
     rows=byTag(activityRows(data,settings,NOW));
     assert.equal(rows.B.status,'violation');
     settings.graceDays=7;
@@ -291,7 +286,7 @@ test('archived own-clan CWL counts in current roster statistics and minimum part
     assert.equal(row.assessments[0].status,'pass');
 });
 
-test('one missed event per CW or CWL round regardless of missed attack count',()=>{
+test('one missed event per CW regardless of missed attack count; CWL stays separate',()=>{
     const data=fixture(),settings=defaultRules();
     settings.graceDays=0;
     settings.rules.missed={enabled:true,value:2};
@@ -302,7 +297,7 @@ test('one missed event per CW or CWL round regardless of missed attack count',()
     const row=byTag(activityRows(data,settings,NOW)).B;
     assert.equal(row.missed,4); // 1 + 2 + 1
     assert.equal(row.missedEvents,3);
-    assert.deepEqual(row.assessments[0],{rule:'missed',status:'fail',value:3,limit:2});
+    assert.deepEqual(row.assessments[0],{rule:'missed',status:'pass',value:2,limit:2});
     assert.deepEqual(row.missedWars.map(w=>w.missing),[1,2,1]);
 });
 
@@ -390,4 +385,27 @@ test('donation rule and management metrics use the same valid days across season
  f.available={};f.status={lastSuccess:at(2)};
  const stale=byTag(activityRows(f,settings,NOW)).A;
  assert.equal(stale.status,'unknown');assert.equal(donationMetrics(f.donations,stale,date(30)).donated,null);
+});
+
+test('each of the eight rules independently passes at its threshold, fails beyond it and ignores disabled rules',()=>{
+ const f=fixture();
+ f.donations={players:{A:Array.from({length:31},(_,i)=>[date(30-i),5*i,10*i,'season'])}};
+ f.wars[0].clan.members[0].attacks=[{stars:2}];
+ f.raids.forEach(r=>Object.assign(r.members[0],{attackLimit:5,bonusAttackLimit:1})); f.raids[0].members[0].attacks=5; f.raids[0].totalAttacks=5;
+ f.wars[4].clan.members.push({tag:'B'});
+ for(const [rule,tag,pass,fail] of [
+    ['games','A',4000,4001],['raids','B',0,1],
+    ['raidAttacks','A',95,100],['cw','D',0,1],
+    ['missed','A',1,0],['missedCwl','B',1,0],
+    ['stars','A',2.4,2.6],['donations','A',50,51]
+ ]){
+    const settings=defaultRules();settings.graceDays=0;
+    settings.rules[rule]={enabled:true,value:pass};
+    const assess=()=>byTag(activityRows(f,settings,NOW))[tag].assessments;
+    assert.equal(assess()[0]?.status,'pass',rule+' pass');
+    settings.rules[rule].value=fail;
+    assert.equal(assess()[0]?.status,'fail',rule+' fail');
+    settings.rules[rule].enabled=false;
+    assert.equal(assess().length,0,rule+' disabled');
+ }
 });
