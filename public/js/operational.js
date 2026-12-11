@@ -19,10 +19,10 @@ export function raidTasks(raid,roster,now=Date.now()){
 export function gamesTasks(season,roster,target){
     if(!season||season.end)return null;
     const rows=Array.isArray(season.players)?season.players:[];
-    const observations=new Map(rows.map(p=>[p.tag,gameObservation(p,season).points]));
+    const observations=new Map(rows.map(p=>{const points=gameObservation(p,season).points;return [p.tag,p.continuous===false&&!(points>=target)?null:points];}));
     const players=roster.flatMap(m=>{const points=observations.get(m.tag);return points!=null&&points<target?[{...m,remaining:target-points}]:[];});
     const {points}=gameTotals(season);
-    return {players,unobserved:roster.filter(m=>observations.get(m.tag)==null),remaining:rows.length&&points!==null?Math.max(0,gameRewardTiers(season).tiers.at(-1)-points):null};
+    return {players,unobserved:roster.filter(m=>observations.get(m.tag)==null),remaining:rows.length&&points!==null&&!rows.some(p=>p.continuous===false)?Math.max(0,gameRewardTiers(season).tiers.at(-1)-points):null};
 }
 
 /** Reminder from verified live attack counts, independent of any saved plan. */

@@ -32,7 +32,7 @@ export function playerRows(season) {
         ...p,
         ...gameObservation(p,season),
         // No reading from before the games started: points from before the first one aren't counted.
-        late: Date.parse(p.startAt) >= start
+        late: Date.parse(p.startAt) >= start, partial:p.continuous===false
     }));
 }
 
@@ -40,15 +40,16 @@ function statusBadges(r, live) {
     const out = [];
     if (r.points >= BONUS_POINTS) out.push(`<span class="badge gold" title="${tr("{0}+ points: earned the bonus reward", num(BONUS_POINTS))}">${tr("Bonus earned")}</span>`);
     if (r.points >= MAX_POINTS) out.push(`<span class="badge draw" title="${tr("Reached the {0}-point cap", num(MAX_POINTS))}">${tr("Maxed")}</span>`);
-    else if (r.points === 0 && (live||r.complete)) out.push(live ? ("<span class=\"badge draw\">" + tr("Not started") + "</span>") : ("<span class=\"badge loss\">" + tr("No points") + "</span>"));
+    else if (r.points === 0 && (live&&!r.partial||r.complete)) out.push(live ? ("<span class=\"badge draw\">" + tr("Not started") + "</span>") : ("<span class=\"badge loss\">" + tr("No points") + "</span>"));
+    if (r.partial&&!r.late) out.push('<span class="badge warn">Erfassung unvollständig</span>');
     if (r.late) out.push(("<span class=\"badge warn\" title=\"" + tr("First read after the games started: points earned before then are not counted") + "\">" + tr("Joined late") + "</span>"));
     if (!r.inClan) out.push(("<span class=\"badge draw\">" + tr("Left clan") + "</span>"));
     return out.join(' ');
 }
 
 const statusText = (r, live) => [
-    r.points >= MAX_POINTS ? tr("Bonus earned, maxed") : r.points >= BONUS_POINTS ? tr("Bonus earned") : r.points === 0 && (live||r.complete) ? (live ? tr("Not started") : tr("No points")) : '',
-    r.late ? tr("Joined late") : '', !r.inClan ? tr("Left clan") : ''
+    r.points >= MAX_POINTS ? tr("Bonus earned, maxed") : r.points >= BONUS_POINTS ? tr("Bonus earned") : r.points === 0 && (live&&!r.partial||r.complete) ? (live ? tr("Not started") : tr("No points")) : '',
+    r.partial&&!r.late?'Erfassung unvollständig':'', r.late ? tr("Joined late") : '', !r.inClan ? tr("Left clan") : ''
 ].filter(Boolean).join(', ');
 
 function tiersHtml(total,tiers,confirmed) {
@@ -114,7 +115,7 @@ export function render(root, { season: wanted }) {
             </section>
             <p class="note">${howto}${late ? ` ${late === 1 ? 'One player was' : `${late} players were`} first read after the games started
                 (joined the clan during them, or tracking began mid-games), so points they earned before then are missing.` : ''}
-                ${tr("Points earned for another clan during the same games are counted too.")}</p>
+                Erfasste Punkte sind Mindestwerte. Nachgewiesene Clanwechsel und Datenlücken werden nicht als zusätzliche Clanpunkte gewertet. Nicht beobachtete Wechsel lassen sich mit der API nicht sicher ausschließen.</p>
         </div>`;
 
     root.querySelector('[data-game-tiers]')?.addEventListener('submit',async e=>{

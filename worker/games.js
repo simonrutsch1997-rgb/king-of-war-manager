@@ -29,6 +29,7 @@ const H = 3600_000;
 const REFRESH_IDLE = 6 * H;
 const REFRESH_LIVE = 30 * 60_000;
 const QUIET_END = 36 * H;
+const CLOSE_COVERAGE = 0.8; // remaining unverified players stay partial
 /** Players read per cron run (each is one subrequest). */
 const BATCH = 20;
 const PARALLEL = 5;
@@ -46,10 +47,17 @@ async function activeSeason(db, t) {
     const s = await db.prepare('SELECT season, started_at, last_change_at FROM clan_games_seasons WHERE ended_at IS NULL ORDER BY season DESC LIMIT 1').first();
     if (!s) return null;
     if (t - Date.parse(s.last_change_at) < QUIET_END) return s;
-    // A collector outage alone cannot establish that the event ended.
-    const observation=await db.prepare('SELECT MAX(value_at) AS latest FROM clan_games WHERE season=?').bind(s.season).first();
-    if(!(Date.parse(observation?.latest)-Date.parse(s.last_change_at)>=QUIET_END))return s;
+    // One successful reading is not sufficient to close the event. Require
+    // a confirmed current roster and fresh readings after the silence window.
+    const cutoff=iso(Date.parse(s.last_change_at)+QUIET_END);
+    const coverage=await db.prepare(`SELECT c.member_count AS expected,COUNT(m.tag) AS roster,
+        COUNT(CASE WHEN g.value_at>=? THEN 1 END) AS observed
+        FROM clan_daily c LEFT JOIN member_daily m ON m.date=c.date
+        LEFT JOIN clan_games g ON g.tag=m.tag AND g.season=?
+        WHERE c.date=(SELECT MAX(date) FROM clan_daily) AND c.date=?`).bind(cutoff,s.season,iso(t).slice(0,10)).first();
+    if(!coverage?.expected||coverage.roster!==coverage.expected||coverage.observed<Math.ceil(coverage.expected*CLOSE_COVERAGE))return s;
     await db.prepare('UPDATE clan_games_seasons SET ended_at = last_change_at WHERE season = ?').bind(s.season).run();
+    await setMeta(db,'games_closure_cutoff:'+s.season,cutoff);
     await setMeta(db,'games_version',iso(t));
     return null;
 }
@@ -69,6 +77,19 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
         if (manual && tags.some(tag => !roster.some(r=>r.tag===tag))) return { changedRoster:true };
         if (!roster.length) return null;
         const prev = new Map((await db.prepare('SELECT tag, value, value_at FROM games_players').all()).results.map(r => [r.tag, r]));
+        // Check the same historical rosters used elsewhere in the application.
+        // A missing roster or a known absence invalidates a counter interval.
+        const from=iso(t-QUIET_END).slice(0,10),day=iso(t).slice(0,10);
+        const snapshots=(await db.prepare('SELECT date,member_count FROM clan_daily WHERE date BETWEEN ? AND ?').bind(from,day).all()).results;
+        const rosterDays=new Map(snapshots.map(r=>[r.date,{expected:r.member_count,tags:new Set()}]));
+        for(const m of (await db.prepare('SELECT date,tag FROM member_daily WHERE date BETWEEN ? AND ?').bind(from,day).all()).results)rosterDays.get(m.date)?.tags.add(m.tag);
+        const inClanThroughout=(tag,at)=>{
+            for(let d=Date.parse(at.slice(0,10));d<=Date.parse(day);d+=86400000){
+                const r=rosterDays.get(iso(d).slice(0,10));
+                if(!r||r.tags.size!==r.expected||!r.tags.has(tag))return false;
+            }
+            return true;
+        };
         const every = season ? REFRESH_LIVE : REFRESH_IDLE;
         const due = manual ? tags : roster.map(r => r.tag)
             .filter(tag => !prev.has(tag) || t - Date.parse(prev.get(tag).value_at) >= every)
@@ -77,7 +98,7 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
         if (!due.length) return null;
 
         const api = new CocApi(env);
-        const read = [], profiles = [];
+        const read = [], profiles = [], foreign = [];
         let failed = 0;
         for (let i = 0; i < due.length; i += PARALLEL) {
             const got = await Promise.allSettled(due.slice(i, i + PARALLEL).map(tag => api.get(`/players/${encodeTag(tag)}`)));
@@ -86,21 +107,26 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
                 if (r.status==='fulfilled' && r.value?.tag===due[i+j]) profiles.push(r.value);
                 else { failed++; if (r.status==='rejected') console.error('games player',r.reason?.message); continue; }
                 const value = r.value?.achievements?.find(a => a.name === ACHIEVEMENT)?.value;
-                if (validGamesCounter(value)) read.push({ p: r.value, value });
+                const prior=prev.get(r.value.tag);
+                const correctClan=!Object.hasOwn(r.value,'clan')||r.value.clan?.tag===env.CLAN_TAG;
+                if(!correctClan)foreign.push(r.value.tag);
+                if (correctClan&&validGamesCounter(value)&&(!prior||value>=prior.value)&&(!prior||Date.parse(prior.value_at)<t)) read.push({ p: r.value, value });
             }
         }
         if (!profiles.length) return manual ? {updated:0, failed, gamesMissing:0} : `${failed} failed`;
         const at = iso(t);
+        const breaks=new Map((await db.prepare('SELECT tag,at FROM games_membership_breaks').all()).results.map(r=>[r.tag,r.at]));
         const recentReading=tag=>{
             const before=prev.get(tag);
-            return before&&t-Date.parse(before.value_at)<=QUIET_END?before:null;
+            return before&&validGamesCounter(before.value)&&Date.parse(before.value_at)<t&&t-Date.parse(before.value_at)<=QUIET_END&&inClanThroughout(tag,before.value_at)&&!(Date.parse(breaks.get(tag))>=Date.parse(before.value_at))?before:null;
         };
         const rose = read.some(({p,value})=>{
             const before=recentReading(p.tag);
             return validGamesCounter(before?.value)&&value>before.value;
         });
         const stmts = profiles.flatMap(p=>[profileStatement(db,p,at),historyStatement(db,p,at)]);
-        stmts.push(...await playerActivityStatements(db,profiles,at));
+        stmts.push(...await playerActivityStatements(db,profiles.filter(p=>!foreign.includes(p.tag)),at));
+        for(const tag of foreign)stmts.push(db.prepare(`INSERT INTO games_membership_breaks(tag,at) VALUES (?,?) ON CONFLICT(tag) DO UPDATE SET at=MAX(games_membership_breaks.at,excluded.at)`).bind(tag,at));
 
         if (rose && !season) {
             // First points seen: a season starts (re-opened if this month's already ended, e.g. a lull over 36 h).
@@ -114,13 +140,25 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
             stmts.push(db.prepare('UPDATE clan_games_seasons SET last_change_at = ? WHERE season = ?').bind(at, season.season));
         }
 
+        const existing=season?new Map((await db.prepare(`SELECT g.*,e.points AS observed_points,e.continuous FROM clan_games g
+            LEFT JOIN clan_games_evidence e ON e.season=g.season AND e.tag=g.tag WHERE g.season=?`).bind(season.season).all()).results.map(r=>[r.tag,r])):new Map();
         for (const { p, value } of read) {
             stmts.push(db.prepare(`INSERT INTO games_players (tag, name, town_hall, value, value_at) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (tag) DO UPDATE SET name = excluded.name, town_hall = excluded.town_hall, value = excluded.value, value_at = excluded.value_at`)
                 .bind(p.tag, p.name ?? null, p.townHallLevel ?? null, value, at));
             if (!season) continue;
             // Baseline: the reading from before the season (a member read during it already has a row).
-            const baseline = gamesBaseline(recentReading(p.tag),value,at);
+            const previous=recentReading(p.tag),baseline = gamesBaseline(previous,value,at),old=existing.get(p.tag);
+            // Accumulate only observed, continuous in-clan counter increments.
+            // A rejoin or outage does not erase previously earned points.
+            const oldPoints=old?(old.observed_points??Math.max(0,old.value-old.start_value)):0;
+            const usable=previous&&(!old||Date.parse(previous.value_at)>=Date.parse(old.value_at));
+            const increment=usable?Math.max(0,value-previous.value):0;
+            const continuous=old?(old.continuous??Number(Date.parse(old.start_at)<Date.parse(season.started_at)))===1&&!!usable&&previous.value_at===old.value_at:
+                !!usable&&Date.parse(baseline.at)<Date.parse(season.started_at);
+            stmts.push(db.prepare(`INSERT INTO clan_games_evidence(season,tag,points,continuous) VALUES (?,?,?,?)
+                ON CONFLICT(season,tag) DO UPDATE SET points=excluded.points,continuous=excluded.continuous`)
+                .bind(season.season,p.tag,oldPoints+increment,Number(continuous)));
             stmts.push(db.prepare(`INSERT INTO clan_games (season, tag, name, town_hall, start_value, start_at, value, value_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (season, tag) DO UPDATE SET name = excluded.name, town_hall = excluded.town_hall,
@@ -155,18 +193,19 @@ export async function getClanGames(db, now = new Date()) {
         INNER JOIN member_daily m ON m.tag=g.tag AND m.date=(SELECT MAX(date) FROM member_daily)`).all()).results;
     const lifetime = Object.fromEntries(readings.map(r => [r.tag,{value:r.value,valueAt:r.value_at}]));
     if (!seasons.length) return { seasons: [], lifetime };
-    const { results } = await db.prepare(`SELECT season, tag, name, town_hall, start_value, start_at, value, value_at
-        FROM clan_games WHERE season >= ?`).bind(seasons[seasons.length - 1].season).all();
+    const { results } = await db.prepare(`SELECT g.season, g.tag, g.name, g.town_hall, g.start_value, g.start_at, g.value, g.value_at,e.points AS observed_points,e.continuous
+        FROM clan_games g LEFT JOIN clan_games_evidence e ON e.season=g.season AND e.tag=g.tag WHERE g.season >= ?`).bind(seasons[seasons.length - 1].season).all();
     const inClan = new Set((await db.prepare('SELECT tag FROM member_daily WHERE date = (SELECT MAX(date) FROM member_daily)').all())
         .results.map(r => r.tag));
     // A season gone quiet is over even before the next refresh marks it ended.
     const endOf = (s) => s.ended_at ?? null;
     const bySeason = new Map(seasons.map(s => [s.season, { season: s.season, start: s.started_at, end: endOf(s), lastChange: s.last_change_at, rosterTags:s.roster_tags&&s.roster_tags.split(',').length===s.member_count?s.roster_tags.split(','):null, players: [] }]));
-    for(const [key,season] of bySeason){try{const tiers=await getMeta(db,'games_reward_tiers:'+key);if(validGameTiers(tiers))season.rewardTiers=tiers;}catch{}}
+    for(const [key,season] of bySeason){try{const cutoff=season.end&&await getMeta(db,'games_closure_cutoff:'+key);if(cutoff)season.closureCutoff=cutoff;const tiers=await getMeta(db,'games_reward_tiers:'+key);if(validGameTiers(tiers))season.rewardTiers=tiers;}catch{}}
     for (const r of results) {
         bySeason.get(r.season)?.players.push({
             tag: r.tag, name: r.name, townHall: r.town_hall, startValue: r.start_value, startAt: r.start_at,
-            value: r.value, valueAt: r.value_at, inClan: inClan.has(r.tag)
+            value: r.value, valueAt: r.value_at, inClan: inClan.has(r.tag),
+            ...(r.observed_points!=null?{observedPoints:r.observed_points,continuous:r.continuous===1}:{})
         });
     }
     return { seasons: [...bySeason.values()], lifetime };

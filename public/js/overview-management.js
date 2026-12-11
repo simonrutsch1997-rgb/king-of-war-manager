@@ -2,7 +2,7 @@ import {activeOverviewWars} from './overview-events.js';
 import {effectivePlan,planApplies} from './warPlan.js';
 import {managementNotification,notificationIdentity} from './notification-policy.js';
 import {warAttackSlots} from './combat-statistics.js';
-import {gameObservation,confirmedRaidMembers,liveRaidMetrics} from './event-evidence.js';
+import {gameObservation,gameBaselineKnown,confirmedRaidMembers,liveRaidMetrics} from './event-evidence.js';
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
 import {parseCoc,warPhase} from './util.js';
 import {attackUsageRows,averageAttackUsage} from './attack-usage.js';
@@ -103,7 +103,7 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
         const byTag=new Map(game.players.map(p=>[p.tag,p]));
         // Conservative, non-urgent reminder only for observed zero progress
         // with a pre-event baseline and a recent (within 24h) valid reading.
-        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&gameObservation(p,game).points===0&&time(p.startAt)<time(game.start)&&time(p.valueAt)>=Math.max(time(game.start),now-DAY)&&time(p.valueAt)<=now;});
+        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&gameObservation(p,game).points===0&&gameBaselineKnown(p,game)&&time(p.valueAt)>=Math.max(time(game.start),now-DAY)&&time(p.valueAt)<=now;});
         if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'info'});
     }
     const handled=new Set((activity||[]).filter(r=>r.requiresAction||r.activeWarningCount>0).map(r=>r.tag));

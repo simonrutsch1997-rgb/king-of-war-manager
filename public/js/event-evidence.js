@@ -12,9 +12,13 @@ export function raidPlayerEvidence(raid,tag,eligible){
     const m=members.find(m=>m.tag===tag),participated=!!m&&m.attacks>0;
     return {eligible,participated,used:m?.attacks??(eligible?0:null),available:raidAttackLimit(m),gold:m?.capitalResourcesLooted??(eligible&&!m?0:null)};
 }
+export function gameBaselineKnown(p,season){
+    return !!p&&p.continuous!==false&&time(p.startAt)<time(season?.start);
+}
 export function gameObservation(p,season){
-    const points=p&&count(p.value)&&count(p.startValue)&&p.value>=p.startValue?p.value-p.startValue:null;
-    const complete=points!==null&&time(p.startAt)<time(season.start)&&time(p.valueAt)>=time(season.end);
+    const raw=p&&count(p.value)&&count(p.startValue)&&p.value>=p.startValue?p.value-p.startValue:null;
+    const points=p&&Object.hasOwn(p,'observedPoints')?(count(p.observedPoints)?p.observedPoints:null):raw;
+    const complete=points!==null&&gameBaselineKnown(p,season)&&time(p.valueAt)>=time(season?.closureCutoff??season?.end);
     return {points,complete,participated:points>0?true:complete?false:null};
 }
 

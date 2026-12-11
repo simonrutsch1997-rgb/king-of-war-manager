@@ -39,7 +39,7 @@ export function overviewGames(seasons,now=Date.now()){
     const season=live||valid.filter(s=>Number.isFinite(time(s.end))&&time(s.end)<=now).sort((a,b)=>time(b.start)-time(a.start))[0];
     if(!season)return null;
     const {points,participants}=gameTotals(season);
-    return {season,live:!!live,points,participants,partial:!live&&(!season.players?.length||season.players.some(p=>!gameObservation(p,season).complete))};
+    return {season,live:!!live,points,participants,partial:!season.players?.length||season.players.some(p=>p.continuous===false||!live&&!gameObservation(p,season).complete)};
 }
 
 

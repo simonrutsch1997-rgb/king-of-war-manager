@@ -5,7 +5,8 @@ import {STATEMENTS} from '../worker/schema.js';
 import {storeClan, setMeta, tryLease} from '../worker/store.js';
 import {getClan,getHistory,getStatus,getWars} from '../worker/api.js';
 import {refreshMembers} from '../worker/collect.js';
-import {refreshGames} from '../worker/games.js';
+import {refreshGames,getClanGames} from '../worker/games.js';
+import {gameObservation,completedGameObservation} from '../public/js/event-evidence.js';
 import worker from '../worker/index.js';
 
 function setup(){
@@ -111,4 +112,50 @@ test('refresh endpoints require a signed-in admin, same-origin POST and valid cu
     const result=await call('refresh-members',{},admin);
     assert.equal(result.status,200);
     assert.deepEqual((await result.json()).tags,[existing.tag,departed.tag]);
+});
+
+test('CG collector excludes counter declines and points across observed clan departures without erasing prior points',async t=>{
+    const {db,sqlite}=setup(),env=envFor(db);
+    const start=new Date();start.setUTCHours(12,0,0,0);
+    const day=start.toISOString().slice(0,10),at=h=>new Date(+start+h*3600000);
+    const roster={...clan,memberList:[existing,newcomer]};
+    await storeClan(db,roster,day);
+    sqlite.prepare('INSERT INTO games_players VALUES (?,?,?,?,?)').run(existing.tag,existing.name,15,1000,at(-1).toISOString());
+    let value=1250,playerClan=clan.tag;
+    t.mock.method(globalThis,'fetch',async()=>Response.json({...existing,clan:{tag:playerClan},achievements:[{name:'Games Champion',value}]}));
+    await refreshGames(env,at(0),{tags:[existing.tag]});
+    let game=(await getClanGames(db)).seasons[0],p=game.players[0];
+    assert.equal(gameObservation(p,game).points,250);
+    assert.equal(p.continuous,true);
+    value=1200;
+    await refreshGames(env,at(.5),{tags:[existing.tag]});
+    assert.equal(sqlite.prepare('SELECT value FROM games_players WHERE tag=?').get(existing.tag).value,1250);
+    playerClan='#OTHER';value=2000;
+    await refreshGames(env,at(1),{tags:[existing.tag]});
+    assert.equal(sqlite.prepare('SELECT value FROM games_players WHERE tag=?').get(existing.tag).value,1250);
+    playerClan=clan.tag;value=2400;
+    await refreshGames(env,at(2),{tags:[existing.tag]});
+    game=(await getClanGames(db)).seasons[0];p=game.players[0];
+    assert.equal(gameObservation(p,game).points,250);assert.equal(p.continuous,false);
+    value=2700;await refreshGames(env,at(3),{tags:[existing.tag]});
+    game=(await getClanGames(db)).seasons[0];p=game.players[0];
+    assert.equal(gameObservation(p,game).points,550);
+    assert.equal(gameObservation(p,{...game,end:at(2).toISOString()}).complete,false);
+    assert.equal((await getClanGames(db)).lifetime[existing.tag].value,2700);
+});
+test('CG quiet-end detection requires fresh coverage, rather than the newest single reading',async t=>{
+    const {db,sqlite}=setup(),env=envFor(db),now=new Date();now.setUTCHours(12,0,0,0);
+    const day=now.toISOString().slice(0,10),season=day.slice(0,7),last=new Date(+now-40*3600000).toISOString(),first=new Date(+now-48*3600000).toISOString();
+    await storeClan(db,{...clan,memberList:[existing,newcomer]},day);
+    sqlite.prepare('INSERT INTO clan_games_seasons VALUES (?,?,?,NULL)').run(season,first,last);
+    const row=sqlite.prepare('INSERT INTO clan_games VALUES (?,?,?,?,?,?,?,?)');
+    row.run(season,existing.tag,existing.name,15,100,first,300,now.toISOString());
+    row.run(season,newcomer.tag,newcomer.name,14,100,first,100,last);
+    t.mock.method(globalThis,'fetch',async()=>new Response('unavailable',{status:503}));
+    await refreshGames(env,now,{tags:[newcomer.tag]});
+    assert.equal((await getClanGames(db)).seasons[0].end,null);
+    sqlite.prepare('UPDATE clan_games SET value_at=? WHERE tag=?').run(now.toISOString(),newcomer.tag);
+    await refreshGames(env,new Date(+now+60000),{tags:[newcomer.tag]});
+    const game=(await getClanGames(db)).seasons[0];
+    assert.equal(game.end,last);assert.equal(game.closureCutoff,new Date(Date.parse(last)+36*3600000).toISOString());
 });

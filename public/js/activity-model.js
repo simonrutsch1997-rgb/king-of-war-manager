@@ -8,7 +8,7 @@ import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
 import {lossPlanPenalties,auditWarPlan,planApplies} from './warPlan.js';
-import {confirmedRaidMembers, historicalRaidEvidence, raidPlayerEvidence, completedGameObservation, gameObservation} from './event-evidence.js';
+import {confirmedRaidMembers, historicalRaidEvidence, raidPlayerEvidence, completedGameObservation, gameObservation, gameBaselineKnown} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
 
@@ -153,8 +153,7 @@ export function activityRows(data, settings, now = Date.now()) {
         const game = gameObservation(latestPlayer,latestSeason);
         const currentPoints = game.points;
         const gamesTotal = lifetime[tag]?.value;
-        const gamesPartial = !!latestPlayer && (!finite(timestamp(latestPlayer.startAt)) ||
-            timestamp(latestPlayer.startAt) >= timestamp(latestSeason?.start));
+        const gamesPartial = !!latestPlayer && (!gameBaselineKnown(latestPlayer,latestSeason)||!!latestSeason?.end&&!game.complete);
         // Only a completed season inside the selected window, with a baseline
         // prior to its start and a reading at/after the last observed change.
         const closedGame=seasons.find(s=>s.end&&finite(eligibleFrom)&&timestamp(s.start)>=eligibleFrom&&between(timestamp(s.end),from,now));

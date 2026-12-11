@@ -47,6 +47,13 @@ export async function storeClan(db, clan, date = isoDay()) {
             date, m.tag, m.name, m.role, m.townHallLevel ?? null, m.expLevel ?? null, m.trophies ?? null,
             m.donations ?? null, m.donationsReceived ?? null, JSON.stringify(slim)));
     }
+    // Preserve known departures even if the player rejoins on the same day:
+    // a lifetime achievement increase across that interval is not clan points.
+    const stamp=now(),breakAt=date===stamp.slice(0,10)?stamp:date+'T23:59:59.999Z';
+    const missing=prior.results.filter(p=>!members.some(m=>m.tag===p.tag));
+    for(const p of missing)stmts.push(db.prepare(`INSERT INTO games_membership_breaks(tag,at)
+        SELECT ?,? WHERE ?=(SELECT MAX(date) FROM clan_daily)
+        ON CONFLICT(tag) DO UPDATE SET at=MAX(games_membership_breaks.at,excluded.at)`).bind(p.tag,breakAt,date));
     // Only the newest authoritative roster may revoke access. Do it in the
     // same transaction as the roster replacement.
     stmts.push(
