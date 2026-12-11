@@ -1,3 +1,4 @@
+import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {departedWarMembers} from './war-availability.js';
 /**
  * War outcome predictor.
@@ -641,7 +642,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
 
     const release=!historical&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published:null;
     const tactic=release?.tactics?.[war.round],releasedLineup=release?.lineups?.[war.round];
-    const targets=releasedLineup?.length===ourMembers.length&&ourMembers.every(p=>releasedLineup.includes(p.tag))&&tactic?.confirmed&&tactic.opponentTag===war.opponent?.tag&&tactic.strategy!=='free'?tactic.targets:{};
+    const targets=cwlReleaseConfirmed(war,release)&&tactic.strategy!=='free'?tactic.targets:{};
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
         targetTag:targets?.[m.tag],
         skill: refine(clampSkill(L + ours.relative(m.tag)), m.tag), th: m.townhallLevel,

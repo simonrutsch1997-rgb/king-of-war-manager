@@ -1,3 +1,4 @@
+import {reconcilePublishedRoster,registeredCwlRoster} from '../public/js/cwl-planner.js';
 import {warAttackSlots} from '../public/js/combat-statistics.js';
 import {effectivePlan,baseOwners} from '../public/js/warPlan.js';
 import {attackSlots,slotEditable} from '../public/js/war-slots.js';
@@ -39,7 +40,19 @@ async function getDefaults(db) {
 export async function getWarPlans(db) {
     const { results } = await db.prepare('SELECT war_id, data FROM war_plans').all();
     const cwl=(await db.prepare('SELECT season,data FROM cwl_plans').all()).results;
-    const cwlPublished=Object.fromEntries(cwl.map(r=>{const p=JSON.parse(r.data);return [r.season,{published:p.published||null,history:p.publicationHistory||[]}];}));
+    const cwlPublished={};
+    for(const r of cwl){
+        const p=JSON.parse(r.data);let published=p.published||null;
+        if(published){
+            const group=await db.prepare('SELECT data FROM cwl_groups WHERE substr(season,1,7)=? ORDER BY season DESC LIMIT 1').bind(r.season.slice(0,7)).first();
+            const clan=await db.prepare('SELECT data FROM clan_daily ORDER BY date DESC LIMIT 1').first();
+            const wars=(await db.prepare("SELECT round,data FROM wars WHERE kind='cwl' AND ours=1 AND substr(season,1,7)=?").bind(r.season.slice(0,7)).all()).results;
+            const actual=Object.fromEntries(wars.map(w=>[w.round,JSON.parse(w.data)]));
+            const size=Object.values(actual).find(w=>[15,30].includes(w.teamSize))?.teamSize||published.teamSize;
+            published=reconcilePublishedRoster(published,registeredCwlRoster(clan?JSON.parse(clan.data).tag:null,group?JSON.parse(group.data):null),size,actual);
+        }
+        cwlPublished[r.season]={published,history:p.publicationHistory||[]};
+    }
     return { defaults: await getDefaults(db), plans: Object.fromEntries(results.map(r => [r.war_id, JSON.parse(r.data)])),cwlPublished };
 }
 

@@ -47,7 +47,7 @@ test('server strips actual round edits, rejects unavailable and repeated tags an
     assert.throws(()=>validateCwlPlan({...body,lineups:{2:chosen}},roster,fixed,15),/unavailable/);
     assert.throws(()=>validateCwlPlan({...body,lineups:{2:['p1','p1']}},roster,fixed,15),/size/);
     const clan={tag:'x',memberList:[{tag:'x',name:'A',townHallLevel:17}]};
-    const league={state:'ended',group:{clans:[{tag:'x',members:[{tag:'y',name:'B',townHallLevel:18}]}]},wars:[]};
+    const league={state:'ended',group:{clans:[{tag:'x',members:[{tag:'y',name:'B',townHallLevel:18},...Array.from({length:14},(_,i)=>({tag:'z'+i,townHallLevel:15}))]}]},wars:[]};
     assert.equal(seasonRoster(clan,league)[0].tag,'y');
     assert.ok(seasonRounds(league,'x',15,roster).every(r=>r.fixed));
     assert.equal(nextSeason(new Date('2026-12-09T00:00:00Z')),'2027-01');
@@ -150,7 +150,7 @@ test('a high TH is defended as a roster strength advantage even with equal attac
 
 test('only confirmed ended own CWL misses exclude automatic selection; manual reinstatement is round-specific',()=>{
     const members=Array.from({length:16},(_,i)=>({tag:'p'+i,th:i===0?18:15,name:'Player '+i}));
-    const war=(round,state,opts={})=>({ours:true,round,state,teamSize:15,clan:{tag:'own',attacks:14,members:members.slice(0,15).map((m,i)=>({tag:m.tag,attacks:i?[{stars:3}]:[]}))},...opts});
+    const war=(round,state,opts={})=>({ours:true,round,state,teamSize:15,clan:{tag:'own',attacks:14,members:members.slice(0,15).map((m,i)=>({tag:m.tag,attacks:i?[{stars:3,destructionPercentage:100}]:[]}))},...opts});
     const season={wars:[war(1,'warEnded'),war(1,'warEnded'),war(2,'inWar'),war(3,'warEnded',{finalizedFromWarLog:true}),war(4,'warEnded',{ours:false}),war(5,'warEnded',{teamSize:30})]};
     const misses=missedCwlRounds(season,'own');
     assert.deepEqual(misses,{p0:[1]});
@@ -240,7 +240,7 @@ test('war day planning requires a registered or explicitly confirmed matching ro
 
 test('official API roster replaces manual roster and preserves only eligible planning data',async()=>{
  const {reconcileRegisteredRoster}=await import('../public/js/cwl-planner.js');
- const manual={selected:['a','b'],manualRoster:{tags:['a','b'],teamSize:15},unavailable:{a:[1],b:[2]},reinstatedMisses:{b:[1]},lineups:{1:['a','b']},lineupLocks:{1:['a','b']},tactics:{1:{targets:{a:'x',b:'y'},locks:['b']}}};
+ const manual={selected:['a','b'],manualRoster:{tags:['a','b'],teamSize:2},unavailable:{a:[1],b:[2]},reinstatedMisses:{b:[1]},lineups:{1:['a','b']},lineupLocks:{1:['a','b']},tactics:{1:{targets:{a:'x',b:'y'},locks:['b']}}};
  const group={clans:[{tag:'#OWN',members:[{tag:'a'},{tag:'c'}]}]};
  const next=reconcileRegisteredRoster(manual,'#OWN',group);
  assert.deepEqual(next.selected,['a','c']);assert.equal(next.manualRoster,null);

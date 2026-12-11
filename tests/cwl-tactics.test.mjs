@@ -20,11 +20,11 @@ test('manual lock, free target and completed attacks are respected',()=>{
  assert.equal(cwlTacticPlan({...args,players:live,settings:{strategy:'max'}}).targets['#B'],'#X');
 });
 test('only confirmed published target with proven timestamp can violate',()=>{
- const w={kind:'cwl',round:1,startTime:'20261211T120000.000Z',endTime:'20261212T120000.000Z',opponent:{tag:'#C',members:bases}};
+ const w={kind:'cwl',round:1,teamSize:2,clan:{members:players},startTime:'20261211T120000.000Z',endTime:'20261212T120000.000Z',opponent:{tag:'#C',members:bases}};
  const tactic={binding:true,confirmed:true,strategy:'mirror',opponentTag:'#C',targets:{'#A':'#X'}};
  const a={order:1,defenderTag:'#Y'};
- assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T11:00:00Z',tactics:{1:tactic}}]),'violation');
- assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T13:00:00Z',tactics:{1:tactic}}]),null);
+ assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T11:00:00Z',tactics:{1:tactic},lineups:{1:players.map(p=>p.tag)}}]),'violation');
+ assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T13:00:00Z',tactics:{1:tactic},lineups:{1:players.map(p=>p.tag)}}]),null);
  assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T11:00:00Z',tactics:{1:{...tactic,confirmed:false}}}]),null);
 });
 test('server validates CWL targets against the actual or registered opponent',()=>{
@@ -79,7 +79,7 @@ test('admin reminders appear for provisional releases only once enemy lineup is 
  const t={strategy:'mirror',binding:true,confirmed:false,opponentTag:'#C',targets:{'#A':'#X'}};
  const published={lineups:{7:players.map(p=>p.tag)},tactics:{7:t}};
  const releases={'2026-12':{published}};
- assert.deepEqual(cwlReviewReminders([season],releases,'#OUR'),[{season:'2026-12',round:7,opponent:'Enemy',live:false}]);
+ assert.deepEqual(cwlReviewReminders([season],releases,'#OUR'),[{season:'2026-12',round:7,opponent:'Enemy',live:false,status:'tactics-review'}]);
  assert.equal(cwlReviewReminders([{...season,wars:[{...w,opponent:{...w.opponent,members:[]}}]}],releases,'#OUR').length,0);
  assert.equal(cwlReviewReminders([{...season,wars:[{...w,state:'warEnded'}]}],releases,'#OUR').length,0);
  t.confirmed=true;

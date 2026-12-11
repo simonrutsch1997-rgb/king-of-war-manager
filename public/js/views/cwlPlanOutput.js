@@ -1,3 +1,4 @@
+import {cwlReleaseConfirmed} from '../cwl-tactics.js';
 import {store} from '../store.js';
 import {esc,num,thImg} from '../util.js';
 import {memberTh} from '../cwl-planner.js';
@@ -7,7 +8,7 @@ import {targetDifficulty} from './warPlanCard.js';
 export function cwlPlanOutput(war,odds,published=store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published){
     const t=published?.tactics?.[war.round],actual=war.clan.members||[],enemy=war.opponent.members||[];
     const released=published?.lineups?.[war.round]||[];
-    const valid=t&&t.confirmed&&t.opponentTag===war.opponent.tag&&released.length===war.teamSize&&actual.length===war.teamSize&&actual.every(p=>released.includes(p.tag));
+    const valid=cwlReleaseConfirmed(war,published);
     const provisional=war.state==='preparation'&&t?.opponentTag===war.opponent.tag&&released.length===war.teamSize&&enemy.length===war.teamSize&&!valid;
     const viewRoster=provisional?released.map(tag=>actual.find(p=>p.tag===tag)||(store.clan?.memberList||[]).find(p=>p.tag===tag)||{tag,name:tag}):actual;
     const comparison=roundComparison({fixed:!provisional,war},viewRoster,war.teamSize);

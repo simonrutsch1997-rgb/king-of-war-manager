@@ -260,7 +260,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,expectedRevision:2,publish:true})).status,200);
     const release=(await (await g('cwl-published/2099-01')).json()).published;
     assert.equal(release.lineups[1].length,15);
-    assert.deepEqual(Object.keys(release).sort(),['at','lineups','teamSize']);
+    assert.deepEqual(Object.keys(release).sort(),['at','lineups','rounds','teamSize']);
     assert.equal((await request('cwl-plans/2099-01','PUT',{...cwlPlan,lineups:{},expectedRevision:3})).status,200);
     assert.deepEqual((await (await g('cwl-published/2099-01')).json()).published,release);
     assert.equal((await g('cwl-published/2099-01','PUT')).status,403);

@@ -11,7 +11,7 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     const cutoff=new Date(now).toISOString().replace(/[-:]/g,'');
     const {rating}=makeCwlRating([...historyWars,...(season.wars||[])],ownTag,cutoff,roster,archiveWars,{matchupProfiles,clanForm:true});
     const rounds=seasonRounds(season,ownTag,teamSize,roster);
-    const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?r.actual:published?.lineups?.[r.round]?.length===teamSize?published.lineups[r.round]:competitiveBaseline(roster,r,teamSize,rating).baseline]));
+    const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?r.actual:published?.lineups?.[r.round]?.length===teamSize?published.lineups[r.round]:r.war?.state==='preparation'&&r.actual.length===teamSize?r.actual:competitiveBaseline(roster,r,teamSize,rating).baseline]));
     const round=rounds.find(r=>r.round===detailRound);
     const detail=round?{round,planned:roster.filter(m=>lineups[detailRound]?.includes(m.tag)),teamSize}:null;
     const tactic=published?.tactics?.[detailRound];

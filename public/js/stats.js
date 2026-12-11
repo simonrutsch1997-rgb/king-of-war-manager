@@ -1,3 +1,4 @@
+import {confirmedCwlAttendance} from './cwl-planner.js';
 import {normalizedDate,mergeAppearances,warKey} from './combat-evidence.js';
 import {validCombatAttack,combatStatistics,confirmedWarSide} from './combat-statistics.js';
 import { t as tr } from "./i18n.js";
@@ -208,8 +209,9 @@ export function cwlAttackRows(season, weights = defaultWeights) {
                 thDiff: def ? def.townhallLevel - m.townhallLevel : null,
                 stars: a ? a.stars : null, destruction: a ? a.destructionPercentage : null,
                 triple: a ? (a.stars === 3 ? 1 : 0) : 0,
-                missed: !a && phase === 'ended' ? 1 : 0,
+                missed: !a && confirmedCwlAttendance(war) ? 1 : 0,
                 pending: !a && phase !== 'ended',
+                unknown: !a && phase === 'ended' && !confirmedCwlAttendance(war),
                 conceded: m.bestOpponentAttack?.stars ?? 0,
                 concededDest: m.bestOpponentAttack?.destructionPercentage ?? 0
             };
@@ -229,10 +231,11 @@ export function scoreRow(r, w) {
 export function cwlSummary(rows) {
     const map = new Map();
     for (const r of rows) {
-        const p = map.get(r.tag) || { tag: r.tag, name: r.name, th: r.th, wars: 0, attacks: 0, missed: 0, stars: 0, triples: 0, destruction: 0, conceded: 0, score: 0, rounds: {} };
+        const p = map.get(r.tag) || { tag: r.tag, name: r.name, th: r.th, wars: 0, attacks: 0, missed: 0, unknown: 0, stars: 0, triples: 0, destruction: 0, conceded: 0, score: 0, rounds: {} };
         p.wars++;
         if (r.stars != null) { p.attacks++; p.stars += r.stars; p.destruction += r.destruction; p.triples += r.triple; }
         p.missed += r.missed;
+        p.unknown += Number(!!r.unknown);
         p.conceded += r.conceded;
         p.score += r.score;
         p.rounds[r.round] = r;

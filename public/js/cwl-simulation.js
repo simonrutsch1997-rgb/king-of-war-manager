@@ -141,8 +141,8 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
             if([x.stars,y.stars,x.destructionPercentage,y.destructionPercentage].every(Number.isFinite)){const [s,d]=score(x),[t,e]=score(y);f=()=>({s,t,d,e,observed:true});}
         }else if((!actual&&season.state!=='ended')||(actual&&['inWar','preparation'].includes(actual.state))){
             const side=tag=>({tag,members:membersFor(tag,rd),stars:0,destructionPercentage:0,attacks:0});
-            const x=actual?(actual.clan.tag===a?actual.clan:actual.opponent):side(a);
-            const y=actual?(actual.clan.tag===a?actual.opponent:actual.clan):side(b);
+            const planned=tag=>actual?.state==='preparation'&&tag===ownTag?side(tag):actual?(actual.clan.tag===tag?actual.clan:actual.opponent):side(tag);
+            const x=planned(a),y=planned(b);
             if(x.members?.length===teamSize&&y.members?.length===teamSize){
                 const tactic=tactics[rd],targets=tactic?.strategy!=='free'&&tactic?.opponentTag===(a===ownTag?b:a)?tactic.targets:{};
                 const X=sampler(x,y,history,context,forms.get(a),now,actual,a===ownTag?targets:{}),Y=sampler(y,x,history,context,forms.get(b),now,actual,b===ownTag?targets:{});

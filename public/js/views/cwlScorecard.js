@@ -71,6 +71,7 @@ export function mountScorecard(root, season, { summaryFirst = false, bonusRoot =
                 render: r => {
                     const x = r.rounds[i + 1];
                     if (!x) return '<span class="muted">—</span>';
+                    if (x.unknown) return '<span class="muted">Unbekannt</span>';
                     if (x.missed) return ("<span class=\"badge loss\">" + tr("Missed") + "</span>");
                     if (x.pending) return ("<span class=\"badge prep\">" + tr("To attack") + "</span>");
                     const exp = x.expected == null ? '' : ` title="Expected ${round1(x.expected)} stars in this matchup (${signed1(x.vsExpected)} vs expected)"`;
@@ -134,7 +135,7 @@ export function mountScorecard(root, season, { summaryFirst = false, bonusRoot =
             const body = summary.map(p => [p.rank, p.name, p.th,
                 ...Array.from({ length: rounds }, (_, i) => {
                     const x = p.rounds[i + 1];
-                    return !x ? '' : x.missed ? tr("MISS") : x.pending ? '…' : `${x.stars} star ${x.destruction}% #${x.defPos}`;
+                    return !x ? '' : x.unknown ? '—' : x.missed ? tr("MISS") : x.pending ? '…' : `${x.stars} star ${x.destruction}% #${x.defPos}`;
                 }),
                 `${p.attacks}/${p.wars}`, p.stars, p.triples, p.vsExpected == null ? '' : signed1(p.vsExpected), p.avgDestruction == null ? '' : Math.round(p.avgDestruction), p.missed, p.conceded, round2(p.score)]);
             const rules = Object.keys(defaultWeights).map(k => `${weightLabels[k]}: ${weights[k]}`).join(' · ');

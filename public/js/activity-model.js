@@ -1,3 +1,4 @@
+import {confirmedCwlAttendance} from './cwl-planner.js';
 import {cwlPublishedDecision} from './cwl-tactics.js';
 import {warResult} from './util.js';
 /** Shared rule definitions and pure, conservative activity calculations.
@@ -81,7 +82,7 @@ export function activityRows(data, settings, now = Date.now()) {
         const local=ownWars.filter(({w})=>!w.finalizedFromWarLog).map(({w,m})=>{
             const attacks=(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
             const apm=w.attacksPerMember??(w.kind==='cwl'?1:2);
-            const complete=confirmedWarSide(w,w.clan);
+            const complete=w.kind==='cwl'?confirmedCwlAttendance(w):confirmedWarSide(w,w.clan);
             return {tag,clan:w.clan.tag??data.clan?.tag,enemy:w.opponent?.tag??w.id,kind:w.kind==='cwl'?'CWL':'CW',date:w.endTime,
                 attacks,used:complete?attacks.length:null,available:complete?apm:null,start:w.startTime,id:w.id,opponent:w.opponent?.name,planPenalty:penalties.get(w.id)?.get(tag)||0};
         });

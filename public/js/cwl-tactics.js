@@ -9,6 +9,7 @@ const valid=p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite);
 export function cwlTacticPlan({players,bases,odds,settings={},opponentTag,confirmed=false,departed=new Set()}){
     const same=settings.opponentTag===opponentTag;
     const plan={...defaultCwlTactic(),...settings,opponentTag,confirmed,targets:{},locks:[]};
+    if(confirmed)plan.enemyTags=bases.map(b=>b.tag).sort();else delete plan.enemyTags;
     const byBase=new Map(bases.map(b=>[b.tag,b]));
     const active=players.filter(p=>!p.attacks?.length&&!departed.has(p.tag));
     const board=new Map(bases.map(b=>[b.tag,point(Math.max(b.bestOpponentAttack?.stars||0,...players.flatMap(p=>(p.attacks||[]).filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0))))]));
@@ -97,8 +98,15 @@ export function cwlPublishedDecision(war,tag,attack,history=[]){
     let from=parse(war.startTime),to=parse(war.endTime);
     if(!Number.isFinite(from)||!Number.isFinite(to))return null;
     for(const s of war.timeline||[]){const t=Date.parse(s.at);if(!Number.isFinite(t))continue;if(s.order<attack.order)from=Math.max(from,t);else{to=Math.min(to,t);break;}}
-    let selected=null,penalty='loss';
-    for(const revision of history){const t=Date.parse(revision.at),next=revision.tactics?.[war.round],mode=revision.roundPenalties?.[war.round]||revision.penalty||'loss';if(t<=from){selected=next;penalty=mode;}else if(t<=to){if(JSON.stringify(next??null)!==JSON.stringify(selected??null)||mode!==penalty)return null;}else break;}
+    let selected=null,lineup=null,penalty='loss';
+    for(const revision of history){
+        const t=Date.parse(revision.at),next=revision.tactics?.[war.round],nextLineup=revision.lineups?.[war.round],mode=revision.roundPenalties?.[war.round]||revision.penalty||'loss';
+        if(t<=from){selected=next;lineup=nextLineup;penalty=mode;}
+        else if(t<=to){if(JSON.stringify(next??null)!==JSON.stringify(selected??null)||JSON.stringify(nextLineup??null)!==JSON.stringify(lineup??null)||mode!==penalty)return null;}
+        else break;
+    }
+    // Old releases without recorded lineup evidence cannot prove a violation.
+    if(!cwlReleaseConfirmed(war,{tactics:{[war.round]:selected},lineups:{[war.round]:lineup}}))return null;
     const target=selected?.targets?.[tag];
     if(!selected?.binding||!selected.confirmed||selected.strategy==='free'||selected.opponentTag!==war.opponent?.tag||!target||!war.opponent.members?.some(m=>m.tag===target))return null;
     return {verdict:target===attack.defenderTag?'onTarget':'violation',penalty};
@@ -109,11 +117,25 @@ export const cwlPublishedVerdict=(...args)=>cwlPublishedDecision(...args)?.verdi
 // A release is only confirmed against the real, complete game lineup.
 export function cwlReleaseConfirmed(war,published){
     const t=published?.tactics?.[war?.round],lineup=published?.lineups?.[war?.round];
-    return !!(t?.confirmed&&war?.opponent?.tag===t.opponentTag&&war.teamSize>0&&war.opponent.members?.length===war.teamSize&&war.clan?.members?.length===war.teamSize&&lineup?.length===war.teamSize&&war.clan.members.every(p=>lineup.includes(p.tag)));
+    return !!(t?.confirmed&&war?.opponent?.tag===t.opponentTag&&war.teamSize>0&&war.opponent.members?.length===war.teamSize&&war.clan?.members?.length===war.teamSize&&lineup?.length===war.teamSize&&new Set(lineup).size===war.teamSize&&war.clan.members.every(p=>lineup.includes(p.tag))&&Object.values(t.targets||{}).every(tag=>war.opponent.members.some(p=>p.tag===tag))&&(!t.enemyTags||t.enemyTags.length===war.teamSize&&war.opponent.members.every(p=>t.enemyTags.includes(p.tag))));
 }
-export function cwlReviewReminders(seasons=[],releases={},clanTag){
+export function cwlReleaseStatus(war,published,round=war?.round){
+    const lineup=published?.lineups?.[round],tactic=published?.tactics?.[round];
+    if(war?.state==='warEnded')return 'ended';
+    const known=war?.teamSize>0&&war.clan?.members?.length===war.teamSize&&war.opponent?.members?.length===war.teamSize;
+    if(known&&(!lineup||lineup.length!==war.teamSize||!war.clan.members.every(p=>lineup.includes(p.tag))))return 'lineup-review';
+    if(known&&!tactic)return 'missing-tactics';
+    if(cwlReleaseConfirmed(war,published))return 'confirmed';
+    if(known&&tactic)return 'tactics-review';
+    return tactic?'provisional':lineup?.length?'lineup':'draft';
+}
+export function cwlReviewReminders(seasons=[],releases={},clanTag,suggestionFor=null){
     return seasons.filter(s=>s.state!=='ended').flatMap(s=>{
         const published=releases[String(s.season).slice(0,7)]?.published;
-        return (s.wars||[]).filter(w=>w.ours&&w.clan?.tag===clanTag&&['preparation','inWar'].includes(w.state)&&w.teamSize>0&&w.opponent?.members?.length===w.teamSize&&published?.tactics?.[w.round]&&!cwlReleaseConfirmed(w,published)).map(w=>({season:s.season,round:w.round,opponent:w.opponent.name||w.opponent.tag,live:w.state==='inWar'}));
+        return (s.wars||[]).filter(w=>w.ours&&w.clan?.tag===clanTag&&['preparation','inWar'].includes(w.state)&&w.teamSize>0&&w.opponent?.members?.length===w.teamSize).flatMap(w=>{
+            let status=cwlReleaseStatus(w,published);
+            if(status==='confirmed'&&w.state==='inWar'&&suggestionFor?.(w,published.tactics[w.round]))status='optimization';
+            return ['lineup-review','missing-tactics','tactics-review','optimization'].includes(status)?[{season:s.season,round:w.round,opponent:w.opponent.name||w.opponent.tag,live:w.state==='inWar',status}]:[];
+        });
     }).sort((a,b)=>Number(b.live)-Number(a.live)||a.round-b.round);
 }
