@@ -31,9 +31,9 @@ test('dashboard planning forecast explicitly enables probability bar',()=>{
 
 test('dashboard prognosis uses conditional attack averages instead of total war stars',async()=>{
  const {makeSide}=await import('../public/js/predict.js');
- const atk={tag:'#A',skill:3,th:18,usage:1,remaining:2,pos:1,targetTag:'#X'};
+ const atk={tag:'#A',skill:3,th:18,usage:1,remaining:1,pos:1,targetTag:'#X'};
  const defs=[{tag:'#X',th:1,best:0,bestDest:0}];
- const [warStars,,count,grossStars,triples]=makeSide([atk],defs,true)(()=>0.5);
+ const [warStars,,count,grossStars,triples]=makeSide([atk,{...atk,tag:'#B',pos:2}],defs,true)(()=>0.5);
  assert.equal(warStars,3);
  assert.equal(count,2);
  assert.equal(grossStars,6);

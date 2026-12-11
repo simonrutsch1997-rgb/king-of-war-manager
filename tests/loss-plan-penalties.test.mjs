@@ -141,3 +141,45 @@ test('report distinguishes no proven plan, missing data, actual misses and manag
  assert.equal(saved.members[0].slotLabels[1],'Freie Zielwahl');
  assert.equal(auditWarPlan({...w,clan:{...w.clan,stars:6}},plan).members[0].penalty,0);
 });
+
+test('CW live recommendations never repeat a player’s own target, even for cleanup',async()=>{
+ const {effectivePlan}=await import('../public/js/warPlan.js');
+ const {liveRecommendations,resolveCwSlot}=await import('../public/js/cw-live-targets.js');
+ const {liveTargetOptions}=await import('../public/js/views/warPlanCard.js');
+ const {attackSlots}=await import('../public/js/war-slots.js');
+ const w=make(),at=Date.now(),coc=t=>new Date(t).toISOString().replace(/[-:]/g,'');
+ Object.assign(w,{state:'inWar',startTime:coc(at-3600000),endTime:coc(at+3600000)});
+ w.clan.members[0].attacks=[attack('X',1,1)];
+ w.clan.members[1].attacks=[attack('Y',2,1),attack('X',3,1)];
+ w.clan.attacks=3;
+ const odds=(tag,th,t,target)=>({distribution:target==='X'?[0,0,0,1]:[0,0,1,0],p3:target==='X'?1:0,mu:target==='X'?3:2});
+ for(const secondAttack of ['free','cleanup']){
+   const p=effectivePlan({...plan,rules:{secondAttack}}),slots=attackSlots(w,p);
+   const rec=liveRecommendations(w,p,odds,at);
+   assert.equal(rec.get('A')?.target,'Y');
+   assert.equal(liveTargetOptions(w,p,odds).find(b=>b.tag==='X').options.some(o=>o.m.tag==='A'),false);
+   assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,rec,0,at).id,'X');
+   assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,rec,1,at).id,'Y');
+   const stale=new Map([['A',{target:'X',gain:2}]]);
+   assert.equal(resolveCwSlot(w,w.clan.members[0],p,slots,stale,1,at).id,null);
+ }
+ // A fixed, invalid advisory target must not prevent a legal alternative.
+ const fixed={...plan,slots:{...plan.slots,A:[slot('X'),{target:'X',manual:true,locked:true}]}};
+ const advisory=effectivePlan({...fixed,rules:{secondAttack:'free'}});
+ assert.equal(resolveCwSlot(w,w.clan.members[0],advisory,attackSlots(w,advisory),liveRecommendations(w,advisory,odds,at),1,at).id,'Y');
+ // An impossible binding instruction is not a new obligation or an illegal recommendation.
+ const bound=effectivePlan({...fixed,rules:{secondAttack:'assigned'}});
+ const invalid=resolveCwSlot(w,w.clan.members[0],bound,attackSlots(w,bound),liveRecommendations(w,bound,odds,at),1,at);
+ assert.equal(invalid.id,null);assert.equal(invalid.invalidTarget,true);
+ w.clan.members[1].attacks[0]=attack('Y',2,3);
+ assert.equal(liveRecommendations(w,advisory,odds,at).has('A'),false);
+});
+
+test('CW simulation excludes already attacked targets and does not simulate repeated hits',async()=>{
+ const {makeSide}=await import('../public/js/predict.js');
+ const defs=[{tag:'X',th:15,best:1,bestDest:50},{tag:'Y',th:15,best:0,bestDest:0}];
+ const a={tag:'A',th:15,skill:1,usage:1,remaining:2,pos:1,attackedTargets:['X']};
+ assert.equal(makeSide([a],defs,true)(()=>0.5)[2],1);
+ assert.equal(makeSide([{...a,attackedTargets:[]}],defs,true)(()=>0.5)[2],2);
+ assert.equal(makeSide([{...a,attackedTargets:['X','Y']}],defs,true)(()=>0.5)[2],0);
+});

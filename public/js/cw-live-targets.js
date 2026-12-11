@@ -5,6 +5,17 @@ import {departedWarMembers} from './war-availability.js';
 import {bestTargets} from './cwl-planner.js';
 import {store} from './store.js';
 import {warPhase} from './util.js';
+// Game constraint, independent of the configured plan/rule: the same
+// attacker cannot hit a base twice. Keep historical rule auditing unchanged.
+export function unusedCwTargets(tag,prior,enemyTags){
+    const used=new Set(prior.filter(a=>a.attackerTag===tag).map(a=>a.defenderTag));
+    return enemyTags.filter(t=>!used.has(t));
+}
+function liveEligibility(rules,own,tag,nth,prior,enemyTags,reliable=true){
+    const allowed=attackEligibility(rules,own,tag,nth,prior,enemyTags,reliable);
+    const unused=new Set(unusedCwTargets(tag,prior,enemyTags));
+    return {...allowed,tags:new Set([...allowed.tags].filter(t=>unused.has(t)))};
+}
 export function liveTargetContext(war,plan,odds,now=Date.now()){
 
     if(warPhase(war,now)!=='inWar'||plan.rules.recommendations===false||!odds)return null;
@@ -14,7 +25,7 @@ export function liveTargetContext(war,plan,odds,now=Date.now()){
     if(!prior.length||!validAttackOrder(prior)||prior.some(a=>!Number.isInteger(a.stars)||a.stars<0||a.stars>3))return null;
     const bases=war.opponent.members.map(e=>({tag:e.tag,th:e.townhallLevel,position:e.mapPosition,hit:prior.some(a=>a.defenderTag===e.tag),best:Math.max(0,...prior.filter(a=>a.defenderTag===e.tag).map(a=>a.stars))}));
     const planned={...plan,slots:attackSlots(war,plan)};
-    const players=slots.players.filter(m=>m.remaining>0&&!departedWarMembers(war,store.clan).has(m.tag)).map(m=>({tag:m.tag,th:m.townhallLevel,allowed:attackEligibility(slotBinding(plan,m.tag,slots.limit-m.remaining+1)?{...plan.rules,...(m.remaining===2?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules,slotOwn(planned,m.tag,slots.limit-m.remaining+1),m.tag,slots.limit-m.remaining+1,prior,bases.map(b=>b.tag))}));
+    const players=slots.players.filter(m=>m.remaining>0&&!departedWarMembers(war,store.clan).has(m.tag)).map(m=>({tag:m.tag,th:m.townhallLevel,allowed:liveEligibility(slotBinding(plan,m.tag,slots.limit-m.remaining+1)?{...plan.rules,...(m.remaining===2?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules,slotOwn(planned,m.tag,slots.limit-m.remaining+1),m.tag,slots.limit-m.remaining+1,prior,bases.map(b=>b.tag))}));
     return {slots,players,bases};
 }
 export function liveRecommendations(war,plan,odds,now=Date.now()){
@@ -45,10 +56,13 @@ export function resolveCwSlot(war,m,plan,slots,recommendations,i,now=Date.now())
     const known=warAttackSlots(war,war.clan,{preparation:phase==='preparation'}).players!==null;
     const slot=slots[m.tag]?.[i]||{},a=actual[i],next=i===actual.length,rule=i===0?plan.rules.firstAttack:plan.rules.secondAttack;
     const departed=departedWarMembers(war,store.clan).has(m.tag);
-    const allowed=attackEligibility(slotBinding(plan,m.tag,i+1)?{...plan.rules,...(i===0?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules,slotOwn({...plan,slots},m.tag,i+1),m.tag,i+1,all,war.opponent.members.map(e=>e.tag),known&&validAttackOrder(all));
-    const rec=a?null:recommendations.get(m.tag+':'+i)||(next?recommendations.get(m.tag):null);
-    const fixed=(slot.manual||slot.locked)&&!(i===0&&allowed.free&&plan.rules.firstAttack==='assigned')||!allowed.free&&rule==='assigned';
-    const planned=slot.target&&(!all.length||!next||!validAttackOrder(all))&&!all.some(x=>x.defenderTag===slot.target&&x.stars===3)?slot.target:null;
-    const id=a?.defenderTag||(!departed&&(known||phase==='preparation')&&!['ended','unconfirmed'].includes(phase)&&(fixed?slot.target:phase==='preparation'?slot.target:rec?.target||planned))||null;
-    return {a,next,rule,allowed,rec,id,known,departed,phase};
+    const allowed=liveEligibility(slotBinding(plan,m.tag,i+1)?{...plan.rules,...(i===0?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules,slotOwn({...plan,slots},m.tag,i+1),m.tag,i+1,all,war.opponent.members.map(e=>e.tag),known&&validAttackOrder(all));
+    const used=new Set(actual.map(x=>x.defenderTag));
+    const invalidTarget=!a&&!!slot.target&&used.has(slot.target);
+    const proposed=a?null:recommendations.get(m.tag+':'+i)||(next?recommendations.get(m.tag):null);
+    const rec=proposed&&allowed.tags.has(proposed.target)&&!allowed.uncertain?proposed:null;
+    const fixed=!invalidTarget&&((slot.manual||slot.locked)&&!(i===0&&allowed.free&&plan.rules.firstAttack==='assigned')||!allowed.free&&rule==='assigned');
+    const planned=slot.target&&!invalidTarget&&(!all.length||!next||!validAttackOrder(all))&&!all.some(x=>x.defenderTag===slot.target&&x.stars===3)?slot.target:null;
+    const id=a?.defenderTag||(!departed&&(known||phase==='preparation')&&!['ended','unconfirmed'].includes(phase)&&(fixed?slot.target:phase==='preparation'?(invalidTarget?null:slot.target):rec?.target||planned))||null;
+    return {a,next,rule,allowed,rec,id,known,departed,phase,invalidTarget};
 }

@@ -101,6 +101,7 @@ export function makeSide(attackers, defenders, recordAttacks=false) {
     return (r, use = null) => {
         let attackCount=0,attackStars=0,triples=0;
         const prior = attackers[0]?.prior ? [...attackers[0].prior] : [];
+        const usedTargets=attackers.map(a=>new Set(defenders.flatMap((d,i)=>a.attackedTargets?.includes(d.tag)?[i]:[])));
         for (let t = 0; t < D; t++) { best[t] = defenders[t].best; dest[t] = defenders[t].bestDest; }
         // Usage is whether a member shows up, drawn once per member: one who does makes
         // their remaining attacks, so clean-ups aren't skipped at random. (Skipping each
@@ -113,12 +114,14 @@ export function makeSide(attackers, defenders, recordAttacks=false) {
                 let bestT = attackers[a].targetTag?defenders.findIndex(d=>d.tag===attackers[a].targetTag):-1, bestG = -1;
                 const assigned=bestT>=0;
                 const allowed=attackers[a].eligible?.(round,prior);
+                if(assigned&&(usedTargets[a].has(bestT)||allowed&&!allowed.has(defenders[bestT].tag)))continue;
                 for (let t = 0; !assigned && t < D; t++) {
-                    if(allowed&&!allowed.has(defenders[t].tag))continue;
+                    if(usedTargets[a].has(t)||allowed&&!allowed.has(defenders[t].tag))continue;
                     const g = gain[(a * D + t) * 4 + best[t]] * (0.9 + 0.2 * r());
                     if (g > bestG) { bestG = g; bestT = t; }
                 }
                 if (bestT < 0) continue;
+                usedTargets[a].add(bestT);
                 const u = r(), base = (a * D + bestT) * 4;
                 const s = u < cdf[base] ? 0 : u < cdf[base + 1] ? 1 : u < cdf[base + 2] ? 2 : 3;
                 if(recordAttacks){attackCount++;attackStars+=s;triples+=Number(s===3);}
@@ -655,7 +658,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const priorHits=plan?ourMembers.flatMap(m=>(m.attacks||[]).map(a=>({...a,attackerTag:m.tag}))):null;
     const enemyTags=theirMembers.map(m=>m.tag);
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
-        tag:m.tag,prior:priorHits,
+        tag:m.tag,prior:priorHits,attackedTargets:(m.attacks||[]).map(a=>a.defenderTag),
         eligible:plan?(round,hits)=>{
             const nth=(m.attacks||[]).length+round+1;
             const own=slotOwn(plan,m.tag,nth);
@@ -668,6 +671,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
         usage: ourUse.slot(i), remaining: apm - (m.attacks || []).length, pos: m.mapPosition
     }));
     const theirAttackersFor = (L) => theirMembers.map((m, i) => ({
+        attackedTargets:(m.attacks||[]).map(a=>a.defenderTag),
         skill: refine(L, m.tag), th: m.townhallLevel,
         evidence:evidence.get(m.tag), destruction:destruction.get(m.tag),
         usage: theirUse.slot(i), remaining: apm - (m.attacks || []).length, pos: m.mapPosition

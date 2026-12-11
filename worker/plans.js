@@ -164,6 +164,12 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
     const previous=current?validateRules(JSON.parse(current.data).rules):validateRules((await getDefaults(db)).rules);
     if(!preparing && ['firstAttack','targetRelease','secondAttack','planPenalty','recommendations','manualBinding','liveEdits'].some(k=>plan.rules[k]!==previous[k]))throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
     const old=current?currentPlan(JSON.parse(current.data)):null;
+    // Prevent new duplicate assignments without rewriting already released legacy plans.
+    for(const m of war.clan.members){
+        const pair=plan.slots[m.tag],oldPair=old?.slots?.[m.tag],used=m.attacks?.length||0;
+        if(used===0&&pair[0].target&&pair[0].target===pair[1].target&&(!oldPair||pair.some((slot,i)=>slot.target!==oldPair[i]?.target)))
+            throw bad('Ein Spieler kann dasselbe Ziel nicht zweimal angreifen.');
+    }
     let revisions=[];
     if(!preparing){
         if(!warAttackSlots(war,war.clan).players)throw bad('Angriffsstand nicht eindeutig; bitte aktualisieren.');
@@ -172,6 +178,7 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
             const a=oldSlots[m.tag][i],b=plan.slots[m.tag][i];
             if(JSON.stringify(a)===JSON.stringify(b))continue;
             if(!slotEditable(war,before,m,i,warHasEnded(row,now)?'ended':'inWar'))throw bad('Dieser Angriffsplatz ist gesperrt.');
+            if(b.target&&(m.attacks||[]).some(hit=>hit.defenderTag===b.target))throw bad('Dieses Ziel wurde bereits von diesem Spieler angegriffen.');
             if(i===1&&b.target&&previous.secondAttack==='cleanup'&&m.attacks?.length===1){
                 const hits=war.clan.members.flatMap(p=>p.attacks||[]).filter(a=>a.defenderTag===b.target);
                 if(!hits.length||hits.some(a=>a.stars===3))throw bad('Nur offene Aufräumziele sind erlaubt.');

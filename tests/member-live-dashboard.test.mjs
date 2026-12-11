@@ -34,11 +34,11 @@ test('CWL shows open mirror opponent as suggestion only and hides it after attac
  assert.equal(done.targets.length,0);
 });
 
-test('a repeated assigned target remains visible in the second attack slot',()=>{
+test('an already attacked assigned target is not displayed as an open attack',()=>{
  const slot=target=>({target,locked:false,manual:false});
- const p={slots:{'#P':[slot('#D'),slot('#D')],'#Q':[slot(null),slot(null)]}};
+ const p={rules:{secondAttack:'assigned'},slots:{'#P':[slot('#D'),slot('#D')],'#Q':[slot(null),slot(null)]}};
  const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[war],plans:{w:p},plansState:'ok',now});
- assert.equal(t.remaining,1);assert.equal(t.targets[0].tag,'#D');
+ assert.equal(t.remaining,1);assert.equal(t.targets.length,0);assert.equal(t.targetSlots[0].tag,null);assert.equal(t.targetSlots[0].confirmed,false);
 });
 
 test('unplanned CW first attack may show a mirror only as a provisional suggestion',()=>{

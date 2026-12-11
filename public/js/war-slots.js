@@ -69,6 +69,7 @@ export function optimizePreparation(war,plan,slots,odds,mode,departed=new Set())
             for(const m of players)for(let i=0;i<2;i++){
                 if(out[m.tag][i].target||out[m.tag][i].locked||i===1&&!out[m.tag][0].target)continue;
                 for(const b of bases){
+                    if(out[m.tag].some((s,j)=>j!==i&&s.target===b.tag)||(m.attacks||[]).some(a=>a.defenderTag===b.tag))continue;
                     const p=dist(m,b);if(p?.length!==4)continue;
                     const gain=expectedGain(p,current.get(b.tag));
                     if(gain>1e-6&&(!pick||gain>pick.gain))pick={m,i,b,p,gain};
@@ -100,7 +101,7 @@ export function optimizeSlots(war,plan,slots,odds,mode,eligible=()=>true){
         else out[m.tag][i]={target:null,locked:false,manual:false};
     }
     const pending=players.flatMap(m=>[0,1].filter(i=>i>=(m.attacks?.length||0)&&!out[m.tag][i].locked).map(i=>({m,i})));
-    if(mode==='mirror')for(const q of pending.filter(q=>q.i===0)){const b=bases.find(b=>b.mapPosition===q.m.mapPosition);if(b&&!firstTargets.has(b.tag)&&eligible(q.m,q.i,b)){commit(q.m,q.i,b);pending.splice(pending.indexOf(q),1);}}
+    if(mode==='mirror')for(const q of pending.filter(q=>q.i===0)){const b=bases.find(b=>b.mapPosition===q.m.mapPosition);if(b&&!firstTargets.has(b.tag)&&eligible(q.m,q.i,b)&&!out[q.m.tag].some((s,j)=>j!==q.i&&s.target===b.tag)&&!(q.m.attacks||[]).some(a=>a.defenderTag===b.tag)){commit(q.m,q.i,b);pending.splice(pending.indexOf(q),1);}}
     while(pending.length){
         let pick=null;
         const first=pending.some(q=>q.i===0);
@@ -108,7 +109,7 @@ export function optimizeSlots(war,plan,slots,odds,mode,eligible=()=>true){
             if(mode!=='max'&&first&&q.i===1)continue;
             if(q.i===1&&pending.some(x=>x.m===q.m&&x.i===0))continue;
             for(const b of bases){
-                if(!eligible(q.m,q.i,b)||q.i===0&&firstTargets.has(b.tag))continue;
+                if(!eligible(q.m,q.i,b)||q.i===0&&firstTargets.has(b.tag)||out[q.m.tag].some((s,j)=>j!==q.i&&j>=(q.m.attacks?.length||0)&&s.target===b.tag)||(q.m.attacks||[]).some(a=>a.defenderTag===b.tag))continue;
                 const p=dist(q.m,b);if(!Array.isArray(p)||p.length!==4)continue;
                 const gain=expectedGain(p,known.get(b.tag));
                 if(!pick||gain>pick.gain)pick={q,b,gain};

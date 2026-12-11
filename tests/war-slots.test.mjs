@@ -69,3 +69,12 @@ test('unassigned first target remains free even when first attack normally bindi
  assert.equal(classifyWar(w,effectivePlan(p)).rows[0].verdict,'free');
  assert.equal(lossPlanPenalties(w,p).size,0);
 });
+
+test('maximum preparation may reuse a base across different players but not for one player',async()=>{
+ const {optimizePreparation}=await import('../public/js/war-slots.js');
+ const w=war();w.clan.members.forEach(m=>m.attacks=[]);
+ const p=effectivePlan(null),slots=attackSlots(w,p);
+ const odds=()=>({distribution:[0,.2,.5,.3]});
+ const r=optimizePreparation(w,p,slots,odds,'max');
+ for(const pair of Object.values(r))assert.equal(new Set(pair.map(s=>s.target).filter(Boolean)).size,pair.filter(s=>s.target).length);
+});

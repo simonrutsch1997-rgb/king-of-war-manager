@@ -88,11 +88,13 @@ test('first CW preparation can publish slot-only plan and retains revisions duri
  sql.prepare("INSERT INTO wars(id,kind,ours,state,start_time,end_time,data,updated_at) VALUES(?,?,?,?,?,?,?,?)").run(w.id,w.kind,1,w.state,w.startTime,w.endTime,JSON.stringify(w),w.startTime);
  const req=body=>new Request('https://example.test',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  const user={role:'leader',tag:'A',name:'A'};
+ await assert.rejects(putWarPlan(db,w.id,req({expectedUpdatedAt:null,slots:{...plan.slots,A:[slot('X'),slot('X')]},rules:{secondAttack:'assigned'}}),user,new Date('2026-12-01T09:00:00Z')),/nicht zweimal/);
  const first=await putWarPlan(db,w.id,req({expectedUpdatedAt:null,slots:plan.slots,rules:{secondAttack:'assigned'}}),user,new Date('2026-12-01T09:00:00Z'));
  assert.deepEqual(first.slots,plan.slots);assert.equal(first.revisions,undefined);assert.equal(first.rules.secondAttack,'assigned');
  assert.equal(Object.keys(first).includes('strategy'),false);
  w.state='inWar';w.clan.members[0].attacks=[hit('X',1)];w.clan.attacks=1;
  sql.prepare('UPDATE wars SET state=?,data=? WHERE id=?').run(w.state,JSON.stringify(w),w.id);
+ await assert.rejects(putWarPlan(db,w.id,req({expectedUpdatedAt:first.updatedAt,slots:{...first.slots,A:[slot('X'),slot('X')]},rules:first.rules}),user,new Date('2026-12-01T12:00:00Z')),/bereits von diesem Spieler/);
  const next=await putWarPlan(db,w.id,req({expectedUpdatedAt:first.updatedAt,slots:{...first.slots,A:[slot('X'),slot('Y')]},rules:first.rules}),user,new Date('2026-12-01T12:00:00Z'));
  assert.deepEqual(next.revisions[0].slots,first.slots);
  assert.equal(next.slots.A[1].target,'Y');
