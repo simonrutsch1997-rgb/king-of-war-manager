@@ -118,3 +118,24 @@ test('member response omits internal sanction but retains tactical rules',async(
  assert.equal(result.defaults.rules.targetRelease,'any');
  assert.equal(data.defaults.rules.planPenalty,'always');
 });
+
+test('report distinguishes no proven plan, missing data, actual misses and management events',async()=>{
+ const {auditWarPlan}=await import('../public/js/warPlan.js');
+ const w=make();
+ const unknown=auditWarPlan(w,null,{rules:{secondAttack:'assigned'}});
+ assert.equal(unknown.source,'missing');
+ assert.equal(unknown.rows.filter(r=>r.verdict==='violation').length,0);
+ assert.equal(unknown.members[0].penalty,0);
+ const late=auditWarPlan(w,{...plan,updatedAt:'2026-12-02T10:00:00Z'});
+ assert.equal(late.members[0].violations,0);
+ const partial={...w,finalizedFromWarLog:true};
+ assert.equal(auditWarPlan(partial,plan).members[0].missed,null);
+ assert.equal(auditWarPlan(partial,plan).rows.filter(r=>r.verdict==='missed').length,0);
+ w.clan.members[0].attacks.pop();w.clan.attacks=3;
+ const saved=auditWarPlan(w,plan);
+ assert.equal(saved.members[0].penalty,1);
+ assert.equal(saved.members[0].missed,1);
+ assert.equal(saved.members[0].managementEvents,1);
+ assert.equal(saved.members[0].slotLabels[1],'Freie Zielwahl');
+ assert.equal(auditWarPlan({...w,clan:{...w.clan,stars:6}},plan).members[0].penalty,0);
+});

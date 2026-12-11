@@ -268,7 +268,7 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         const rules=slotBinding(version,m.tag,nth)&&own.length?{...version.rules,...(nth===1?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:version.rules;
         const allowed=attackEligibility(rules,own,m.tag,nth,all.filter(x=>x.order<a.order),[...enemy.keys()],reliable);
         if(allowed.free)return {verdict:'free',reason:allowed.reason};
-        if(allowed.tags.has(a.defenderTag))return {verdict:nth===2&&plan.rules?.secondAttack==='cleanup'?'cleanup':'onTarget',reason:allowed.reason};
+        if(allowed.tags.has(a.defenderTag))return {verdict:nth===2&&rules?.secondAttack==='cleanup'?'cleanup':'onTarget',reason:allowed.reason};
         if(allowed.uncertain||(!confirmedWarSide(war,war.clan)&&war.state==='warEnded'&&(plan.rules?.targetRelease!=='never'||plan.rules?.secondAttack==='cleanup')))return {verdict:'unclear',reason:'Angriffsreihenfolge oder Zielstatus nicht eindeutig.'};
         return {verdict:'violation',reason:'Angriff außerhalb der zum Angriffszeitpunkt erlaubten Ziele.'};
     };
@@ -283,9 +283,8 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         return { war, attacker: m, nth, base, owner: ours.get(ownerTag) || null, attack: a, ...judge(a, m, nth, base, ownerTag) };
     });
 
-    if (ended) {
+    if (ended && confirmedWarSide(war,war.clan)) {
         for (const m of byPos(war.clan.members)) {
-            if (out.has(m.tag)) continue;
             for (let nth = (m.attacks || []).length + 1; nth <= apm; nth++) {
                 rows.push({ war, attacker: m, nth, base: null, owner: null, attack: null, verdict: 'missed',
                     reason: nth === 1 ? `Kein Angriff ausgeführt (${apm} Angriffe verpasst).` : 'Zweiter Pflichtangriff nicht ausgeführt.' });
@@ -306,6 +305,34 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
     return { owners, targets, rows, members, hasTimeline, ended };
 }
 
+/** Whether the binding target version was demonstrably in force for this attack. */
+export function planAttackProven(war,stored,attack){
+    if(!stored||stored.frozen||!attack)return false;
+    const saved=Date.parse(stored.updatedAt),start=+parseCoc(war.startTime);
+    if(!Number.isFinite(saved)||!Number.isFinite(start))return false;
+    if(stored.revisions?.length)return !!revisionForAttack(war,effectivePlan(stored),attack);
+    const window=attackWindow(war,attack.order);
+    return saved<=start||!!(window&&Number.isFinite(window.from)&&saved<=window.from);
+}
+
+/** Report uses the same tactical classifier and management sanction; an absent
+ * plan or uncertain revision must never masquerade as an enforceable target. */
+export function auditWarPlan(war,stored,defaults){
+    const plan=effectivePlan(stored,defaults),classified=classifyWar(war,plan);
+    const confirmed=confirmedWarSide(war,war.clan);
+    const penalties=lossPlanPenalties(war,stored);
+    const rows=classified.rows.map(r=>r.attack&&!planAttackProven(war,stored,r.attack)?
+        {...r,verdict:'unclear',reason:stored&&!stored.frozen?'Plan zum Angriffszeitpunkt nicht sicher belegt.':'Kein verbindlicher historischer Plan belegt.'}:r);
+    const members=classified.members.map(m=>{
+        const mine=rows.filter(r=>r.attacker.tag===m.tag),count=(...v)=>mine.filter(r=>v.includes(r.verdict)).length;
+        const missed=confirmed?Math.max(0,(war.attacksPerMember||2)-m.attacks):null;
+        const penalty=penalties.get(m.tag)||0;
+        const slotLabels=[1,2].map(nth=>{const assigned=slotOwn(plan,m.tag,nth,classified.targets.get(m.tag)||[]);const positions=assigned.map(t=>war.opponent.members.find(e=>e.tag===t)?.mapPosition).filter(Number.isInteger);const mode=nth===1?plan.rules.firstAttack:plan.rules.secondAttack;return mode==='cleanup'?'Nur Aufräumangriff':mode==='free'&&!slotBinding(plan,m.tag,nth)?'Freie Zielwahl':positions.length?positions.map(p=>'#'+p).join(', '):'Freie Zielwahl';});
+        return {...m,slotLabels,onTarget:count('onTarget'),allowed:count('open','free','cleanup'),violations:count('violation'),unclear:count('unclear'),optedOutAttacks:count('optedOut'),missed,penalty,managementEvents:confirmed?Number(missed+penalty>0):null};
+    });
+    return {...classified,plan,rows,members,confirmed,penalties,source:stored?.frozen?'frozen':stored?'saved':'missing'};
+}
+
 /** Management penalty only for a provable breach of a saved plan in a verified loss.
  * The last saved plan must predate the attack; a frozen default is not evidence.
  * One penalty per war, separate from actual attacks and stars. */
@@ -319,8 +346,7 @@ export function lossPlanPenalties(war,stored){
     if(!Number.isFinite(saved)||!Number.isFinite(start))return penalties;
     for(const row of classifyWar(war,effectivePlan(stored)).rows){
         if(row.verdict!=='violation'||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
-        const window=attackWindow(war,row.attack.order);
-        if(!stored.revisions?.length&&saved>start&&(!window||!Number.isFinite(window.from)||saved>window.from))continue;
+        if(!planAttackProven(war,stored,row.attack))continue;
         penalties.set(row.attacker.tag,1);
     }
     return penalties;

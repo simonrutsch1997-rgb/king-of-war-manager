@@ -9,14 +9,14 @@ import { t as tr } from "../i18n.js";
  * Excel/PDF export.
  */
 import { store, members, fetchMembersOn, fetchDonations, fetchRaidParticipation } from '../store.js';
-import { esc, assetUrl, BLANK_IMG, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, timeAgo, starsHtml } from '../util.js';
+import { esc, assetUrl, BLANK_IMG, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, mountPagedList, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, warStarHistory, record, recordByMonth, weekStart } from '../stats.js';
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { playerRows,drawParticipation } from './raids.js';
-import { planApplies, effectivePlan, classifyWar, planSummary, VERDICTS, warRuleDescription } from '../warPlan.js';
+import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
@@ -47,7 +47,7 @@ export function reportDataCard(row,columns){
     const heading=visible.find(c=>['name','attacker','opp','opponent'].includes(c.key))||visible[0];
     const value=c=>c.render?c.render(row):esc(String(c.value(row)??'—'));
     const details=visible.filter(c=>c!==heading);
-    const primary=details.filter(c=>['date','usage','rate','triple','avg','stars','result','violations','verdict','right','proj','actual','starError','missed','used'].includes(c.key));
+    const primary=details.filter(c=>['date','usage','rate','triple','avg','stars','result','violations','penalty','managementEvents','verdict','reason','right','proj','actual','starError','missed','used'].includes(c.key));
     const extra=details.filter(c=>!primary.includes(c));
     const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
     return `<article class="cw-report-data-card"><div class="cw-report-data-head">${heading?value(heading):''}</div><div class="cw-report-data-grid">${(primary.length?primary:extra).map(metric).join('')}</div>${primary.length&&extra.length?`<details class="scout-more"><summary>Weitere Kennzahlen</summary><div class="cw-report-data-grid">${extra.map(metric).join('')}</div></details>`:''}</article>`;
@@ -335,9 +335,9 @@ const REPORTS = [
     },
     {
         id: 'war-plan', icon: icons.plan, title: tr("War plan violations"),
-        desc: "Angriffe werden anhand der für den jeweiligen Krieg gespeicherten Regeln geprüft. Beide Angriffe sind Pflicht.",
+        desc: "Historische Zielregeln, tatsächliche Pflichtangriffe und bewertete Planverstöße getrennt prüfen.",
         render(body, s) {
-            const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation');
+            const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation').sort((a,b)=>b.startTime.localeCompare(a.startTime));
             if (!wars.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No regular wars to check yet") + "</strong>" + tr("The report fills in once battle day starts.") + "</div>"); return null; }
             // War plans are private to signed-in clan members.
             const access = plansState();
@@ -353,63 +353,44 @@ const REPORTS = [
             const warLabel = (w) => `${fmtDate(parseCoc(w.startTime))} vs ${w.opponent.name}`;
             const single = s.scope === 'one';
             const list = single ? wars.filter(w => w.id === s.war) : s.scope === 'all' ? wars : wars.slice(0, +s.scope);
-            const results = list.map(war => {
-                const stored = store.warPlans.plans[war.id];
-                const plan = effectivePlan(stored, store.warPlans.defaults);
-                // A frozen plan is the default plan with the rules the war ended on, not one somebody saved.
-                plan.frozen = !!stored?.frozen;
-                if (plan.frozen) plan.saved = false;
-                plan.updatedBy = stored?.updatedBy || null;
-                return { war, plan, ...classifyWar(war, plan) };
-            });
-
-            // One row per attack (newest war first, then attack order, missed attacks last).
+            const results = list.map(war => ({war,...auditWarPlan(war,store.warPlans.plans[war.id],store.warPlans.defaults)}));
             const rows = results.flatMap(r => r.rows).map((r, i) => ({ ...r, seq: i }));
             const byTag = new Map();
             for (const r of results) for (const m of r.members) {
-                const x = byTag.get(m.tag) || { ...m, wars: 0, optedOutWars: 0, attacks: 0, onTarget: 0, allowed: 0, violations: 0, unclear: 0, missed: 0, optedOutAttacks: 0 };
+                const x = byTag.get(m.tag) || { ...m, wars: 0, attacks: 0, onTarget: 0, allowed: 0, violations: 0, unclear: 0, missed: 0, penalty: 0, managementEvents: 0, confirmedWars:0 };
                 x.wars++;
-                if (m.optedOut) x.optedOutWars++;
-                for (const k of ['attacks', 'onTarget', 'allowed', 'violations', 'unclear', 'missed', 'optedOutAttacks']) x[k] += m[k];
+                for (const k of ['attacks','onTarget','allowed','violations','unclear','penalty']) x[k] += m[k];
+                if(m.missed!==null){x.confirmedWars++;x.missed+=m.missed;x.managementEvents+=m.managementEvents;}
                 byTag.set(m.tag, x);
             }
             const summary = [...byTag.values()];
-            const nameOf = (war, tag) => war.clan.members.find(m => m.tag === tag)?.name || tag;
-
-            const unsaved = results.filter(r => !r.plan.saved).length, untimed = results.filter(r => !r.hasTimeline).length;
-            const one = results[0];
-            const planCard = single
-                ? `<div class="card-head"><div><h2 class="card-title">${tr("Plan for this war")}</h2><p class="card-sub">${esc(planSummary(one.war, one.plan))}</p></div>
-                        <a class="btn no-print" href="#/wars/${encodeURIComponent(s.war)}">${one.plan.saved ? tr("View plan") : tr("Set up plan")}</a></div>
-                    <div class="stack" style="gap:6px">
-                    ${reportClanCell(one.war.opponent,one.war.id)}
-                    ${one.plan.saved
-                        ? `<p class="note">Saved plan${one.plan.updatedBy?.name ? ` by ${esc(one.plan.updatedBy.name)}` : ''}${one.plan.updatedAt ? `, updated ${timeAgo(one.plan.updatedAt)}` : ''}.${one.plan.optedOut.length ? ` Opted out: ${esc(one.plan.optedOut.map(t => nameOf(one.war, t)).join(', '))}.` : ''}</p>`
-                        : `<p class="note"><b>${tr("No plan saved for this war")}</b>, so the default mirror plan is used with nobody opted out.</p>`}
-                    <p class="note">${esc(warRuleDescription(one.plan.rules))}</p></div>`
-                : `<h2 class="card-title">${tr("Plans for these wars")}</h2>
-                    <p class="note" style="margin-top:6px">${results.length} regular war${results.length === 1 ? '' : 's'}, ${fmtDate(parseCoc(list[list.length - 1].startTime))} to ${fmtDate(parseCoc(list[0].startTime))}. ${!unsaved ? tr("Every war has a saved plan.")
-                        : unsaved === results.length ? 'None has a saved plan, so all use the default mirror plan with nobody opted out.'
-                        : `${unsaved} without a saved plan use the default mirror plan with nobody opted out.`}</p>`;
-
+            const one = results[0],unsaved=results.filter(r=>r.source!=='saved').length;
+            const sourceLabel=r=>r.source==='saved'?'Gespeicherter Kriegsplan':r.source==='frozen'?'Historische Standardregeln · kein verbindlicher Plan':'Kein historischer Plan belegt';
+            const penaltyLabel=r=>({loss:'Nur bei Niederlage',always:'Bei jedem Kriegsergebnis',never:'Keine negative Bewertung'}[r.plan.rules.planPenalty]);
+            const rulesText=r=>r.source==='missing'?'Historische Regeln nicht belegt':warRuleDescription(r.plan.rules)+' · Management: '+penaltyLabel(r);
+            const planCard=single?`<div class="card-head"><div><h2 class="card-title">Regelgrundlage</h2><p class="card-sub">${sourceLabel(one)}</p></div><a class="btn" href="#/wars/${encodeURIComponent(s.war)}">Krieg ansehen</a></div>
+                <div class="stack">${reportClanCell(one.war.opponent,one.war.id)}<p class="note">${esc(rulesText(one))}</p><p class="note">${one.confirmed?'Angriffserfassung bestätigt.':'Teilnahme noch nicht abschließend belegt.'}</p></div>`:
+                `<h2 class="card-title">Regelgrundlage</h2><p class="note">${results.length} Kriege · ${results.length-unsaved} gespeicherte Pläne · ${unsaved} ohne verbindlichen Plan. Jeder Krieg wird anhand seiner eigenen historischen Regeln geprüft.</p>`;
             body.innerHTML = `<div class="controls">
                     ${seg('scope', tr("Wars"), [{ value: 'one', label: tr("One war") }, { value: '5', label: tr("Last 5") }, { value: '10', label: tr("Last 10") }, { value: 'all', label: tr("All tracked") }], s.scope)}
                     ${single ? select('war', tr("War"), wars.map(w => ({ value: w.id, label: warLabel(w) })), s.war) : ''}
                 </div>
-                <section class="card">${planCard}</section>
+                <section class="card">${planCard}<details class="scout-more"><summary>Wie wird bewertet?</summary><p class="note">Freie Angriffe und freigegebene Ziele sind zulässig. Zieländerungen gelten nur ab dem nachweisbaren Zeitpunkt. Tatsächlich fehlende Angriffe werden erst nach bestätigtem Kriegsende gezählt. Ein bewerteter Planverstoß zählt nach den gespeicherten Regeln als verpasster Angriff; für die Managementbewertung zählt maximal ein Ereignis pro Spieler und Krieg, auch wenn beide Angriffe fehlen.</p></details></section>
                 <div class="kpis five" id="wpKpis"></div>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("By member")}</h2><p class="card-sub">${single ? tr("Assigned targets and how each attack went") : 'Totals across the selected wars'}</p></div></div><div id="wpMembersTable"></div></section>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Every attack")}</h2><p class="card-sub">With the reason for each verdict</p></div>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("By member")}</h2><p class="card-sub">${single ? 'Letzter gespeicherter Plan; Angriffe werden nach der jeweils gültigen Planversion geprüft.' : 'Summen über die gewählten Kriege'}</p></div></div><div id="wpMembersTable"></div></section>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Every attack")}</h2><p class="card-sub">Mit Begründung der Regelbewertung</p></div>
                     ${chips('wpFilter', tr("Show attacks"), [{ value: 'all', label: tr("All") }, { value: 'issues', label: tr("Only issues") }], s.filter)}</div><div id="wpAttacksTable"></div></section>`;
 
             const count = (...v) => rows.filter(r => v.includes(r.verdict)).length;
             const made = rows.filter(r => r.attack).length;
             body.querySelector('#wpKpis').innerHTML = [
-                kpi(tr("On target"), count('onTarget'), `of ${made} attack${made === 1 ? '' : 's'}`),
+                kpi('Plan eingehalten', count('onTarget'), `von ${made} erfassten Angriffen`),
                 kpi(tr("Allowed"), count('open', 'free', 'cleanup'), 'Freie Zielwahl'),
-                kpi(tr("Violations"), count('violation'), count('optedOut') ? `plus ${count('optedOut')} by opted-out members` : 'Angriffe außerhalb der gültigen Zielregeln', count('violation') || count('optedOut') ? 'down' : ''),
+                kpi(tr("Violations"), count('violation'), 'Nachweisbare Verstöße gegen Zielregeln', count('violation') ? 'down' : ''),
                 kpi(tr("Can’t tell"), count('unclear'), 'Angriffsdaten nicht eindeutig'),
-                kpi(tr("Missed attacks"), count('missed'), 'Offene Pflichtangriffe nach Kriegsende', count('missed') ? 'down' : '')
+                kpi('Nicht ausgeführte Angriffe', results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.missed,0):'—', 'Nur bestätigte Kriegsenden'),
+                kpi('Bewertete Planverstöße',summary.reduce((n,m)=>n+m.penalty,0),'Nach gespeicherter Sanktionsregel'),
+                kpi('Management-Ereignisse',results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.managementEvents,0):'—','Max. eins pro Spieler und Krieg')
             ].join('');
 
             const flag = (n) => n ? `<b class="down">${n}</b>` : '0';
@@ -417,32 +398,31 @@ const REPORTS = [
                 { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => playerCell(r) },
                 ...(single ? [
                     { key: 'pos', label: tr("Pos"), num: true, value: r => r.pos },
-                    { key: 'targets', label: tr("Targets"), value: r => r.optedOut ? tr("Opted out") : r.targets.map(p => `#${p}`).join(', '),
-                        render: r => r.optedOut ? ("<span class=\"badge warn\">" + tr("Opted out") + "</span>") : (r.targets.map(p => `#${p}`).join(', ') || ("<span class=\"down\">" + tr("None") + "</span>")) }
-                ] : [
-                    { key: 'wars', label: tr("Wars"), num: true, value: r => r.wars },
-                    { key: 'optedOutWars', label: tr("Opted out"), num: true, value: r => r.optedOutWars }
-                ]),
+                    {key:'target1',label:'Letzter Plan · Angriff 1',value:r=>one.source==='saved'?r.slotLabels[0]:'Nicht belegt'},
+                    {key:'target2',label:'Letzter Plan · Angriff 2',value:r=>one.source==='saved'?r.slotLabels[1]:'Nicht belegt'}
+                ] : [{key:'wars',label:tr("Wars"),num:true,value:r=>r.wars}]),
                 { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks },
                 { key: 'onTarget', label: tr("On target"), num: true, value: r => r.onTarget },
                 { key: 'allowed', label: tr("Allowed"), num: true, title: tr("Open bases and clean-ups"), value: r => r.allowed },
                 { key: 'violations', label: tr("Violations"), num: true, value: r => r.violations, render: r => flag(r.violations) },
                 { key: 'unclear', label: tr("Can’t tell"), num: true, value: r => r.unclear },
-                { key: 'missed', label: tr("Missed"), num: true, value: r => r.missed, render: r => flag(r.missed) },
-                { key: 'optedOutAttacks', label: tr("Attacked while opted out"), num: true, value: r => r.optedOutAttacks, render: r => flag(r.optedOutAttacks) }
+                {key:'missed',label:'Nicht ausgeführt',num:true,value:r=>r.confirmedWars?r.missed:null,render:r=>r.confirmedWars?flag(r.missed):'—'},
+                {key:'penalty',label:'Bewertete Planverstöße',num:true,value:r=>r.penalty,render:r=>flag(r.penalty)},
+                {key:'managementEvents',label:'Management-Ereignisse',num:true,value:r=>r.confirmedWars?r.managementEvents:null,render:r=>r.confirmedWars?flag(r.managementEvents):'—'},
+                {key:'confirmedWars',label:'Bestätigte Kriegsenden',num:true,value:r=>r.confirmedWars}
             ];
             const who = (m) => m ? `#${m.mapPosition} ${m.name}` : '';
+            const verdictLabels={onTarget:'Plan eingehalten',open:'Offenes Ziel',free:'Freie Zielwahl',cleanup:'Erlaubter Aufräumangriff',violation:'Regelverstoß',unclear:'Nicht eindeutig prüfbar',optedOut:'Historische Ausnahme',missed:'Nicht ausgeführt'};
             const attackCols = [
                 ...(single ? [] : [{ key: 'war', label: tr("War"), value: r => r.war.startTime,
                     render: r => reportClanCell(r.war.opponent,r.war.id,'—',`${fmtDay(parseCoc(r.war.startTime))} · `), exportValue: r => warLabel(r.war) }]),
                 { key: 'seq', label: tr("Order"), num: true, title: tr("Attack order in the war"), value: r => r.seq, render: r => r.attack ? r.attack.order : '—', exportValue: r => r.attack?.order ?? '' },
                 { key: 'attacker', label: tr("Attacker"), sticky: true, value: r => r.attacker.name, render: r => playerCell({ tag: r.attacker.tag, name: who(r.attacker), th: r.attacker.townhallLevel }), exportValue: r => who(r.attacker) },
-                { key: 'nth', label: tr("Attack"), num: true, value: r => r.nth, render: r => r.nth === 1 ? '1st' : r.nth === 2 ? '2nd' : r.nth },
+                { key: 'nth', label: tr("Attack"), num: true, value: r => r.nth, render: r => r.nth ? r.nth+'. Angriff' : 'Unklar' },
                 { key: 'target', label: tr("Target"), value: r => r.base ? r.base.mapPosition : null, render: r => r.base ? reportTargetCell(r.base,who(r.base)) : '—', exportValue: r => r.base ? `#${r.base.mapPosition} ${r.base.name}` : '' },
-                { key: 'owner', label: tr("Assigned to"), value: r => r.owner?.mapPosition ?? null, render: r => r.base ? (r.owner ? reportTargetCell(r.owner,who(r.owner)) : ("<span class=\"muted\">" + tr("Nobody") + "</span>")) : '—', exportValue: r => r.base ? (who(r.owner) || tr("Nobody")) : '' },
                 { key: 'stars', label: tr("Result"), num: true, value: r => r.attack ? r.attack.stars * 1000 + r.attack.destructionPercentage : null,
                     render: r => r.attack ? `${starsHtml(r.attack.stars)} ${r.attack.destructionPercentage}%` : '—', exportValue: r => r.attack ? `${r.attack.stars} stars, ${r.attack.destructionPercentage}%` : '' },
-                { key: 'verdict', label: tr("Verdict"), value: r => VERDICTS[r.verdict].label, render: r => `<span class="badge ${VERDICTS[r.verdict].tone}">${VERDICTS[r.verdict].label}</span>` },
+                { key: 'verdict', label: tr("Verdict"), value: r => verdictLabels[r.verdict], render: r => `<span class="badge ${VERDICTS[r.verdict].tone}">${verdictLabels[r.verdict]}</span>` },
                 { key: 'reason', label: tr("Why"), sortable: false, className: 'wrap', value: r => r.reason, render: r => `<div class="why">${esc(r.reason)}</div>` }
             ];
             const issues = new Set(['violation', 'unclear', 'optedOut', 'missed']);
@@ -459,16 +439,13 @@ const REPORTS = [
             bindToggle(body, 'wpFilter', v => { s.filter = v; attacks.setRows(shown()); });
 
             const title = tr("War plan violations");
-            const sub = () => single
-                ? `${warLabel(one.war)} · ${planSummary(one.war, one.plan)}${one.plan.saved ? '' : ' (no saved plan: default mirror)'}`
-                : `${results.length} regular wars${unsaved ? ` · ${unsaved} without a saved plan (default mirror)` : ''}`;
-            const planRows = () => results.map(r => [cocDay(r.war.startTime), r.war.opponent.name, r.plan.saved ? tr("Saved") : 'Default (mirror, nobody opted out)',
-                planSummary(r.war, r.plan), r.plan.optedOut.map(t => nameOf(r.war, t)).join(', '), r.hasTimeline ? tr("Yes") : tr("No")]);
+            const sub=()=>single?warLabel(one.war)+' · '+sourceLabel(one):results.length+' Kriege · '+unsaved+' ohne verbindlichen Plan';
+            const planRows=()=>results.map(r=>[cocDay(r.war.startTime),r.war.opponent.name,sourceLabel(r),rulesText(r),r.confirmed?'Ja':'Nein']);
             return {
                 xlsx: () => exportExcel(title, [
                     { name: tr("By member"), ...tableData(memberCols, members.getSorted()) },
-                    { name: tr("Attacks"), ...tableData(attackCols, rows), cols: [...(single ? [] : [28]), 8, 24, 8, 24, 24, 16, 20, 90] },
-                    { name: tr("Plans"), header: [tr("War start"), tr("Opponent"), 'Plan', tr("Summary"), tr("Opted out"), tr("Hourly timing")], body: planRows(), cols: [12, 24, 32, 90, 30, 14] }
+                    { name: tr("Attacks"), ...tableData(attackCols, rows), cols: [...(single ? [] : [28]), 8, 24, 8, 24, 16, 26, 90] },
+                    { name: tr("Plans"), header: [tr("War start"), tr("Opponent"), "Regelgrundlage", "Regeln", "Teilnahme bestätigt"], body: planRows() }
                 ], { subtitle: sub() }),
                 pdf: () => exportPdf(title, sub(), [
                     { title: tr("By member"), ...tableData(memberCols, members.getSorted()) },
