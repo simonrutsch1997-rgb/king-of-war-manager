@@ -48,7 +48,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         const estimatedEnemy=w.kind==='cwl'&&phase==='preparation'&&w.opponent?.members?.length!==w.teamSize&&groupOpponent?forecastOpponent(groupOpponent,season.wars,w.teamSize,w.round).sort((a,b)=>b.th-a.th).map((m,i)=>({...m,townhallLevel:memberTh(m),mapPosition:i+1})):[];
         const enemyOrder=data?data.comparison.rows.filter(r=>r.enemy).map(r=>({...r.enemy,mapPosition:r.position})): (estimatedEnemy.length===w.teamSize?estimatedEnemy:w.opponent?.members||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity));
         const index=data?(data.comparison.rows.find(r=>r.ours?.tag===tag)?.position??0)-1:lineupProvisional?released.indexOf(tag):ownOrder.findIndex(m=>m.tag===tag);
-        const position=index>=0?index+1:null;
+        const position=w.kind==='cwl'?(index>=0?index+1:null):member?.mapPosition??(index>=0?index+1:null);
         const done=known&&limit===used&&!lineupProvisional;
         const target=(matching||provisional)&&released?.includes(tag)&&tactic?.strategy!=='free'?enemyOrder.find(e=>e.tag===tactic?.targets?.[tag]):null;
         const canSuggest=selected===true&&!done&&(w.kind==='cwl'||!plan&&known&&used===0)&&enemyOrder.length===w.teamSize;
@@ -58,20 +58,35 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         if(target&&!done)targets.push(target);
         else if(mirror)targets.push(mirror);
         const actualTargets=(member?.attacks||[]).map(a=>enemyOrder.find(e=>e.tag===a.defenderTag)).filter(Boolean);
-        tasks.push({suggested:!!mirror||lineupProvisional||!!estimatedEnemy.length,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected,position,own:data?.own.find(m=>m.tag===tag)||member||season?.group?.clans?.find(c=>c.tag===clanTag)?.members?.find(m=>m.tag===tag)||null,war:w,remaining:lineupProvisional&&selected?1:known?limit-used:null,limit:lineupProvisional&&selected?1:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,targetSlots,actualTargets,planKnown:!!plan||!!matching||!!provisional});
+        tasks.push({lineupSource:data?.ownSource??(lineupProvisional?'released':complete?'actual':'partial'),suggested:!!mirror||lineupProvisional||!!estimatedEnemy.length,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,season:w.season,opponent:w.opponent?.name,round:w.round,selected,position,own:data?.own.find(m=>m.tag===tag)||member||season?.group?.clans?.find(c=>c.tag===clanTag)?.members?.find(m=>m.tag===tag)||null,war:w,remaining:lineupProvisional&&selected?1:known?limit-used:null,limit:lineupProvisional&&selected?1:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,targetSlots,actualTargets,planKnown:!!plan||!!matching||!!provisional});
 
+    }
+    // Future rounds are tasks only when a lineup was actually released.
+    // Optimizer drafts are not commitments and must not inflate the counter.
+    if(plansState==='ok')for(const season of seasons.filter(s=>s.state!=='ended'&&s.group)){
+        const release=cwlPublished[String(season.season).slice(0,7)]?.published;
+        for(const key of Object.keys(release?.lineups||{})){
+            const round=Number(key);
+            if(!Number.isInteger(round)||round<1||round>7||season.wars?.some(w=>w.clan?.tag===clanTag&&w.round===round))continue;
+            const data=resolveCwlRound({season,clan:{tag:clanTag,memberList:[]},round,published:release,now});
+            if(data.phase!=='future'||!data.released||!data.lineup.includes(tag))continue;
+            const row=data.comparison.rows.find(r=>r.ours?.tag===tag),target=data.tactic?.targets?.[tag];
+            const enemy=data.tactic?.strategy==='free'?null:(target?data.enemy.find(e=>e.tag===target):row?.enemy);
+            tasks.push({type:'CWL',phase:'future',season:season.season,id:'future:'+season.season+':'+round,round,opponent:data.opponent?.name,selected:true,lineupSource:'released',position:row?.position??null,own:row?.ours,remaining:1,limit:1,end:NaN,targets:enemy?[enemy]:[],targetSlots:[],suggested:true,planKnown:!!data.tactic});
+        }
     }
     const raid=overviewRaid(raids,now);
     if(raid?.live){
         const evidence=liveRaidMetrics(raid.raid,[{tag}])?.players[0];
         const used=evidence?.attacks??null,limit=evidence?.limit??null;
-        tasks.push({type:'raid',remaining:limit!=null&&used!=null&&used<=limit?limit-used:null,used,limit,end:time(raid.raid.endTime)});
+        tasks.push({type:'raid',minimum:evidence?.minimum===true,remaining:limit!=null&&used!=null&&used<=limit?limit-used:null,used,limit,end:time(raid.raid.endTime)});
     }
     const cg=overviewGames(games?.seasons,now);
     if(cg?.live){
         const p=cg.season.players?.find(x=>x.tag===tag);
         const points=gameObservation(p,cg.season).points;
-        tasks.push({type:'games',points,remaining:points==null?null:Math.max(0,GAME_BONUS_POINTS-points),limit:GAME_BONUS_POINTS,end:NaN});
+        const known=points!=null&&time(p?.startAt)<time(cg.season.start)&&time(p?.valueAt)>=time(cg.season.start)&&time(p?.valueAt)<=now;
+        tasks.push({type:'games',points,partial:!known,remaining:points>=GAME_BONUS_POINTS?0:!known?null:Math.max(0,GAME_BONUS_POINTS-points),limit:GAME_BONUS_POINTS,end:NaN});
     }
     return tasks;
 }
@@ -81,3 +96,22 @@ export function memberCombatPeriods({tag,clanTag,wars=[],archiveWars=[],now=Date
     const range=(from,to,kind)=>recordedCombat(own.filter(w=>time(w.endTime)>from&&time(w.endTime)<=to),clanTag,kind,archive.filter(w=>time(w.date)>from&&time(w.date)<=to),to);
     return ['cw','cwl'].map(kind=>({kind,current:range(now-90*DAY,now,kind),previous:range(now-180*DAY,now-90*DAY,kind)}));
 }
+
+/** Task visibility is independent of the personal war detail model. */
+export function visibleMemberTasks(tasks=[],now=Date.now()){
+    return tasks.filter(t=>{
+        if(Number.isFinite(t.end)&&t.end<=now)return false;
+        const war=t.type==='CW'||t.type==='CWL';
+        if(war&&(t.selected!==true||['forecast','unknown'].includes(t.lineupSource)))return false;
+        return t.remaining!==0;
+    }).sort((a,b)=>taskPriority(a,now)-taskPriority(b,now)||(Number.isFinite(a.end)?a.end:Infinity)-(Number.isFinite(b.end)?b.end:Infinity));
+}
+
+export function memberTaskStatus(t,now=Date.now()){
+    if(t.remaining==null)return 'unknown';
+    if(t.remaining===0)return 'complete';
+    if(['preparation','future'].includes(t.phase))return 'upcoming';
+    return Number.isFinite(t.end)&&t.end-now<6*3600000?'urgent':'open';
+}
+const taskPriority=(t,now)=>({urgent:0,open:1,upcoming:2,unknown:3,complete:4}[memberTaskStatus(t,now)]);
+export const openMemberTaskCount=(tasks,now=Date.now())=>tasks.filter(t=>['urgent','open'].includes(memberTaskStatus(t,now))).length;

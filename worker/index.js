@@ -1,3 +1,5 @@
+import {handleMemberNotifications} from './member-notifications.js';
+import {handleNotifications} from './notifications.js';
 import {matchupProfiles,refreshMatchupOpponents} from './matchup-profiles.js';
 import {isolatePreview} from './preview-isolation.js';
 import {handleDiagnostics} from './diagnostics.js';
@@ -336,6 +338,7 @@ export default {
                     if (isDemoPreview(env)) await ensurePreviewDemo(env);
                     return withSecurityHeaders(privateJson(await importVillage(req,env,user,decodeParam(url.pathname.slice('/api/village-history/'.length)))));
                 }
+                if(url.pathname==='/api/my-target-changes'){if(isDemoPreview(env))await ensurePreviewDemo(env);return withSecurityHeaders(await handleMemberNotifications(req,env,user));}
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
                 if (url.pathname === '/api/clan-games/reward-tiers') {
@@ -376,6 +379,7 @@ export default {
                 if (url.pathname.startsWith('/api/cwl-bonus/')) return withSecurityHeaders(privateJson({error:'Not found'},404));
                 if (url.pathname.startsWith('/api/cwl-published/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-published/'.length),user,env.DB,true)));
                 if (url.pathname.startsWith('/api/cwl-plans/')) return withSecurityHeaders(privateJson(await handleCwlPlan(req,env,url.pathname.slice('/api/cwl-plans/'.length),user)));
+                if (url.pathname === '/api/notifications') return withSecurityHeaders(await handleNotifications(req,env,user));
                 if (url.pathname === '/api/activity-monitor') return withSecurityHeaders(await handleActivityMonitor(req,env,user));
                 if (url.pathname === '/api/member-value') return withSecurityHeaders(await handleMemberValue(req, env));
                 if (url.pathname === '/api/clan-rules') return withSecurityHeaders(await handleActivityRules(req, env, ctx));

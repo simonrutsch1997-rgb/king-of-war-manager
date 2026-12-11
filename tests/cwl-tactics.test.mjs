@@ -74,16 +74,17 @@ test('target ratings penalize duplicate attacks despite a perfect personal match
 
 test('admin reminders appear for provisional releases only once enemy lineup is known, and clear after confirmation',async()=>{
  const {cwlReviewReminders,cwlReleaseConfirmed}=await import('../public/js/cwl-tactics.js');
- const w={ours:true,round:7,state:'preparation',teamSize:2,clan:{tag:'#OUR',members:players},opponent:{tag:'#C',name:'Enemy',members:bases}};
+ const now=Date.parse('2026-12-11T12:00:00Z');
+ const w={ours:true,round:7,state:'preparation',startTime:'20261212T100000.000Z',endTime:'20261213T100000.000Z',teamSize:2,clan:{tag:'#OUR',members:players},opponent:{tag:'#C',name:'Enemy',members:bases}};
  const season={season:'2026-12',state:'inWar',wars:[w]};
  const t={strategy:'mirror',binding:true,confirmed:false,opponentTag:'#C',targets:{'#A':'#X'}};
  const published={lineups:{7:players.map(p=>p.tag)},tactics:{7:t}};
  const releases={'2026-12':{published}};
- assert.deepEqual(cwlReviewReminders([season],releases,'#OUR'),[{season:'2026-12',round:7,opponent:'Enemy',live:false,status:'tactics-review'}]);
- assert.equal(cwlReviewReminders([{...season,wars:[{...w,opponent:{...w.opponent,members:[]}}]}],releases,'#OUR').length,0);
- assert.equal(cwlReviewReminders([{...season,wars:[{...w,state:'warEnded'}]}],releases,'#OUR').length,0);
+ assert.deepEqual(cwlReviewReminders([season],releases,'#OUR',null,now),[{season:'2026-12',round:7,opponent:'Enemy',live:false,status:'tactics-review'}]);
+ assert.equal(cwlReviewReminders([{...season,wars:[{...w,opponent:{...w.opponent,members:[]}}]}],releases,'#OUR',null,now).length,0);
+ assert.equal(cwlReviewReminders([{...season,wars:[{...w,state:'warEnded'}]}],releases,'#OUR',null,now).length,0);
  t.confirmed=true;
  assert.equal(cwlReleaseConfirmed(w,published),true);
- assert.equal(cwlReviewReminders([season],releases,'#OUR').length,0);
- assert.equal(cwlReviewReminders([{...season,wars:[{...w,state:'inWar',opponent:{...w.opponent,tag:'#OTHER'}}]}],releases,'#OUR').length,1);
+ assert.equal(cwlReviewReminders([season],releases,'#OUR',null,now).length,0);
+ assert.equal(cwlReviewReminders([{...season,wars:[{...w,state:'inWar',opponent:{...w.opponent,tag:'#OTHER'}}]}],releases,'#OUR',null,now).length,1);
 });

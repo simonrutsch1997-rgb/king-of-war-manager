@@ -24,6 +24,10 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS clan_rules (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS activity_monitor_daily (date TEXT PRIMARY KEY,data TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS activity_monitor_notes (id INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT NOT NULL,kind TEXT NOT NULL,text TEXT NOT NULL,start_date TEXT,end_date TEXT,created_at TEXT NOT NULL,author_tag TEXT,author_name TEXT,warning_state TEXT,expired_at TEXT,revoked_at TEXT,revoked_by TEXT)`,
+    `CREATE TABLE IF NOT EXISTS notification_acknowledgements (id INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT NOT NULL,type TEXT NOT NULL,revision TEXT NOT NULL,reason TEXT,author_tag TEXT,author_name TEXT NOT NULL,created_at TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS notification_acknowledgements_key ON notification_acknowledgements(key,id)`,
+    `CREATE TABLE IF NOT EXISTS notification_recoveries (ack_id INTEGER NOT NULL,group_name TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(ack_id,group_name))`,
+    `CREATE TABLE IF NOT EXISTS member_notification_ack (tag TEXT NOT NULL,key TEXT NOT NULL,revision TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(tag,key,revision))`,
     // War plans, keyed by war id (data: { strategy, optedOut, assignments, rules, updatedAt }).
     // Clan Games (worker/games.js): each member's Games Champion achievement per season (YYYY-MM, the month it
     // started): the baseline (start_value, read at start_at) and the latest reading. Points = value - start_value.

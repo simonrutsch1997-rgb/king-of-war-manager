@@ -6,7 +6,7 @@ import {trackedPerformance} from '../scouting.js';
 import {attackStatistics} from '../combat-statistics.js';
 import {memberOdds,prewarMemberOdds} from '../predict.js';
 import {store} from '../store.js';
-import {memberLiveTasks,memberCombatPeriods} from '../member-live-dashboard.js';
+import {memberLiveTasks,memberCombatPeriods,visibleMemberTasks,memberTaskStatus,openMemberTaskCount} from '../member-live-dashboard.js';
 import {leagueDisplay} from '../league-display.js';
 import {esc,num,countdown,thImg,warPhase} from '../util.js';
 import {kpi} from '../ui.js';
@@ -17,11 +17,11 @@ import {fmtDay} from '../util.js';
 const profile=tag=>'#/members/'+encodeURIComponent(tag.replace(/^#/,''));
 const value=(n,d=0,suffix='')=>n==null?'—':num(n,d)+suffix;
 const deadline=t=>Number.isFinite(t)?'<span class="note">Noch <span data-countdown="'+t+'">'+countdown(t)+'</span></span>':'';
-export function taskHtml(t,{odds=null,member=null,insideWar=false}={}){
+export function taskHtml(t,{odds=null,member=null,insideWar=false,now=Date.now()}={}){
     const war=['CW','CWL'].includes(t.type);
     const title=war?t.type+(t.round?' · R'+t.round:'')+' · '+esc(t.opponent||'Gegner'):t.type==='raid'?'Überfallwochenende':'Clanspiele';
-    const desc=war?t.selected===false?'Nicht aufgestellt':t.selected==null?'Aufstellung offen':t.phase==='preparation'?'Vorbereitung':t.remaining==null?'Angriffe unbekannt':t.remaining===0?'Erledigt':t.remaining+' offen':t.type==='raid'?t.remaining==null?'Noch keine Angriffsdaten':t.remaining===0?'Erledigt':t.remaining+' offen':t.points==null?'Fortschritt unbekannt':num(t.points)+' / 4.000';
-    const tone=t.selected===false||t.selected==null||t.remaining==null?'draw':t.remaining===0?'win':'warn';
+    const desc=war?t.selected===false?'Nicht aufgestellt':t.selected==null?'Aufstellung offen':t.phase==='future'?'Planung':t.phase==='preparation'?'Vorbereitung':t.remaining==null?'Angriffe unbekannt':t.remaining===0?'Erledigt':t.remaining+' offen':t.type==='raid'?t.remaining==null?'Noch keine Angriffsdaten':t.remaining===0?'Erledigt':(t.minimum?'Mind. ':'')+t.remaining+' offen':t.points==null?'Fortschritt unbekannt':(t.partial?'≥ ':'')+num(t.points)+' / '+num(t.limit);
+    const tone={unknown:'draw',complete:'win',upcoming:'prep',urgent:'loss',open:'warn'}[memberTaskStatus(t,now)];
     const own=t.own||member;
     const completed=(t.remaining===0||insideWar)?(own?.attacks||[]).map(attack=>({attack,enemy:t.war?.opponent?.members?.find(m=>m.tag===attack.defenderTag)})).filter(x=>x.enemy):[];
     const targets=[...completed,...(t.remaining===0?(completed.length?[]:(t.actualTargets||[]).map(enemy=>({enemy,attack:null}))):(t.targetSlots?.length?t.targetSlots.filter(s=>s.tag).map(slot=>({enemy:t.targets.find(e=>e.tag===slot.tag),attack:null,slot})).filter(x=>x.enemy):(t.targets||[]).map(enemy=>({enemy,attack:null}))))];
@@ -34,13 +34,14 @@ export function taskHtml(t,{odds=null,member=null,insideWar=false}={}){
         return compactMatchupHtml({own:normalOwn,enemy:normalEnemy,fit,attack,label:attack?'Tatsächlicher Angriff':t.type==='CW'&&slot?('Angriff '+slot.slot+' · '+(slot.confirmed?'Verbindliches Ziel':slot.suggested?'Empfehlung':'Geplantes Ziel')):insideWar?(completed.length?'Offenes Angriffsziel':label):'',war:t.war,opponentTag:t.war?.opponent?.tag,ownPosition:t.position,enemyPosition:e.mapPosition,profileAttributes:t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'"':''});
     }).join('')+'</div>':'<p class="note">'+(t.remaining===0?'Alle Angriffe erledigt':t.planKnown?'Freie Zielwahl / kein festes Ziel':'Gegner noch nicht zugeordnet')+'</p>'):'';
     if(insideWar)return targetHtml||'<p class="note">'+desc+'</p>';
-    return `<article class="dashboard-personal-task ${war?'is-war-task':''}"><div class="dashboard-task-head"><strong>${title}</strong><span class="badge ${tone}">${desc}</span></div>${war&&t.selected===true&&!targets?.length?`<div class="dashboard-task-position"><span class="note">Meine Position</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}<div class="dashboard-task-footer">${deadline(t.end)}${war&&!insideWar?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>Krieg ansehen</button>`:''}</div></article>`;
+    return `<article class="dashboard-personal-task ${war?'is-war-task':''}"><div class="dashboard-task-head"><strong>${title}</strong><span class="badge ${tone}">${desc}</span></div>${war&&t.selected===true&&!targets?.length?`<div class="dashboard-task-position"><span class="note">Meine Position</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}${t.type==='games'?'<p class="note">Persönlicher Bonus · '+(t.partial?'Erfassung unvollständig':'erfasster Fortschritt')+'</p>':''}<div class="dashboard-task-footer">${deadline(t.end)}${war&&!insideWar?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" data-dashboard-task-season="${esc(t.season||'')}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>Krieg ansehen</button>`:t.type==='raid'?'<a class="btn btn-sm" href="#/raids">Überfälle ansehen</a>':t.type==='games'?'<a class="btn btn-sm" href="#/games">Clanspiele ansehen</a>':''}</div></article>`;
 }
 export function memberTasksHtml(member,now=Date.now(),{compact=false}={}){
     if(!member)return '';
-    const tasks=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,seasons:store.cwl,raids:store.raids,games:store.games,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}).filter(t=>t.type!=='CWL'||t.selected===true);
+    const tasks=visibleMemberTasks(memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,seasons:store.cwl,raids:store.raids,games:store.games,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}),now);
+    const open=openMemberTaskCount(tasks,now),upcoming=tasks.filter(t=>memberTaskStatus(t,now)==='upcoming').length,unknown=tasks.filter(t=>memberTaskStatus(t,now)==='unknown').length;
     const incomplete=['wars','raids','games'].some(k=>store.dataAvailability[k]===false);
-    return `<section class="card member-live-card">${compact?'':`<div class="card-head"><div><p class="note">MEIN DASHBOARD</p><h2 class="card-title">Hallo, ${esc(member.name)}</h2><p class="card-sub">RH ${value(member.townHallLevel)} · ${leagueDisplay(member.leagueTier||member.league,'player',22)}</p></div><a class="btn" href="${profile(member.tag)}">Mein Profil</a></div>`}<div class="card-head"><h3 class="card-title">Meine Aufgaben</h3><span class="badge warn">${tasks.filter(t=>t.remaining>0).length} offen</span></div><div class="dashboard-personal-tasks">${tasks.length?tasks.map(t=>taskHtml(t,{odds:t.war?oddsFor(t.war):null,member})).join(''):'<p class="note">'+(incomplete?'Eventdaten teilweise nicht verfügbar.':'Aktuell keine laufenden Clan-Events erfasst.')+'</p>'}</div>${incomplete?'<p class="note">Einige Eventdaten sind nicht verfügbar.</p>':''}</section>`;
+    return `<section class="card member-live-card">${compact?'':`<div class="card-head"><div><p class="note">MEIN DASHBOARD</p><h2 class="card-title">Hallo, ${esc(member.name)}</h2><p class="card-sub">RH ${value(member.townHallLevel)} · ${leagueDisplay(member.leagueTier||member.league,'player',22)}</p></div><a class="btn" href="${profile(member.tag)}">Mein Profil</a></div>`}<div class="card-head"><h3 class="card-title">Meine Aufgaben</h3><div class="dashboard-task-badges"><span class="badge ${open?'warn':unknown?'draw':'win'}">${open} offen</span>${upcoming?`<span class="badge prep">${upcoming} geplant</span>`:''}${unknown?`<span class="badge draw">${unknown} ungeklärt</span>`:''}</div></div><div data-member-target-changes></div><div class="dashboard-personal-tasks">${tasks.length?tasks.map(t=>taskHtml(t,{odds:t.war?oddsFor(t.war):null,member,now})).join(''):'<p class="note">'+(incomplete?'Eventdaten teilweise nicht verfügbar.':'Aktuell keine offenen Aufgaben.')+'</p>'}</div>${incomplete?'<p class="note">Einige Eventdaten sind nicht verfügbar.</p>':''}</section>`;
 }
 export function memberPerformanceHtml(member,now=Date.now()){
     if(!member)return '';
@@ -103,4 +104,30 @@ export function mountPersonalPerformance(root,member,now=Date.now()){
     };
     section.querySelectorAll('[data-personal-kind]').forEach(b=>b.addEventListener('click',()=>{section.querySelectorAll('[data-personal-kind]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw(b.dataset.personalKind);}));
     draw('cw');
+}
+
+export function mountMemberTargetChanges(root,member){
+    const box=root.querySelector('[data-member-target-changes]');
+    if(!box||!member)return ()=>{};
+    let alive=true,records=[];
+    const request=async options=>{
+        const r=await fetch('api/my-target-changes',{credentials:'same-origin',cache:'no-store',...options});
+        if(!r.ok)throw Error('Zieländerungen konnten nicht geladen oder bestätigt werden.');
+        return r.json();
+    };
+    function draw(){
+        if(!alive)return;
+        box.innerHTML=records.length?'<div class="stack">'+records.map(c=>`<div class="dashboard-action-entry"><div class="li-main"><strong>${c.type==='CWL'?'CWL · R'+c.round:'CW · Angriff '+c.slot}: ${c.target?'Angriffsziel geändert':'Zielzuweisung aufgehoben'}</strong><p class="note">Aktuellen Angriffsplan beachten.</p></div><button type="button" class="btn dashboard-ack-button" data-target-ack="${esc(c.key)}">Zur Kenntnis</button></div>`).join('')+'</div>':'';
+    }
+    box.addEventListener('click',async e=>{
+        const b=e.target.closest('[data-target-ack]');if(!b)return;
+        const c=records.find(c=>c.key===b.dataset.targetAck);if(!c)return;
+        b.disabled=true;
+        try{
+            await request({method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({key:c.key,revision:c.revision})});
+            records=records.filter(r=>r!==c);draw();
+        }catch(error){b.disabled=false;box.querySelector('[role="alert"]')?.remove();box.insertAdjacentHTML('beforeend','<p class="note" role="alert">'+esc(error.message)+'</p>');}
+    });
+    request().then(data=>{records=data.changes||[];draw();}).catch(()=>{if(alive)box.innerHTML='<p class="note">Zieländerungen momentan nicht verfügbar.</p>';});
+    return ()=>{alive=false;};
 }

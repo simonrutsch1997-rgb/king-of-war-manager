@@ -59,3 +59,40 @@ test('confirmed CWL mirror strategy with omitted explicit targets still displays
  published.tactics[1].strategy='free';
  assert.equal(memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],cwlPublished:{'2026-12':{published}},now})[0].targets.length,0);
 });
+
+import {visibleMemberTasks} from '../public/js/member-live-dashboard.js';
+test('completed, expired and non-selected tasks disappear without changing the underlying war data',()=>{
+ const rows=[{type:'CW',selected:false,remaining:null},{type:'CWL',selected:true,remaining:0},{type:'raid',remaining:0},{type:'games',remaining:4000},{type:'CW',selected:true,remaining:1,end:now-1},{type:'CW',selected:true,remaining:1,end:now+1}];
+ assert.deepEqual(visibleMemberTasks(rows,now),[rows[5],rows[3]]);
+ assert.equal(rows.length,6);
+});
+
+import {openMemberTaskCount,memberTaskStatus} from '../public/js/member-live-dashboard.js';
+test('open and upcoming tasks are counted separately and urgent attacks come first',()=>{
+ const upcoming={type:'CWL',selected:true,phase:'preparation',remaining:1,end:now+1000};
+ const urgent={type:'CW',selected:true,phase:'inWar',remaining:1,end:now+2000};
+ const unknown={type:'games',remaining:null};
+ const rows=visibleMemberTasks([upcoming,unknown,urgent],now);
+ assert.deepEqual(rows,[urgent,upcoming,unknown]);
+ assert.equal(openMemberTaskCount(rows,now),1);
+ assert.equal(memberTaskStatus(upcoming,now),'upcoming');
+});
+test('future CWL tasks use released lineup only, not an optimizer draft',()=>{
+ const own=Array.from({length:15},(_,i)=>({tag:'#P'+i,townHallLevel:16,name:'Own '+i}));
+ const other=Array.from({length:15},(_,i)=>({tag:'#E'+i,townHallLevel:16,name:'Enemy '+i}));
+ const season={season:'2026-12',state:'inWar',wars:[],group:{clans:[{tag:'#A',members:own},{tag:'#B',members:other}],schedule:[{round:6,clanTag:'#A',opponentTag:'#B'}]}};
+ const published={teamSize:15,lineups:{6:own.map(m=>m.tag)},tactics:{6:{opponentTag:'#B',strategy:'mirror',targets:{}}}};
+ const opts={tag:'#P0',clanTag:'#A',seasons:[season],plansState:'ok',now};
+ assert.equal(memberLiveTasks(opts).length,0);
+ const rows=memberLiveTasks({...opts,cwlPublished:{'2026-12':{published}}});
+ assert.equal(rows.length,1);assert.equal(rows[0].phase,'future');assert.equal(rows[0].round,6);assert.equal(openMemberTaskCount(rows,now),0);
+});
+
+test('personal games distinguish partial points from confirmed remaining bonus and raids show base allowance',()=>{
+ const opts={tag:'#P',clanTag:'#A',now,games:{seasons:[{start:'2026-12-10T08:00:00Z',players:[{tag:'#P',startAt:'2026-12-10T09:00:00Z',valueAt:'2026-12-10T10:00:00Z',startValue:1000,value:2000}]}]}};
+ assert.equal(memberLiveTasks(opts)[0].remaining,null);
+ opts.games.seasons[0].players[0].startAt='2026-12-09T00:00:00Z';
+ assert.equal(memberLiveTasks(opts)[0].remaining,3000);
+ opts.games.seasons[0].players[0].value=5000;
+ assert.equal(visibleMemberTasks(memberLiveTasks(opts),now).length,0);
+});

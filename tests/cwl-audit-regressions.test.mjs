@@ -34,7 +34,7 @@ test('partial registered roster does not unlock planning, invalid releases withd
 });
 test('admin gets a reminder when only lineup was released; missing final data is unknown not missed',()=>{
     const releases={'2026-12':{published:{lineups:{1:a.map(m=>m.tag)}}}};
-    assert.equal(cwlReviewReminders([season],releases,'A')[0].status,'missing-tactics');
+    assert.equal(cwlReviewReminders([season],releases,'A',null,Date.UTC(2026,11,1,10))[0].status,'missing-tactics');
     const incomplete={wars:[{...war,state:'warEnded',finalizedFromWarLog:true,clan:side('A',a.slice(0,1))}]};
     assert.deepEqual(missedCwlRounds(incomplete,'A'),{});
     assert.equal(cwlAttackRows(incomplete)[0].missed,0);

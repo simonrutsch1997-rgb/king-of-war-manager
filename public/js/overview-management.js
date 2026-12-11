@@ -1,3 +1,6 @@
+import {activeOverviewWars} from './overview-events.js';
+import {effectivePlan,planApplies} from './warPlan.js';
+import {managementNotification,notificationIdentity} from './notification-policy.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {gameObservation,confirmedRaidMembers,liveRaidMetrics} from './event-evidence.js';
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
@@ -53,7 +56,7 @@ export function inactivityAlerts(roster,evidence,data,now=Date.now()){
         return a.state==='flagged'?[{type:'inactive',count:1,names:[m.name],days:a.days,href:'#/members/'+encodeURIComponent(m.tag.replace(/^#/,'')),tone:'warning'}]:[];
     }).sort((a,b)=>b.days-a.days||a.names[0].localeCompare(b.names[0]));
 }
-export function managementAlerts(rows=[]){
+export function managementAlerts(rows=[],{joinedAt={},records=[],history=[]}={}){
     const byTag=new Map();
     for(const row of rows||[]){
         if(!row.tag||!row.requiresAction)continue;
@@ -61,38 +64,46 @@ export function managementAlerts(rows=[]){
         if(!old||recommendationPriority[row.recommendation]>recommendationPriority[old.recommendation])byTag.set(row.tag,row);
     }
     return [...byTag.values()].sort((a,b)=>recommendationPriority[b.recommendation]-recommendationPriority[a.recommendation]||String(a.name).localeCompare(String(b.name))).map(row=>({
-        type:row.recommendation,tag:row.tag,count:1,names:[row.name],reasons:row.reasons||[],days:row.inactivity?.days,
+        notification:managementNotification(row,joinedAt[row.tag],records,history),type:row.recommendation,tag:row.tag,count:1,names:[row.name],reasons:row.reasons||[],days:row.inactivity?.days,
         tone:['recruitKick','kickReview'].includes(row.recommendation)?'danger':'warning',href:'#/members/'+encodeURIComponent(row.tag.replace(/^#/,''))}));
 }
-export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag,rules=null},now=Date.now()){
-    const alerts=[],seenWars=new Set();
-    for(const w of wars){
-        if(w.state!=='inWar'||warPhase(w,now)!=='inWar'||time(w.endTime)<=now)continue;
-        const side=w.clan?.tag===clanTag?w.clan:w.opponent?.tag===clanTag?w.opponent:null;
-        const key=[w.kind,w.endTime,...[w.clan?.tag,w.opponent?.tag].sort()].join('|');if(seenWars.has(key))continue;
-        const {remaining,players}=warAttackSlots(w,side);
-        if(!remaining||(side.stars===w.teamSize*3&&(w.kind!=='cwl'||rules?.missedCwl?.enabled===false)))continue;
-        seenWars.add(key);
-        const names=players?.filter(m=>m.remaining>0).map(m=>m.name)??[];
-        alerts.push({type:'war',count:remaining,end:time(w.endTime),kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:time(w.endTime)-now<6*3600000?'danger':'warning'});
+export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag,rules=null,notificationRecords=[],monitorHistory=[],warPlans=null},now=Date.now()){
+    const alerts=[];
+    for(const w of activeOverviewWars(wars,now,clanTag)){
+        const end=time(w.endTime),live=w.state==='inWar'&&warPhase(w,now)==='inWar';
+        const {remaining,players}=warAttackSlots(w,w.clan);
+        if(live&&remaining>0&&end-now<=12*3600000&&!(w.kind==='cwl'&&w.clan.stars===w.teamSize*3&&(rules?.rules??rules)?.missedCwl?.enabled===false)){
+            const names=players?.filter(m=>m.remaining>0).map(m=>m.name)??[];
+            alerts.push({type:'war',count:remaining,end,kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:end-now<6*3600000?'danger':'warning'});
+        }
+        if(warPlans&&planApplies(w)&&warAttackSlots(w,w.clan,{preparation:!live}).players&&warAttackSlots(w,w.opponent,{preparation:!live}).players&&(!live||remaining>0)){
+            const plan=effectivePlan(warPlans.plans?.[w.id],warPlans.defaults);
+            if(!plan.saved&&(plan.rules.firstAttack==='assigned'||plan.rules.secondAttack==='assigned')&&(!live||plan.rules.liveEdits!=='never'))
+                alerts.push({type:'cwPlan',count:1,end,kind:w.kind,names:[w.opponent.name||w.opponent.tag],href:'#/wars/plan',tone:live?'danger':'warning'});
+        }
     }
-    const management=managementAlerts(activity);
+    const management=managementAlerts(activity,{joinedAt,records:notificationRecords,history:monitorHistory});
     alerts.push(...management);
     const raid=raids.find(r=>r.state==='ongoing'&&time(r.startTime)<=now&&time(r.endTime)>now);
     if(raid&&time(raid.endTime)-now<=DAY&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
         const missing=(liveRaidMetrics(raid,members)?.players||[]).filter(m=>m.remaining>0);
-        if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:'warning'});
+        if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:time(raid.endTime)-now<6*3600000?'danger':'warning'});
     }
+    // Clan Games are inferred from achievement changes. No confirmed end
+    // timestamp is exposed for an ongoing event. Do not invent a deadline or
+    // raise urgent reminders based on partial points. Progress stays in the event card.
     const game=games.find(g=>!g.end&&time(g.start)<=now);
-    if(game&&Array.isArray(game.players)){
+    const target=(rules?.rules??rules)?.games;
+    if(game&&target?.enabled&&Number.isFinite(target.value)&&target.value>0&&Array.isArray(game.players)&&now-time(game.start)>=2*DAY){
         const byTag=new Map(game.players.map(p=>[p.tag,p]));
-        // Only confirmed, observed zero progress; absent or partial records are unknown.
-        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&gameObservation(p,game).points===0&&time(p.startAt)<time(game.start)&&time(p.valueAt)>=time(game.start);});
-        if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'warning'});
+        // Conservative, non-urgent reminder only for observed zero progress
+        // with a pre-event baseline and a recent (within 24h) valid reading.
+        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&gameObservation(p,game).points===0&&time(p.startAt)<time(game.start)&&time(p.valueAt)>=Math.max(time(game.start),now-DAY)&&time(p.valueAt)<=now;});
+        if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'info'});
     }
     const handled=new Set((activity||[]).filter(r=>r.requiresAction||r.activeWarningCount>0).map(r=>r.tag));
     const newcomers=members.filter(m=>!handled.has(m.tag)&&isNewMember(joinedAt[m.tag],now));
-    if(newcomers.length)alerts.push({type:'new',count:newcomers.length,names:newcomers.map(m=>m.name),href:'#/members',tone:'info'});
+    for(const m of newcomers)alerts.push({type:'new',count:1,names:[m.name],notification:notificationIdentity('new',m.tag,[joinedAt[m.tag].date]),href:'#/members/'+encodeURIComponent(m.tag.replace(/^#/,'')),tone:'info'});
     return alerts;
 }
 export function clanFeed(events,upgrades,wars,now=Date.now()){

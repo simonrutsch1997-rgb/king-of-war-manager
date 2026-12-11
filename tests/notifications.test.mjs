@@ -1,0 +1,50 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {STATEMENTS} from '../worker/schema.js';
+import {handleNotifications} from '../worker/notifications.js';
+import {notificationIdentity,visibleNotifications} from '../public/js/notification-policy.js';
+import {previewSql} from '../worker/preview-isolation.js';
+
+test('notification lifecycle: persists precise revisions across admins, requires decisions, never acknowledges operating tasks',async()=>{
+    const sqlite=new DatabaseSync(':memory:');
+    for(const sql of STATEMENTS)sqlite.exec(sql);
+    const db={prepare(sql){const stmt=sqlite.prepare(sql);const wrap=args=>({first:async()=>stmt.get(...args)??null,all:async()=>({results:stmt.all(...args)}),run:async()=>stmt.run(...args),bind:(...args)=>wrap(args)});return wrap([]);}};
+    const admin={shared:true,tag:'#P0Y',name:'Alex'},other={shared:true,tag:'shared-admin'};
+    const req=(body,user=admin)=>handleNotifications(new Request('https://example.test/api/notifications',body?{method:'POST',headers:{Origin:'https://example.test','X-Requested-With':'fetch','Content-Type':'application/json'},body:JSON.stringify(body)}:{}),{DB:db},user);
+    const watch=notificationIdentity('watch','#P0Q',['raid:1']);
+    assert.equal((await req(watch,{shared:false})).status,403);
+    assert.equal((await req(null,{shared:false})).status,403);
+    let result=await (await req({...watch,author_name:'Fake'})).json();
+    assert.equal(result.record.author_name,'Alex');
+    assert.equal((await req(watch,other)).status,200);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM notification_acknowledgements').get().n,1);
+    const {records}=await (await req(null,other)).json();
+    const next=notificationIdentity('watch','#P0Q',['raid:2']);
+    assert.deepEqual(visibleNotifications([{notification:watch},{notification:next},{type:'war'}],records),[{notification:next},{type:'war'}]);
+    assert.equal(notificationIdentity('war','123',['remaining']),null);
+    assert.equal((await req({type:'war',key:'war:123',revision:'1'})).status,400);
+    const warning=notificationIdentity('warn','#P0Q',['raid:2']);
+    assert.equal((await req(warning)).status,400);
+    assert.equal((await req({...warning,reason:'Bleibt im Clan'})).status,200);
+    assert.equal((await req(next)).status,200);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM notification_acknowledgements').get().n,3);
+    assert.deepEqual(visibleNotifications([{notification:next}],(await (await req(null)).json()).records),[]);
+    assert.match(previewSql('SELECT * FROM notification_acknowledgements'),/anonymous_v1_notification_acknowledgements/);
+    sqlite.close();
+});
+
+import {managementNotification} from '../public/js/notification-policy.js';
+test('management case stays acknowledged until new evidence or a confirmed recovery and relapse',()=>{
+    const row={tag:'#P0Y',recommendation:'watch',reasons:['rule:raids'],observation:{revision:1,groups:{raid:'fail'},events:[{key:'raid:1'}]}};
+    const old={...managementNotification(row,null),id:1,created_at:'2026-12-11T12:00:00Z'};
+    const identity=(r,h=[])=>managementNotification(r,null,[old],h);
+    assert.equal(identity({...row,days:10}).revision,old.revision);
+    assert.equal(identity({...row,observation:{...row.observation,events:[]}}).revision,old.revision);
+    const snapshot=status=>[{rows:[{tag:row.tag,observation:{revision:1,at:'2026-12-12T12:00:00Z',groups:{raid:status}}}]}];
+    assert.equal(identity(row,snapshot('unknown')).revision,old.revision);
+    assert.notEqual(identity(row,snapshot('pass')).revision,old.revision);
+    assert.notEqual(identity({...row,observation:{...row.observation,events:[{key:'raid:2'}]}}).revision,old.revision);
+    assert.notEqual(identity({...row,recommendation:'warn'}).key,old.key);
+    assert.notEqual(identity({...row,reasons:[...row.reasons,'inactivity']}).revision,old.revision);
+});

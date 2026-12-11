@@ -1,3 +1,4 @@
+import {parseCoc,warPhase} from './util.js';
 // One attack per player, independent of lineup selection. Shared CW marginal
 // star model; only the additional best score on a base counts.
 import {bestTargets,memberTh} from './cwl-planner.js';
@@ -129,13 +130,15 @@ export function cwlReleaseStatus(war,published,round=war?.round){
     if(known&&tactic)return 'tactics-review';
     return tactic?'provisional':lineup?.length?'lineup':'draft';
 }
-export function cwlReviewReminders(seasons=[],releases={},clanTag,suggestionFor=null){
+export function cwlReviewReminders(seasons=[],releases={},clanTag,suggestionFor=null,now=Date.now()){
     return seasons.filter(s=>s.state!=='ended').flatMap(s=>{
         const published=releases[String(s.season).slice(0,7)]?.published;
-        return (s.wars||[]).filter(w=>w.ours&&w.clan?.tag===clanTag&&['preparation','inWar'].includes(w.state)&&w.teamSize>0&&w.opponent?.members?.length===w.teamSize).flatMap(w=>{
+        return (s.wars||[]).filter(w=>w.ours&&w.clan?.tag===clanTag&&['preparation','inWar'].includes(w.state)&&Number.isFinite(+parseCoc(w.endTime))&&+parseCoc(w.endTime)>now&&w.teamSize>0&&w.clan?.members?.length===w.teamSize&&w.opponent?.members?.length===w.teamSize).flatMap(w=>{
             let status=cwlReleaseStatus(w,published);
-            if(status==='confirmed'&&w.state==='inWar'&&suggestionFor?.(w,published.tactics[w.round]))status='optimization';
-            return ['lineup-review','missing-tactics','tactics-review','optimization'].includes(status)?[{season:s.season,round:w.round,opponent:w.opponent.name||w.opponent.tag,live:w.state==='inWar',status}]:[];
+            const live=w.state==='inWar'&&warPhase(w,now)==='inWar';
+            const suggestion=status==='confirmed'&&live?suggestionFor?.(w,published.tactics[w.round]):null;
+            if(suggestion)status='optimization';
+            return ['lineup-review','missing-tactics','tactics-review','optimization'].includes(status)?[{season:s.season,round:w.round,opponent:w.opponent.name||w.opponent.tag,live,status,...(suggestion?{changes:suggestion.changes}: {})}]:[];
         });
     }).sort((a,b)=>Number(b.live)-Number(a.live)||a.round-b.round);
 }

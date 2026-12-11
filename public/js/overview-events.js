@@ -1,7 +1,7 @@
 import {warAttackSlots} from './combat-statistics.js';
 import {raidTotals,gameTotals,gameObservation} from './event-evidence.js';
-import {time} from './overview-management.js';
-import {warPhase} from './util.js';
+import {warPhase,parseCoc} from './util.js';
+const time=s=>typeof s==='string'?(/^\d{8}T/.test(s)?+parseCoc(s):Date.parse(s)):NaN;
 
 export function activeOverviewWars(wars,now=Date.now(),clanTag=null){
     const active=(wars||[]).filter(w=>{

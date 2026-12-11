@@ -1,3 +1,5 @@
+import {recordNotificationRecoveries} from './notifications.js';
+import {managementNotificationEvidence} from '../public/js/notification-policy.js';
 import * as api from './api.js';
 import {getWarPlans} from './plans.js';
 import {getClanGames} from './games.js';
@@ -34,8 +36,9 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const donations=rules.rules.donations.enabled?await api.getDonations(db,new Date(now-(rules.periodDays+1)*86400000).toISOString().slice(0,10),date):null;
     const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));
     const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members,donations,rulesRevision:rulesDoc?.revision||0},now).map(r=>({
-        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush,observation:r.observation
+        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush,observation:r.observation,notificationGroups:managementNotificationEvidence(r).groups
     }));
+    await recordNotificationRecoveries(db,rows);
     // Advance durable warning state before retaining the daily observation.
     const observations=new Map(rows.map(r=>[r.tag,r.observation]));
     const active=await db.prepare("SELECT * FROM activity_monitor_notes WHERE kind='warning' AND revoked_at IS NULL AND expired_at IS NULL").all();

@@ -41,12 +41,12 @@ test('dashboard, war tasks and personal view agree on confirmed live attack slot
     const {currentScouting}=await import('../public/js/scouting.js');
     const w={id:'w',state:'inWar',kind:'regular',teamSize:2,attacksPerMember:2,startTime,endTime,clan:{tag:'#CLAN',attacks:1,members:[{tag:'#A',name:'A',attacks:[{}]},{tag:'#B',name:'B'}]},opponent:{tag:'#ENEMY'}};
     assert.equal(warTasks(w,now).remaining,3);
-    assert.deepEqual(currentAlerts({wars:[w],clanTag:'#CLAN'},now)[0].names,['A','B']);
+    assert.deepEqual(currentAlerts({wars:[w],clanTag:'#CLAN'},now+12*3600000)[0].names,['A','B']);
     assert.equal(memberLiveTasks({tag:'#A',clanTag:'#CLAN',wars:[w],now})[0].remaining,1);
     assert.equal(currentScouting(w,'#CLAN').get('#A').remaining,1);
     const invalid={...w,clan:{...w.clan,members:[w.clan.members[0],w.clan.members[0]]}};
     assert.equal(warTasks(invalid,now).players,null);
-    assert.deepEqual(currentAlerts({wars:[invalid],clanTag:'#CLAN'},now)[0].names,[]);
+    assert.deepEqual(currentAlerts({wars:[invalid],clanTag:'#CLAN'},now+12*3600000)[0].names,[]);
     assert.equal(memberLiveTasks({tag:'#A',clanTag:'#CLAN',wars:[invalid],now})[0].remaining,null);
     assert.equal(currentScouting(invalid,'#CLAN').get('#A').remaining,null);
 });

@@ -1,3 +1,5 @@
+import {readNotifications,acknowledgeNotification} from '../notification-data.js';
+import {notificationModes,visibleNotifications,notificationIdentity,acknowledged} from '../notification-policy.js';
 import {overviewRaid} from '../overview-events.js';
 import {liveRaidMetrics} from '../event-evidence.js';
 import {comparisonTile,comparisonLeague} from './overviewComparison.js';
@@ -36,6 +38,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         ${card('Action needed','Current reminders for clan leadership','ovActions','#/members','Squad')}
         ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
+    let notificationRecords=[],notificationState='loading',monitorHistory=[],actionError='',pendingAck=false,notificationByKey=new Map();
     let feedFilter='all',period=30,gameHistory=[],scoreHistory=[],scoreHistoryState='loading',liveScore=null;
     const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===30}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
 
@@ -76,33 +79,51 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
     }
     function drawActions(){
         let odds=null;
-        const cwlReviews=cwlReviewReminders(store.cwl,store.warPlans.cwlPublished,tag,(w,published)=>{
+        const reviews=store.warPlansState!=='ok'?[]:cwlReviewReminders(store.cwl,store.warPlans.cwlPublished,tag,(w,published)=>{
             if(published.strategy==='free'||published.updateMode==='static')return null;
             odds??=cwlTacticalOdds([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],tag,{archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
             const current=new Set(roster.map(m=>m.tag)),departed=new Set(w.clan.members.filter(m=>current.size&&!current.has(m.tag)).map(m=>m.tag));
             return cwlDynamicSuggestion({players:w.clan.members,bases:w.opponent.members,odds,published,departed});
-        });
-        const alerts=currentAlerts({wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity,clanTag:tag,rules:ruleSettings},now);
+        },now);
+        const cwlReviews=reviews.map(r=>({...r,notification:r.status==='optimization'?notificationIdentity('optimization',r.season+'|'+r.round,{changes:r.changes.slice().sort((a,b)=>a.tag.localeCompare(b.tag))}):null})).filter(r=>!acknowledged(r.notification,notificationRecords));
+        const alerts=visibleNotifications(currentAlerts({wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity,clanTag:tag,rules:ruleSettings,notificationRecords,monitorHistory,warPlans:store.warPlansState==='ok'?store.warPlans:null},now),notificationRecords);
+        notificationByKey=new Map([...alerts,...cwlReviews].filter(a=>a.notification).map(a=>[a.notification.key,a.notification]));
+        const ackButton=identity=>identity&&notificationState==='ready'?`<button type="button" class="btn dashboard-ack-button" data-notification-key="${esc(identity.key)}" ${pendingAck?'disabled':''}>${notificationModes[identity.type]==='decision'?'Entscheiden':'Zur Kenntnis'}</button>`:'';
         const managementTypes=['recruitKick','kickReview','warn','watch'];
         const reasons={newIncident:'Neue Auffälligkeit',twoWarnings:'Zwei aktive Verwarnungen',recruitment:'Aufnahmekriterien nicht erfüllt',recruitRush:'Rush-Risiko',defense:'Defensivrisiko',inactivity:'Inaktivität','rule:games':'Clanspiele','rule:raids':'Überfallteilnahme','rule:raidAttacks':'Raid-Angriffsquote','rule:cw':'Kriegsteilnahme','rule:missed':'Nichtangriffe / Plan','rule:missedCwl':'CWL-Nichtangriff','rule:stars':'Ø Sterne','rule:donations':'Spendenverhältnis'};
-        const titles={war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),raid:a=>tr('{0} members with open raid attacks',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>tr('{0} new members in the last 7 days',a.count)};
-        const iconsByType={recruitKick:'bell',kickReview:'bell',warn:'activity',watch:'activity',war:'wars',raid:'raids',games:'activity',new:'members'};
+        const titles={cwPlan:()=> 'CW · Angriffsplan fehlt',war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),raid:a=>tr('{0} members with open raid attacks',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>'Neues Mitglied · '+a.names[0]};
+        const iconsByType={cwPlan:'bell',recruitKick:'bell',kickReview:'bell',warn:'activity',watch:'activity',war:'wars',raid:'raids',games:'activity',new:'members'};
         const alertHtml=a=>{
             const management=managementTypes.includes(a.type),title=management?tr(recommendationLabels[a.type])+' · '+a.names[0]:titles[a.type](a);
-            const detail=management?(a.reasons||[]).map(r=>r==='inactivity'&&a.days?a.days+' Tage ohne Aktivitätsnachweis':reasons[r]).filter(Boolean).join(' · '):a.names.join(', ');
-            return `<a class="list-item overview-list-row dashboard-action-row" data-tone="${a.tone}" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${esc(title)}</div>${detail?`<div class="li-sub">${esc(detail)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`;
+            const detail=a.type==='new'?'':management?(a.reasons||[]).map(r=>r==='inactivity'&&a.days?a.days+' Tage ohne Aktivitätsnachweis':reasons[r]).filter(Boolean).join(' · '):a.names.join(', ');
+            const button=ackButton(a.notification);
+            return `<div class="dashboard-action-entry"><a class="list-item overview-list-row dashboard-action-row" data-tone="${a.tone}" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${esc(title)}</div>${detail?`<div class="li-sub">${esc(detail)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>${button}</div>`;
         };
-        const recruiting=recruitmentUpgradeNotice(recruitmentPolicy(store.clan,roster,store.history?.clanDaily||[],null,now));
+        const proposed=recruitmentUpgradeNotice(recruitmentPolicy(store.clan,roster,store.history?.clanDaily||[],null,now));
+        const recruitmentIdentity=proposed?notificationIdentity('recruitment',tag,proposed):null;
+        const recruiting=proposed&&!acknowledged(recruitmentIdentity,notificationRecords)?proposed:null;
+        if(recruiting)notificationByKey.set(recruitmentIdentity.key,recruitmentIdentity);
         const recruitmentDetails=recruiting?[recruiting.th!=null?'RH '+recruiting.th:null,recruiting.league!=null?(recruiting.verifyLeague?'Mindestliga prüfen: ':'Mindestliga: ')+(recruiting.league===105000016?'Hexe 16':leagueAssets.get(recruiting.league)?.name||'—'):null].filter(Boolean).join(' · '):'';
-        const recruitmentRow=recruiting?`<button type="button" class="list-item overview-list-row overview-recruitment-alert" data-recruitment-jump>${icon('trend','info')}<div class="li-main"><div class="li-title">Eintrittsvoraussetzungen ${recruiting.verifyLeague&&recruiting.th==null?'prüfen':'anheben'}</div><div class="li-sub">${esc(recruitmentDetails)}</div></div></button>`:'';
-        const reviewRows=cwlReviews.map(r=>`<a class="list-item overview-list-row dashboard-action-row" data-tone="${r.live?'danger':'warning'}" href="#/cwl/rounds/${encodeURIComponent(r.season)}/${r.round}">${icon('bell',r.live?'danger':'warning')}<div class="li-main"><div class="li-title">CWL · R${r.round}: ${r.status==='lineup-review'?'Aufstellung prüfen':r.status==='missing-tactics'?'Angriffsplan fehlt':r.status==='optimization'?'Angriffe optimieren':'Angriffsplan bestätigen'}</div><div class="li-sub">${esc(r.opponent)} · ${r.live?'Kampftag':'Vorbereitung'} · Gegnerdaten verfügbar</div></div></a>`).join('');
+        const recruitmentRow=recruiting?`<div class="dashboard-action-entry"><button type="button" class="list-item overview-list-row dashboard-action-row overview-recruitment-alert" data-recruitment-jump>${icon('trend','info')}<div class="li-main"><div class="li-title">Eintrittsvoraussetzungen ${recruiting.verifyLeague&&recruiting.th==null?'prüfen':'anheben'}</div><div class="li-sub">${esc(recruitmentDetails)}</div></div></button>${ackButton(recruitmentIdentity)}</div>`:'';
+        const reviewRows=cwlReviews.map(r=>`<div class="dashboard-action-entry"><a class="list-item overview-list-row dashboard-action-row" data-tone="${r.live?'danger':'warning'}" href="#/cwl/rounds/${encodeURIComponent(r.season)}/${r.round}">${icon('bell',r.live?'danger':'warning')}<div class="li-main"><div class="li-title">CWL · R${r.round}: ${r.status==='lineup-review'?'Aufstellung prüfen':r.status==='missing-tactics'?'Angriffsplan fehlt':r.status==='optimization'?'Angriffe optimieren':'Angriffsplan bestätigen'}</div><div class="li-sub">${esc(r.opponent)} · ${r.live?'Kampftag':'Vorbereitung'} · Gegnerdaten verfügbar</div></div></a>${ackButton(r.notification)}</div>`).join('');
         const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone)||(a.end??Infinity)-(b.end??Infinity));
-        const management=alerts.filter(a=>managementTypes.includes(a.type)),operational=sorted.filter(a=>['war','raid','games'].includes(a.type)),organization=sorted.filter(a=>a.type==='new');
+        const management=alerts.filter(a=>managementTypes.includes(a.type)),operational=sorted.filter(a=>['war','raid','games'].includes(a.type)),organization=sorted.filter(a=>a.type==='new'||a.type==='cwPlan');
         const group=(label,html)=>html?'<h3 class="dashboard-subheading">'+label+'</h3>'+html:'';
-        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="action-overview-lead"><strong>${sorted.length+cwlReviews.length+Number(!!recruiting)}</strong><span class="note">Offene Fälle & Aufgaben</span></div><div class="list">${group('Mitgliedermanagement',management.map(alertHtml).join(''))}${group('Laufende Aufgaben',operational.map(alertHtml).join(''))}${group('Organisation & Planung',reviewRows+organization.map(alertHtml).join('')+recruitmentRow)}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
+        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="action-overview-lead"><strong>${sorted.length+cwlReviews.length+Number(!!recruiting)}</strong><span class="note">Offene Fälle & Aufgaben</span></div><div class="list">${group('Mitgliedermanagement',management.map(alertHtml).join(''))}${group('Laufende Aufgaben',operational.map(alertHtml).join(''))}${group('Organisation & Planung',reviewRows+organization.map(alertHtml).join('')+recruitmentRow)}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+ (notificationState==='error'?empty('Benachrichtigungsstatus nicht verfügbar. Meldungen bleiben sichtbar.'): '')+(actionError?`<p role="alert" class="note">${esc(actionError)}</p>`:'')+empty('Recommendations are advisory. No automatic removal.');
 
     }
-    root.addEventListener('click',event=>{
+    root.addEventListener('click',async event=>{
+        const ack=event.target.closest('[data-notification-key]');
+        if(ack){
+            const identity=notificationByKey.get(ack.dataset.notificationKey);
+            if(!identity||pendingAck||notificationState!=='ready')return;
+            const reason=notificationModes[identity.type]==='decision'?window.prompt('Warum bleibt der Fall ohne weitere Maßnahme? (Die Bewertung bleibt bestehen.)'):'';
+            if(reason===null||notificationModes[identity.type]==='decision'&&!reason.trim())return;
+            pendingAck=true;actionError='';drawActions();
+            try{const record=await acknowledgeNotification(identity,reason);notificationRecords=[...notificationRecords.filter(r=>r.key!==record.key),record];}
+            catch(e){actionError=e.message;}finally{pendingAck=false;if(alive)drawActions();}
+            return;
+        }
         if(!event.target.closest('[data-recruitment-jump]'))return;
         const target=document.getElementById('overviewRecruitment');
         if(target){if(target.tagName==='DETAILS')target.open=true;target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
@@ -144,9 +165,10 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
     }
     el('ovFeed').addEventListener('click',e=>{const b=e.target.closest('[data-feed-filter]');if(b){feedFilter=b.dataset.feedFilter;drawFeed();}});
     drawActivity();drawActions();drawTrend();drawFeed();drawComparison();
+    readNotifications().then(records=>{notificationRecords=records;notificationState='ready';}).catch(()=>{notificationState='error';}).finally(()=>{if(alive)drawActions();});
     readManagementAssessment().then(result=>{
         if(!alive)return;
-        scoreHistory=result.monitor?.scoreHistory||[];scoreHistoryState=result.monitor?'ready':'error';
+        monitorHistory=result.monitor?.history||[];scoreHistory=result.monitor?.scoreHistory||[];scoreHistoryState=result.monitor?'ready':'error';
         ruleSettings=result.doc?.settings?.rules;activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
         const known=activity.map(r=>r.value).filter(v=>v?.score!=null);
         if(known.length){value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};

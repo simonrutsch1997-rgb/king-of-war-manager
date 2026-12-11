@@ -28,8 +28,8 @@ test('CG counts confirmed positive readings and confirmed zeros, not incomplete 
         {tag:'c',startValue:100,value:100,startAt:'2026-11-23',valueAt:'2026-11-27'}]};
     assert.deepEqual(cgParticipation(season,['a','b','c','d'].map(tag=>({tag}))),{rate:.5,participated:1,known:2,total:4});
 });
-test('alerts include live open attacks, active rules and new member, not ended or perfect wars',()=>{
-    const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261210T010000.000Z'};
+test('alerts include live open attacks, active rules, not ended wars',()=>{
+    const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261209T180000.000Z'};
     const a=currentAlerts({wars:[war,live,{...live,id:'perfect',clan:{...war.clan,stars:6}}],members:[{tag:'a',name:'A'}],joinedAt:{a:{date:'2026-12-08',beforeTracking:false}},activity:[{status:'violation',tag:'a',name:'A',recommendation:'warn',requiresAction:true},{status:'unknown',name:'B'}],clanTag:own},now);
     assert.deepEqual(a.map(x=>[x.type,x.count]),[['war',1],['warn',1]]);
 });
@@ -89,9 +89,12 @@ test('overview inactivity reminders are requested and rendered only for administ
 test('live Clan Games reminders require verified baseline and observed zero progress',()=>{
     const now=Date.parse('2026-12-10T12:00:00Z');
     const members=[{tag:'A',name:'A'},{tag:'B',name:'B'},{tag:'C',name:'C'}];
-    const game={start:'2026-12-09',players:[{tag:'A',startAt:'2026-12-08',valueAt:'2026-12-10',startValue:100,value:100},{tag:'B',startAt:'2026-12-09',valueAt:'2026-12-10',startValue:100,value:100}]};
-    assert.deepEqual(currentAlerts({members,games:[game]},now).find(a=>a.type==='games')?.names,['A']);
-    assert.ok(!currentAlerts({members,games:[{...game,end:'2026-12-10'}]},now).some(a=>a.type==='games'));
+    const game={start:'2026-12-08',players:[{tag:'A',startAt:'2026-12-07',valueAt:'2026-12-10',startValue:100,value:100},{tag:'B',startAt:'2026-12-08',valueAt:'2026-12-10',startValue:100,value:100}]};
+    const rules={games:{enabled:true,value:4000}};
+    assert.equal(currentAlerts({members,games:[game],rules},Date.parse('2026-12-09')).length,0);
+    assert.equal(currentAlerts({members,games:[game]},now).length,0);
+    assert.deepEqual(currentAlerts({members,games:[game],rules},now).find(a=>a.type==='games')?.names,['A']);
+    assert.ok(!currentAlerts({members,games:[{...game,end:'2026-12-10'}],rules},now).some(a=>a.type==='games'));
 });
 
 test('raid admin reminder appears only during final 24 hours, with confirmed unfinished attacks',()=>{
@@ -107,7 +110,7 @@ test('raid admin reminder appears only during final 24 hours, with confirmed unf
     assert.deepEqual(alerts(end-3600000,{...raid,totalAttacks:10}),[]);
 });
 test('handled warning disappears, new incident reopens one management case, operational tasks stay independent',()=>{
- const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261210T010000.000Z'};
+ const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261209T180000.000Z'};
  const roster=[{tag:'a',name:'A'},{tag:'b',name:'B'}],joinedAt={a:{date:'2026-12-08',beforeTracking:false}};
  const row={tag:'a',name:'A',recommendation:'watch',activeWarningCount:1,requiresAction:false,inactivity:{state:'flagged'}};
  const options={wars:[live,{...live,id:'duplicate'}],members:roster,joinedAt,clanTag:own};
@@ -115,4 +118,33 @@ test('handled warning disappears, new incident reopens one management case, oper
  const pending={...row,recommendation:'warn',requiresAction:true,reasons:['newIncident','inactivity']};
  const alerts=currentAlerts({...options,activity:[pending,pending]},now);
  assert.deepEqual(alerts.map(a=>a.type),['war','warn']);assert.deepEqual(alerts[1].reasons,['newIncident','inactivity']);
+});
+
+test('war alerts start at 12h, become urgent at 6h, deduplicate CWL and expire automatically',()=>{
+    const live={...war,state:'inWar',startTime:'20261209T000000.000Z',endTime:'20261210T000000.000Z',clan:{...war.clan,stars:6}};
+    const t=Date.parse('2026-12-10T00:00:00Z'), alerts=(at,wars=[live])=>currentAlerts({wars,clanTag:own},at).filter(a=>a.type==='war');
+    assert.equal(alerts(t-12*3600000-1).length,0);
+    assert.equal(alerts(t-12*3600000)[0].tone,'warning');
+    assert.equal(alerts(t-6*3600000+1).length,1);
+    assert.equal(alerts(t-5*3600000)[0].tone,'danger');
+    assert.equal(alerts(t).length,0);
+    const cw={...live,clan:{...live.clan,attacks:1}},cwl={...cw,id:'other',kind:'cwl',attacksPerMember:1,round:1,season:'2026-12'};
+    assert.deepEqual(alerts(t-3600000,[cw,cwl]).map(a=>a.kind),['cwl']);
+});
+test('missing CW plan only with reliable roster and applicable assigned-target rules',()=>{
+    const live={...war,state:'preparation',startTime:'20261210T000000.000Z',endTime:'20261211T000000.000Z',clan:{tag:own,members:[{tag:'A'},{tag:'B'}]},opponent:{tag:'X',members:[{tag:'X1'},{tag:'X2'}]}};
+    const alert=warPlans=>currentAlerts({wars:[live],clanTag:own,warPlans},now).filter(a=>a.type==='cwPlan');
+    assert.equal(alert({plans:{}}).length,1);
+    assert.equal(alert({plans:{[live.id]:{slots:{}}}}).length,0);
+    assert.equal(alert({defaults:{rules:{firstAttack:'free',secondAttack:'free'}}}).length,0);
+    assert.equal(alert(null).length,0);
+});
+
+test('new member acknowledgements are per roster join, not the changing group count',()=>{
+    const members=[{tag:'#A',name:'A'},{tag:'#B',name:'B'}],joinedAt={'#A':{date:'2026-12-08',beforeTracking:false},'#B':{date:'2026-12-09',beforeTracking:false}};
+    const a=currentAlerts({members,joinedAt},now).filter(x=>x.type==='new');
+    assert.equal(a.length,2);
+    assert.notEqual(a[0].notification.key,a[1].notification.key);
+    const later=currentAlerts({members,joinedAt:{...joinedAt,'#A':{date:'2026-12-09',beforeTracking:false}}},now);
+    assert.notEqual(later[0].notification.revision,a[0].notification.revision);
 });
