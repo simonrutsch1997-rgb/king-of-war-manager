@@ -17,5 +17,13 @@ test('partial season does not present final rank and correctly distinguishes rel
     const e=historyEntries([season],'#A')[0];
     assert.equal(e.change,-1);assert.equal(e.final,false);assert.equal(e.rank,1);
     const html=seasonHistoryHtml([season],clan);
-    assert.match(html,/Abstieg/);assert.match(html,/Erfasster Platz/);assert.match(html,/40 : 35/);assert.match(html,/1\/7/);
+    assert.match(html,/Abstieg/);assert.match(html,/Erfasster Platz/);assert.doesNotMatch(html,/40 : 35/);assert.match(html,/1\/7/);
+});
+
+test('league history has real step chart and no redundant season cards',()=>{
+    const html=seasonHistoryHtml([],{tag:'#280RQCV22'});
+    assert.match(html,/Bestätigte Ligaentwicklung nach Saison/);
+    assert.match(html,/\+4 Stufen/);
+    assert.match(html,/cwl-history-table/);
+    assert.doesNotMatch(html,/cwl-history-card|Leistungsentwicklung/);
 });

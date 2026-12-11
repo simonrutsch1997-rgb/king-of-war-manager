@@ -30,7 +30,7 @@ test('CWL history keeps captured seasons and anonymous older logs without invent
     assert.match(root.innerHTML,/21 – 20/);
     assert.match(root.innerHTML,/assets\/capital-leagues\/crystal.webp/);
     assert.doesNotMatch(root.innerHTML,/assets\/capital-leagues\/champion.webp/);
-    assert.match(root.innerHTML,/cwl-history-card/);
+    assert.match(root.innerHTML,/cwl-history-table/);
     assert.doesNotMatch(root.innerHTML,/href="#\/cwl\/planner/);
     store.session={shared:true};
     assert.match(cwlNav('roster','2026-12'),/href="#\/cwl\/planner\/2026-12" aria-current="page"/);

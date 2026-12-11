@@ -2478,3 +2478,17 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-history-section>.card-head{margin-bottom:12px}
 @media(max-width:850px){.cwl-history-dashboard .cwl-history-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.cwl-history-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cwl-history-chart-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;background:var(--surface-2)}
+.cwl-history-chart-scroll svg{display:block;width:100%;height:auto;max-height:430px}
+.cwl-history-chart-key{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:12px}
+.cwl-history-table td,.cwl-history-table th{white-space:nowrap;vertical-align:middle}
+.cwl-history-table .li-sub{display:block;font-size:11px}
+.cwl-history-table .league-display{font-size:13px}
+.cwl-history-kpis .league-display{font-size:clamp(16px,2vw,24px)}
+.cwl-history-performance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cwl-history-performance-item{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.cwl-history-performance-row{display:flex;gap:10px;align-items:center;font-size:12px}
+.cwl-history-performance-row>span{min-width:100px;color:var(--muted)}
+.cwl-history-performance-row .cwl-history-track{flex:1}
+.cwl-history-performance-row>b{min-width:50px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:650px){.cwl-history-performance{grid-template-columns:1fr}}
