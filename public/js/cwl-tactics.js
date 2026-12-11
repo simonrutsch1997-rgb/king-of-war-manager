@@ -1,0 +1,78 @@
+// One attack per player, independent of lineup selection. Shared CW marginal
+// star model; only the additional best score on a base counts.
+import {bestTargets,memberTh} from './cwl-planner.js';
+import {expectedGain,combineStars} from './war-slots.js';
+export const CWL_STRATEGIES=['mirror','max','manual','free'];
+export const defaultCwlTactic=()=>({strategy:'mirror',binding:false,opponentTag:null,confirmed:false,targets:{},locks:[]});
+const point=n=>[0,1,2,3].map(i=>Number(i===n));
+const valid=p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite);
+export function cwlTacticPlan({players,bases,odds,settings={},opponentTag,confirmed=false,departed=new Set()}){
+    const same=settings.opponentTag===opponentTag;
+    const plan={...defaultCwlTactic(),...settings,opponentTag,confirmed,targets:{},locks:[]};
+    const byBase=new Map(bases.map(b=>[b.tag,b]));
+    const active=players.filter(p=>!p.attacks?.length&&!departed.has(p.tag));
+    const board=new Map(bases.map(b=>[b.tag,point(Math.max(b.bestOpponentAttack?.stars||0,...players.flatMap(p=>(p.attacks||[]).filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0))))]));
+    const dist=(p,b)=>{const o=odds(p.tag,memberTh(p),memberTh(b),b.tag);return valid(o?.distribution)?o.distribution.map((v,i)=>v*(o.usage??1)+(i===0?1-(o.usage??1):0)):null;};
+    const commit=(p,b)=>{plan.targets[p.tag]=b.tag;const d=dist(p,b);if(valid(d))board.set(b.tag,combineStars(board.get(b.tag),d));};
+    // Keep already executed targets as historical assignment, never optimize them.
+    for(const p of players.filter(p=>p.attacks?.length))if(same&&byBase.has(settings.targets?.[p.tag]))plan.targets[p.tag]=settings.targets[p.tag];
+    if(plan.strategy==='free')return plan;
+    for(const p of active){
+        const b=same&&byBase.get(settings.targets?.[p.tag]);
+        if(b&&(settings.locks?.includes(p.tag)||plan.strategy==='manual')){
+            commit(p,b);if(settings.locks?.includes(p.tag))plan.locks.push(p.tag);
+        }
+    }
+    const pending=active.filter(p=>!plan.targets[p.tag]&&!plan.locks.includes(p.tag));
+    if(plan.strategy==='manual')return plan;
+    if(plan.strategy==='mirror'){
+        for(const p of pending){const b=bases.find(b=>b.mapPosition===p.mapPosition);if(b&&!Object.values(plan.targets).includes(b.tag))commit(p,b);}
+        return plan;
+    }
+    // Globally optimal one-to-one first pass, using existing Hungarian solver.
+    const available=bases.filter(b=>!Object.values(plan.targets).includes(b.tag)&&board.get(b.tag)[3]!==1);
+    const targets=available.map((b,i)=>({tag:b.tag,th:memberTh(b),position:i+1}));
+    const matches=bestTargets(pending.map(p=>({tag:p.tag,th:memberTh(p)})),targets,(tag,th,target,targetTag)=>{
+        const p=players.find(p=>p.tag===tag),b=byBase.get(targetTag),d=dist(p,b);
+        return {stars:valid(d)?expectedGain(d,board.get(b.tag)):0};
+    });
+    for(const a of matches.assignments)if(a.stars>0)commit(players.find(p=>p.tag===a.tag),available[a.targetPosition-1]);
+    // Live cleanup can be better than an unused base. Re-evaluate free players
+    // using the marginal gain after all already planned attacks.
+    for(const p of pending.filter(p=>!plan.targets[p.tag])){
+        const best=bases.map(b=>{const d=dist(p,b);return {b,g:valid(d)?expectedGain(d,board.get(b.tag)):0};}).sort((a,b)=>b.g-a.g)[0];
+        if(best?.g>0)commit(p,best.b);
+    }
+    if(players.some(p=>p.attacks?.length)||plan.locks.length){
+        // Locally improve the whole board, allowing deliberate cleanup only when it increases the total.
+        let score=cwlProjectedStars(players,bases,plan.targets,odds);
+        for(let pass=0;pass<2;pass++)for(const p of pending){
+            const old=plan.targets[p.tag];let best=old;
+            for(const b of bases){plan.targets[p.tag]=b.tag;const value=cwlProjectedStars(players,bases,plan.targets,odds);if(value>score+1e-8){score=value;best=b.tag;}}
+            if(best)plan.targets[p.tag]=best;else delete plan.targets[p.tag];
+        }
+    }
+    return plan;
+}
+export function cwlProjectedStars(players,bases,targets,odds){
+    const board=new Map(bases.map(b=>[b.tag,point(Math.max(b.bestOpponentAttack?.stars||0,...players.flatMap(p=>(p.attacks||[]).filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0))))]));
+    for(const p of players){if(p.attacks?.length)continue;const b=bases.find(b=>b.tag===targets[p.tag]);if(!b)continue;const o=odds(p.tag,memberTh(p),memberTh(b),b.tag),d=valid(o?.distribution)?o.distribution.map((v,i)=>v*(o.usage??1)+(i===0?1-(o.usage??1):0)):null;if(valid(d))board.set(b.tag,combineStars(board.get(b.tag),d));}
+    return [...board.values()].reduce((s,d)=>s+d.reduce((n,p,i)=>n+p*i,0),0);
+}
+
+/** Only a confirmed, published target in force over the entire observed attack
+ * window is enforceable. A later/uncertain revision never penalizes a player. */
+export function cwlPublishedDecision(war,tag,attack,history=[]){
+    if(war.kind!=='cwl'||!attack)return null;
+    const parse=s=>Date.parse(String(s).replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6'));
+    let from=parse(war.startTime),to=parse(war.endTime);
+    if(!Number.isFinite(from)||!Number.isFinite(to))return null;
+    for(const s of war.timeline||[]){const t=Date.parse(s.at);if(!Number.isFinite(t))continue;if(s.order<attack.order)from=Math.max(from,t);else{to=Math.min(to,t);break;}}
+    let selected=null,penalty='loss';
+    for(const revision of history){const t=Date.parse(revision.at);if(t<=from){selected=revision.tactics?.[war.round];penalty=revision.penalty||'loss';}else if(t<=to)return null;else break;}
+    const target=selected?.targets?.[tag];
+    if(!selected?.binding||!selected.confirmed||selected.strategy==='free'||selected.opponentTag!==war.opponent?.tag||!target||!war.opponent.members?.some(m=>m.tag===target))return null;
+    return {verdict:target===attack.defenderTag?'onTarget':'violation',penalty};
+}
+
+export const cwlPublishedVerdict=(...args)=>cwlPublishedDecision(...args)?.verdict??null;

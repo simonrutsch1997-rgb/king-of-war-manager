@@ -1,3 +1,5 @@
+import {cwlPublishedDecision} from './cwl-tactics.js';
+import {warResult} from './util.js';
 /** Shared rule definitions and pure, conservative activity calculations.
  * A missing record is never treated as a missed attack or zero points. */
 import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
@@ -38,6 +40,15 @@ export function activityRows(data, settings, now = Date.now()) {
     const fidelity=new Map();
     for(const w of wars){const p=data.warPlans?.plans?.[w.id];if(!p||p.frozen||(!p.revisions?.length&&Date.parse(p.updatedAt)>+parseCoc(w.startTime))||!planApplies(w)||!confirmedWarSide(w,w.clan))continue;for(const r of classifyWar(w,effectivePlan(p)).rows){if(!r.attack||!['onTarget','cleanup','violation'].includes(r.verdict))continue;const entry=fidelity.get(r.attacker.tag)||{total:0,correct:0,violations:0};entry.total++;entry.correct+=Number(r.verdict!=='violation');entry.violations+=Number(r.verdict==='violation');fidelity.set(r.attacker.tag,entry);}}
     const penalties=new Map(wars.map(w=>[w.id,lossPlanPenalties(w,data.warPlans?.plans?.[w.id])]));
+    for(const w of wars.filter(w=>w.kind==='cwl'&&confirmedWarSide(w,w.clan)&&confirmedWarSide(w,w.opponent))){
+        const history=data.warPlans?.cwlPublished?.[String(w.season).slice(0,7)]?.history||[];
+        for(const m of w.clan.members){
+            const decision=cwlPublishedDecision(w,m.tag,m.attacks?.[0],history);
+            if(!decision)continue;const {verdict,penalty:mode}=decision;
+            const entry=fidelity.get(m.tag)||{total:0,correct:0,violations:0};entry.total++;entry.correct+=Number(verdict==='onTarget');entry.violations+=Number(verdict==='violation');fidelity.set(m.tag,entry);
+            if(verdict==='violation'&&(mode==='always'||mode==='loss'&&warResult(w)==='loss'))penalties.get(w.id)?.set(m.tag,1);
+        }
+    }
     const raidCandidates = has('raids') ? (data.raids ?? []).filter(r => r.state === 'ended' &&
         between(eventTime(r.endTime), from, now)) : [];
     const raids = raidCandidates.filter(r=>confirmedRaidMembers(r.members,r.totalAttacks)!==null);

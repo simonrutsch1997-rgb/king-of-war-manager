@@ -104,8 +104,9 @@ export function makeSide(attackers, defenders) {
             for (const a of order) {
                 if (attackers[a].remaining <= round || !present[a]) continue;
                 // Greedy target choice with a little noise for imperfect coordination.
-                let bestT = -1, bestG = -1;
-                for (let t = 0; t < D; t++) {
+                let bestT = attackers[a].targetTag?defenders.findIndex(d=>d.tag===attackers[a].targetTag):-1, bestG = -1;
+                const assigned=bestT>=0;
+                for (let t = 0; !assigned && t < D; t++) {
                     const g = gain[(a * D + t) * 4 + best[t]] * (0.9 + 0.2 * r());
                     if (g > bestG) { bestG = g; bestT = t; }
                 }
@@ -637,7 +638,10 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const ourUse = paceScenarios(ourMembers, m => (departed.has(m.tag)?0.2:1)*(history?learnedUsage(history,war,m.tag,ours.clanUsage):ours.usage(m.tag)), apm, curve(tau), LATE_CURVE(tau), OUR_LATE);
     const theirUse = paceScenarios(theirMembers, m => history?learnedUsage(history,war,m.tag,oppClan.usage):oppClan.usage, apm, curve(tau), LATE_CURVE(tau), THEIR_LATE);
 
+    const tactic=!historical&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published?.tactics?.[war.round]:null;
+    const targets=tactic?.confirmed&&tactic.opponentTag===war.opponent?.tag&&tactic.strategy!=='free'?tactic.targets:{};
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
+        targetTag:targets?.[m.tag],
         skill: refine(clampSkill(L + ours.relative(m.tag)), m.tag), th: m.townhallLevel,
         evidence:evidence.get(m.tag), destruction:destruction.get(m.tag),
         usage: ourUse.slot(i), remaining: apm - (m.attacks || []).length, pos: m.mapPosition

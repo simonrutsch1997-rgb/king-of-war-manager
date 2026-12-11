@@ -9,7 +9,7 @@ const DAY=86400000;
 export function personalMember(session,roster){
     return session&&!session.shared&&session.role!=='guest'&&session.tag?roster.find(m=>m.tag===session.tag)||null:null;
 }
-export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},plansState,now=Date.now()}){
+export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwlPublished={},plansState,now=Date.now()}){
     const tasks=[];
     for(const w of activeOverviewWars(wars,now)){
         if(w.clan?.tag!==clanTag)continue;
@@ -20,12 +20,14 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},pla
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
         const targets=member&&plan&&(!known||limit>used)?(plan.slots?plan.slots[tag]?.slice(used||0).map(s=>s.target).filter(Boolean)||[]:targetsByAttacker(baseOwners(w,plan)).get(tag)||[]).filter(t=>!(member.attacks||[]).some(a=>a.defenderTag===t)).map(t=>w.opponent.members.find(m=>m.tag===t)).filter(Boolean):[];
-        // CWL has its own lineup planner, not the regular-war target editor.
-        // Show the mirror as a suggestion only, never as an administrator assignment.
-        const mirror=w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
+        const tactic=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published?.tactics?.[w.round]:null;
+        const matching=tactic?.opponentTag===w.opponent?.tag&&tactic?.confirmed;
+        const target=matching&&tactic.strategy!=='free'?w.opponent.members?.find(e=>e.tag===tactic.targets?.[tag]):null;
+        const mirror=!matching&&w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
             ?w.opponent.members.find(e=>e.mapPosition===member.mapPosition):null;
-        if(mirror)targets.push(mirror);
-        tasks.push({suggested:!!mirror,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected:member?true:complete?false:null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,planKnown:!!plan});
+        if(target&&member&&known&&limit>used)targets.push(target);
+        else if(mirror)targets.push(mirror);
+        tasks.push({suggested:!!mirror,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected:member?true:complete?false:null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,planKnown:!!plan||!!matching});
     }
     const raid=overviewRaid(raids,now);
     if(raid?.live){

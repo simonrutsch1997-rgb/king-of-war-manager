@@ -38,7 +38,9 @@ async function getDefaults(db) {
 /** { defaults: { rules, updatedAt, updatedBy }, plans: { [warId]: plan } } */
 export async function getWarPlans(db) {
     const { results } = await db.prepare('SELECT war_id, data FROM war_plans').all();
-    return { defaults: await getDefaults(db), plans: Object.fromEntries(results.map(r => [r.war_id, JSON.parse(r.data)])) };
+    const cwl=(await db.prepare('SELECT season,data FROM cwl_plans').all()).results;
+    const cwlPublished=Object.fromEntries(cwl.map(r=>{const p=JSON.parse(r.data);return [r.season,{published:p.published||null,history:p.publicationHistory||[]}];}));
+    return { defaults: await getDefaults(db), plans: Object.fromEntries(results.map(r => [r.war_id, JSON.parse(r.data)])),cwlPublished };
 }
 
 /** { id, plan (null when none is saved), defaults }; 'defaults' returns just the defaults. */
@@ -262,7 +264,7 @@ export async function putDefaults(db, req, user, now = new Date()) {
 /** Members receive tactical rules, never internal sanctions. */
 export function memberWarPlans(data){
     const safe=p=>{if(!p)return p;const {planPenalty,...rules}=p.rules||{};const {revisions,...rest}=p;return {...rest,rules};};
-    if(data.plans)return {...data,defaults:safe(data.defaults),plans:Object.fromEntries(Object.entries(data.plans).map(([id,p])=>[id,safe(p)]))};
+    if(data.plans)return {...data,cwlPublished:Object.fromEntries(Object.entries(data.cwlPublished||{}).map(([season,p])=>[season,{published:p.published}])),defaults:safe(data.defaults),plans:Object.fromEntries(Object.entries(data.plans).map(([id,p])=>[id,safe(p)]))};
     if(Object.hasOwn(data,'plan'))return {...data,plan:safe(data.plan),defaults:safe(data.defaults)};
     return safe(data);
 }

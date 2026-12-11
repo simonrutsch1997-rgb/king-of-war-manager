@@ -58,7 +58,7 @@ function renderFutureRound(root,season,round){
         target.innerHTML=futureMatchupCards(detail.comparison,result.matchupOdds);
 
     };
-    try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{show(data.result);worker.terminate();};worker.onerror=()=>{show(null);worker.terminate();};worker.postMessage({overview:true,detailRound:round,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{show(null);}
+    try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{show(data.result);worker.terminate();};worker.onerror=()=>{show(null);worker.terminate();};worker.postMessage({overview:true,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,detailRound:round,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{show(null);}
     return ()=>worker?.terminate();
 }
 
@@ -209,7 +209,7 @@ export function render(root, { season: seasonParam, tab = 'standings' }) {
                 forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
                 forecastWorker.onmessage=({data})=>{renderForecast(data.result);forecastWorker.terminate();};
                 forecastWorker.onerror=()=>{renderForecast(null);forecastWorker.terminate();};
-                forecastWorker.postMessage({overview:true,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
+                forecastWorker.postMessage({overview:true,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
             }catch{renderForecast(null);}
         }
     }

@@ -1,3 +1,7 @@
+import {CWL_STRATEGIES} from '../public/js/cwl-tactics.js';
+import {isSnapshotPreview} from './preview.js';
+import {replayWar,replaySeason} from './snapshot-cwl.js';
+import {getMeta} from './store.js';
 import {getClan} from './api.js';
 import {HttpError,checkCsrf} from './auth.js';
 import {readJson} from './plans.js';
@@ -7,7 +11,7 @@ const seasonRoster=(clan,season)=>{const registered=season?.group?.clans?.find(c
 const fail=message=>{throw new HttpError(400,message);};
 const validSeason=s=>/^20\d\d-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.test(s);
 const own=(o,k)=>Object.hasOwn(o,k);
-export function validateCwlPlan(body,roster,fixed,actualSize){
+export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=null,prior={}){
     if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid CWL plan.');
     const {teamSize,minRounds,selected,unavailable,lineups,reinstatedMisses={}}=body;
     if(![15,30].includes(teamSize)||(actualSize&&teamSize!==actualSize)||!Number.isInteger(minRounds)||minRounds<0||minRounds>7)fail('Invalid CWL settings.');
@@ -33,22 +37,54 @@ export function validateCwlPlan(body,roster,fixed,actualSize){
         if(d.some(t=>!chosen.has(t)||(off[t]||[]).includes(r)))fail('Unselected or unavailable CWL player.');
         clean[r]=d;
     }
-    return {selected,teamSize,minRounds,unavailable:off,lineups:clean,reinstatedMisses:reinstated};
+    const lineupLocks={};
+    const rawLocks=body.lineupLocks??{};
+    if(!rawLocks||typeof rawLocks!=='object'||Array.isArray(rawLocks)||Object.keys(rawLocks).some(k=>!/^([1-7])$/.test(k)))fail('Invalid lineup locks.');
+    for(const [r,tags] of Object.entries(rawLocks)){
+        if(!Array.isArray(tags)||tags.length>teamSize||tags.some(t=>!clean[r].includes(t)))fail('Invalid lineup lock.');
+        if(!own(fixed,r))lineupLocks[r]=[...new Set(tags)];
+    }
+    const tactics={};
+    const raw=body.tactics??{};
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!/^([1-7])$/.test(k)))fail('Invalid tactical rounds.');
+    for(const [r,t] of Object.entries(raw)){
+        const w=roundWars[r];
+        if(w?.state==='warEnded'){if(prior[r])tactics[r]=prior[r];continue;}
+        if(!t||!CWL_STRATEGIES.includes(t.strategy)||typeof t.binding!=='boolean'||!t.targets||typeof t.targets!=='object'||Array.isArray(t.targets)||!Array.isArray(t.locks))fail('Invalid CWL tactics.');
+        const clan=w?.opponent||group?.clans?.find(c=>c.tag===t.opponentTag);
+        if(t.opponentTag!==null&&(!clan||clan.tag!==t.opponentTag))fail('Invalid CWL opponent.');
+        const enemy=new Set((clan?.members||[]).map(m=>m.tag)),ours=new Set(clean[r]),targets={};
+        for(const [tag,target] of Object.entries(t.targets)){
+            if(!ours.has(tag)||!enemy.has(target))fail('Invalid CWL attack target.');
+            const member=w?.clan?.members?.find(m=>m.tag===tag);
+            if(member?.attacks?.length&&prior[r]?.targets?.[tag]!==target)fail('Completed CWL attacks cannot be edited.');
+            targets[tag]=target;
+        }
+        for(const m of w?.clan?.members||[])if(m.attacks?.length&&prior[r]?.targets?.[m.tag]&&enemy.has(prior[r].targets[m.tag]))targets[m.tag]=prior[r].targets[m.tag];
+        if(t.locks.some(tag=>!targets[tag]))fail('Invalid CWL target lock.');
+        tactics[r]={strategy:t.strategy,binding:t.binding,opponentTag:t.opponentTag,confirmed:!!w&&w.clan?.members?.length===teamSize&&w.opponent?.members?.length===teamSize,targets,locks:[...new Set(t.locks)]};
+    }
+    for(const [r,t] of Object.entries(prior))if(roundWars[r]?.state==='warEnded')tactics[r]=t;
+    return {selected,teamSize,minRounds,unavailable:off,lineups:clean,reinstatedMisses:reinstated,lineupLocks,tactics};
 }
-async function context(db,season){
+async function context(db,season,env){
     const clan=await getClan(db);
     if(!clan)throw new HttpError(409,'Current clan roster unavailable.');
     const g=await db.prepare('SELECT state,data FROM cwl_groups WHERE substr(season,1,7)=? ORDER BY season DESC LIMIT 1').bind(season.slice(0,7)).first();
     const group=g?JSON.parse(g.data):null;
     const rows=(await db.prepare("SELECT round,data FROM wars WHERE kind='cwl' AND ours=1 AND substr(season,1,7)=?").bind(season.slice(0,7)).all()).results;
-    const fixed=g?.state==='ended'?Object.fromEntries(Array.from({length:7},(_,i)=>[i+1,[]])):{};let actualSize=null;
+    const replay=isSnapshotPreview(env)&&env.PREVIEW_SCENARIO==='cwl'&&g?.state==='ended'&&(await replaySeason(db))?.slice(0,7)===season.slice(0,7);
+    const roundWars={};
+    const fixed=g?.state==='ended'&&!replay?Object.fromEntries(Array.from({length:7},(_,i)=>[i+1,[]])):{};let actualSize=null;
     for(const row of rows){
-        const w=JSON.parse(row.data);
+        if(replay&&row.round>4)continue;
+        const w=replay?replayWar(JSON.parse(row.data),row.round,Date.now()):JSON.parse(row.data);
+        roundWars[row.round]=w;
         if(w.state==='notInWar')continue;
         fixed[row.round]=(w.clan?.members||[]).map(m=>m.tag);
         if([15,30].includes(w.teamSize))actualSize=w.teamSize;
     }
-    return {roster:seasonRoster(clan,{group}),fixed,actualSize};
+    return {roster:seasonRoster(clan,{group}),fixed,actualSize,roundWars,group};
 }
 export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOnly=false){
     if(!validSeason(season))throw new HttpError(400,'Invalid CWL season.');
@@ -58,7 +94,7 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     if(publicOnly){
         if(req.method!=='GET'||(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest')))throw new HttpError(403,'Forbidden');
         const published=row?JSON.parse(row.data).published:null;
-        return {published:published?{lineups:published.lineups,teamSize:published.teamSize,at:published.at}:null};
+        return {published:published?{lineups:published.lineups,teamSize:published.teamSize,at:published.at,...(Object.keys(published.tactics||{}).length?{tactics:published.tactics}:{})}:null};
     }
     if(!user.shared)throw new HttpError(403,'Forbidden');
     if(req.method==='GET')return {plan:row?JSON.parse(row.data):null,revision:row?.revision??0,updatedAt:row?.updated_at??null,canEdit:user.shared===true};
@@ -68,11 +104,17 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const body=await readJson(req);
     if(!Number.isSafeInteger(body?.expectedRevision)||body.expectedRevision<0)fail('Invalid CWL revision.');
     if(body.expectedRevision!==(row?.revision??0))throw new HttpError(409,'CWL plan has changed. Reload before saving.');
-    const ctx=await context(sourceDb,season);
-    const plan=validateCwlPlan(body,ctx.roster,ctx.fixed,ctx.actualSize);
+    const ctx=await context(sourceDb,season,env);
+    const old=row?JSON.parse(row.data):{};
+    const plan=validateCwlPlan(body,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
     const updatedAt=new Date().toISOString();
     const prior=row?JSON.parse(row.data).published:null;
-    plan.published=body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt}:prior||null;
+    plan.published=body.publish===true?{lineups:plan.lineups,teamSize:plan.teamSize,at:updatedAt,tactics:plan.tactics}:prior||null;
+    plan.publicationHistory=Array.isArray(old.publicationHistory)?old.publicationHistory:[];
+    if(body.publish===true){
+        const previous=plan.publicationHistory.at(-1)?.tactics;
+        if(JSON.stringify(previous)!==JSON.stringify(plan.tactics))plan.publicationHistory.push({at:updatedAt,tactics:plan.tactics,penalty:(await getMeta(db,'war_plan_defaults'))?.rules?.planPenalty||'loss'});
+    }
     const data=JSON.stringify(plan);
     const result=row?await db.prepare('UPDATE cwl_plans SET data=?,revision=revision+1,updated_at=? WHERE season=? AND revision=?').bind(data,updatedAt,season,row.revision).run():
         await db.prepare('INSERT OR IGNORE INTO cwl_plans (season,data,revision,updated_at) VALUES (?,?,1,?)').bind(season,data,updatedAt).run();

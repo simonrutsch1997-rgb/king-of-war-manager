@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cwlTacticPlan,cwlProjectedStars,cwlPublishedVerdict} from '../public/js/cwl-tactics.js';
+import {validateCwlPlan} from '../worker/cwl-plans.js';
+const p=(tag,mapPosition)=>({tag,townhallLevel:17,mapPosition,attacks:[]});
+const players=[p('#A',1),p('#B',2)],bases=[p('#X',1),p('#Y',2)];
+const odds=(a,_,__,b)=>({distribution:a==='#A'&&b==='#X'||a==='#B'&&b==='#Y'?[0,1,0,0]:[0,0,0,1]});
+const args={players,bases,odds,opponentTag:'#C',confirmed:true};
+test('mirror or maximum selects one target per player and never sums duplicate stars',()=>{
+ const mirror=cwlTacticPlan({...args,settings:{strategy:'mirror'}}),max=cwlTacticPlan({...args,settings:{strategy:'max'}});
+ assert.deepEqual(mirror.targets,{'#A':'#X','#B':'#Y'});assert.deepEqual(max.targets,{'#A':'#Y','#B':'#X'});
+ assert.equal(cwlProjectedStars(players,bases,max.targets,odds),6);
+ assert.equal(cwlProjectedStars(players,bases,{'#A':'#Y','#B':'#Y'},odds),3);
+});
+test('manual lock, free target and completed attacks are respected',()=>{
+ const settings={strategy:'max',opponentTag:'#C',targets:{'#A':'#X'},locks:['#A']};
+ assert.equal(cwlTacticPlan({...args,settings}).targets['#A'],'#X');
+ assert.deepEqual(cwlTacticPlan({...args,settings:{strategy:'free'}}).targets,{});
+ const live=[{...players[0],attacks:[{defenderTag:'#Y',stars:3}]},players[1]];
+ assert.equal(cwlTacticPlan({...args,players:live,settings:{strategy:'max'}}).targets['#B'],'#X');
+});
+test('only confirmed published target with proven timestamp can violate',()=>{
+ const w={kind:'cwl',round:1,startTime:'20261211T120000.000Z',endTime:'20261212T120000.000Z',opponent:{tag:'#C',members:bases}};
+ const tactic={binding:true,confirmed:true,strategy:'mirror',opponentTag:'#C',targets:{'#A':'#X'}};
+ const a={order:1,defenderTag:'#Y'};
+ assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T11:00:00Z',tactics:{1:tactic}}]),'violation');
+ assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T13:00:00Z',tactics:{1:tactic}}]),null);
+ assert.equal(cwlPublishedVerdict(w,'#A',a,[{at:'2026-12-11T11:00:00Z',tactics:{1:{...tactic,confirmed:false}}}]),null);
+});
+test('server validates CWL targets against the actual or registered opponent',()=>{
+ const body={teamSize:15,minRounds:3,selected:['#A','#B'],unavailable:{},lineups:{1:['#A','#B']},tactics:{1:{strategy:'manual',binding:true,opponentTag:'#C',targets:{'#A':'#X'},locks:['#A']}}};
+ const group={clans:[{tag:'#C',members:bases}]};
+ assert.equal(validateCwlPlan(body,players,{},15,{},group).tactics[1].confirmed,false);
+ assert.throws(()=>validateCwlPlan({...body,tactics:{1:{...body.tactics[1],targets:{'#A':'#NO'}}}},players,{},15,{},group),/target/);
+});
+test('simulation honors explicit target rather than silently switching bases',async()=>{
+ const {makeSide}=await import('../public/js/predict.js');
+ const attackers=[{tag:'#A',skill:3,th:18,usage:1,remaining:1,pos:1,targetTag:'#X'}];
+ const defs=[{tag:'#X',th:1,best:3,bestDest:100},{tag:'#Y',th:1,best:0,bestDest:0}];
+ assert.equal(makeSide(attackers,defs)(()=>0.5)[0],3);
+ assert.ok(makeSide([{...attackers[0],targetTag:'#Y'}],defs)(()=>0.5)[0]>3);
+});

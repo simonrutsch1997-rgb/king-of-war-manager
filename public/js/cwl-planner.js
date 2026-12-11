@@ -233,11 +233,12 @@ export function competitiveBaseline(players,round,teamSize,rating){
     const limits={stars:(tight?1:1.5)*teamSize/15,th:(tight?4:6)*teamSize/15};
     return {baseline,core,benchmark,score,targets,limits};
 }
-export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={}}){
+export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={},lineupLocks={}}){
     const players=roster.filter(m=>selected.includes(m.tag)&&!isAutoBlocked(m.tag,missedRounds,reinstatedMisses)).sort((a,b)=>a.tag.localeCompare(b.tag));
     const byTag=new Map(roster.map(m=>[m.tag,m]));
     const count=new Map(players.map(m=>[m.tag,rounds.filter(r=>r.fixed&&r.actual.includes(m.tag)).length]));
     const open=rounds.filter(r=>!r.fixed);
+    const locked=(r,t)=>(lineupLocks[r]||[]).includes(t);
     // Actual earned stars, never projected stars, remove only reward priority. Until
     // then plan roughly enough opportunities to bridge the gap (including
     // extra attacks after a disappointing first three). Pending attacks help
@@ -275,7 +276,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
         addEdge(g,start,pl,Math.max(0,open.length-need),0);
         open.forEach((r,j)=>{
             if((unavailable[m.tag]||[]).includes(r.round))return;
-            const pr=node(),edge=addEdge(g,pl,pr,1,protection.get(r.round).core.includes(m.tag)?-coreBonus:0);
+            const pr=node(),edge=addEdge(g,pl,pr,1,locked(r.round,m.tag)?-coreBonus*10:protection.get(r.round).core.includes(m.tag)?-coreBonus:0);
             links.push({tag:m.tag,round:r.round,edge});
             for(const slot of slots[j])addEdge(g,pr,slot.node,1,-Math.round(1000*(targetScore(rating,m,slot.target)+DEFENSE_WEIGHT*m.th)));
         });
@@ -292,7 +293,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
         let current=p.score(toMembers(lineup));
         while(loss(current)>1e-8){
             const incoming=p.baseline.filter(t=>!lineup.includes(t));
-            const outgoing=lineup.filter(t=>!p.baseline.includes(t)&&!p.core.includes(t));
+            const outgoing=lineup.filter(t=>!p.baseline.includes(t)&&!p.core.includes(t)&&!locked(r.round,t));
             if(!incoming.length||!outgoing.length)break;
             let best=null;
             for(const a of incoming)for(const b of outgoing){
@@ -325,7 +326,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
                 const benefit=opportunityValue(a.tag,count.get(a.tag)+1);
                 if(!benefit)continue;
                 for(const b of current){
-                    if(p.core.includes(b.tag))continue;
+                    if(p.core.includes(b.tag)||locked(r.round,b.tag))continue;
                     const gain=benefit-opportunityValue(b.tag,count.get(b.tag));
                     if(gain<=0||best&&gain<best.gain)continue;
                     if(totalTH+a.th-b.th<p.benchmark.th-p.limits.th-1e-8)continue;

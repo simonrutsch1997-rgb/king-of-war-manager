@@ -63,7 +63,7 @@ export function loadWarPlans() {
             else if (!res.ok) throw new Error(`api/war-plans: ${res.status}`);
             else {
                 const data = await res.json();
-                store.warPlans = { defaults: data?.defaults || null, plans: data?.plans || {} };
+                store.warPlans = { defaults: data?.defaults || null, plans: data?.plans || {},cwlPublished:data?.cwlPublished||{} };
                 store.warPlansState = 'ok';
             }
         } catch (e) {

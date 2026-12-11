@@ -91,7 +91,21 @@ function observedForm(history,tag,known){
     const usage=clamp((sum(appearances.map(a=>a.used))+extraUsed+8*.9)/(sum(appearances.map(a=>a.available))+extraSlots+8),0,1);
     return {skill,spread,usage,n:attacks.length};
 }
-function sampler(side,other,history,context,form,now,war){
+export function cwlTacticalOdds(wars,clanTag,{archiveWars=[],matchupProfiles=[],now=Date.now()}={}){
+    const context={kind:'cwl',startTime:timeString(now)},known=dedup(wars);
+    const history=forecastAttackHistory(known,context.startTime,{includeLive:true,archiveWars,matchupProfiles});
+    const form=observedForm(history,clanTag,known),cache=new Map();
+    return (tag,level,target,targetTag)=>{
+        const key=[tag,level,target,targetTag].join('|');
+        if(!cache.has(key)){
+            const estimates=[-1,0,1].map(offset=>estimateMatchup(history,context,clanTag,tag,level,target,clamp(form.skill+offset*form.spread,.3,3),targetTag));
+            const distribution=[0,1,2,3].map(i=>.25*estimates[0].distribution[i]+.5*estimates[1].distribution[i]+.25*estimates[2].distribution[i]);
+            cache.set(key,{distribution,mu:distribution.reduce((n,p,i)=>n+p*i,0),p3:distribution[3],usage:learnedUsage(history,context,tag,form.usage)});
+        }
+        return cache.get(key);
+    };
+}
+function sampler(side,other,history,context,form,now,war,targets={}){
     const b=board(side,other);
     if(!b)return null;
     const {members,bases}=b;
@@ -107,7 +121,7 @@ function sampler(side,other,history,context,form,now,war){
     const start=war&&parseCoc(war.startTime)?.getTime(),end=war&&parseCoc(war.endTime)?.getTime();
     const tau=war?.state==='inWar'&&end>start?clamp((now-start)/(end-start),0,.995):0;
     const pace=paceScenarios(members,m=>usage.get(m.tag),1,1-(1-tau)**1.4,tau**3,.25);
-    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace.slot(i),pos:m.mapPosition,evidence:evidence[i].ev,destruction:evidence[i].dest})),bases));
+    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace.slot(i),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases));
     return r=>{const u=r();return draws[u<.25?0:u<.75?1:2](r,pace.draw(r()));};
 }
 const stat=xs=>{const s=xs.slice().sort((a,b)=>a-b);return {mean:sum(xs)/xs.length,lo:s[Math.floor(.1*(s.length-1))],hi:s[Math.floor(.9*(s.length-1))]};};
@@ -123,7 +137,7 @@ function result(acc){return acc.n?{us:{...stat(acc.s),dest:sum(acc.d)/acc.n},the
 
 /** Real final wars are always exact; future rounds need real registered
  * player rosters and a complete own planned lineup. No fabricated league. */
-export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200,detailPairs=[]}){
+export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200,detailPairs=[],tactics={}}){
     const clans=season?.group?.clans||[];
     if(!clans.some(c=>c.tag===ownTag)||clans.length<2)return {reason:'No opponent group known yet.'};
     const roundCount=season.group.rounds?.length||clans.length-1,tags=clans.map(c=>c.tag);
@@ -156,7 +170,8 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
             const x=actual?(actual.clan.tag===a?actual.clan:actual.opponent):side(a);
             const y=actual?(actual.clan.tag===a?actual.opponent:actual.clan):side(b);
             if(x.members?.length===teamSize&&y.members?.length===teamSize){
-                const X=sampler(x,y,history,context,forms.get(a),now,actual),Y=sampler(y,x,history,context,forms.get(b),now,actual);
+                const tactic=tactics[rd],targets=tactic?.strategy!=='free'&&tactic?.opponentTag===(a===ownTag?b:a)?tactic.targets:{};
+                const X=sampler(x,y,history,context,forms.get(a),now,actual,a===ownTag?targets:{}),Y=sampler(y,x,history,context,forms.get(b),now,actual,b===ownTag?targets:{});
                 if(X&&Y)f=()=>{const [s,d]=X(r),[t,e]=Y(r);return {s,t,d,e,observed:false};};
             }
         }

@@ -2340,3 +2340,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
  .cwl-planner-panel {gap:16px}
  .cwl-planner-global-actions .btn {flex:1 1 125px}
 }
+.cwl-tactic-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.cwl-tactic-tabs button {min-height:44px}
+.cwl-planner-match-grid[hidden],.cwl-round-panel > [hidden] {display:none!important}
+.cwl-planner-match .cw-matchup-estimate {padding:10px 0}
