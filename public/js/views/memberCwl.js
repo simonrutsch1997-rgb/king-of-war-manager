@@ -49,14 +49,14 @@ export function memberCwlHtml(season,clan,session,published,forecast,selectedRou
         const f=forecast?.rounds?.find(r=>r.round===round);
         const opponentTag=scheduled?(scheduled.clanTag===clan.tag?scheduled.opponentTag:scheduled.clanTag):f?.opponents?.length===1?f.opponents[0].tag:null;
         const forecastTag=published?.tactics?.[round]?.opponentTag;
-        const opponent=w?.opponent?.tag?w.opponent:season.group?.clans?.find(c=>c.tag===(opponentTag||forecastTag));
+        const opponent=w?.opponent?.tag?w.opponent:season.group?.clans?.find(c=>c.tag===(scheduled?opponentTag:forecastTag||opponentTag));
         const ended=w?.state==='warEnded'||season.state==='ended';
         const prediction=ended?(w?.state==='warEnded'?'<span class="note">Ergebnis: '+num(w.clan.stars)+' – '+num(w.opponent.stars)+' ★</span>':''):(f?.available&&!f.observed?'<span class="note">Prognose: <b>'+num(f.us.mean,1)+' – '+num(f.them.mean,1)+' ★</b> · '+esc(chance(f.pWin))+' Siegchance</span>':'<span class="note">'+(forecast===undefined?'Prognose wird berechnet …':'Prognose nicht verfügbar')+'</span>');
         const planned=published?.lineups?.[round];
         const lineup=confirmed&&w.state!=='preparation'?actual.map(m=>m.tag):planned?.length?planned:confirmed?actual.map(m=>m.tag):null;
         const selected=lineup?.includes(tag),own=confirmed?actual.find(m=>m.tag===tag):null;
         const prepNote=w?.state==='preparation'&&planned?.length&&planned.includes(tag)!==!!own?'<p class="note">Freigegebene Planung weicht von der aktuellen Spielaufstellung ab.</p>':'';
-        const status=!lineup?.length?'Keine Aufstellung veröffentlicht':selected?(confirmed&&w.state!=='preparation'?(own?.attacks?.length?'Angriff erledigt':w.state==='warEnded'?'Kein Angriff erfasst':'Aufgestellt'):'Eingeplant'):'Nicht aufgestellt';
+        const status=!lineup?.length?'Keine Aufstellung veröffentlicht':selected?(confirmed&&w.state!=='preparation'?(own?.attacks?.length?'Angriff erledigt':w.state==='warEnded'?'Kein Angriff erfasst':'Aufgestellt'):'Eingeplant · vorläufig'):'Nicht aufgestellt';
         const releasedLineup=published?.lineups?.[round]||[];
         const validRelease=!confirmed||releasedLineup.length===actual.length&&actual.every(p=>releasedLineup.includes(p.tag));
         const releasedTactic=(validRelease||w?.state==='preparation'&&releasedLineup.length===w.teamSize)?published?.tactics?.[round]:null;
@@ -65,21 +65,30 @@ export function memberCwlHtml(season,clan,session,published,forecast,selectedRou
         const planConfirmed=cwlReleaseConfirmed(w,published);
         const opponentConfirmed=!!(w?.opponent?.tag&&w.teamSize>0&&w.opponent.members?.length===w.teamSize);
         const assignment=selected&&!ended&&!own?.attacks?.length&&tactic?'<div class="member-cwl-personal"><strong>'+ (planConfirmed?'Bestätigter Gegner':'Voraussichtlicher Gegner')+'</strong>'+ (tactic.strategy==='free'?'<p class="note">Freie Zielwahl</p>':target?'<div class="row"><img class="th-sm" src="'+thImg(memberTh(target))+'" alt=""><div><strong>'+esc(target.name||target.tag)+'</strong><p class="note">RH '+esc(memberTh(target))+' · '+(planConfirmed?(tactic.binding?'Verbindlich':'Empfehlung'):'Vorläufige Empfehlung')+'</p></div></div>':'<p class="note">'+(tactic.strategy==='mirror'?'Spiegelangriff · Position '+(lineup.indexOf(tag)+1):tactic.strategy==='max'?'Maximale Sterneausbeute · Ziel folgt nach Gegnerabgleich':'Manuelle Zielzuweisung · Ziel folgt')+' · Vorläufig</p>')+'</div>':'';
+        const releaseText=ended?'': '<p class="note" data-release-summary>Aufstellung: '+(planned?.length?(confirmed&&w.state!=='preparation'?'freigegeben':'vorläufig freigegeben'):'offen')+' · Angriffsplan: '+(tactic?(planConfirmed?'bestätigt':'vorläufig freigegeben'):'offen')+'</p>';
         const cards=memberCwlComparison({season,clan,war:w,opponent,lineup,roster,round,tag,tactic,withPersonal:true});
-        return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+'<div><strong>Runde '+round+' · '+esc(opponent?.name||'Gegner noch nicht bekannt')+'</strong><p class="note">'+(opponentConfirmed?'Bestätigter Gegnerclan':opponent?'Voraussichtlicher Gegnerclan':'Gegnerclan noch unbekannt')+'</p></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div><div class="member-cwl-forecast">'+prediction+'</div>'+prepNote + (selected?'<div class="member-own-position"><span class="note">Meine Aufstellung</span><strong>#'+esc(w?.state!=='preparation'&&own?own.mapPosition??lineup.indexOf(tag)+1:lineup.indexOf(tag)+1)+' · '+esc((roster.get(tag)||own)?.name||tag)+'</strong><span class="badge '+(confirmed&&w.state!=='preparation'?'win':'prep')+'">'+(confirmed&&w.state!=='preparation'?'Bestätigt':'Vorläufig')+'</span></div>':'')+assignment+(assignment?'':cards.personal)+'<details><summary>Aufstellungen und Angriffschancen ansehen</summary>'+cards.comparison+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+'">Krieg ansehen</a>':'')+'</details></article>';
+        return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+'<div><strong>Runde '+round+' · '+esc(opponent?.name||'Gegner noch nicht bekannt')+'</strong><p class="note">'+(opponentConfirmed?'Bestätigter Gegnerclan':opponent?'Voraussichtlicher Gegnerclan':'Gegnerclan noch unbekannt')+'</p></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div>'+releaseText+'<div class="member-cwl-forecast">'+prediction+'</div>'+prepNote + (selected?'<div class="member-own-position"><span class="note">Meine Aufstellung</span><strong>#'+esc(w?.state!=='preparation'&&own?own.mapPosition??lineup.indexOf(tag)+1:lineup.indexOf(tag)+1)+' · '+esc((roster.get(tag)||own)?.name||tag)+'</strong><span class="badge '+(confirmed&&w.state!=='preparation'?'win':'prep')+'">'+(confirmed&&w.state!=='preparation'?'Bestätigt':'Vorläufig')+'</span></div>':'')+assignment+(assignment?'':cards.personal)+'<details><summary>Aufstellungen und Angriffschancen ansehen</summary>'+cards.comparison+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+'">Krieg ansehen</a>':'')+'</details></article>';
     }).join('')+'</div></section>';
 }
 export function mountMemberCwl(root,season,clan,session){
-    let published=null,forecast,selectedRound=null;
+    let releaseState="loading",published=null,forecast,selectedRound=null;
     const draw=()=>{
         if(!root.isConnected)return;
         const open=[...root.querySelectorAll('details')].map(e=>e.open);
         root.innerHTML=memberCwlHtml(season,clan,session,published,forecast,selectedRound);
+        if(releaseState!=="ready"){
+            const hint=document.createElement("p");
+            hint.className="note";
+            hint.textContent=releaseState==="loading"?"Freigaben werden geladen …":"Freigaben konnten nicht geladen werden.";
+            root.prepend(hint);
+            root.querySelectorAll("[data-release-summary]").forEach(el=>el.remove());
+            for(const badge of root.querySelectorAll(".member-cwl-round-head .badge"))if(badge.textContent==="Keine Aufstellung veröffentlicht")badge.textContent="Freigabestand offen";
+        }
         root.querySelectorAll('details').forEach((e,i)=>{e.open=!!open[i];});
     };
     draw();
     bindCwlOpponentProfiles(root,season);
-    fetch('api/cwl-published/'+encodeURIComponent(season.season),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d){published=d.published;draw();}}).catch(()=>{});
+    fetch('api/cwl-published/'+encodeURIComponent(season.season),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{published=d.published;releaseState='ready';draw();}).catch(()=>{releaseState='error';draw();});
     const update=sim=>{forecast=sim;draw();};update.selectRound=round=>{selectedRound=round;draw();};return update;
 }
 
