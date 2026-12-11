@@ -1,7 +1,7 @@
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {warAttackSlots} from './combat-statistics.js';
-import {gameObservation,raidPlayerEvidence,GAME_BONUS_POINTS} from './event-evidence.js';
+import {gameObservation,liveRaidMetrics,GAME_BONUS_POINTS} from './event-evidence.js';
 import {activeOverviewWars,overviewRaid,overviewGames} from './overview-events.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
@@ -49,8 +49,8 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
     }
     const raid=overviewRaid(raids,now);
     if(raid?.live){
-        const evidence=raidPlayerEvidence(raid.raid,tag,false);
-        const limit=evidence?.available??null,used=evidence?.used??null;
+        const evidence=liveRaidMetrics(raid.raid,[{tag}])?.players[0];
+        const used=evidence?.attacks??null,limit=evidence?.limit??null;
         tasks.push({type:'raid',remaining:limit!=null&&used!=null&&used<=limit?limit-used:null,used,limit,end:time(raid.raid.endTime)});
     }
     const cg=overviewGames(games?.seasons,now);

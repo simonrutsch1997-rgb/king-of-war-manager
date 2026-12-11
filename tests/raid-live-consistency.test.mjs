@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {liveRaidMetrics,raidLogRows} from '../public/js/event-evidence.js';
+import {raidTasks} from '../public/js/operational.js';
+import {raidRefreshDue,collectRaids} from '../worker/collect.js';
+import {DatabaseSync} from 'node:sqlite';
+import {STATEMENTS} from '../worker/schema.js';
+import {getRaids} from '../worker/api.js';
+const startTime='20261211T070000.000Z',endTime='20261214T070000.000Z',now=Date.parse('2026-12-11T12:00Z');
+const roster=Array.from({length:50},(_,i)=>({tag:'#P'+i,name:'P'+i}));
+const row=(tag,attacks,bonusAttackLimit=1)=>({tag,attacks,attackLimit:5,bonusAttackLimit});
+const raid={state:'ongoing',startTime,endTime,totalAttacks:11,members:[row('#P0',6),row('#P1',2,0),row('#OUT',3,0)]};
+test('live dashboard progress and tasks use same current roster, outsiders separate',()=>{
+ const m=liveRaidMetrics(raid,roster);
+ assert.equal(m.participants,2);assert.equal(m.used,8);assert.equal(m.potential,300);assert.equal(m.remaining,243);
+ assert.equal(m.done,1);assert.equal(m.started,1);assert.equal(m.notStarted,48);assert.equal(m.outsideAttacks,3);
+ assert.equal(raidTasks(raid,roster,now).remaining,m.remaining);
+ assert.equal(raidTasks(raid,roster,now).players.length,49);
+ assert.equal(liveRaidMetrics({...raid,totalAttacks:12},roster),null);
+});
+test('attack and defense logs keep own and enemy metrics separate, unknown counts are not victories',()=>{
+ assert.deepEqual(raidLogRows([{defender:{name:'Enemy'},attackCount:10,districtsDestroyed:5,districtCount:5}],'defender')[0].done,true);
+ const defense=raidLogRows([{attacker:{name:'Other'},attackCount:3,districtCount:0}],'attacker')[0];
+ assert.equal(defense.clan,'Other');assert.equal(defense.destroyed,null);assert.equal(defense.done,false);
+});
+test('raid collector polls quarter-hour weekend, preserves final snapshot and rejects inconsistent API response',async()=>{
+ const sql=new DatabaseSync(':memory:');for(const s of STATEMENTS)sql.exec(s);
+ const db={prepare(s){let p=[];return {bind(...v){p=v;return this;},async run(){return sql.prepare(s).run(...p)},async all(){return {results:sql.prepare(s).all(...p)}}}}};
+ const fetch=items=>({get:async()=>({items})});
+ assert.equal(raidRefreshDue(new Date('2026-12-11T07:15Z')),true);
+ assert.equal(raidRefreshDue(new Date('2026-12-14T07:30Z')),true);
+ assert.equal(raidRefreshDue(new Date('2026-12-15T07:15Z')),false);
+ await collectRaids(fetch([raid]),db,'tag');
+ await assert.rejects(collectRaids(fetch([{...raid,totalAttacks:99}]),db,'tag'));
+ await collectRaids(fetch([{...raid,state:'ended'}]),db,'tag');
+ await collectRaids(fetch([raid]),db,'tag');
+ const stored=JSON.parse((await getRaids(db)).text)[0];
+ assert.equal(stored.state,'ended');assert.equal(stored.totalAttacks,11);assert.ok(stored.snapshotUpdatedAt);
+ sql.close();
+});

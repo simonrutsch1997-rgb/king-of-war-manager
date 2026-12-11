@@ -1,3 +1,4 @@
+import {confirmedRaidMembers} from '../event-evidence.js';
 import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav,raidPlayerStats} from './event-nav.js';
@@ -470,9 +471,9 @@ const REPORTS = [
             const raids = [...store.raids].filter(r=>r.state==='ended').reverse();
             const recent = raids.slice(-10);
             const players = new Map();
-            recent.forEach((r, i) => playerRows(r).forEach(p => {
+            recent.forEach((r, i) => (confirmedRaidMembers(r.members,r.totalAttacks)?playerRows(r):[]).forEach(p => {
                 const x = players.get(p.tag) || { tag: p.tag, name: p.name, th: p.th, gold: Array(recent.length).fill(null), total: 0, attacks: 0 };
-                x.gold[i] = p.capitalResourcesLooted; x.total += p.capitalResourcesLooted; x.attacks += p.attacks; x.th ??= p.th;
+                x.gold[i] = Number.isFinite(p.capitalResourcesLooted)?p.capitalResourcesLooted:null; if(x.gold[i]!==null)x.total += x.gold[i]; x.attacks += p.attacks; x.th ??= p.th;
                 players.set(p.tag, x);
             }));
             const matrix = [...players.values()];
@@ -489,7 +490,7 @@ const REPORTS = [
             const wkCols = [
                 { key: 'date', label: tr("Weekend"), value: r => r.startTime, render: r => `<a class="player-link" href="#/raids/${encodeURIComponent(r.startTime)}">${fmtDate(parseCoc(r.startTime))}</a>`, exportValue: r => cocDay(r.startTime) },
                 { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalTotalLoot, render: r => num(r.capitalTotalLoot) },
-                { key: 'raiders', label: tr("Raiders"), num: true, value: r => (r.members || []).length },
+                { key: 'raiders', label: tr("Raiders"), num: true, value: r => confirmedRaidMembers(r.members,r.totalAttacks)?.filter(m=>m.attacks>0).length??null },
                 { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.totalAttacks },
                 { key: 'raids', label: tr("Raids completed"), num: true, value: r => r.raidsCompleted },
                 { key: 'districts', label: tr("Districts destroyed"), num: true, value: r => r.enemyDistrictsDestroyed }
@@ -497,7 +498,8 @@ const REPORTS = [
             const mxCols = [
                 { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => r.th ? playerCell(r) : `<div class="cell-player"><span title="${esc(r.name)}">${esc(r.name)}</span></div>` },
                 ...recent.map((r, i) => ({ key: `w${i}`, label: fmtDay(parseCoc(r.startTime)), num: true, value: p => p.gold[i], render: p => p.gold[i] == null ? '<span class="muted">—</span>' : num(p.gold[i]) })),
-                { key: 'total', label: tr("Total"), num: true, value: r => r.total, render: r => `<b>${num(r.total)}</b>` },
+                { key: 'total', label: tr("Total"), num: true, value: r => r.gold.some(v=>v!=null)?r.total:null, render: r => `<b>${num(r.gold.some(v=>v!=null)?r.total:null)}</b>` },
+                {key:'attacks',label:tr('Attacks'),num:true,value:r=>r.attacks},
                 {key:'avgGold',label:tr('Avg gold per weekend'),num:true,value:r=>r.gold.filter(v=>v!=null).length?r.total/r.gold.filter(v=>v!=null).length:null,render:r=>r.gold.filter(v=>v!=null).length?num(r.total/r.gold.filter(v=>v!=null).length):'—'},
                 {key:'rate',label:tr('Participation rate'),num:true,value:r=>r.eligible?r.played/r.eligible:null,render:r=>r.eligible?pctCell(r.played/r.eligible,1)+' · '+r.played+'/'+r.eligible:'—'}
             ];

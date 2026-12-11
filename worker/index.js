@@ -12,7 +12,7 @@ import { getRaidParticipation } from './raid-participation.js';
  * - Serves JSON from D1 under /api/*
  * - Collects fresh data from the Clash of Clans API on the hourly cron
  */
-import { collect, warDeadlineSoon, halfHourWarDue, refreshMembers } from './collect.js';
+import { collect, warDeadlineSoon, halfHourWarDue, refreshMembers, raidRefreshDue, refreshRaids } from './collect.js';
 import { ensureSchema } from './schema.js';
 import { isDemoPreview, ensurePreviewDemo, previewScenario, previewClanTag, isSnapshotPreview } from './preview.js';
 import { handleCwlPlan } from './cwl-plans.js';
@@ -405,6 +405,7 @@ export default {
                 : halfHour || await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
             if (r) console.log('collect', r.skipped || JSON.stringify(r.steps));
             if (onTheHour && r && !r.skipped) await saveMonitorSnapshot(env).catch(e=>console.error('activity monitor',e?.message));
+            if(!onTheHour&&raidRefreshDue(at))await refreshRaids(env).catch(e=>console.error('raid refresh',e?.message));
             if (!onTheHour) {
                 const g = await refreshGames(env, at).catch(e => `error: ${e?.message}`);
                 if (g) console.log('clan games', g);

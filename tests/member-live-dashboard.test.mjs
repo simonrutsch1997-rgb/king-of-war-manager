@@ -22,9 +22,9 @@ test('personal combat compares archive periods and never includes other players 
  const [p]=memberCombatPeriods({tag:'#P',clanTag:'#A',now,archiveWars:[a,{...a,tag:'#Q'},{...a,clan:'#X'},{...a,date:'2026-08-01T10:00:00Z',attacks:[{stars:1,destruction:50}]}]});
  assert.equal(p.current.attacks,1);assert.equal(p.current.stars,3);assert.equal(p.previous.stars,1);
 });
-test('missing raid and games records stay unknown',()=>{
+test('confirmed empty raid roster exposes five base attacks, game records stay unknown',()=>{
  const tasks=memberLiveTasks({tag:'#P',clanTag:'#A',now,raids:[{state:'ongoing',startTime:'20261210T080000.000Z',endTime:'20261211T080000.000Z',members:[],totalAttacks:0}],games:{seasons:[{start:'2026-12-10T08:00:00Z',players:[]}]}});
- assert.equal(tasks.length,2);assert.equal(tasks[0].remaining,null);assert.equal(tasks[1].points,null);
+ assert.equal(tasks.length,2);assert.equal(tasks[0].remaining,5);assert.equal(tasks[1].points,null);
 });
 test('CWL shows open mirror opponent as suggestion only and hides it after attack',()=>{
  const cw={...war,kind:'cwl',attacksPerMember:1,clan:{...war.clan,attacks:0,members:[{tag:'#P',mapPosition:1},{tag:'#Q',mapPosition:2}]}};

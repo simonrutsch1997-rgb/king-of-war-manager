@@ -82,8 +82,8 @@ export async function getWars(db, now = new Date(), scenario=null) {
 }
 
 export async function getRaids(db) {
-    const { results } = await db.prepare('SELECT data FROM raids ORDER BY start_time DESC').all();
-    return new RawJson(`[${results.map(r => r.data).join(',')}]`);
+    const { results } = await db.prepare('SELECT data,updated_at FROM raids ORDER BY start_time DESC').all();
+    return new RawJson(`[${results.map(r => withFields(r.data,{snapshotUpdatedAt:r.updated_at})).join(',')}]`);
 }
 
 /**

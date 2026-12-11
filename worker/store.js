@@ -85,8 +85,8 @@ export async function storeWar(db, rawWar, opts = {}) {
 }
 
 export async function storeRaid(db, raid) {
-    await db.prepare(`INSERT OR REPLACE INTO raids (start_time, end_time, state, data, updated_at)
-        VALUES (?, ?, ?, ?, ?)`).bind(raid.startTime, raid.endTime, raid.state, JSON.stringify(raid), now()).run();
+    await db.prepare(`INSERT INTO raids (start_time, end_time, state, data, updated_at)
+        VALUES (?, ?, ?, ?, ?) ON CONFLICT(start_time) DO UPDATE SET end_time=excluded.end_time,state=excluded.state,data=excluded.data,updated_at=excluded.updated_at WHERE raids.state!='ended' OR excluded.state='ended'`).bind(raid.startTime, raid.endTime, raid.state, JSON.stringify(raid), now()).run();
 }
 
 export async function setMeta(db, key, value) {

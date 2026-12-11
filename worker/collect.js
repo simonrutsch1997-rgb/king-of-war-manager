@@ -1,3 +1,4 @@
+import {confirmedRaidMembers} from '../public/js/event-evidence.js';
 import {confirmedCwlSeason} from '../public/js/cwl-confirmed-history.js';
 /**
  * Data collection: runs on the hourly cron (and once on a brand-new database).
@@ -27,6 +28,35 @@ export async function collect(env, { warOnly = false, bootstrap = false } = {}) 
     } finally {
         await lease.release().catch(e => console.error('lease release', e?.message));
     }
+}
+
+// Update recent raid snapshots without replacing verified data with partial responses.
+export async function collectRaids(api,db,tag){
+    const data=await api.get(`/clans/${tag}/capitalraidseasons?limit=2`);
+    if(!Array.isArray(data?.items))throw new Error('Raid data unavailable');
+    let invalid=0;
+    for(const raid of data.items){
+        if(!['ongoing','ended'].includes(raid?.state)||!raid.startTime||!raid.endTime||!Number.isFinite(+parseCocDate(raid.startTime))||!Number.isFinite(+parseCocDate(raid.endTime))||+parseCocDate(raid.endTime)<=+parseCocDate(raid.startTime)||!confirmedRaidMembers(raid.members,raid.totalAttacks)){
+            invalid++;continue;
+        }
+        await storeRaid(db,raid);
+    }
+    if(invalid)throw new Error('Incomplete raid snapshot');
+    return `${data.items.length} weekends`;
+}
+
+export function raidRefreshDue(at){
+    // Poll during the raid weekend and on Monday to catch the final snapshot.
+    return [0,1,5,6].includes(at.getUTCDay())&&at.getUTCMinutes()%15===0;
+}
+export async function refreshRaids(env){
+    const db=env.DB,lease=await tryLease(db,'collect_lease',COLLECT_LEASE_MS);
+    if(!lease)return null;
+    try{
+        const result=await collectRaids(new CocApi(env),db,encodeTag(env.CLAN_TAG));
+        await setMeta(db,'data_version',new Date().toISOString());
+        return result;
+    }finally{await lease.release();}
 }
 
 async function collectCurrentWar(api, db, clanTag, tag) {
@@ -129,9 +159,7 @@ async function run(env, { warOnly, bootstrap }) {
     }
 
     await step('raids', async () => {
-        const data = await api.get(`/clans/${tag}/capitalraidseasons?limit=2`);
-        for (const raid of data?.items || []) await storeRaid(db, raid);
-        return `${data?.items?.length || 0} weekends`;
+        return collectRaids(api,db,tag);
     });
 
     if (clan?.isWarLogPublic) {

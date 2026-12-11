@@ -27,6 +27,40 @@ export function raidTotals(raid){
     return {participants:active.length,used:raid.totalAttacks,available,remaining:available===null?null:available-raid.totalAttacks};
 }
 
+// Live cohort: current clan members only; recorded outsiders are reported separately.
+export function liveRaidMetrics(raid,roster){
+    const rows=confirmedRaidMembers(raid.members,raid.totalAttacks);
+    const unique=[...new Map((roster||[]).filter(m=>m?.tag).map(m=>[m.tag,m])).values()];
+    if(!rows||!Array.isArray(roster))return null;
+    const byTag=new Map(rows.map(m=>[m.tag,m])), tags=new Set(unique.map(m=>m.tag));
+    const players=unique.map(m=>{
+        const row=byTag.get(m.tag),used=row?.attacks??0,limit=raidAttackLimit(row);
+        const available=limit??(used===0?5:null);
+        const remaining=available===null?null:available-used;
+        return {...m,...row,attacks:used,limit:available,remaining,minimum:used===0&&limit===null,
+            capitalResourcesLooted:row?.capitalResourcesLooted??(used===0?0:null),
+            raidStatus:remaining===null?'unknown':used===0?'notStarted':remaining===0?'done':'started'};
+    });
+    const used=players.reduce((n,m)=>n+m.attacks,0);
+    const available=players.every(m=>m.limit!==null)?players.reduce((n,m)=>n+m.limit,0):null;
+    const outside=rows.filter(m=>!tags.has(m.tag)&&m.attacks>0);
+    const participants=players.filter(m=>m.attacks>0).length;
+    return {players,rosterCount:players.length,participants,used,available,remaining:available===null?null:available-used,
+        potential:players.length*6,done:players.filter(m=>m.raidStatus==='done').length,
+        started:players.filter(m=>m.raidStatus==='started').length,notStarted:players.filter(m=>m.raidStatus==='notStarted').length,
+        unknown:players.filter(m=>m.raidStatus==='unknown').length,outside:outside.length,outsideAttacks:outside.reduce((n,m)=>n+m.attacks,0),
+        minimum:players.some(m=>m.minimum)};
+}
+
+export function raidLogRows(log,key){
+    if(!Array.isArray(log))return [];
+    return log.map((c,i)=>{
+        const destroyed=count(c.districtsDestroyed)?c.districtsDestroyed:null,districts=count(c.districtCount)?c.districtCount:null;
+        return {n:i+1,clan:c[key]?.name??c[key]?.tag??'—',badge:c[key]?.badgeUrls?.small,level:c[key]?.level??null,
+            attacks:count(c.attackCount)?c.attackCount:null,destroyed,districts,done:districts!==null&&districts>0&&destroyed===districts};
+    });
+}
+
 // Detailed district hits are a separate observation from the member totals.
 // A missing or incomplete hit log cannot establish zero stars or damage.
 export function raidHitStatistics(raid,member){
@@ -36,7 +70,7 @@ export function raidHitStatistics(raid,member){
     }
     const known=count(member.attacks)&&hits.length===member.attacks&&hits.every(a=>count(a.stars)&&a.stars<=3&&Number.isFinite(a.destructionPercent)&&a.destructionPercent>=0&&a.destructionPercent<=100);
     if(!known)return {stars:null,damage:null,avgStars:null};
-    const stars=hits.reduce((n,a)=>n+a.stars,0),damage=hits.reduce((n,a)=>n+a.destructionPercent,0);
+    const stars=hits.reduce((n,a)=>n+a.stars,0),damage=hits.length?hits.reduce((n,a)=>n+a.destructionPercent,0)/hits.length:0;
     return {stars,damage,avgStars:hits.length?stars/hits.length:null};
 }
 
