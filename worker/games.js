@@ -1,4 +1,4 @@
-import {validGameTiers} from '../public/js/event-evidence.js';
+import {validGameTiers,validGameLimits} from '../public/js/event-evidence.js';
 /**
  * Clan Games. The API has no Clan Games endpoint, but each player's "Games
  * Champion" achievement counts every Clan Games point they have ever earned,
@@ -30,6 +30,7 @@ const REFRESH_IDLE = 6 * H;
 const REFRESH_LIVE = 30 * 60_000;
 const QUIET_END = 36 * H;
 const CLOSE_COVERAGE = 0.8; // remaining unverified players stay partial
+const STALE_SEASON = 14 * 24 * H; // separate months after a long unobserved interval
 /** Players read per cron run (each is one subrequest). */
 const BATCH = 20;
 const PARALLEL = 5;
@@ -55,9 +56,15 @@ async function activeSeason(db, t) {
         FROM clan_daily c LEFT JOIN member_daily m ON m.date=c.date
         LEFT JOIN clan_games g ON g.tag=m.tag AND g.season=?
         WHERE c.date=(SELECT MAX(date) FROM clan_daily) AND c.date=?`).bind(cutoff,s.season,iso(t).slice(0,10)).first();
-    if(!coverage?.expected||coverage.roster!==coverage.expected||coverage.observed<Math.ceil(coverage.expected*CLOSE_COVERAGE))return s;
-    await db.prepare('UPDATE clan_games_seasons SET ended_at = last_change_at WHERE season = ?').bind(s.season).run();
-    await setMeta(db,'games_closure_cutoff:'+s.season,cutoff);
+    const confirmed=!!coverage?.expected&&coverage.roster===coverage.expected&&coverage.observed>=Math.ceil(coverage.expected*CLOSE_COVERAGE);
+    // A month-old event with incomplete observations must not swallow the next
+    // month's points. Archive it explicitly as unverified, never as a breach.
+    if(!confirmed&&(seasonOf(t)===s.season||t-Date.parse(s.last_change_at)<STALE_SEASON))return s;
+    await db.batch([
+        db.prepare('UPDATE clan_games_seasons SET ended_at = last_change_at WHERE season = ?').bind(s.season),
+        db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').bind('games_closure_cutoff:'+s.season,JSON.stringify(confirmed?cutoff:null)),
+        db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').bind('games_end_confirmed:'+s.season,JSON.stringify(confirmed))
+    ]);
     await setMeta(db,'games_version',iso(t));
     return null;
 }
@@ -136,6 +143,13 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
             stmts.push(db.prepare(`INSERT INTO clan_games_seasons (season, started_at, last_change_at, ended_at) VALUES (?, ?, ?, NULL)
                 ON CONFLICT (season) DO UPDATE SET last_change_at = excluded.last_change_at, ended_at = NULL`)
                 .bind(season.season, at, at));
+            // Freeze the actual roster observed at first detection. Later
+            // same-day roster replacements cannot change event eligibility.
+            if(!previous){
+                const r=rosterDays.get(day);
+                if(r&&r.expected===r.tags.size)stmts.push(db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)')
+                    .bind('games_start_roster:'+key,JSON.stringify([...r.tags].sort())));
+            }
         } else if (rose) {
             stmts.push(db.prepare('UPDATE clan_games_seasons SET last_change_at = ? WHERE season = ?').bind(at, season.season));
         }
@@ -177,7 +191,7 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
 }
 
 /** Seasons served by /api/clan-games. */
-const SEASONS_SHOWN = 12;
+const SEASONS_SHOWN = 24;
 
 /**
  * GET /api/clan-games: { seasons: [{ season, start, end, players }] }, newest
@@ -200,7 +214,18 @@ export async function getClanGames(db, now = new Date()) {
     // A season gone quiet is over even before the next refresh marks it ended.
     const endOf = (s) => s.ended_at ?? null;
     const bySeason = new Map(seasons.map(s => [s.season, { season: s.season, start: s.started_at, end: endOf(s), lastChange: s.last_change_at, rosterTags:s.roster_tags&&s.roster_tags.split(',').length===s.member_count?s.roster_tags.split(','):null, players: [] }]));
-    for(const [key,season] of bySeason){try{const cutoff=season.end&&await getMeta(db,'games_closure_cutoff:'+key);if(cutoff)season.closureCutoff=cutoff;const tiers=await getMeta(db,'games_reward_tiers:'+key);if(validGameTiers(tiers))season.rewardTiers=tiers;}catch{}}
+    const metadata=(await db.prepare("SELECT key,value FROM meta WHERE key LIKE 'games_start_roster:%' OR key LIKE 'games_closure_cutoff:%' OR key LIKE 'games_end_confirmed:%' OR key LIKE 'games_reward_tiers:%' OR key LIKE 'games_reward_config:%'").all()).results;
+    const documents=new Map(metadata.flatMap(r=>{try{return [[r.key,JSON.parse(r.value)]];}catch{return [];}}));
+    for(const [key,season] of bySeason){
+        season.rosterSource=season.rosterTags?'daily':'unknown';
+        const [roster,cutoff,confirmed,tiers]=['games_start_roster:','games_closure_cutoff:','games_end_confirmed:','games_reward_tiers:'].map(prefix=>documents.get(prefix+key));
+        if(Array.isArray(roster)&&roster.length&&roster.every(t=>typeof t==='string'&&t)&&new Set(roster).size===roster.length){season.rosterTags=roster;season.rosterSource='captured';}
+        if(season.end&&cutoff)season.closureCutoff=cutoff;
+        if(season.end&&typeof confirmed==='boolean')season.endConfirmed=confirmed;
+        if(validGameTiers(tiers))season.rewardTiers=tiers;
+        const config=documents.get('games_reward_config:'+key);
+        if(validGameLimits(config?.bonusPoints,config?.maxPoints)){season.bonusPoints=config.bonusPoints;season.maxPoints=config.maxPoints;}
+    }
     for (const r of results) {
         bySeason.get(r.season)?.players.push({
             tag: r.tag, name: r.name, townHall: r.town_hall, startValue: r.start_value, startAt: r.start_at,
@@ -212,10 +237,13 @@ export async function getClanGames(db, now = new Date()) {
 }
 
 // The game API does not expose reward thresholds. Confirm explicitly per recorded event.
-export async function saveGameRewardTiers(db,season,tiers){
+export async function saveGameRewardTiers(db,season,tiers,limits=null){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(season)||!validGameTiers(tiers))return false;
+    if(limits!=null&&!validGameLimits(limits.bonusPoints,limits.maxPoints))return false;
     if(!await db.prepare('SELECT season FROM clan_games_seasons WHERE season=?').bind(season).first())return false;
-    await setMeta(db,'games_reward_tiers:'+season,tiers);
-    await setMeta(db,'games_version',new Date().toISOString());
+    const put=(key,value)=>db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').bind(key,JSON.stringify(value));
+    await db.batch([put('games_reward_tiers:'+season,tiers),
+        ...(limits==null?[]:[put('games_reward_config:'+season,{bonusPoints:limits.bonusPoints,maxPoints:limits.maxPoints})]),
+        put('games_version',new Date().toISOString())]);
     return true;
 }

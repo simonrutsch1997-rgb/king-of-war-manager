@@ -1,8 +1,8 @@
 import {comparisonTile,comparisonLeague} from './overviewComparison.js';
 import {developmentDaily,developmentPeriods} from '../clan-development.js';
-import {summaryRates,cgParticipation,time} from '../overview-management.js';
+import {summaryRates,cgHistory,time} from '../overview-management.js';
 import {recordedCwlHistory} from '../cwl-confirmed-history.js';
-import {store,fetchRaidParticipation,fetchMembersOn} from '../store.js';
+import {store,fetchRaidParticipation} from '../store.js';
 import {leagueDisplay} from '../league-display.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDay,fmtSeason} from '../util.js';
@@ -26,7 +26,7 @@ export function memberClanDevelopmentHtml({current,previous},days){
     const range=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
     return `<div class="development-window"><span>${tr('Current period')}: <strong>${range(current)}</strong></span><span>${tr('Previous period')}: <strong>${range(previous)}</strong></span></div><div class="dashboard-comparison-grid">${fields.map(([key,label,href,type])=>{
         const a=current[key],b=previous[key],delta=typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
-        return comparisonTile({label:tr(label),href,current:format(a,type),previous:format(b,type),delta,coverage:coverage(a),previousCoverage:coverage(b),unit:type==='pct'?' PP':'',digits:type==='number'?0:1,rate:type==='pct'&&a.value!=null?a.value*100:null});
+        return comparisonTile({label:tr(label),href,current:format(a,type),previous:format(b,type),delta,coverage:key==='cg'?a.known+'/'+a.total+' · '+tr('{0} recorded events',a.count):coverage(a),previousCoverage:key==='cg'?b.known+'/'+b.total+' · '+tr('{0} recorded events',b.count):coverage(b),unit:type==='pct'?' PP':'',digits:type==='number'?0:1,rate:type==='pct'&&a.value!=null?a.value*100:null});
     }).join('')}</div>${comparisonLeague({current:format(current.league,'league'),previous:format(previous.league,'league'),coverage:coverage(current.league),previousCoverage:coverage(previous.league)})}<p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
 }
 export function mountMemberClanDevelopment(root,data){
@@ -35,6 +35,7 @@ export function mountMemberClanDevelopment(root,data){
     const draw=()=>{root.querySelector('[data-member-comparison]').innerHTML=memberClanDevelopmentHtml(memberClanComparison({...data,days:period}),period);};
     root.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>{period=Number(b.dataset.period);root.querySelectorAll('[data-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
     draw();
-    Promise.allSettled([fetchRaidParticipation(),Promise.allSettled((store.games?.seasons||[]).filter(s=>time(s.end)<=data.now&&time(s.end)>=data.now-360*86400000).map(async season=>{const date=new Date(time(season.start)).toISOString().slice(0,10),snapshot=data.history?.clanDaily?.find(d=>d.date===date);if(!snapshot)return null;const roster=await fetchMembersOn(date);return roster.members?.length===snapshot.member_count?{end:season.end,participation:cgParticipation(season,roster.members)}:null;}))]).then(([raids,games])=>{if(!alive||!root.isConnected)return;if(raids.status==='fulfilled')data.raidRows=raids.value;if(games.status==='fulfilled')data.gameHistory=games.value.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]);draw();});
+    data.gameHistory=store.dataAvailability.games===false?[]:cgHistory(store.games?.seasons,data.now);draw();
+    fetchRaidParticipation().then(rows=>{if(!alive||!root.isConnected)return;data.raidRows=rows;draw();}).catch(()=>{});
     return ()=>{alive=false;};
 }

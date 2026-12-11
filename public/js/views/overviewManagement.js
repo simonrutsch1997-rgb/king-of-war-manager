@@ -11,11 +11,11 @@ import {recordedCwlHistory} from '../cwl-confirmed-history.js';
 import {leagueDisplay} from '../league-display.js';
 import {developmentPeriods,developmentDaily} from '../clan-development.js';
 import {t as tr} from '../i18n.js';
-import {store,members,canViewMemberValue,canViewMemberSettings,fetchRaidParticipation,fetchOverviewEvidence,fetchMembersOn} from '../store.js';
+import {store,members,canViewMemberValue,canViewMemberSettings,fetchRaidParticipation,fetchOverviewEvidence} from '../store.js';
 import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels} from '../management-assessment.js';
 import {statuses} from '../activity-data.js';
-import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,notificationSources,inactivityAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
+import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,cgHistory,currentAlerts,notificationSources,inactivityAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
 import {esc,num,fmtDay,fmtSeason,countdown,icons} from '../util.js';
 import {chart,lineConfig,cssVar} from '../charts.js';
 
@@ -181,25 +181,18 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         ruleSettings=result.doc?.settings?.rules;activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
         const known=activity.map(r=>r.value).filter(v=>v?.score!=null);
         if(known.length){value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
-            if(result.valueDoc&&store.clan.snapshotDate&&!['wars','raids','games'].some(k=>store.dataAvailability[k]===false))liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision,modelRevision:2,live:true};
+            if(result.valueDoc&&store.clan.snapshotDate&&!['wars','raids','games'].some(k=>store.dataAvailability[k]===false))liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision,modelRevision:3,live:true};
         }
         valueState=result.valueDoc?'ready':'error';
     }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';scoreHistoryState='error';}).finally(()=>{if(alive){drawActivity();drawActions();drawComparison();const prior=liveScore&&scoreHistory.filter(r=>r.revision===liveScore.revision&&Number.isFinite(r.score)&&time(r.date)<=time(liveScore.date)-30*86400000).sort((a,b)=>time(b.date)-time(a.date))[0];onScore(value,valueState,prior?{delta:liveScore.score-prior.score,date:prior.date}:null);}});
     fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();drawComparison();}});
     fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(()=>{if(alive){drawFeed();drawComparison();}});
-    (async()=>{
-        try{
-            const seasons=(store.games?.seasons||[]).filter(s=>time(s.end)<=now&&time(s.end)>=now-360*86400000).sort((a,b)=>time(b.end)-time(a.end));
-            const records=await Promise.allSettled(seasons.map(async season=>{
-                const date=new Date(time(season.start)).toISOString().slice(0,10);
-                if(!store.memberDates.includes(date))return null;
-                const data=await fetchMembersOn(date),record=store.history?.clanDaily?.find(d=>d.date===date);
-                return Array.isArray(data.members)&&record?.member_count===data.members.length?{end:season.end,participation:cgParticipation(season,data.members)}:null;
-            }));
-            gameHistory=records.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]);
-            cg=gameHistory.find(r=>r.end===seasons[0]?.end)?.participation||null;
-            cgState=records.some(r=>r.status==='rejected')?'error':'ready';
-        }catch{cgState='error';}if(alive){drawActivity();drawComparison();}
-    })();
+    // The CG endpoint already supplies the captured historical roster.
+    // No additional per-season roster requests or current-roster substitutions.
+    gameHistory=store.dataAvailability?.games===false?[]:cgHistory(store.games?.seasons,now);
+    const latest=(store.games?.seasons||[]).filter(s=>time(s.end)<=now).sort((a,b)=>time(b.end)-time(a.end))[0];
+    cg=latest&&store.dataAvailability?.games!==false?cgParticipation(latest):null;
+    cgState=store.dataAvailability.games===false?'error':'ready';
+    drawActivity();drawComparison();
     return ()=>{alive=false;};
 }

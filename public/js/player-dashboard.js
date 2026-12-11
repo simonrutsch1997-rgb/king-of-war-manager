@@ -1,5 +1,5 @@
 import {combineCombatEvidence} from './combat-evidence.js';
-import {raidPlayerEvidence,gameObservation} from './event-evidence.js';
+import {raidPlayerEvidence,gameObservation,gameRuleTarget} from './event-evidence.js';
 import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack,confirmedWarSide,nominalCombatEvidence} from './combat-statistics.js';
 /** Pure profile aggregates. Observations, not projected skill or inferred absences. */
 import {parseCoc} from './util.js';
@@ -57,9 +57,9 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const eligible=raidRows.filter(r=>r.eligible), raided=eligible.filter(r=>r.participated).length;
     const cg=(games?.seasons||[]).filter(s=>inRange(s.end)).map(s=>{
         const p=s.players?.find(x=>x.tag===tag);
-        const start=day(s.start), eligible=rosterDays.has(start)&&snapshotDays.has(start);
+        const start=day(s.start), eligible=Object.hasOwn(s,'rosterTags')?Array.isArray(s.rosterTags)&&s.rosterTags.includes(tag):rosterDays.has(start)&&snapshotDays.has(start);
         const observation=gameObservation(p,s);
-        return {date:s.end,eligible,points:eligible&&observation.complete?observation.points:null};
+        return {date:s.end,eligible,points:eligible&&observation.complete?observation.points:null,...(cgTarget!=null?{target:gameRuleTarget(s,cgTarget)}:{})};
     }).filter(s=>s.eligible).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const benchmark=local.filter(w=>w.localComplete&&matches(w)); // only verified local wars are suitable for like-for-like comparison
     const peers=[], sameTh=[],peerByWar=new Map();

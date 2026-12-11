@@ -8,7 +8,7 @@ import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
 import {lossPlanPenalties,auditWarPlan,planApplies} from './warPlan.js';
-import {confirmedRaidMembers, historicalRaidEvidence, raidPlayerEvidence, completedGameObservation, gameObservation, gameBaselineKnown} from './event-evidence.js';
+import {confirmedRaidMembers, historicalRaidEvidence, raidPlayerEvidence, completedGameObservation, gameObservation, gameBaselineKnown, gameRuleTarget} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
 
@@ -154,10 +154,13 @@ export function activityRows(data, settings, now = Date.now()) {
         const currentPoints = game.points;
         const gamesTotal = lifetime[tag]?.value;
         const gamesPartial = !!latestPlayer && (!gameBaselineKnown(latestPlayer,latestSeason)||!!latestSeason?.end&&!game.complete);
-        // Only a completed season inside the selected window, with a baseline
-        // prior to its start and a reading at/after the last observed change.
-        const closedGame=seasons.find(s=>s.end&&finite(eligibleFrom)&&timestamp(s.start)>=eligibleFrom&&between(timestamp(s.end),from,now));
-        const gameResult=completedGameObservation(closedGame,tag);
+        // Evaluate each eligible completed event in the selected window,
+        // not just the newest one. Unknown observations never become zero.
+        const completedGames=seasons.filter(s=>s.end&&finite(eligibleFrom)&&timestamp(s.start)>=eligibleFrom&&between(timestamp(s.end),from,now)&&
+            (!Array.isArray(s.rosterTags)||s.rosterTags.includes(tag)));
+        const evaluatedGames=completedGames.map(s=>({season:s,evidence:completedGameObservation(s,tag),limit:gameRuleTarget(s,rules.rules.games.value)}));
+        const failedGames=evaluatedGames.filter(g=>g.evidence&&g.evidence.points<g.limit);
+        const representative=(failedGames.length?failedGames:evaluatedGames.filter(g=>g.evidence)).sort((a,b)=>a.evidence.points-a.limit-(b.evidence.points-b.limit))[0];
         const assessments = [];
         for (const [key, rule] of Object.entries(rules.rules)) {
             if (!rule.enabled || key==='missedCwl'&&!cwlCommitments.length&&has('wars')) continue;
@@ -166,8 +169,8 @@ export function activityRows(data, settings, now = Date.now()) {
             if (key === 'missedCwl' && has('wars')) assessment = result(key,cwlMissed>target?'fail':cwlCommitments.length&&cwlCommitments.every(a=>knownParticipation({...a,usageAvailable:a.available}))?'pass':'unknown',cwlCommitments.length?cwlMissed:null,target);
             else if (inGrace) assessment = result(key,'grace');
             else if (key === 'donations'&&donationWindow) assessment=donationRuleAssessment(data.donations?.players?.[tag],timestamp(donationWindow.from),timestamp(donationWindow.to),target);
-            else if (key === 'games' && gameResult)
-                assessment = result(key,gameResult.points >= target ? 'pass' : 'fail',gameResult.points,target);
+            else if (key === 'games' && representative)
+                assessment = result(key,failedGames.length?'fail':evaluatedGames.every(g=>g.evidence)?'pass':'unknown',representative.evidence.points,representative.limit);
             // Completed weekends after known membership/grace are direct
             // opportunities. They don't require seven days of roster history
             // or any war data; evaluate the recorded eligible weekends.
@@ -202,7 +205,7 @@ export function activityRows(data, settings, now = Date.now()) {
             if(ev&&(failedRules.has('raids')&&!ev.participated||failedRules.has('raidAttacks')&&ev.rate!==null&&ev.rate*100<rules.rules.raidAttacks.value))
                 managementEvents.push({key:'raid:'+r.startTime,at:r.endTime});
         }
-        if(failedRules.has('games')&&closedGame&&gameResult)managementEvents.push({key:'games:'+closedGame.start,at:closedGame.end});
+        if(failedRules.has('games'))for(const g of failedGames)managementEvents.push({key:'games:'+g.season.start,at:g.season.end});
         const failures = assessments.filter(a => a.status === 'fail').length;
         const unknown = assessments.filter(a => a.status === 'unknown').length;
         // Severity depends on enabled rules, not on how many rules exist.

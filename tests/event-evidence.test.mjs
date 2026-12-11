@@ -102,3 +102,20 @@ test('completed Clan Games require a start-day roster and final counter for indi
  assert.equal(completedGameObservation({...season,players:[{...season.players[0],valueAt:'2026-11-26'}]},'A'),null);
  assert.equal(gameTotals({players:[]}).points,null);
 });
+
+test('event reward limits, partial roster and historical players share canonical evidence',async()=>{
+ const {gameRewardConfig,gameEventSummary,gameRuleTarget}=await import('../public/js/event-evidence.js');
+ const {eventPlayerRows}=await import('../public/js/views/games.js');
+ const s={season:'2026-11',start:'2026-11-22',end:'2026-11-28',rosterTags:['#A','#B','#C'],rewardTiers:[3000,50000],bonusPoints:2500,maxPoints:5000,
+ players:[{tag:'#A',name:'A',townHall:15,startValue:100,value:3100,startAt:'2026-11-21',valueAt:'2026-11-29'},{tag:'#B',name:'B',townHall:17,startValue:100,value:100,startAt:'2026-11-21',valueAt:'2026-11-29'}]};
+ assert.equal(gameRewardConfig(s).limitsConfirmed,true);
+ assert.equal(gameRuleTarget(s,6000),5000);
+ const m=gameEventSummary(s);
+ assert.equal(m.observedPoints,3000);assert.equal(m.observedBonus,1);assert.equal(m.partial,true);
+ assert.equal(m.playedEligible,1);assert.equal(m.knownEligible,2);assert.equal(m.rosterCount,3);
+ const rows=eventPlayerRows(s,[{tag:'#A',name:'A',townHallLevel:15},{tag:'#C',name:'C',townHallLevel:14}],{});
+ assert.deepEqual(rows.map(x=>x.tag),['#A','#C','#B']);
+ assert.equal(rows[1].points,null);assert.equal(rows[2].inClan,false);assert.equal(rows[2].townHall,17);
+ assert.equal(gameObservation({...s.players[0],value:7000},s).points,null);
+ assert.equal(cgParticipation({...s,endConfirmed:false}),null);
+});

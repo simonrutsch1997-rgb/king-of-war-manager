@@ -1,5 +1,5 @@
 import {leagueRank as capitalLeagueRank} from '../predict.js';
-import {liveRaidMetrics,raidAttackLimit,confirmedRaidMembers,gameTotals,gameRewardTiers} from '../event-evidence.js';
+import {liveRaidMetrics,raidAttackLimit,confirmedRaidMembers} from '../event-evidence.js';
 import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
 import {leagueDisplay,leagueIconUrl} from '../league-display.js';
 import {eventNav,raidPlayerStats} from './event-nav.js';
@@ -23,7 +23,7 @@ import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warP
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
-import { playerRows as gamesRows, isLive, BONUS_POINTS, MAX_POINTS } from './games.js';
+import { render as renderGames } from './games.js';
 
 function capitalCrestMarkers(markers) {
     const images=new Map();
@@ -816,105 +816,6 @@ const REPORTS = [
             };
         }
     },
-    {
-        id: 'clan-games', icon: icons.games, title: tr("Clan Games"),
-        desc: tr("Clan points, participation and bonus rewards per Clan Games, and every player’s points across them."),
-        render(body, s) {
-            const all = store.games?.seasons || [];
-            if (!all.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No Clan Games tracked yet") + "</strong>" + tr("The report fills in once a member earns their first points.") + "</div>"); return null; }
-            s.count ??= '6'; s.current ??= 'current';
-            const seasons = (s.count === 'all' ? all : all.slice(0, +s.count)).slice().reverse();   // oldest first
-            const current = new Set(members().map(m => m.tag));
-            const label = (x) => `${fmtSeason(x.season)}${isLive(x) ? ' (live)' : ''}`;
-
-            const showHistory=s.eventTab!=='players',showPlayers=s.eventTab!=='history';
-            const summary = seasons.map(x => {
-                const rows = gamesRows(x);
-                const {points:total,participants,bonus,maxed}=gameTotals(x);
-                const {tiers,confirmed}=gameRewardTiers(x);
-                return {season:x.season,live:isLive(x),start:x.start,end:x.end,total,players:rows.length,participants,bonus,maxed,
-                    avg:participants?total/participants:null,tiers:total==null?null:tiers.filter(t=>total>=t).length,
-                    tierCount:tiers.length,topTier:tiers.at(-1),confirmed};
-
-            });
-            const players = new Map();
-            seasons.forEach((x, i) => gamesRows(x).forEach(r => {
-                const p = players.get(r.tag) || { tag: r.tag, name: r.name, th: r.townHall, points: Array(seasons.length).fill(null), total: 0, played: 0, bonus: 0, eligible:0, eligiblePlayed:0, completed:0 };
-                p.points[i] = r.points; if(r.points!=null)p.total += r.points; p.played += r.points > 0 ? 1 : 0; p.bonus += r.points >= BONUS_POINTS ? 1 : 0;
-                if(!isLive(x)&&r.participated!==null&&x.rosterTags?.includes(r.tag)){p.eligible++;if(r.points>0)p.eligiblePlayed++;if(r.points>=MAX_POINTS)p.completed++;}
-                p.th = r.townHall || p.th;
-                players.set(r.tag, p);
-            }));
-            const matrix = [...players.values()].filter(p => s.current === 'everyone' || current.has(p.tag))
-                .map(p => ({ ...p, current: current.has(p.tag), avg: p.played ? p.total / p.played : null }));
-
-            const latest = summary.at(-1);
-            const best = [...summary].sort((a, b) => b.total - a.total)[0];
-            body.innerHTML = `<div class="controls">
-                    ${seg('count', tr("Clan Games"), [{ value: '3', label: tr("Last 3") }, { value: '6', label: tr("Last 6") }, { value: '12', label: tr("Last 12") }, { value: 'all', label: tr("All tracked") }], s.count)}
-                    ${chips('current', tr("Members"), [{ value: 'current', label: tr("Current members") }, { value: 'everyone', label: tr("Include former") }], s.current)}
-                </div>
-                <div class="kpis">
-                    ${kpi(tr("Latest"), num(latest.total), tr("{0} · {1} of {2} tiers", label(latest), latest.tiers??'—', latest.tierCount))}
-                    ${kpi(tr("Best"), num(best.total), fmtSeason(best.season))}
-                    ${kpi(tr("Avg participants"), num(summary.some(x=>x.participants!=null)?summary.reduce((a,x)=>a+(x.participants??0),0)/summary.filter(x=>x.participants!=null).length:null), tr("over {0} Clan Games", summary.length))}
-                    ${kpi(tr("Bonus earned"), num(summary.every(x=>x.bonus!=null)?summary.reduce((a,x)=>a+x.bonus,0):null), `times players reached ${num(BONUS_POINTS)}`)}
-                </div>
-                ${showHistory?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Clan points per Clan Games")}</h2><p class="card-sub">${'Oberste Stufe je Event · unbestätigte Grenzen sind Richtwerte'}</p></div></div>
-                    <div class="chart-box sm"><canvas id="cgChart" aria-label="${tr("Clan points per Clan Games")}"></canvas></div></section>
-                <section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan Games")}</h2></div><div id="cgSeasons"></div></section>`:''}
-                ${showPlayers?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Points by player")}</h2><p class="card-sub">${tr("{0}+ points earn the bonus reward (bold); — means not in the clan for those games", num(BONUS_POINTS))}</p></div></div><div id="cgMatrix"></div><p class="note">${tr("Clan Games rate uses completed games with a pre-start reading.")}</p></section>`:''}`;
-
-            if(showHistory)chart(body.querySelector('#cgChart'), {
-                type: 'bar',
-                data: { labels: summary.map(x => fmtSeason(x.season)), datasets: [
-                    { type: 'line', label: tr("Top tier"), data: summary.map(x => x.topTier), borderColor: cssVar('--accent-solid'), borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 },
-                    { label: tr("Clan points"), data: summary.map(x => x.total), backgroundColor: cssVar('--series-1'), borderRadius: 4, maxBarThickness: 40 }] },
-                options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: v => v >= 1000 ? `${Math.round(v / 1000)}k` : v } } } }
-            });
-            const pts = (v) => v == null ? '' : v;
-            const ssCols = [
-                { key: 'season', label: tr("Clan Games"), value: r => r.season, render: r => `<a class="player-link" href="#/games/${encodeURIComponent(r.season)}">${esc(fmtSeason(r.season))}</a>${r.live ? ' <span class="badge live">Live</span>' : ''}`, exportValue: r => `${r.season}${r.live ? ' (live)' : ''}` },
-                { key: 'total', label: tr("Clan points"), num: true, value: r => r.total, render: r => `<b>${num(r.total)}</b>` },
-                { key: 'tiers', label: tr("Tiers"), num: true, value: r => r.tiers, render: r => `${r.tiers??'—'}/${r.tierCount}${r.confirmed?'':' (Richtwert)'}` },
-                { key: 'participants', label: tr("Participants"), num: true, value: r => r.participants, render: r => `${r.participants}/${r.players}` },
-                { key: 'players', label: tr("Players read"), num: true, value: r => r.players, hidden: true },
-                { key: 'bonus', label: tr("Bonus earned"), num: true, value: r => r.bonus },
-                { key: 'maxed', label: tr("Maxed"), num: true, value: r => r.maxed },
-                { key: 'avg', label: tr("Avg per participant"), num: true, value: r => r.avg, render: r => r.avg == null ? '—' : num(r.avg), exportValue: r => r.avg == null ? '' : Math.round(r.avg) }
-            ];
-            const mxCols = [
-                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `${r.th ? playerCell(r) : `<div class="cell-player"><span title="${esc(r.name)}">${esc(r.name)}</span></div>`}${r.current ? '' : (" <span class=\"badge\">" + tr("Former") + "</span>")}` },
-                ...seasons.map((x, i) => ({ key: `s${i}`, label: fmtSeason(x.season), num: true, value: p => p.points[i],
-                    render: p => p.points[i] == null ? '<span class="muted">—</span>' : p.points[i] >= BONUS_POINTS ? `<b>${num(p.points[i])}</b>` : num(p.points[i]), exportValue: p => pts(p.points[i]) })),
-                {key:'rate',label:tr('Participation rate'),num:true,value:r=>r.eligible?r.eligiblePlayed/r.eligible:null,render:r=>r.eligible?pctCell(r.eligiblePlayed/r.eligible,1)+' · '+r.eligiblePlayed+'/'+r.eligible:'—'},
-                {key:'completed',label:tr('Maxed'),num:true,value:r=>r.completed},
-                { key: 'played', label: tr("Took part"), num: true, title: tr("Clan Games with points"), value: r => r.played },
-                { key: 'bonus', label: 'Bonus', num: true, title: tr("Clan Games with {0}+ points", num(BONUS_POINTS)), value: r => r.bonus },
-                { key: 'avg', label: tr("Average"), num: true, title: tr("Per Clan Games taken part in"), value: r => r.avg, render: r => r.avg == null ? '—' : num(r.avg), exportValue: r => r.avg == null ? '' : Math.round(r.avg) },
-                { key: 'total', label: tr("Total"), num: true, value: r => r.total, render: r => `<b>${num(r.total)}</b>` }
-            ];
-            const ssVisible = ssCols.filter(c => !c.hidden);
-            const newestFirst = [...summary].reverse();
-            if(showHistory)mountTable(body.querySelector('#cgSeasons'), { columns: ssVisible, rows: newestFirst, sort: { key: 'season', dir: 'desc' }, caption: tr("Clan Games"), noun: tr("Clan Games") });
-            const mx = showPlayers?mountTable(body.querySelector('#cgMatrix'), { columns: mxCols, rows: matrix, sort: { key: 'total', dir: 'desc' }, caption: tr("Clan Games points by player"), noun: 'players' }):null;
-
-            bindToggle(body, 'count', v => { s.count = v; s.rerender(); });
-            bindToggle(body, 'current', v => { s.current = v; s.rerender(); });
-
-            const sub = tr("{0} Clan Games, {1} – {2} · {3}", summary.length, fmtSeason(summary[0].season), fmtSeason(latest.season), s.current === 'current' ? 'current members' : 'including former members');
-            return {
-                xlsx: () => exportExcel(tr("Clan Games"), [
-                    { name: tr("Clan Games"), ...tableData(ssCols, newestFirst) },
-                    { name: tr("Points by player"), ...tableData(mxCols, mx?mx.getSorted():matrix) }
-                ], { subtitle: sub }),
-                pdf: () => exportPdf(tr("Clan Games"), sub, [
-                    { title: tr("Clan Games"), ...tableData(ssVisible, newestFirst) },
-                    { title: tr("Points by player"), ...tableData(mxCols, mx?mx.getSorted():matrix) }
-                ], { charts: [body.querySelector('#cgChart')].filter(Boolean) })
-            };
-        }
-    },
     {id:'roster',icon:icons.shield,title:'Kaderentwicklung',desc:'Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung',render:renderRosterAnalytics}
 
 ];
@@ -922,6 +823,7 @@ const REPORTS = [
 const reportState = {};
 
 export function render(root, { id, arg, memberSection = false, warSection = false, eventSection = null, eventTab = null }) {
+    if(eventSection==='games')return renderGames(root,{tab:eventTab||'history'});
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
     const allowed = warSection ? ['member-performance','attack-usage','war-stats','predictions','war-plan'] : memberSection ? ['membership','inactive','roster','donations'] : eventSection === 'raids' ? ['raids'] : eventSection === 'games' ? ['clan-games'] : [];
     const visibleReports=REPORTS.filter(r=>allowed.includes(r.id)&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));

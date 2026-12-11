@@ -159,3 +159,31 @@ test('CG quiet-end detection requires fresh coverage, rather than the newest sin
     const game=(await getClanGames(db)).seasons[0];
     assert.equal(game.end,last);assert.equal(game.closureCutoff,new Date(Date.parse(last)+36*3600000).toISOString());
 });
+
+test('CG event freezes start roster, retaining departed members after same-day roster replacement',async t=>{
+ const {db}=setup(),env=envFor(db),now=new Date();now.setUTCHours(12,0,0,0);
+ const day=now.toISOString().slice(0,10);
+ await storeClan(db,{...clan,memberList:[existing,departed]},day);
+ await db.prepare('INSERT INTO games_players VALUES (?,?,?,?,?)').bind(existing.tag,existing.name,15,1000,new Date(+now-3600000).toISOString()).run();
+ t.mock.method(globalThis,'fetch',async()=>Response.json({...existing,clan:{tag:clan.tag},achievements:[{name:'Games Champion',value:1400}]}));
+ await refreshGames(env,now,{tags:[existing.tag]});
+ await storeClan(db,{...clan,memberList:[existing,newcomer]},day);
+ const game=(await getClanGames(db)).seasons[0];
+ assert.equal(game.rosterSource,'captured');assert.deepEqual(game.rosterTags,[existing.tag,departed.tag].sort());
+ assert.ok(!game.rosterTags.includes(newcomer.tag));
+});
+test('unverified older CG event is archived without claiming a confirmed end, and a new month is distinct',async t=>{
+ const {db,sqlite}=setup(),env=envFor(db),now=new Date();now.setUTCHours(12,0,0,0);
+ const day=now.toISOString().slice(0,10),old=new Date(+now-60*86400000).toISOString(),key=old.slice(0,7);
+ await storeClan(db,{...clan,memberList:[existing]},day);
+ sqlite.prepare('INSERT INTO clan_games_seasons VALUES (?,?,?,NULL)').run(key,old,old);
+ sqlite.prepare('INSERT INTO clan_games VALUES (?,?,?,?,?,?,?,?)').run(key,existing.tag,existing.name,15,100,old,200,old);
+ sqlite.prepare('INSERT INTO games_players VALUES (?,?,?,?,?)').run(existing.tag,existing.name,15,1000,new Date(+now-3600000).toISOString());
+ t.mock.method(globalThis,'fetch',async()=>Response.json({...existing,clan:{tag:clan.tag},achievements:[{name:'Games Champion',value:1300}]}));
+ await refreshGames(env,now,{tags:[existing.tag]});
+ const [current,prior]=(await getClanGames(db)).seasons;
+ assert.equal(current.season,day.slice(0,7));assert.equal(current.end,null);
+ assert.equal(prior.season,key);assert.equal(prior.endConfirmed,false);
+ assert.equal(gameObservation(prior.players[0],prior).complete,false);
+ assert.equal(gameObservation(current.players[0],current).points,300);
+});

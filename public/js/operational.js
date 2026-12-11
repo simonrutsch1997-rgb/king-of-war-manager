@@ -1,4 +1,4 @@
-import {liveRaidMetrics,gameObservation,gameTotals,gameRewardTiers} from './event-evidence.js';
+import {liveRaidMetrics,gameObservation,gameEventSummary,gameRewardConfig} from './event-evidence.js';
 import {warPhase} from './util.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {overviewRaid} from './overview-events.js';
@@ -16,13 +16,13 @@ export function raidTasks(raid,roster,now=Date.now()){
     const unobserved=roster.filter(m=>metrics.players.some(p=>p.tag===m.tag&&p.raidStatus==='notStarted'));
     return {remaining:metrics.remaining,players:metrics.players.filter(p=>p.remaining>0),unobserved,minimum:metrics.minimum};
 }
-export function gamesTasks(season,roster,target){
+export function gamesTasks(season,roster,target=gameRewardConfig(season).bonusPoints){
     if(!season||season.end)return null;
     const rows=Array.isArray(season.players)?season.players:[];
     const observations=new Map(rows.map(p=>{const points=gameObservation(p,season).points;return [p.tag,p.continuous===false&&!(points>=target)?null:points];}));
     const players=roster.flatMap(m=>{const points=observations.get(m.tag);return points!=null&&points<target?[{...m,remaining:target-points}]:[];});
-    const {points}=gameTotals(season);
-    return {players,unobserved:roster.filter(m=>observations.get(m.tag)==null),remaining:rows.length&&points!==null&&!rows.some(p=>p.continuous===false)?Math.max(0,gameRewardTiers(season).tiers.at(-1)-points):null};
+    const {points,partial}=gameEventSummary(season);
+    return {players,unobserved:roster.filter(m=>observations.get(m.tag)==null),remaining:rows.length&&points!==null&&(!partial||!Object.hasOwn(season,'rosterTags')&&!rows.some(p=>p.continuous===false))?Math.max(0,gameRewardConfig(season).tiers.at(-1)-points):null};
 }
 
 /** Reminder from verified live attack counts, independent of any saved plan. */

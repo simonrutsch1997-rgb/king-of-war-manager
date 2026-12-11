@@ -61,7 +61,7 @@ function route() {
             if (['history','players'].includes(a)) return {view:reports,section,params:{id:'raids',eventSection:'raids',eventTab:a}};
             return { view: raids, section, params: { start: a==='combat'?b:a, tab:a==='combat'?'combat':'current' } };
         case 'games':
-            if (['history','players'].includes(a)) return {view:reports,section,params:{id:'clan-games',eventSection:'games',eventTab:a}};
+            if (['history','players'].includes(a)) return {view:games,section,params:{tab:a,player:b}};
             return { view: games, section, params: { season: a } };
         // Keep old Management bookmarks working.
         case 'activity': return { view: activity, section: 'members', params: { tab: 'activity' } };

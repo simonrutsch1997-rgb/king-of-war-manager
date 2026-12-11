@@ -5,7 +5,7 @@ import {memberOdds} from './predict.js';
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {warAttackSlots} from './combat-statistics.js';
-import {gameObservation,gameBaselineKnown,liveRaidMetrics,GAME_BONUS_POINTS} from './event-evidence.js';
+import {gameObservation,gameBaselineKnown,liveRaidMetrics,gameRewardConfig} from './event-evidence.js';
 import {activeOverviewWars,overviewRaid,overviewGames} from './overview-events.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
@@ -87,9 +87,9 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
     const cg=overviewGames(games?.seasons,now);
     if(sources.games!==false&&cg?.live){
         const p=cg.season.players?.find(x=>x.tag===tag);
-        const points=gameObservation(p,cg.season).points;
+        const points=gameObservation(p,cg.season).points,bonus=gameRewardConfig(cg.season).bonusPoints;
         const known=points!=null&&gameBaselineKnown(p,cg.season)&&time(p?.valueAt)>=time(cg.season.start)&&time(p?.valueAt)<=now;
-        tasks.push({type:'games',points,partial:!known,remaining:points>=GAME_BONUS_POINTS?0:!known?null:Math.max(0,GAME_BONUS_POINTS-points),limit:GAME_BONUS_POINTS,end:NaN});
+        tasks.push({type:'games',points,partial:!known,remaining:points>=bonus?0:!known?null:Math.max(0,bonus-points),limit:bonus,end:NaN});
     }
     return tasks;
 }

@@ -17,8 +17,10 @@ export function gameBaselineKnown(p,season){
 }
 export function gameObservation(p,season){
     const raw=p&&count(p.value)&&count(p.startValue)&&p.value>=p.startValue?p.value-p.startValue:null;
-    const points=p&&Object.hasOwn(p,'observedPoints')?(count(p.observedPoints)?p.observedPoints:null):raw;
-    const complete=points!==null&&gameBaselineKnown(p,season)&&time(p.valueAt)>=time(season?.closureCutoff??season?.end);
+    const observed=p&&Object.hasOwn(p,'observedPoints')?(count(p.observedPoints)?p.observedPoints:null):raw;
+    const config=gameRewardConfig(season);
+    const points=observed!==null&&config.limitsConfirmed&&observed>config.maxPoints?null:observed;
+    const complete=points!==null&&season?.endConfirmed!==false&&gameBaselineKnown(p,season)&&time(p.valueAt)>=time(season?.closureCutoff??season?.end);
     return {points,complete,participated:points>0?true:complete?false:null};
 }
 
@@ -101,6 +103,15 @@ export const GAME_TIERS=[3000,7500,12000,18000,30000,50000];
 export function validGameTiers(tiers){
     return Array.isArray(tiers)&&tiers.length>0&&tiers.length<=15&&tiers.every((v,i)=>Number.isSafeInteger(v)&&v>0&&v<=1000000&&(!i||v>tiers[i-1]));
 }
+export function validGameLimits(bonus,max){
+    return Number.isSafeInteger(bonus)&&Number.isSafeInteger(max)&&bonus>0&&max>=bonus&&max<=100000;
+}
+export function gameRewardConfig(season){
+    const tiers=gameRewardTiers(season);
+    const limitsConfirmed=validGameLimits(season?.bonusPoints,season?.maxPoints);
+    return {...tiers,bonusPoints:limitsConfirmed?season.bonusPoints:GAME_BONUS_POINTS,
+        maxPoints:limitsConfirmed?season.maxPoints:GAME_MAX_POINTS,limitsConfirmed};
+}
 export function gameRewardTiers(season){
     const confirmed=validGameTiers(season?.rewardTiers);
     return {tiers:confirmed?season.rewardTiers:GAME_TIERS,confirmed};
@@ -109,12 +120,36 @@ export function gameRewardTiers(season){
 export function gameTotals(season){
     const rows=season?.players;
     if(!Array.isArray(rows))return {points:null,participants:null,bonus:null,maxed:null,known:0,recorded:0};
+    const {bonusPoints,maxPoints}=gameRewardConfig(season);
     const observations=rows.map(p=>gameObservation(p,season));
     const known=observations.filter(p=>p.points!==null);
     const allKnown=known.length>0&&known.length===rows.length;
     return {points:allKnown?known.reduce((n,p)=>n+p.points,0):null,
         participants:allKnown?known.filter(p=>p.points>0).length:null,
-        bonus:allKnown?known.filter(p=>p.points>=GAME_BONUS_POINTS).length:null,
-        maxed:allKnown?known.filter(p=>p.points>=GAME_MAX_POINTS).length:null,
+        bonus:allKnown?known.filter(p=>p.points>=bonusPoints).length:null,
+        maxed:allKnown?known.filter(p=>p.points>=maxPoints).length:null,
         known:known.length,recorded:rows.length};
+}
+
+
+// A historical cohort is the event roster, not today's members. Participants
+// who have left remain part of recorded totals. Unknown rows are never zero.
+export function gameEventSummary(season, fallbackRoster=null){
+    const totals=gameTotals(season),rows=season?.players||[],byTag=new Map(rows.map(p=>[p.tag,p]));
+    const roster=Array.isArray(season?.rosterTags)?[...new Set(season.rosterTags)]:Array.isArray(fallbackRoster)?[...new Set(fallbackRoster.map(m=>typeof m==='string'?m:m.tag))]:null;
+    const observation=p=>gameObservation(p,season);
+    const values=rows.map(observation).filter(o=>o.points!==null);
+    const eligible=roster?.map(tag=>{const p=byTag.get(tag),o=observation(p);return !season?.end&&o.points!==null&&gameBaselineKnown(p,season)?{...o,participated:o.points>0}:o;})??[];
+    const known=eligible.filter(o=>o.participated!==null).length;
+    const played=eligible.filter(o=>o.participated===true).length;
+    const partial=!roster||roster.length===0||roster.some(tag=>!byTag.has(tag))||rows.some(p=>!gameBaselineKnown(p,season)||observation(p).points===null||season?.end&&!observation(p).complete)||season?.endConfirmed===false;
+    const {bonusPoints,maxPoints}=gameRewardConfig(season);
+    return {...totals,observedParticipants:values.length?values.filter(o=>o.points>0).length:null,observedBonus:values.length?values.filter(o=>o.points>=bonusPoints).length:null,observedMaxed:values.length?values.filter(o=>o.points>=maxPoints).length:null,observedPoints:values.length?values.reduce((n,o)=>n+o.points,0):null,partial,
+        rosterCount:roster?.length??null,knownEligible:roster?known:null,playedEligible:roster?played:null,
+        participation:roster&&known?played/known:null,coverage:roster?.length?known/roster.length:null};
+}
+
+// Event-specific cap is only binding when it has been confirmed explicitly.
+export function gameRuleTarget(season,target){
+    const c=gameRewardConfig(season);return c.limitsConfirmed?Math.min(target,c.maxPoints):target;
 }

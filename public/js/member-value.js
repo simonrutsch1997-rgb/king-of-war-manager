@@ -1,4 +1,4 @@
-import {historicalRaidEvidence,completedGameObservation} from './event-evidence.js';
+import {historicalRaidEvidence,completedGameObservation,gameRuleTarget} from './event-evidence.js';
 import {parseCoc} from './util.js';
 import {forecastAttackHistory,completeWar,matchupEvidence,defenseRisk} from './matchup-history.js';
 import {attackDistribution,expectedFromDistribution} from './matchup-model.js';
@@ -118,7 +118,7 @@ function memberMetrics(m,profile,c){
     const gameRows=has('games')&&Number.isFinite(eligibleFrom)?(data.games?.seasons||[]).flatMap(s=>{
         if(!s.end||time(s.start)<eligibleFrom||time(s.end)>now||!Number.isFinite(time(s.end)))return [];
         const observation=completedGameObservation(s,m.tag);
-        return observation?[clamp(observation.points/settings.cgTarget)]:[];
+        return observation?[clamp(observation.points/gameRuleTarget(s,settings.cgTarget))]:[];
     }):[];
     const games=gameRows.length?{value:mean(gameRows),n:gameRows.length}:null;
     const metrics={combat:combat(m,profile,c,exact?joinedAt:-Infinity),reliability:reliable,participation,raids,games};

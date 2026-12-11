@@ -2,7 +2,7 @@ import {activeOverviewWars} from './overview-events.js';
 import {effectivePlan,planApplies} from './warPlan.js';
 import {managementNotification,notificationIdentity} from './notification-policy.js';
 import {warAttackSlots} from './combat-statistics.js';
-import {gameObservation,gameBaselineKnown,confirmedRaidMembers,liveRaidMetrics} from './event-evidence.js';
+import {gameObservation,gameBaselineKnown,gameEventSummary,confirmedRaidMembers,liveRaidMetrics} from './event-evidence.js';
 /** Aggregation for the overview. Use recorded event totals and explicit denominators. */
 import {parseCoc,warPhase} from './util.js';
 import {attackUsageRows,averageAttackUsage} from './attack-usage.js';
@@ -38,16 +38,12 @@ export function activitySummary(rows){
     return {counts,total:rows.length};
 }
 export function cgParticipation(season,roster){
-    // Full pre-event baseline and confirmed final reading; positive partial readings
-    // show evidence of participation but incomplete zero readings remain unknown.
-    if(!season?.end||!Array.isArray(roster))return null;
-    const byTag=new Map((season.players||[]).map(p=>[p.tag,p]));
-    let known=0,participated=0;
-    for(const m of roster){
-        const observed=gameObservation(byTag.get(m.tag),season);
-        if(observed.participated!==null){known++;if(observed.participated)participated++;}
-    }
-    return {rate:known?participated/known:null,participated,known,total:roster.length};
+    if(!season?.end||season.endConfirmed===false)return null;
+    const summary=gameEventSummary(season,roster);
+    return summary.rosterCount==null?null:{rate:summary.participation,participated:summary.playedEligible,known:summary.knownEligible,total:summary.rosterCount};
+}
+export function cgHistory(seasons=[],now=Date.now()){
+    return seasons.filter(s=>time(s.end)<=now&&time(s.end)>=now-360*DAY).map(s=>({end:s.end,participation:cgParticipation(s)})).filter(r=>r.participation).sort((a,b)=>time(b.end)-time(a.end));
 }
 export function inactivityAlerts(roster,evidence,data,now=Date.now()){
     if(!evidence)return [];

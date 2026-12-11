@@ -64,7 +64,7 @@ try{
   const actual=wars.find(w=>w.kind==='cwl'&&w.season===season&&w.round===3);
   assert.ok(actual,'CWL test fixture contains an active own round');
   const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
-  const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','account',...warRoutes];
+  const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','games/history','games/players','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
   const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl']:role==='guest'?['','members/'+playerTag,'cwl']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
   for(const width of [1440,768,390,320]){

@@ -1,5 +1,5 @@
 import {warAttackSlots} from './combat-statistics.js';
-import {raidTotals,gameTotals,gameObservation} from './event-evidence.js';
+import {raidTotals,gameEventSummary} from './event-evidence.js';
 import {warPhase,parseCoc} from './util.js';
 const time=s=>typeof s==='string'?(/^\d{8}T/.test(s)?+parseCoc(s):Date.parse(s)):NaN;
 
@@ -38,8 +38,8 @@ export function overviewGames(seasons,now=Date.now()){
     const live=valid.find(s=>!s.end);
     const season=live||valid.filter(s=>Number.isFinite(time(s.end))&&time(s.end)<=now).sort((a,b)=>time(b.start)-time(a.start))[0];
     if(!season)return null;
-    const {points,participants}=gameTotals(season);
-    return {season,live:!!live,points,participants,partial:!season.players?.length||season.players.some(p=>p.continuous===false||!live&&!gameObservation(p,season).complete)};
+    const summary=gameEventSummary(season);
+    return {season,live:!!live,...summary};
 }
 
 

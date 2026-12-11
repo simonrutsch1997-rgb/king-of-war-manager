@@ -3472,3 +3472,18 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .war-shared-planner-grid .cwl-plan-lock{min-height:24px;margin:0}
 @media(max-width:600px){.war-shared-planner-grid>.dashboard-detail-matchup{padding:10px;gap:8px}}
 @media(max-width:440px){.cwl-round-panel .cwl-planner-match-metrics{grid-template-columns:minmax(0,1fr)}}
+
+/* Clan Games: shared participant-card pattern, compact event KPI grids. */
+.cg-player-progress{grid-column:1/-1;min-width:0;display:grid;gap:5px}
+.cg-player-progress .bar-track{display:block}
+.cg-player-progress .bar-fill{display:block}
+.cg-player .raid-participant-id small{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.cg-history-grid{display:grid;gap:10px}
+.cg-history-item{display:block;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text);text-decoration:none}
+.cg-history-item:hover,.cg-history-item:focus-visible{border-color:var(--accent)}
+.cg-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cg-history-item .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.cg-settings{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.cg-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;align-items:end;margin-top:12px}
+.cg-config label{display:grid;gap:6px;color:var(--muted)}
+.cg-config input{width:100%;min-width:0}

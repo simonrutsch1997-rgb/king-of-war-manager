@@ -136,7 +136,7 @@ export function mountPlayerDashboard(root,data){
         const cgKnown=d.cg.filter(r=>r.points!=null);
         const cgConfig=bar(d.cg.map(r=>fmtMonth(new Date(dateMs(r.date)).toISOString())),[series(tr('Points'),p.a,d.cg.map(r=>r.points))]);
         if(Number.isFinite(d.cgTarget)&&d.cgTarget>0){
-            cgConfig.data.datasets.push({...series(tr('CG points target'),p.warn,d.cg.map(()=>d.cgTarget)),type:'line',borderDash:[5,4],pointRadius:0,fill:false});
+            cgConfig.data.datasets.push({...series(tr('CG points target'),p.warn,d.cg.map(r=>r.target??d.cgTarget)),type:'line',borderDash:[5,4],pointRadius:0,fill:false});
             cgConfig.options.plugins.legend.display=true;
         }
         set('pd-games',cgConfig,cgKnown.length,text(tr('Recorded points')+': '+(cgKnown.length?num(cgKnown.reduce((n,r)=>n+r.points,0)):'—')+' · '+tr('Lifetime points')+': '+num(d.cgLifetime)));
