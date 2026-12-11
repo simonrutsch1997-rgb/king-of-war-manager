@@ -1,4 +1,4 @@
-import {confirmedRaidMembers,gameTotals,gameRewardTiers} from '../event-evidence.js';
+import {liveRaidMetrics,raidAttackLimit,confirmedRaidMembers,gameTotals,gameRewardTiers} from '../event-evidence.js';
 import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav,raidPlayerStats} from './event-nav.js';
@@ -23,6 +23,74 @@ import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
 import { playerRows as gamesRows, isLive, BONUS_POINTS, MAX_POINTS } from './games.js';
+
+function renderRaidPlayers(body, state) {
+    const raids = store.raids || [];
+    const latest = raids[0];
+    const live = latest?.state === 'ongoing' && +parseCoc(latest.endTime) > Date.now();
+    const history = raids.filter(r => r.state === 'ended').slice(0, 10).reverse();
+    const options = (values) => values.map(([value, label]) => ({value, label}));
+    const names = new Map(members().map(m => [m.tag, m.name]));
+    for (const raid of raids) for (const m of raid.members || []) {
+        if (!names.has(m.tag)) names.set(m.tag, m.name || m.tag);
+    }
+    for (const raid of history) for (const tag of raid.rosterTags || []) {
+        if (!names.has(tag)) names.set(tag, tag);
+    }
+    let sheet;
+    function draw() {
+        const mode = state.raidMode || 'week';
+        const controls = seg('raidMode', 'Zeitraum', options([['week','Wochenende'],['history','Verlauf']]), mode, {submenu:true});
+        let content = '';
+        sheet = {name:'Überfälle', header:[], body:[]};
+        if (store.dataAvailability.raids === false) content += '<p class="note">Raid-Daten konnten nicht aktualisiert werden.</p>';
+        if (!latest) content += '<p class="card">Kein Wochenende zur Anzeige verfügbar.</p>';
+        else if (mode === 'week') {
+            const recorded = confirmedRaidMembers(latest.members, latest.totalAttacks);
+            const metrics = live && recorded ? liveRaidMetrics(latest, members()) : null;
+            const outsiders = metrics ? recorded.filter(m => !metrics.players.some(p => p.tag === m.tag)) : [];
+            const rows = metrics ? [...metrics.players,...outsiders.map(m => ({...m,limit:raidAttackLimit(m),outside:true}))] :
+                (recorded || []).map(m => ({...m,limit:raidAttackLimit(m)}));
+            const status = m => m.outside ? 'Extern' : !live ? 'Erfasst' : ({done:'Fertig',started:'In Arbeit',notStarted:'Nicht begonnen'})[m.raidStatus] || 'Limit offen';
+            content += '<div class="card-head"><h2 class="card-title">'+fmtDate(parseCoc(latest.startTime))+'</h2><span class="note">'+(live?'Laufend':latest.state==='ended'?'Abgeschlossen':'Endstand ausstehend')+'</span></div>';
+            content += '<div class="kpis">'+kpi('Teilnahme',metrics ? metrics.participants+' / '+metrics.rosterCount : num(recorded?.filter(m=>m.attacks>0).length),metrics?'Aktueller Kader':'Erfasste Angreifer')+
+                (metrics ? kpi('Angriffe offen',(metrics.minimum && metrics.remaining!=null?'mind. ':'')+num(metrics.remaining)) : kpi('Angriffe',num(latest.totalAttacks)))+kpi('Hauptstadtgold',num(latest.capitalTotalLoot))+'</div>';
+            if (!recorded) content += '<p class="note">Teilnehmerdaten unvollständig.</p>';
+            if (metrics) content += seg('raidFilter','Spielerfilter',options([['all','Alle'],['open','Offen'],['done','Fertig']]),state.raidFilter || 'all');
+            const visible = rows.filter(m => !metrics || !state.raidFilter || state.raidFilter==='all' || (state.raidFilter==='open'?m.remaining>0:m.raidStatus==='done'))
+                .sort((a,b)=>Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||(b.remaining||0)-(a.remaining||0)||a.name.localeCompare(b.name));
+            content += '<div class="cw-analysis-grid">'+visible.map(m=>'<article class="card"><span class="note">'+status(m)+'</span><h3 class="card-title">'+esc(m.name)+'</h3><strong>'+num(m.attacks)+' / '+num(m.limit)+'</strong> Angriffe<div class="note">'+num(m.capitalResourcesLooted)+' Gold</div></article>').join('')+'</div>';
+            if (recorded && !visible.length) content += '<p class="note">Keine Spieler für diese Auswahl.</p>';
+            sheet = {name:'Wochenende',header:['Spieler','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
+        } else if (!history.length) content += '<p class="card">Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.</p>';
+        else {
+            const tag = [state.raidPlayer,store.session?.tag,...names.keys()].find(t=>names.has(t));
+            const data = history.map(r=>{
+                const records = confirmedRaidMembers(r.members,r.totalAttacks);
+                const m = records?.find(p=>p.tag===tag);
+                const eligible = Array.isArray(r.rosterTags)?r.rosterTags.includes(tag):null;
+                const used = m?.attacks ?? (records && eligible ? 0 : null);
+                return {date:fmtDay(parseCoc(r.startTime)),eligible,used,limit:m?raidAttackLimit(m):null,gold:m?.capitalResourcesLooted};
+            });
+            const eligible = data.filter(d=>d.eligible && d.used!=null);
+            const usage = data.filter(d=>d.used>0 && d.limit!=null);
+            const gold = data.filter(d=>d.used>0 && d.gold!=null);
+            const sum = (rows,key)=>rows.reduce((n,r)=>n+r[key],0);
+            content += select('raidPlayer','Spieler',[...names].map(([value,label])=>({value,label})),tag)+
+                '<div class="kpis">'+kpi('Teilnahme',eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—','Belegte Kaderwochenenden')+
+                kpi('Angriffe genutzt',usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—','Einsätze mit bekanntem Limit')+
+                kpi('Gold je Angriff',gold.length?num(sum(gold,'gold')/sum(gold,'used')):'—')+'</div>'+
+                '<section class="card"><h2 class="card-title">Angriffe je Wochenende</h2>'+data.map(d=>'<div class="card-head"><span>'+d.date+'</span><span>'+(d.used==null?(d.eligible===false?'Nicht im Kader':'Daten fehlen'):d.used===0?'Ausgesetzt':num(d.used)+' / '+num(d.limit))+'</span></div>'+(d.used!=null && d.limit?'<progress aria-label="Angriffe genutzt" value="'+d.used+'" max="'+d.limit+'"></progress>':'')).join('')+'</section>';
+            sheet = {name:'Spielerverlauf',header:['Spieler','Wochenende','Angriffe','Limit','Gold'],body:data.map(d=>[names.get(tag),d.date,d.used,d.limit,d.gold])};
+        }
+        body.innerHTML = controls + content;
+        bindToggle(body,'raidMode',v=>{state.raidMode=v;draw();});
+        bindToggle(body,'raidFilter',v=>{state.raidFilter=v;draw();});
+        bindSelect(body,'raidPlayer',v=>{state.raidPlayer=v;draw();});
+    }
+    draw();
+    return {xlsx:()=>exportExcel('Überfälle',[sheet]),pdf:()=>exportPdf('Überfälle',sheet.name,[{...sheet,title:sheet.name}])};
+}
 
 const pctCell = (v, digits = 0) => v == null ? '—' : `${(v * 100).toFixed(digits)}%`;
 const fix = (v, d = 2) => v == null ? '—' : num(v, d);
@@ -466,8 +534,9 @@ const REPORTS = [
     },
     {
         id: 'raids', icon: icons.raids, title: tr("Raid Weekends"),
-        desc: tr("Capital gold per weekend and a player-by-weekend gold sheet."),
+        desc: "Teilnahme, Angriffe und Hauptstadtgold je Wochenende",
         render(body,s) {
+            if (s.eventTab === 'players') return renderRaidPlayers(body,s);
             const raids = [...store.raids].filter(r=>r.state==='ended').reverse();
             const recent = raids.slice(-10);
             const players = new Map();
