@@ -199,6 +199,7 @@ export function cachedRead(path,ttl=60000){
 export const fetchOverviewEvidence = () => cachedRead('api/overview-evidence');
 export const fetchRaidParticipation = () => cachedRead('api/raid-participation');
 export const fetchMemberSignins = () => getJSON('api/member-signins');
+export const fetchRosterTrends = () => cachedRead('api/members/trends');
 export const fetchMembersOn = (date) => cachedRead(`api/members?date=${encodeURIComponent(date)}`);
 export const fetchPlayer = (tag) => getJSON(`api/players/${encodeURIComponent(tag)}`);
 export const fetchDonations = (from) => cachedRead(from ? `api/donations?from=${encodeURIComponent(from)}` : 'api/donations');

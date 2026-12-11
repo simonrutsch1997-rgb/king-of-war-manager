@@ -51,6 +51,17 @@ export async function getMemberDates(db) {
     return results.map(r => r.date);
 }
 
+/** Aggregate historical roster quality without exposing per-player counters. */
+export async function getRosterTrends(db){
+    const {results}=await db.prepare(`SELECT date, COUNT(*) AS members,
+        AVG(CASE WHEN town_hall>0 THEN town_hall END) AS avgTh,
+        COUNT(CASE WHEN town_hall>0 THEN 1 END) AS knownTh,
+        AVG(CASE WHEN json_extract(data,'$.leagueTier.id') BETWEEN 105000001 AND 105000036 THEN json_extract(data,'$.leagueTier.id')-105000000 END) AS avgLeague,
+        COUNT(CASE WHEN json_extract(data,'$.leagueTier.id') BETWEEN 105000001 AND 105000036 THEN 1 END) AS ranked
+        FROM member_daily GROUP BY date ORDER BY date`).all();
+    return results;
+}
+
 export async function getMembers(db, date) {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : await latestDate(db);
     return { date: d, members: d ? await membersOn(db, d) : [] };

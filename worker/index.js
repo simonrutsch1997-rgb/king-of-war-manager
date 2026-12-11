@@ -105,6 +105,7 @@ function publicRoute(path, url, db, scenario=null,clanTag=null) {
     switch (path) {
         case 'clan': return { key: '', load: () => api.getClan(db) };
         case 'members': { const d = rosterDate(q('date')); return { key: `date=${d}`, load: () => api.getMembers(db, d) }; }
+        case 'members/trends': return { key: '', load: () => api.getRosterTrends(db) };
         case 'members/dates': return { key: '', load: () => api.getMemberDates(db) };
         case 'wars': return { key: '', load: () => api.getWars(db,new Date(),scenario) };
         case 'raids': return { key: '', load: () => api.getRaids(db) };

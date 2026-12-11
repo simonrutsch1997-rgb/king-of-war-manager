@@ -2590,3 +2590,10 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-distribution-row b,.member-distribution-row small{text-align:right;font-variant-numeric:tabular-nums}
 .member-distribution-row .league-display{min-width:0;white-space:normal}
 .member-distribution-row .atk-bar{height:8px}
+.member-league-levels .th-summary-label{font-size:11px;white-space:normal;text-align:center;min-height:2em}
+.member-league-levels .th-summary-level{justify-content:start}
+.member-league-levels .th-summary-level>img{object-fit:contain}
+.donation-share-bar{display:flex;height:16px;overflow:hidden;border-radius:6px;margin:14px 0}
+.donation-share-bar i{display:block;height:100%}
+.donation-share-legend{display:grid;gap:8px}
+.donation-share-legend>div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}

@@ -1,3 +1,4 @@
+import {addDays,daysBetween,donationGain} from '../stats.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
 import {seg,bindToggle,kpi} from '../ui.js';
@@ -67,7 +68,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
 
             </div>
-        ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Recorded season totals; counters reset each season.')}</div>`:''}
+        ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
         ${showValue?'<section class="card" data-profile-section="overview combat" id="pd-prediction"></section>':''}
         <p id="pd-archive-note" class="note"></p>`;
     const el=id=>root.querySelector('#'+id);
@@ -128,7 +129,12 @@ export function mountPlayerDashboard(root,data){
         const cwlKnown=cwlStars.some(s=>s!=null);
         set('pd-cwl',bar(cwlLabels,[series(tr('Stars'),p.a,cwlStars)],{max:rounds?3:undefined}),cwlKnown,cwlKnown?text(rounds?fmtMonth(d.season):tr('Archived CWL seasons'))+' · '+text(tr('Stars')+': '+num(cwlStars.reduce((a,b)=>a+(b||0),0))):'');
         set('pd-rush',line(d.snapshots.map(r=>labelDate(r.date)),d.snapshots.map(r=>r.score),{label:'Rush',yMax:100,yFormat:v=>v+'%',tooltipTitle:title(d.snapshots)}),d.snapshots.length,text(d.snapshots.length?tr('Reference: previous TH {0}',d.snapshots.at(-1).target):tr('No data')));
-        if(showValue)set('pd-donations',line(d.donations.map(r=>labelDate(r.date)),d.donations.map(r=>r.donations??null),{label:tr('Donated'),second:{label:tr('Received'),data:d.donations.map(r=>r.donations_received??null),color:p.b},tooltipTitle:title(d.donations)}),d.donations.some(r=>r.donations!=null||r.donations_received!=null),text(tr('Donations by day')));
+        if(showValue){
+            const raw=d.donations,byDay=new Map(raw.map(r=>[r.date,r])),first=raw[0]?.date,last=raw.at(-1)?.date;
+            const days=first&&last?Array.from({length:Math.max(0,daysBetween(first,last)+1)},(_,i)=>addDays(first,i)):[];
+            const gains=days.map(day=>{const a=byDay.get(addDays(day,-1)),b=byDay.get(day);return a&&b&&[a.donations,a.donations_received,b.donations,b.donations_received].every(v=>Number.isFinite(v)&&v>=0)?donationGain([[a.date,a.donations,a.donations_received],[b.date,b.donations,b.donations_received]]):null;});
+            set('pd-donations',line(days.map(labelDate),gains.map(r=>r?.donated??null),{label:tr('Donated'),second:{label:tr('Received'),data:gains.map(r=>r?.received??null),color:p.b},tooltipTitle:items=>days[items[0]?.dataIndex]}),gains.some(Boolean),text(tr('Donations by day')));
+        }
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
     root.addEventListener?.('click',e=>{if(e.target.closest('[data-matchup-details]')){data.openHistory?.();const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
