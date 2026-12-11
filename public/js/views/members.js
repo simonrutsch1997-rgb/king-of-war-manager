@@ -197,7 +197,7 @@ export function render(root,params={}) {
     const draw = () => {
 
         const all = roster();
-        summary.innerHTML=showValue&&state.date===latest?`<div class="member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span>${esc(({all:'Mitglieder',active:'Aktiv',review:'Auffällig',violation:'Verstöße',unknown:'Unklar',grace:'Schonfrist',unrated:'Unbewertet'})[k]||tr(label))}</span><strong>${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
+        summary.innerHTML=showValue&&state.date===latest?`<div class="kpis member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="kpi member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span class="kpi-label">${esc(({all:'Mitglieder',active:'Aktiv',review:'Auffällig',violation:'Verstöße',unknown:'Unklar',grace:'Schonfrist',unrated:'Unbewertet'})[k]||tr(label))}</span><strong class="kpi-value">${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
 
         const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
         const current=state.date===latest, values=current&&showValue?new Map([...assessments].map(([tag,r])=>[tag,r.value])):new Map();

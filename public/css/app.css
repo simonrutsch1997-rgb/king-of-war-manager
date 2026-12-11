@@ -1541,10 +1541,10 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 @media(max-width:600px){.dashboard-roster .th-summary-head{flex-wrap:nowrap}.dashboard-roster .th-summary-metrics{display:flex;width:auto;flex:none}.dashboard-roster .th-summary-avg{align-items:flex-end;text-align:right}.dashboard-roster .th-summary-levels{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}.dashboard-roster .th-summary-level img{width:34px;height:34px}.dashboard-roster .th-summary-level strong{font-size:19px}}
 
 /* Roster management: responsive, compact cards and a shared performance view. */
-.member-status-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
-.member-status-button {display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface, transparent);color:inherit;text-align:left;cursor:pointer}
-.member-status-button[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:-2px}
-.member-status-button strong {font-size:24px;font-variant-numeric:tabular-nums}
+.kpis.member-status-summary {grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.member-status-button {display:block;text-align:left;cursor:pointer;font:inherit;color:var(--text);width:100%}
+.member-status-button[aria-pressed=true] {outline:1px solid var(--accent);outline-offset:-1px;background:var(--surface-2)}
+.member-status-button .kpi-value {display:block;font-variant-numeric:tabular-nums}
 .member-performance-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .member-performance-metrics>div {display:flex;flex-direction:column;gap:4px;padding:9px;border:1px solid var(--line);border-radius:6px;min-width:0}
 .member-performance-metrics span {font-size:11px;line-height:1.3}
