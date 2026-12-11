@@ -137,13 +137,14 @@ export function matrixHtml(roster,profiles){
     for(const m of roster)groups.get(matrixZone(profiles.get(m.tag))).push(m);
     for(const list of groups.values())list.sort(matrixSort(profiles));
     const unknown=groups.get('unknown'),provisional=groups.get('provisional');
-    return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">${tr('Performance matrix')}</h2><p class="card-sub">Kampfstärke und bestätigte Teilnahme</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
+    return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">Leistungsfelder</h2><p class="card-sub">Kampfstärke und bestätigte Teilnahme</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
+    <div class="kpis matrix-kpis">${[['all','Kader',roster.length],['rated','Bewertet',roster.length-unknown.length-provisional.length],['provisional','Vorläufig',provisional.length],['unknown','Keine Daten',unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false"><span class="kpi-label">${label}</span><strong class="kpi-value">${n}</strong></button>`).join('')}</div>
     <div class="matrix-axis-heading">Angriffsquote ↑</div>
     <div class="matrix-quadrants">${matrixZones.map(z=>{const list=groups.get(z.id);return `<button type="button" class="matrix-cell matrix-cell-${z.tone}" data-matrix-zone="${z.id}" aria-pressed="false"><span class="matrix-cell-head"><strong>${z.title}</strong><b>${list.length}</b></span><span class="matrix-cell-desc">${z.description}</span><span class="matrix-cell-criteria">${esc(z.criteria)}</span><span class="matrix-cell-preview">${list.length?list.slice(0,3).map(m=>`<span>${esc(m.name)}</span>`).join('')+(list.length>3?`<span>+${list.length-3}</span>`:''):'<span>Keine Spieler</span>'}</span><span class="matrix-cell-action">Spieler ansehen →</span></button>`;}).join('')}</div>
     <div class="matrix-axis-heading matrix-axis-bottom">Kampfstärke gegen gleiches RH →</div>
     <p class="note">Vier gleichwertige Bewertungsfelder, keine lineare Skala. Grenzen: 2 erwartete Sterne und 90 % bestätigte Angriffsquote (alle verfügbaren Clans, reguläres Angriffskontingent). Mindestens ${MATRIX_MIN_MATCHUPS} Vergleichsangriffe und ${MATRIX_MIN_WARS} bestätigte Kriege für eine belastbare Einordnung. Keine automatische Regelbewertung.</p>
     <div class="matrix-selection" data-matrix-detail aria-live="polite"><p class="note">Wähle ein Bewertungsfeld, um die zugehörigen Spieler mit ihren genauen Werten zu sehen.</p></div>
-    <button type="button" class="matrix-unknown-toggle" data-matrix-zone="provisional" aria-pressed="false"><span>Vorläufig</span><strong>${provisional.length} Spieler →</strong></button><button type="button" class="matrix-unknown-toggle" data-matrix-zone="unknown" aria-pressed="false" aria-label="Zu wenig Daten: ${unknown.length} Spieler"><span>Zu wenig Daten</span><strong>${unknown.length} Spieler →</strong></button></section>`;
+</section>`;
 }
 function bindMatrix(grid,roster,profiles){
     const detail=grid.querySelector('[data-matrix-detail]');if(!detail)return;
@@ -152,8 +153,8 @@ function bindMatrix(grid,roster,profiles){
         const id=b.dataset.matrixZone,active=b.getAttribute('aria-pressed')==='true';
         buttons.forEach(x=>x.setAttribute('aria-pressed',String(!active&&x===b)));
         if(active){detail.innerHTML='<p class="note">Wähle ein Bewertungsfeld.</p>';return;}
-        const list=roster.filter(m=>matrixZone(profiles.get(m.tag))===id).sort(matrixSort(profiles));
-        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||(id==='provisional'?'Vorläufig':'Zu wenig Daten')}</h3><span class="badge">${list.length} Spieler</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>Prognose</span></span><span><b>${pct(p?.observedUsage)}</b><span>Angriffsquote</span></span></div><small>${p?.matchupSamples??0} Vergleiche · ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} Angriffe · ${p?.observedWars??0} Kriege</small></a>`;}).join('')||'<p class="note">Keine Spieler in diesem Feld.</p>'}</div>`;
+        const list=roster.filter(m=>id==='all'||(id==='rated'?!['unknown','provisional'].includes(matrixZone(profiles.get(m.tag))):matrixZone(profiles.get(m.tag))===id)).sort(matrixSort(profiles));
+        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:'Kader',rated:'Bewertet',provisional:'Vorläufig',unknown:'Keine Daten'}[id]||'Keine Daten')}</h3><span class="badge">${list.length} Spieler</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>Prognose</span></span><span><b>${pct(p?.observedUsage)}</b><span>Angriffsquote</span></span></div><small>${p?.matchupSamples??0} Vergleiche · ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} Angriffe · ${p?.observedWars??0} Kriege</small></a>`;}).join('')||'<p class="note">Keine Spieler in diesem Feld.</p>'}</div>`;
     }));
 }
 export function render(root,params={}) {
@@ -166,6 +167,12 @@ export function render(root,params={}) {
     if (!showValue && ['value','priority'].includes(state.sort)) state.sort='league';
     if(!showValue)state.recommendation='all';
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav('roster')}${noDataMessage()}</div>`; return; }
+    if(params.matrix){
+        const roster=members(),cutoff=new Date().toISOString().replace(/[-:]/g,'');
+        const profiles=performanceProfiles([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],store.clan.tag,cutoff,roster,store.archiveWars,{matchupProfiles:store.matchupProfiles});
+        root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Performance matrix')}</h1><p class="page-sub">Aktueller Kader · ${roster.length} Spieler</p></div></div><div class="stack">${memberNav('matrix')}<div id="memberGrid">${matrixHtml(roster,profiles)}</div></div>`;
+        bindMatrix(root.querySelector('#memberGrid'),roster,profiles);return;
+    }
     const latest = store.memberDates[0];
     if (state.list === null || !state.date || !store.memberDates.includes(state.date)) { state.date = latest; state.list = null; }
     if(state.date!==latest&&state.sort==='new')state.sort='league';

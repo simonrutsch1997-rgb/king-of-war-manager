@@ -13,9 +13,9 @@ import { t as tr } from "../i18n.js";
  */
 import { store, members } from '../store.js';
 import { esc, num, parseCoc, fmtDate, assetUrl } from '../util.js';
-import { seg, bindToggle, select, bindSelect, kpi, noDataMessage, mountPagedList, mountMultiSelect } from '../ui.js';
+import { seg, bindToggle, select, bindSelect, noDataMessage, mountPagedList, mountMultiSelect } from '../ui.js';
 import { warHistory, record, warStarHistory } from '../stats.js';
-import { warHero, warRow, fillPredictions, startCountdowns, predictionRecord, recordAccuracy } from './warParts.js';
+import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js';
 
 const state = { result: 'all', members: [], match: 'any', period:'all' };
 
@@ -82,7 +82,6 @@ export function render(root, {tab = 'current'} = {}) {
         <div class="stack cw-layout">
             <div class="controls cw-history-period">${select('period','Zeitraum',[{value:'all',label:'Gesamter Zeitraum'},{value:'30',label:'Letzte 30 Tage'},{value:'90',label:'Letzte 90 Tage'},{value:'180',label:'Letzte 180 Tage'}],state.period)}</div>
             <div id="historyOverview"></div>
-            ${store.session?.shared===true&&store.wars.some(w=>w.kind!=='cwl'&&w.state==='warEnded')?`<details class="card scout-more"><summary>Prognosegenauigkeit</summary><div id="trackRecord" aria-live="polite">${kpi(tr('Predictions'),'…',tr('Checking past wars…'))}</div></details>`:''}
             <section class="card" aria-labelledby="hist-h">
                 <div class="card-head"><div><h2 class="card-title" id="hist-h">${tr("War history")}</h2>
                 <p class="card-sub">${tr("Regular wars. Tracked wars open a full breakdown; older wars come from the war log. CWL is on the")} <a class="player-link" href="#/cwl">${tr("CWL tab")}</a>.</p></div></div>
@@ -134,20 +133,6 @@ export function render(root, {tab = 'current'} = {}) {
     draw();
 
     fillPredictions(root);
-    fillTrackRecord(root.querySelector('#trackRecord'));
     const stop = startCountdowns(root);
     return () => { stop(); picker.destroy(); };
-}
-
-/** Small tile: how often the pre-war prediction called the result, linking to the full report. */
-function fillTrackRecord(box) {
-    if (!box) return;
-    predictionRecord(store.wars.filter(w => w.kind !== 'cwl'), { cancelled: () => !box.isConnected }).then(rows => {
-        if (!rows || !box.isConnected) return;
-        const { n, hits } = recordAccuracy(rows);
-        const link = ("<a class=\"player-link\" href=\"#/wars/analysis/predictions\">" + tr("Track record") + "</a>");
-        box.innerHTML = n
-            ? kpi(tr("Predictions right"), `${hits}/${n}`, `last ${n} war${n === 1 ? '' : 's'} · ${link}`)
-            : kpi(tr("Predictions right"), '—', link);
-    });
 }

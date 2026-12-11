@@ -5,7 +5,8 @@ import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMe
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { RULE_SPECS, PERIODS, validateRules } from '../activity-rules.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
-import { memberNav } from './member-nav.js';
+import { memberNav,memberSettingsNav } from './member-nav.js';
+import {recruitmentPolicyHtml} from './recruitmentPolicy.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
@@ -44,16 +45,26 @@ let filter = 'all';
 export function render(root, { tab = 'activity', status } = {}) {
     if(!canViewMemberSettings()){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}
     if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
+    if(tab==='recruitment'){
+        root.innerHTML=`<div class="page-head"><h1 class="page-title">Aufnahmekriterien</h1></div><div class="stack">${memberNav('recruitment')}${memberSettingsNav('recruitment')}<div id="recruitmentPolicyContent">${store.clan?recruitmentPolicyHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[]):noDataMessage()}</div></div>`;
+        if(!store.clan)return;
+        let alive=true;
+        const content=root.querySelector('#recruitmentPolicyContent');
+        fetch('api/clan-benchmark',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+            if(alive&&content&&canViewMemberSettings())content.innerHTML=recruitmentPolicyHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[],data?.reference||null);
+        }).catch(()=>{});
+        return ()=>{alive=false;};
+    }
     const selectedTab = tab === 'rules' ? 'rules' : 'activity';
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}
-        ${selectedTab==='rules'&&canViewMemberSettings()?`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a><a class="btn" href="#/members/assessment">${tr("Activity monitoring")}</a></div>`:""}${noDataMessage()}</div>`; return; }
+        ${selectedTab==='rules'?memberSettingsNav('rules'):''}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">
         <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub">${tr("Member activity and shared clan rules")}</p></div>
         ${selectedTab === 'activity' ? exportButtons() : ''}
     </div>
     <div class="stack">
         ${memberNav(selectedTab)}
-        ${selectedTab==='rules'&&canViewMemberSettings()?`<div class="row-wrap"><a class="btn" href="#/members/value">${tr("Clan value weighting")}</a><a class="btn" href="#/members/assessment">${tr("Activity monitoring")}</a></div>`:""}
+        ${selectedTab==='rules'?memberSettingsNav('rules'):''}
         <div id="activityContent" class="stack"><p class="note">${tr("Loading clan rules…")}</p></div>
     </div>`;
     let alive = true;

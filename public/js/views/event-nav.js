@@ -3,7 +3,7 @@ import {esc} from '../util.js';
 export function eventNav(section,current,period){
     const base='#/'+section;
     const tabs=[['current',base,'Current event'],['history',base+'/history','History'],['players',base+'/players','Player statistics']];
-    if(section==='raids')tabs.push(['combat',base+'/combat'+(period?'/'+encodeURIComponent(period):''),'Attacks & defenses']);
+    if(section==='raids')tabs.splice(1,0,['combat',base+'/combat'+(period?'/'+encodeURIComponent(period):''),'Attacks & defenses']);
     const label=section==='raids'?'Raid Weekends':'Clan Games';
     return `<nav class="seg submenu member-subnav event-subnav" aria-label="${esc(tr(label))}">${tabs.map(([id,href,title])=>`<a href="${href}"${id===current?' aria-current="page"':''}>${esc(tr(id==='current'?(section==='raids'?'Current weekend':'Current Clan Games'):title))}</a>`).join('')}</nav>`;
 }

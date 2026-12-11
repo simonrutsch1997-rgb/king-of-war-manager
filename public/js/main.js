@@ -48,7 +48,7 @@ function route() {
             if (a === 'donations') return { view: canViewMemberSettings() ? reports : members, section, params: { id: 'donations', memberSection: true } };
             if (a === 'history') return { view: reports, section, params: { id: 'membership', memberSection: true } };
             if (a === 'value') return { view: canViewMemberValue() ? memberValue : members, section };
-            if (a === 'activity' || a === 'rules') return { view: activity, section, params: { tab: a, status: b } };
+            if (a === 'activity' || a === 'rules' || a === 'recruitment') return { view: activity, section, params: { tab: a, status: b } };
             return a ? { view: player, section, params: { tag: `#${a}` } } : { view: members, section };
         // CWL war pages belong to the CWL tab in the navigation.
         case 'wars':

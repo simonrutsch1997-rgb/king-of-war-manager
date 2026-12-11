@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultValueSettings,validateValueSettings} from '../public/js/member-value-settings.js';
 import {valueContext,memberValue,blendMetric} from '../public/js/member-value.js';
-import {memberNav} from '../public/js/views/member-nav.js';
+import {memberNav,memberSettingsNav} from '../public/js/views/member-nav.js';
 import {store} from '../public/js/store.js';
 const now=Date.parse('2026-12-09T12:00:00Z'), own='#CLAN';
 const iso=d=>new Date(now-d*86400000).toISOString();
@@ -47,7 +47,8 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     for(const k of ['raids','games'])assert.equal(v.details.find(d=>d.key===k).metric,null,k);
     assert.ok(memberValue(members[0],null,c).details[0].points>v.details[0].points);
     store.session={shared:true};
-    assert.match(memberNav('value'),/href="#\/members\/assessment" aria-current="page"/);
+    assert.match(memberNav('value'),/href="#\/members\/rules" aria-current="page"/);
+    assert.match(memberSettingsNav('value'),/href="#\/members\/value" aria-current="page"/);
 });
 
  test('five tracked values replace history, four blend it',()=>{

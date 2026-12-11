@@ -12,7 +12,7 @@ test('matrix keeps unknown evidence separate and shares CWL expected stars',()=>
     assert.equal(profiles.get('#A').reliability,null);
     assert.equal(profiles.get('#A').expected,rating('#A',16,16).stars);
     assert.doesNotMatch(matrixHtml(roster,profiles),/class="matrix-point"/);
-    assert.match(matrixHtml(roster,profiles),/2 Spieler/);
+    assert.match(matrixHtml(roster,profiles),/data-matrix-zone="unknown"[^>]*><span class="kpi-label">Keine Daten<\/span><strong class="kpi-value">2/);
 });
 
 test('four equally weighted visual fields use confirmed participation and preserve thresholds',()=>{

@@ -2547,3 +2547,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-status-button.warn {border-top:2px solid var(--warn)}
 .member-status-button.loss {border-top:2px solid var(--bad)}
 .member-status-button.prep {border-top:2px solid var(--info)}
+
+/* Matrix coverage KPIs use the shared dashboard cards; no extra roster filters. */
+.kpis.matrix-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:600px){.kpis.matrix-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

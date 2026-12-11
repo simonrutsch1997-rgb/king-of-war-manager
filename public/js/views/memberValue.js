@@ -1,7 +1,7 @@
 import {t as tr} from '../i18n.js';
 import {esc,num} from '../util.js';
 import {store,canViewMemberValue,canViewMemberSettings} from '../store.js';
-import {memberNav} from './member-nav.js';
+import {memberNav,memberSettingsNav} from './member-nav.js';
 import {VALUE_KEYS,VALUE_PERIODS,defaultValueSettings,validateValueSettings} from '../member-value-settings.js';
 import {valueLabels} from '../member-value-data.js';
 import {mountTable,noDataMessage} from '../ui.js';
@@ -19,7 +19,7 @@ export function valueDetailsHtml(v){
 
 export function render(root){
     if(!canViewMemberValue()){root.innerHTML=`<a class="btn" href="#/members">${tr("Members")}</a>`;return;}
-    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Members')}</h1><p class="page-sub">${tr('Clan value')}</p></div></div><div class="stack">${memberNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
+    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Members')}</h1><p class="page-sub">${tr('Clan value')}</p></div></div><div class="stack">${memberNav('value')}${memberSettingsNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
     if(!store.clan)return;
     const content=root.querySelector('#memberValueContent');
     let alive=true,doc=null,saving=false,loading=false,assessment=null,table=null;
