@@ -66,12 +66,12 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
     </section>`;
 }
 
-export function dashboardWarDetailsHtml(war){
-    return '<details class="card overview-context dashboard-war-details"><summary>Kriegsdetails</summary><div class="dashboard-war-rosters">'+[war.clan,war.opponent].map(side=>'<div><h3 class="card-title">'+esc(side.name)+'</h3>'+((side.members||[]).slice().sort((a,b)=>a.mapPosition-b.mapPosition).map((m,i)=>'<div class="dashboard-war-roster-row"><span>#'+(i+1)+'</span><strong>'+esc(m.name||m.tag)+'</strong><span>RH '+(m.townhallLevel??m.townHallLevel??'—')+'</span><span>'+(m.attacks?.length??0)+' Angr.</span></div>').join('')||'<p class="note">Keine Aufstellung verfügbar</p>')+'</div>').join('')+'</div></details>';
+export function dashboardWarDetailsHtml(war,{projected=false}={}){
+    return '<details class="card overview-context dashboard-war-details"><summary>'+ (projected?'Voraussichtliche Aufstellungen':'Kriegsdetails') +'</summary><div class="dashboard-war-rosters">'+[war.clan,war.opponent].map(side=>'<div><h3 class="card-title">'+esc(side.name)+'</h3>'+((side.members||[]).slice().sort((a,b)=>a.mapPosition-b.mapPosition).map((m,i)=>'<div class="dashboard-war-roster-row"><span>#'+(i+1)+'</span><strong>'+esc(m.name||m.tag)+'</strong><span>RH '+(m.townhallLevel??m.townHallLevel??'—')+'</span><span>'+(projected?'—':(m.attacks?.length??0)+' Angr.')+'</span></div>').join('')||'<p class="note">Keine Aufstellung verfügbar</p>')+'</div>').join('')+'</div></details>';
 }
 
 /** Future CWL matchup: same scoreboard layout, without invented live war data. */
-export function futureCwlHero({round,clan,opponent,teamSize,season}){
+export function futureCwlHero({round,clan,opponent,teamSize,season,ownRoster=[],enemyRoster=[],forecast=null}){
     return `<section class="card war-hero cwl-future-hero" aria-label="${esc(tr('Round {0}',round))} · ${esc(tr('CWL forecast'))}">
         <div class="war-hero-top"><div class="row-wrap"><span class="badge gold">CWL · ${tr('Round {0}',round)}</span><span class="badge prep">${tr('CWL forecast')}</span></div><span class="countdown">${tr('Not started')}</span></div>
         <div class="scoreboard">
@@ -79,6 +79,8 @@ export function futureCwlHero({round,clan,opponent,teamSize,season}){
             <div class="score"><p class="score-num" data-cwl-hero-score="${round}">— – —</p><p class="score-sub">${tr('Expected final score')}</p><p class="score-sub" data-cwl-hero-dest="${round}">—</p><p class="score-sub">${teamSize?teamSize+' v '+teamSize:''}</p></div>
             ${opponent?`<a class="team right scout-clan-link" href="${esc(clanHref(opponent.tag,season))}" title="${tr('Open clan profile')}"><img src="${esc(assetUrl(opponent.badgeUrls?.small))}" alt=""><div class="min-w-0"><p class="team-name">${esc(opponent.name)}</p><p class="team-sub">${tr('Estimated lineup')}</p></div></a>`:`<div class="team right"><p class="team-name">${tr('Opponent not yet known')}</p></div>`}
         </div>
+        <div class="cw-hero-progress dashboard-round-pending"><span class="note">Angriffe beginnen am Kampftag</span></div>
+        ${overviewWarComparison({teamSize,clan:{members:ownRoster},opponent:{members:enemyRoster}},'future',forecast)}
         <div class="prob" data-cwl-hero-prob="${round}"><p class="note">${tr('Calculating CWL simulation…')}</p></div>
     </section>`;
 }
@@ -347,11 +349,11 @@ export function warRow(e,{visual=false}={}) {
     return `<div class="war-row${visual?' cw-history-card':''}">${inner}</div>`;
 }
 
-function overviewWarComparison(war,phase){
+export function overviewWarComparison(war,phase,forecast=null){
     const sides=[war.clan,war.opponent],th=sides.map(s=>townHallStats(s.members||[]));
     const stats=sides.map(s=>attackStatistics((s.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     const format=v=>v==null?'—':num(v,1);
     const row=(label,a,b)=>`<div class="dashboard-war-metric"><strong>${a}</strong><span class="note">${label}</span><strong>${b}</strong></div>`;
     const now=Date.now(),profiles=store.matchupProfiles||[];const offense=sides.map(side=>{const roster=side.members||[];const values=roster.map(m=>profiles.find(p=>p.tag===m.tag&&p.th===(m.townhallLevel??m.townHallLevel)&&Date.parse(p.at)<=now&&now-Date.parse(p.at)<=6*86400000)?.score).filter(Number.isFinite);return values.length?num(values.reduce((a,b)=>a+b,0)/values.length,1)+' % · '+values.length+'/'+war.teamSize:'—';});
-    return '<div class="dashboard-war-comparison">'+row('Ø Rathaus',...th.map(t=>t.known===war.teamSize?format(t.average):'—'))+row('Offensivausbau',...offense)+(phase==='preparation'?'':row('Ø Sterne / Angriff',...stats.map(t=>format(t.avgStars))))+'</div>';
+    return '<div class="dashboard-war-comparison">'+row('Ø Rathaus',...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+row('Offensivausbau',...offense) +row(phase==='future'?'Ø Sterne / Angriff · Prognose':'Ø Sterne / Angriff',...(phase==='future'?[forecast?.available?forecast.us?.mean:null,forecast?.available?forecast.them?.mean:null].map(v=>format(Number.isFinite(v)&&war.teamSize?v/war.teamSize:null)):stats.map(t=>format(t.avgStars))))+'</div>';
 }

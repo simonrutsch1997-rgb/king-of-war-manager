@@ -23,6 +23,7 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     }
     const detailPairs=comparison?.rows.filter(r=>r.ours&&r.enemy).map(r=>({ours:r.ours,enemy:r.enemy,enemyClan:comparison.opponent?.tag}))||[];
     const result=simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars,archiveWars,matchupProfiles,now,sims,detailPairs,tactics:published?.tactics||{}});
+    result.dashboardLineups=Object.fromEntries(rounds.map(r=>[r.round,roster.filter(m=>lineups[r.round]?.includes(m.tag)).map(m=>({tag:m.tag,name:m.name,townHallLevel:m.th}))]));
     if(detail)result.detail={...detail,comparison};
     return result;
 }

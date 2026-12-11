@@ -212,11 +212,19 @@ export function dashboardRosterOptions(clan,wars,seasons,published={},draft=null
     }
     return options;
 }
-function leagueDistribution(roster){
+export function leagueDistribution(roster){
     const groups=new Map();
     for(const m of roster){const l=m.leagueTier||m.league,key=l?.id||l?.name||'unknown';const row=groups.get(key)||{l,n:0};row.n++;groups.set(key,row);}
     const rows=[...groups.values()].sort((a,b)=>leagueRank(b.l)-leagueRank(a.l));
-    return '<section class="card dashboard-roster"><div class="card-head"><h2 class="card-title">Ligaverteilung</h2><a class="btn" href="#/members/composition">Details</a></div><div class="dashboard-league-distribution">'+rows.map(({l,n})=>`<div class="dashboard-league-row"><div class="dashboard-league-name">${l?leagueIconHtml(l,'player',32):''}<span>${esc(l?leagueName(l.name||leagueAssets.get(l.id)?.name||'—'):'Unbekannt')}</span></div><div class="overview-meter"><i style="width:${100*n/Math.max(1,roster.length)}%"></i></div><strong>${n}</strong></div>`).join('')+'</div></section>';
+    const ranked=rows.filter(r=>Number.isInteger(r.l?.id)&&r.l.id>105000000&&r.l.id<=105000036);
+    const total=roster.length,known=ranked.reduce((n,r)=>n+r.n,0),max=Math.max(1,...rows.map(r=>r.n));
+    const levels=ranked.flatMap(r=>Array(r.n).fill(r.l.id)).sort((a,b)=>b-a);
+    const median=levels[Math.floor((levels.length-1)/2)],peak=ranked[0]?.l;
+    const label=l=>esc(l?leagueName(l.name||leagueAssets.get(l.id)?.name||'—'):'Unbekannt');
+    const display=l=>l?leagueDisplay(l,'player',28):'—';
+    const medianLeague=median?{id:median,name:leagueAssets.get(median)?.name}:null;
+    const metrics=`<div class="league-kpi-grid"><div><span class="note">Rangspieler</span><strong>${known}<small> / ${total}</small></strong></div><div><span class="note">Mittlere Liga</span><strong>${display(medianLeague)}</strong></div><div><span class="note">Höchste Liga</span><strong>${display(peak)}</strong></div></div>`;
+    return '<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">Ligaverteilung</h2><p class="card-sub">Rangstruktur des Kaders · Anzahl und Anteil</p></div><a class="btn" href="#/members/composition">Details</a></div>'+metrics+'<div class="league-distribution-chart">'+rows.map(({l,n})=>`<div class="league-chart-row"><div class="dashboard-league-name">${l?leagueIconHtml(l,'player',28):''}<span>${label(l)}</span></div><div class="league-chart-track"><i style="width:${100*n/max}%"></i></div><strong>${n}</strong><span class="note">${num(total?100*n/total:0,1)}%</span></div>`).join('')+'</div><p class="note">Mittlere Liga: Median der bekannten Rangspieler. Balken relativ zur größten Ligagruppe; Prozentwerte bezogen auf den gesamten Kader.</p></section>';
 }
 
 function seasonSummary(season,tag){
