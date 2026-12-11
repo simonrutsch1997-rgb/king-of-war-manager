@@ -64,12 +64,19 @@ export function drawParticipation(body, rows) {
 export function raidMembershipLabel(tag,raid) {
     const clan=store.clan, roster=clan?.memberList;
     if(!tag || store.dataAvailability?.clan===false || !Array.isArray(roster) ||
-        (Number.isInteger(clan.members)&&roster.length!==clan.members) || roster.some(m=>m.tag===tag))return '';
+        (Number.isInteger(clan.members)&&roster.length!==clan.members))return 'Kaderstand offen';
+    if(roster.some(m=>m.tag===tag))return 'Im Clan';
     const wasMember=r=>r?.rosterTags?.includes(tag)||Object.hasOwn(r?.rosterTownHalls||{},tag);
     if(wasMember(raid)||Object.hasOwn(store.history?.joinedAt||{},tag)||
         store.history?.events?.some(e=>e.tag===tag&&(e.type==='join'||e.type==='leave'))||
         store.raids?.some(wasMember))return 'Ausgetreten';
     return 'Extern';
+}
+
+const membershipOrder={'Im Clan':0,'Kaderstand offen':1,'Extern':2,'Ausgetreten':3};
+export function raidMembershipOrder(tags,raid) {
+    const ranks=new Map(Array.from(tags,tag=>[tag,membershipOrder[raidMembershipLabel(tag,raid)]]));
+    return (a,b)=>ranks.get(a)-ranks.get(b);
 }
 
 function raidIdentity(m,raid,status) {
@@ -184,7 +191,8 @@ export function render(root, { start, tab='current' }) {
         <div class="raid-week-value"><span class="note">Angriffe</span><strong>${fraction(personal.attacks,personal.limit)}</strong></div>
         <div class="raid-week-value"><span class="note">Hauptstadtgold</span><strong>${num(personal.capitalResourcesLooted)}</strong></div></section>`:'';
     const hall=p=>p.townHallLevel??p.townhallLevel??raid.rosterTownHalls?.[p.tag]??0;
-    const sorted=[...players].sort((a,b)=>hall(b)-hall(a)||(a.name||a.tag).localeCompare(b.name||b.tag));
+    const groupOrder=raidMembershipOrder(players.map(p=>p.tag),raid);
+    const sorted=[...players].sort((a,b)=>groupOrder(a.tag,b.tag)||hall(b)-hall(a)||(a.name||a.tag).localeCompare(b.name||b.tag));
     const participants=`<section class="card raid-week-roster"><details open><summary><strong>${live?'Kader und Teilnehmer':'Erfasste Spieler'}</strong> <span class="badge">${num(players.length)}</span></summary>
         <div class="raid-participants">${sorted.map(p=>raidMemberCard(p,raid,p.outside?'Extern':statusNames[p.raidStatus]||'')).join('')}</div></details></section>`;
     const heading=`<div class="page-head"><div><h1 class="page-title">${combat?'Angriffe &amp; Verteidigung':tr("Raid Weekends")}</h1><div class="page-sub">${league}</div></div>${controls}</div>`;
@@ -211,7 +219,7 @@ export function render(root, { start, tab='current' }) {
         { key: 'destroyed', label: tr("Districts destroyed"), num: true, value: r => r.destroyed, render: r => `${num(r.destroyed)}/${num(r.districts)}${r.done ? (" <span class=\"badge win\">" + tr("Cleared") + "</span>") : ''}`, exportValue: r => `${r.destroyed}/${r.districts}` }
     ];
     const views = {
-        summary: { columns: playerCols, rows: players, sort: { key: 'gold', dir: 'desc' }, title: tr("Players"), noun: 'players' },
+        summary: { columns: playerCols, rows: sorted, sort: { key: 'gold', dir: 'desc' }, title: tr("Players"), noun: 'players' },
         attacks: { columns: clanCols(tr("Target clan")), rows: logRows(raid.attackLog, 'defender'), title: tr("Our raids"), noun: 'raids' },
         defenses: { columns: clanCols(tr("Attacking clan")), rows: logRows(raid.defenseLog, 'attacker'), title: tr("Defenses"), noun: 'defenses' }
     };
