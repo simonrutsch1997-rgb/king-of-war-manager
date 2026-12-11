@@ -1,3 +1,4 @@
+import {resolveCwlRound} from '../cwl-round-data.js';
 import {personalMember} from '../member-live-dashboard.js';
 import {personalWarHtml,mountMemberTargets} from './memberLiveDashboard.js';
 import {cwlPlanOutput} from './cwlPlanOutput.js';
@@ -59,12 +60,15 @@ export function combatSummary(war,side,phase){
     return `<div class="cw-attack-summary"><h3 class="card-title">Kampfleistung · ${esc(side.name||'')}</h3><div class="scout-kpis">${tile('Angriffsquote',pc(usage),slots.remaining===null?'Keine bestätigte Gesamtzahl':(total-slots.remaining)+' / '+total+' Angriffe')}${tile('Dreisternequote',pc(stats.tripleRate),stats.triples+' Dreisterneangriffe')}${tile('Ø Sterne',stats.used?num(stats.avgStars,2)+' ★':'—','Pro bestätigtem Angriff')}${tile('Ø Zerstörung',stats.used?num(stats.avgDestruction,1)+'%':'—','Pro bestätigtem Angriff')}</div><div class="cw-attack-charts"><div><h4 class="card-title">Angriffsergebnisse</h4>${stats.used?`<div class="cw-star-chart">${stats.distribution.map((n,i)=>`<div><strong>${n}</strong><div class="cw-star-bar"><i style="height:${100*n/Math.max(1,...stats.distribution)}%"></i></div><span>${i} ★</span></div>`).join('')}</div>`:'<p class="note">Keine bestätigten Einzelangriffe.</p>'}</div><div><h4 class="card-title">${side===war.opponent?'Unsere Verteidigung':'Gegnerische Basen'}</h4>${known?`<div class="scout-rush-bar">${categories.map(([label,n,cls])=>`<i class="${cls}" style="width:${100*n/war.teamSize}%" title="${label}: ${n}"></i>`).join('')}</div><div class="scout-rush-legend">${categories.map(([label,n,cls])=>`<div><i class="${cls}"></i><span>${label}</span><b>${n}</b></div>`).join('')}</div>`:'<p class="note">Basisstatus nicht vollständig erfasst.</p>'}</div></div><p class="note">${stats.used} bestätigte Einzelangriffe${confirmed?'':' · Daten unvollständig'}. Angriffssterne sind nicht automatisch zusätzliche Clansterne.</p></div>`;
 }
 export function render(root, { id, current=false }) {
-    const war = store.wars.find(w => w.id === id);
+    const war = store.wars.find(w => w.id === id)||store.cwl.flatMap(s=>s.wars||[]).find(w=>w.id===id);
     if (!war) {
         root.innerHTML = `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
         return;
     }
     const phase = warPhase(war);
+    const season=war.kind==='cwl'?store.cwl.find(s=>s.season===war.season):null;
+    const published=season&&store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published;
+    const roundData=season?resolveCwlRound({season,clan:store.clan,round:war.round,published}):null;
     let odds=null;try{odds=memberOdds(war);}catch{}
     const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
     const hasPlan = planApplies(war);
@@ -72,8 +76,10 @@ export function render(root, { id, current=false }) {
     if (state.lastWar !== id || state.lastCurrent !== current || !views.some(v=>v.value===state.side)) state.side = views[0].value;
     state.lastWar = id;
     state.lastCurrent=current;
-    const ourMap = new Map(war.clan.members.map(m => [m.tag, m]));
-    const theirMap = new Map(war.opponent.members.map(m => [m.tag, m]));
+    const comparison=war.kind==='cwl'?roundComparison({fixed:true,war},[],war.teamSize):null;
+    const displayRoster=(side,key)=>comparison?comparison.rows.filter(r=>r[key]).map(r=>({...r[key],mapPosition:r.position})):side.members;
+    const ourMap=new Map(displayRoster(war.clan,'ours').map(m=>[m.tag,m]));
+    const theirMap=new Map(displayRoster(war.opponent,'enemy').map(m=>[m.tag,m]));
 
     const attacksOf = (list) => list.flatMap(m => m.attacks || []);
     const ourAtks = attacksOf(war.clan.members), theirAtks = attacksOf(war.opponent.members);
@@ -95,7 +101,7 @@ export function render(root, { id, current=false }) {
         ${current?warNav('current'):''}
         <div class="stack cw-layout">
             ${personalWarHtml(war,personalMember(store.session,store.clan?.memberList||[]))}
-            ${warHero(war, { link: false, review: true, combatDetail:true })}
+            ${warHero(war, { link: false, review: true, combatDetail:true,overview:true,roundDashboard:true,roundData })}
             <section class="card" aria-labelledby="roster-h">
                 <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
                 ${seg('side', tr("View"), views, state.side, { submenu: true })}
@@ -141,7 +147,7 @@ export function render(root, { id, current=false }) {
         const confirmed=warAttackSlots(war,side).players!==null;
         const saved=store.warPlans?.plans?.[war.id];
         const verdicts=store.session?.shared===true&&state.side==='us'&&saved&&!saved.frozen?new Map(auditWarPlan(war,saved).rows.filter(r=>r.attack).map(r=>[r.attacker.tag+'|'+r.attack.order,r])):new Map();
-        const list = state.side === 'us' ? war.clan.members : war.opponent.members;
+        const list = [...(state.side==='us'?ourMap:theirMap).values()];
         const targets = state.side === 'us' ? theirMap : ourMap;
         const stars = (m) => (m.attacks || []).reduce((s, x) => s + x.stars, 0);
         const rows = list
@@ -186,6 +192,18 @@ export function render(root, { id, current=false }) {
     });
 
     fillPredictions(root, { detailed: store.session?.shared===true });
+    if(season&&['preparation','inWar'].includes(phase))try{
+        const job=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
+        const update=result=>{
+            job.terminate();
+            const hero=root.querySelector('.dashboard-unified-war');if(!hero?.isConnected||hero.getAttribute('aria-label')!==documentLabel)return;
+            const data=resolveCwlRound({season,clan:store.clan,round:war.round,published,forecast:result});
+            hero.outerHTML=warHero(war,{link:false,review:true,overview:true,roundDashboard:true,roundData:data,forecast:result?.rounds?.find(r=>r.round===war.round)??null});
+        };
+        const documentLabel=root.querySelector('.dashboard-unified-war')?.getAttribute('aria-label');
+        job.onmessage=({data})=>update(data.result);job.onerror=()=>update(null);
+        job.postMessage({overview:true,season,clan:store.clan,published,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
+    }catch{}
     document.title = tr("{0} · Clan Stats", title);
     mountMemberTargets(root);
     return startCountdowns(root);

@@ -20,7 +20,7 @@ test('recorded lineups supersede projections, preserving real map position and h
     const r=roundComparison({fixed:true,scenarios,war:{state:'inWar',clan:{members:[
         {tag:'#A',name:'A',townhallLevel:14,mapPosition:2},{tag:'#B',name:'B',townhallLevel:16,mapPosition:1}
     ]},opponent:{tag:'#Z',name:'Actual',members:[{tag:'#Z2',name:'Z2',townhallLevel:17,mapPosition:2}]}}},planned,2,'#Y');
-    assert.equal(r.mode,'actual');
+    assert.equal(r.mode,'partial');
     assert.equal(r.candidates.length,0);
     assert.equal(r.opponent.tag,'#Z');
     assert.deepEqual(r.rows.map(x=>[x.ours?.th,x.enemy?.tag]),[[16,undefined],[14,'#Z2']]);

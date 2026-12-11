@@ -1,3 +1,6 @@
+import {liveTargetContext,liveRecommendations,resolveCwSlot} from '../cw-live-targets.js';
+export {liveRecommendations} from '../cw-live-targets.js';
+import {memberTh} from '../cwl-planner.js';
 import {departedWarMembers} from '../war-availability.js';
 import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars} from '../war-slots.js';
 import {warAttackSlots} from '../combat-statistics.js';
@@ -43,14 +46,15 @@ export function plansLockedHtml(state) {
 export const plansState = () => store.session ? store.warPlansState : 'signedOut';
 
 export function targetDifficulty(m,e,odds=null){
+        m={...m,townhallLevel:memberTh(m)};e={...e,townhallLevel:memberTh(e)};
         const shift = e.mapPosition - m.mapPosition;
-        const where = shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'nach unten' : 'nach oben'}`;
+        const where = !Number.isFinite(shift)?'Position unbekannt':shift === 0 ? 'mirror' : `${Math.abs(shift)} ${shift > 0 ? 'nach unten' : 'nach oben'}`;
         const d = m.townhallLevel - e.townhallLevel;
-        const th = `TH${e.townhallLevel}${d === 0 ? ' (gleich)' : ` (${Math.abs(d)} ${d > 0 ? 'unter' : 'über'} TH${m.townhallLevel})`}`;
+        const th = !Number.isFinite(d)?'Rathaus unbekannt':`TH${e.townhallLevel}${d === 0 ? ' (gleich)' : ` (${Math.abs(d)} ${d > 0 ? 'unter' : 'über'} TH${m.townhallLevel})`}`;
         const best = e.bestOpponentAttack;
         const taken = best ? (best.stars === 3 ? 'Bereits 3★' : `${best.stars}★ ${best.destructionPercentage}% bisher`) : '';
-        const o = odds?.(m.tag, m.townhallLevel, e.townhallLevel,e.tag);
-        if (!o) {
+        const o = Number.isInteger(m.townhallLevel)&&m.townhallLevel>0&&Number.isInteger(e.townhallLevel)&&e.townhallLevel>0?odds?.(m.tag, m.townhallLevel, e.townhallLevel,e.tag):null;
+        if (!o||!Number.isFinite(o.p3)||!Number.isFinite(o.mu)) {
             const [label, tone] = ["Nur RH-Vergleich", "prep"];
             return { attacker:{tag:m.tag,name:m.name,position:m.mapPosition,th:m.townhallLevel}, label, tone, where, th, taken, odds: '', pct: null, d };
         }
@@ -82,18 +86,6 @@ export function planComparisonHtml(war,slots,odds){
 }
 
 /** One distinct next target per available player; maximize incremental expected stars. */
-function liveTargetContext(war,plan,odds){
-
-    if(warPhase(war)!=='inWar'||plan.rules.recommendations===false||!odds)return null;
-    const slots=warAttackSlots(war,war.clan);
-    if(!slots.players)return null;
-    const prior=war.clan.members.flatMap(m=>(m.attacks||[]).map(a=>({...a,attackerTag:m.tag})));
-    if(!prior.length||!validAttackOrder(prior)||prior.some(a=>!Number.isInteger(a.stars)||a.stars<0||a.stars>3))return null;
-    const bases=war.opponent.members.map(e=>({tag:e.tag,th:e.townhallLevel,position:e.mapPosition,hit:prior.some(a=>a.defenderTag===e.tag),best:Math.max(0,...prior.filter(a=>a.defenderTag===e.tag).map(a=>a.stars))}));
-    const planned={...plan,slots:attackSlots(war,plan)};
-    const players=slots.players.filter(m=>m.remaining>0&&!departedWarMembers(war,store.clan).has(m.tag)).map(m=>({tag:m.tag,th:m.townhallLevel,allowed:attackEligibility(slotBinding(plan,m.tag,slots.limit-m.remaining+1)?{...plan.rules,...(m.remaining===2?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules,slotOwn(planned,m.tag,slots.limit-m.remaining+1),m.tag,slots.limit-m.remaining+1,prior,bases.map(b=>b.tag))}));
-    return {slots,players,bases};
-}
 export function liveTargetOptions(war,plan,odds){
     const c=liveTargetContext(war,plan,odds);if(!c)return [];
     return c.bases.filter(b=>b.best<3).map(b=>({...b,options:c.players.filter(p=>!p.allowed.uncertain&&p.allowed.tags.has(b.tag)).map(p=>{
@@ -123,27 +115,6 @@ function openTargetsHtml(war,plan,odds){
         return `<details class="cw-open-target"><summary><img class="th-sm" src="${thImg(b.th)}" alt=""><span><strong>#${b.position} · ${esc(enemy?.name||'')}</strong><small class="note">RH ${b.th} · ${b.hit?b.best+'★ bisher':'Unangegriffen'}</small></span><span class="badge prep">${b.hit?'Aufräumen':'Erstangriff'}</span></summary><div class="cw-target-options">${b.options.slice(0,3).map(o=>`<div class="cw-target-option"><img class="th-sm" src="${thImg(o.m.townhallLevel)}" alt=""><div><button class="player-link" type="button" data-live-opponent="${esc(b.tag)}" data-attacker="${esc(o.m.tag)}">${esc(o.m.name)}</button><div class="scout-bar-track"><i class="scout-own" style="width:${100*o.p3}%"></i></div></div><strong>+${num(o.gain,2)} ★<small class="note">${num(o.p3*100,0)}% 3★</small></strong></div>`).join('')||'<p class="note">Kein bestätigter zulässiger Angreifer.</p>'}</div></details>`;
     }).join('')}</div></section>`;
 }
-export function liveRecommendations(war,plan,odds){
-    const result=new Map(), context=liveTargetContext(war,plan,odds);
-    if(!context)return result;
-    const {slots,players,bases}=context;
-    const reserved=new Set();
-    for(const p of players){const m=slots.players.find(x=>x.tag===p.tag),s=plan.slots?.[p.tag]?.[slots.limit-m.remaining];if(s?.target&&(s.manual||s.locked)&&!(m.remaining===2&&p.allowed.free&&plan.rules.firstAttack==='assigned')){const b=bases.find(x=>x.tag===s.target);if(b&&p.allowed.tags.has(b.tag)){reserved.add(b.tag);p.fixed=true;}}}
-    for(const group of [players.filter(p=>!p.fixed&&!p.allowed.free&&p.allowed.reason==='Zugewiesenes Ziel.'),players.filter(p=>!p.fixed&&(p.allowed.free||p.allowed.reason!=='Zugewiesenes Ziel.'))]){
-        const available=bases.filter(b=>b.best<3&&!reserved.has(b.tag));
-        const score=(tag,th,target,targetTag)=>{
-            const p=group.find(x=>x.tag===tag),b=available.find(x=>x.tag===targetTag);
-            const d=b&&p.allowed.tags.has(b.tag)&&!p.allowed.uncertain?odds(tag,th,target,targetTag)?.distribution:null;
-            return {stars:Array.isArray(d)&&d.length===4?d.reduce((sum,v,i)=>sum+Math.max(0,i-b.best)*v,0):0};
-        };
-        for(const a of bestTargets(group,available,score).assignments){
-            const b=available.find(x=>x.position===a.targetPosition);
-            if(!b||a.stars<=0)continue;
-            reserved.add(b.tag);result.set(a.tag,{target:b.tag,gain:a.stars,best:b.best,hit:b.hit});
-        }
-    }
-    return result;
-}
 const info=(label,help)=>`<details class="cw-info"><summary aria-label="${esc(label)} – Informationen" title="${esc(label)}">ⓘ</summary><p class="note">${esc(help)}</p></details>`;
 const ruleHelp={
  firstAttack:'Zugewiesen: Erstziel ist Pflicht, sofern nicht freigegeben. Frei: jedes Ziel ist erlaubt.',
@@ -167,15 +138,10 @@ function slotCards(war,m,plan,slots,odds,recommendations,editing=false){
  const all=war.clan.members.flatMap(p=>(p.attacks||[]).map(a=>({...a,attackerTag:p.tag})));
  const pair=slots[m.tag]||[{target:null},{target:null}];
  return '<div class="cw-slot-grid">'+pair.map((slot,i)=>{
-    const a=actual[i],next=i===actual.length,rule=i===0?plan.rules.firstAttack:plan.rules.secondAttack;
-    const allowed=attackEligibility(slotBinding(plan,m.tag,i+1)?{...plan.rules,...(i===0?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules,slotOwn({...plan,slots},m.tag,i+1),m.tag,i+1,all,war.opponent.members.map(e=>e.tag),validAttackOrder(all));
-    const rec=a?null:recommendations.get(m.tag+':'+i)||(next?recommendations.get(m.tag):null);
-    const fixed=(slot.manual||slot.locked)&&!(i===0&&allowed.free&&plan.rules.firstAttack==='assigned')||!allowed.free&&rule==='assigned';
-    const planned=slot.target&&(!all.length||!next)&&!all.some(x=>x.defenderTag===slot.target&&x.stars===3)?slot.target:null;
-    const id=a?.defenderTag||(!departed&&(fixed?slot.target:phase==='preparation'?slot.target:rec?.target||planned));
+    const {a,next,rule,allowed,rec,id,known}=resolveCwSlot(war,m,plan,slots,recommendations,i);
     const e=war.opponent.members.find(b=>b.tag===id),f=e?targetDifficulty(m,e,odds):null;
     const editable=editing&&!departed&&slotEditable(war,plan,m,i,phase);
-    const badge=a?'Erledigt':departed?'Clan verlassen':phase==='ended'?'Nicht ausgeführt':allowed.free?'Freie Zielwahl':rule==='cleanup'?'Aufräumangriff':'Verpflichtend';
+    const badge=a?'Erledigt':!known?'Nicht erfasst':departed?'Clan verlassen':phase==='ended'?'Nicht ausgeführt':phase==='unconfirmed'?'Endstand offen':allowed.free?'Freie Zielwahl':rule==='cleanup'?'Aufräumangriff':'Verpflichtend';
     return `<div class="cw-slot ${!a&&f?.tone==='loss'?'plan-critical':''}"><div class="cw-slot-head"><strong>Angriff ${i+1}</strong><span class="badge ${a?'win':departed?'loss':'prep'}">${badge}</span></div>${e?`<div class="member-plan-target"><img class="th-sm" src="${thImg(e.townhallLevel)}" alt=""><div class="li-main"><button class="player-link opponent-link" type="button" data-live-opponent="${esc(e.tag)}" data-attacker="${esc(m.tag)}">#${e.mapPosition} · ${esc(e.name)}</button><p class="note">RH ${e.townhallLevel}</p></div>${!a&&f?`<span class="badge ${f.tone}">${esc(f.label)}</span>`:''}</div>`:departed?'<p class="note">Offener Angriff · nicht eingeplant</p>':'<p class="note">Angriffsziel frei</p>'}
     ${!a&&f?.odds?`<div class="cw-slot-forecast">${esc(f.odds)}</div>`:''}${a?`<strong>${a.stars??'—'}★ · ${a.destructionPercentage??'—'}%</strong>`:`<p class="note">${slot.manual?'Manuell zugewiesen':slot.locked?'Fixiert':rec&&id===rec.target?(rec.provisional?'Vorläufiger Folgevorschlag':'Automatischer Vorschlag')+' · +'+num(rec.gain,1)+'★ gegenüber aktuellem Stand':id&&slot.target?(rule==='cleanup'?'Geplantes Aufräumziel · nur falls zuvor angegriffen und offen':'Geplantes Ziel'):phase==='preparation'||!all.length||!next?'Empfehlung erst nach aktuellen Angriffen':'Kein zusätzliches Ziel empfohlen'}${!a&&e?.bestOpponentAttack?.stars===3?' · Bereits 3★, Ziel prüfen':''}</p>`}
     ${editable?`${allowed.free&&!slot.target?'<details class="cw-info"><summary>Optionales Ziel zuweisen</summary>':''}<label class="sr-only" for="slot-${esc(m.tag)}-${i}">Ziel Angriff ${i+1}</label><select class="select" id="slot-${esc(m.tag)}-${i}" data-slot-target="${esc(m.tag)}" data-index="${i}"><option value="">Kein festes Ziel / automatisch</option>${byPos(war.opponent.members).map(b=>`<option value="${esc(b.tag)}" ${slot.target===b.tag?'selected':''}>#${b.mapPosition} · ${esc(b.name)} · RH ${b.townhallLevel}</option>`).join('')}</select><div class="cw-slot-actions"><label><input type="checkbox" data-slot-lock="${esc(m.tag)}" data-index="${i}" ${slot.locked?'checked':''} ${!slot.target?'disabled':''}> Fixieren</label>${info('Fixieren','Schützt das Ziel bei der Optimierung. Ändert die Verpflichtung nicht; manuelle Änderungen sind weiterhin möglich.')}</div>${allowed.free&&!slot.target?'</details>':''}`:''}</div>`;

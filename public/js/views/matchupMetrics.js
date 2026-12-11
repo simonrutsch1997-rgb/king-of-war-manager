@@ -1,4 +1,4 @@
-import {esc,num,thImg} from '../util.js';
+import {esc,num,thImg,parseCoc} from '../util.js';
 import {store} from '../store.js';
 import {trackedPerformance} from '../scouting.js';
 
@@ -6,7 +6,7 @@ const th=m=>m?.townhallLevel??m?.townHallLevel??m?.th;
 const value=(n,d=0,s='')=>Number.isFinite(n)?num(n,d)+s:'—';
 export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,now=Date.now()}){
     const gap=Number.isFinite(th(own))&&Number.isFinite(th(enemy))?th(enemy)-th(own):null;
-    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded').map(w=>[w.id,w])).values()];
+    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
     const profile=m=>(store.matchupProfiles||[]).filter(p=>p.tag===m?.tag&&p.th===th(m)&&Number.isFinite(p.score)&&Date.parse(p.at)<=now&&now-Date.parse(p.at)<=6*86400000).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
     const stats=(m,tag)=>tag?trackedPerformance(wars,tag).get(m?.tag):null;
     const ownHistory=stats(own,war?.clan?.tag||store.clan?.tag),enemyHistory=stats(enemy,opponentTag);
@@ -24,7 +24,7 @@ export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,no
 // Shared personal dashboard layout; mirror the war scoreboard (own on left,
 // opponent on right). Profile links remain real buttons, not extra rows.
 export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label='',attack=null}){
-    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded').map(w=>[w.id,w])).values()];
+    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
     const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
     const player=(m,pos,opponent=false)=>{
         const level=th(m),name=esc(m?.name||m?.tag||'—');

@@ -1,3 +1,4 @@
+import {cwlTacticalOdds} from './cwl-matchup.js';
 import {effectivePlan,attackEligibility} from './warPlan.js';
 import {slotOwn,slotBinding} from './war-slots.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
@@ -829,6 +830,16 @@ export function prewarMemberOdds(war){
 }
 
 export function memberOdds(war, allWars = store.wars || [], warlog = store.history?.warlog || EMPTY_LOG,{historical=false}={}) {
+    if(war.kind==='cwl'){
+        const past=historical||war.state==='warEnded'||war.state==='inWar'&&warPhase(war)==='unconfirmed';
+        const start=+parseCoc(war.startTime);
+        const cutoff=past||war.state==='preparation'&&Number.isFinite(start)&&start<Date.now()?war.startTime:null;
+        const wars=[...allWars,...(store.cwl||[]).flatMap(s=>s.wars||[]),war];
+        const options={archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles,historical:past,cutoff};
+        const ours=cwlTacticalOdds(wars,war.clan.tag,options),theirs=cwlTacticalOdds(wars,war.opponent.tag,options);
+        const opponents=new Set((war.opponent.members||[]).map(m=>m.tag));
+        return (tag,th,target,targetTag)=>(opponents.has(tag)?theirs:ours)(tag,th,target,targetTag);
+    }
     const model = remember(`odds:${historical}:${war.id}:${dataKey(allWars, warlog)}`, () => {
         const prior = allWars.filter(w => w.id !== war.id && w.state==='warEnded' && w.endTime < war.startTime);
         const ours = ourMemberModel(prior.filter(completeWar), ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime)));
@@ -843,6 +854,7 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
     const enemyTags=new Set(war.opponent.members.map(m=>m.tag));
     const opponent=opponentClanModel(war,ourWarLogSummary(warlog.filter(e=>e.endTime<war.startTime)),historical||warPhase(war)==='ended'?null:store.clan?.warLeague?.name);
     return (tag, th, enemyTh,targetTag=null) => {
+        if(!Number.isInteger(th)||th<=0||!Number.isInteger(enemyTh)||enemyTh<=0)return null;
         const enemy=enemyTags.has(tag);
         let skill = enemy?opponent.skill:clampSkill(model.ours.clanSkill + model.ours.relative(tag));
         const atks = own.get(tag) || [];

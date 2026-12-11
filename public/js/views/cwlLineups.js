@@ -18,10 +18,12 @@ export function roundComparison(round,planned,teamSize,selectedTag){
     const scenario=candidates.find(c=>c.tag===selectedTag)||candidates[0];
     const ownConfirmed=round.fixed||round.war?.state==='preparation'&&actualOur.length===teamSize&&planned.length===teamSize&&actualOur.every(m=>planned.some(p=>p.tag===m.tag));
     const ours=unique(ownConfirmed?byPosition(actualOur):ranked(planned.map(normalize))).slice(0,teamSize);
-    const theirs=unique(actualEnemy.length?byPosition(actualEnemy):ranked((scenario?.players||[]).map(normalize))).slice(0,teamSize);
-    const actual=actualEnemy.length>0;
-    const mode=actual?'actual':scenario?'forecast':'unknown';
-    const opponent=actual?round.war.opponent:scenario||round.war?.opponent||null;
+    const complete=actualEnemy.length===teamSize&&unique(actualEnemy).length===teamSize&&teamSize>0;
+    const useActual=complete||actualEnemy.length>0&&(round.fixed||!scenario?.players?.length);
+    const theirs=unique(useActual?byPosition(actualEnemy):ranked((scenario?.players||[]).map(normalize))).slice(0,teamSize);
+    const actual=complete;
+    const mode=actual?'actual':useActual?'partial':scenario?'forecast':'unknown';
+    const opponent=useActual?round.war.opponent:scenario||round.war?.opponent||null;
     const toSlots=(members,isActual)=>{
         // CWL snapshots may use sparse positions from the full registered
         // roster (e.g. #42 in a 15-player war). Retain order, not gaps.
@@ -30,10 +32,10 @@ export function roundComparison(round,planned,teamSize,selectedTag){
             return new Map(members.map(m=>[m.mapPosition,m]));
         return new Map(members.map((m,i)=>[i+1,m]));
     };
-    const left=toSlots(ours,ownConfirmed),right=toSlots(theirs,actual);
+    const left=toSlots(ours,ownConfirmed),right=toSlots(theirs,useActual);
     const rows=Array.from({length:teamSize},(_,i)=>({position:i+1,ours:left.get(i+1),enemy:right.get(i+1)}));
     const compacted=rows.some(r=>[r.ours,r.enemy].some(m=>validPosition(m?.mapPosition)&&m.mapPosition!==r.position));
-    return {mode,opponent,scenario,candidates:actual?[]:candidates,ourCount:left.size,enemyCount:right.size,rows,compacted};
+    return {mode,opponent,scenario,candidates:useActual?[]:candidates,ourCount:left.size,enemyCount:right.size,rows,compacted};
 }
 
 export function lineupPlayerHtml(m,{own=false,core=false,showPosition=false,position=null}={}){

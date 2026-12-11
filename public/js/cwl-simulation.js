@@ -3,7 +3,7 @@
  * simulated once per league run and contributes its stars and win bonus to
  * both sides. Reuses the CW predictor's attack, TH, destruction and pace model. */
 import {makeSide,paceScenarios} from './predict.js';
-import {PRIOR_SKILL,neutralAttackStars,estimateMatchup,observedForm} from './matchup-model.js';
+import {PRIOR_SKILL,neutralAttackStars,estimateMatchup,observedForm,cwlConditionalOdds} from './matchup-model.js';
 import {completeWar,forecastAttackHistory,matchupEvidence,destructionEvidence,learnedUsage} from './matchup-history.js';
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {parseCoc,scoreResult} from './util.js';
@@ -65,20 +65,7 @@ function board(side,other){
     if(stars!==(side.stars||0)||Math.abs(dest-(side.destructionPercentage||0))>.12||sum(members.map(m=>m.attacks.length))!==(side.attacks||0))return null;
     return {members,bases};
 }
-export function cwlTacticalOdds(wars,clanTag,{archiveWars=[],matchupProfiles=[],now=Date.now()}={}){
-    const context={kind:'cwl',startTime:timeString(now)},known=dedup(wars);
-    const history=forecastAttackHistory(known,context.startTime,{includeLive:true,archiveWars,matchupProfiles});
-    const form=observedForm(history,clanTag,known),cache=new Map();
-    return (tag,level,target,targetTag)=>{
-        const key=[tag,level,target,targetTag].join('|');
-        if(!cache.has(key)){
-            const estimates=[-1,0,1].map(offset=>estimateMatchup(history,context,clanTag,tag,level,target,clamp(form.skill+offset*form.spread,.3,3),targetTag));
-            const distribution=[0,1,2,3].map(i=>.25*estimates[0].distribution[i]+.5*estimates[1].distribution[i]+.25*estimates[2].distribution[i]);
-            cache.set(key,{distribution,mu:distribution.reduce((n,p,i)=>n+p*i,0),p3:distribution[3],usage:learnedUsage(history,context,tag,form.usage)});
-        }
-        return cache.get(key);
-    };
-}
+export {cwlTacticalOdds} from './cwl-matchup.js';
 function sampler(side,other,history,context,form,now,war,targets={}){
     const b=board(side,other);
     if(!b)return null;
@@ -121,7 +108,7 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
     const known=dedup(season.wars||[]).filter(w=>w.state!=='notInWar');
     const cutoff=timeString(now),history=forecastAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars,matchupProfiles});
     const context={kind:'cwl',startTime:cutoff};
-    const forms=new Map(tags.map(t=>[t,observedForm(history,t,known)]));
+    const forms=new Map(tags.map(t=>[t,observedForm(history,t,dedup([...known,...historyWars]),cutoff)]));
     const r=rng(hash(season.season+'|'+sims+'|'+known.map(w=>w.id+':'+w.clan.stars+':'+w.opponent.stars).join('|')));
     const schedules=[];
     const scheduleEvidence=[...known,...(season.group.schedule||[]).filter(m=>!known.some(w=>w.round===m.round&&pair(w.clan.tag,w.opponent.tag)===pair(m.clanTag,m.opponentTag))).map(m=>({round:m.round,clan:{tag:m.clanTag},opponent:{tag:m.opponentTag}}))];
@@ -144,7 +131,11 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
             if([x.stars,y.stars,x.destructionPercentage,y.destructionPercentage].every(Number.isFinite)){const [s,d]=score(x),[t,e]=score(y);f=()=>({s,t,d,e,observed:true});}
         }else if((!actual&&season.state!=='ended')||(actual&&['inWar','preparation'].includes(actual.state))){
             const side=tag=>({tag,members:membersFor(tag,rd),stars:0,destructionPercentage:0,attacks:0});
-            const planned=tag=>actual?.state==='preparation'&&tag===ownTag?side(tag):actual?(actual.clan.tag===tag?actual.clan:actual.opponent):side(tag);
+            const planned=tag=>{
+                const observed=actual&&(actual.clan.tag===tag?actual.clan:actual.opponent);
+                if(actual?.state==='preparation'&&(tag===ownTag||observed?.members?.length!==teamSize))return side(tag);
+                return observed||side(tag);
+            };
             const x=planned(a),y=planned(b);
             if(x.members?.length===teamSize&&y.members?.length===teamSize){
                 const tactic=tactics[rd],targets=tactic?.strategy!=='free'&&tactic?.opponentTag===(a===ownTag?b:a)?tactic.targets:{};
@@ -195,9 +186,8 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
         for(const [attacker,target,clan] of [[ours,enemy,ownTag],[enemy,ours,enemyClan]]){
             const form=forms.get(clan);
             if(!form||!safeTh(attacker)||!safeTh(target))continue;
-            const estimates=[-1,0,1].map(offset=>estimateMatchup(history,context,clan,attacker.tag,th(attacker),th(target),clamp(form.skill+offset*form.spread,.3,3),target.tag));
-            const weighted=key=>.25*estimates[0][key]+.5*estimates[1][key]+.25*estimates[2][key];
-            matchupOdds[attacker.tag+'|'+target.tag]={mu:weighted('mu'),p3:weighted('p3')};
+            const odds=cwlConditionalOdds(history,context,clan,attacker.tag,th(attacker),th(target),form,target.tag);
+            if(odds)matchupOdds[attacker.tag+'|'+target.tag]=odds;
         }
     }
     return {rounds,standings,complete,matchupOdds,observedMatches,possibleMatches:tags.length*roundCount/2,sims,scheduleScenarios:new Set(schedules.map(s=>s.map(rd=>rd.map(([a,b])=>pair(a,b)).sort().join(',')).join(';'))).size,liveAttacks:history.attacks.length,form:Object.fromEntries(forms)};

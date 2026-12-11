@@ -1,3 +1,4 @@
+import {resolveCwlRound} from '../cwl-round-data.js';
 import {leagueDisplay} from '../league-display.js';
 import {cwlStandings} from '../stats.js';
 import {absentCwlPlayers} from '../war-availability.js';
@@ -62,26 +63,19 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const round=r.round;
         const f=forecast?.rounds?.find(x=>x.round===round);
         const opponent=opponentFor(r);
+        const data=resolveCwlRound({season,clan,round,published,forecast,now});
+        const {comparison,own:ownRoster,enemy:roster,lineup,roster:rosterMap,tactic,ownSource,enemySource}=data;
+        const actual=enemySource==='actual'?roster:null,estimated=enemySource==='forecast'?roster:[];
         const candidate=f?.opponents?.find(o=>o.tag===opponent?.tag);
-        const actual=r.war?.teamSize&&r.war?.opponent?.members?.length===r.war.teamSize?r.war.opponent.members:null;
-        const estimated=!actual?.length&&opponent&&size?forecastOpponent(opponent,season.wars,size,round).map(m=>({...m,townHallLevel:memberTh(m)})):[];
-        const roster=actual?.length?actual:estimated;
-        const registered=seasonRoster(clan,season);
-        const ownRoster=(forecast?.dashboardLineups?.[round]||registered.filter(m=>published?.lineups?.[round]?.includes(m.tag)).map(m=>({...m,townHallLevel:m.th}))).slice().sort((a,b)=>memberTh(b)-memberTh(a));
         const realOwn=r.war?.clan?.members||[];
-        const planned=published?.lineups?.[round];
-        const lineup=r.war&&r.phase!=='preparation'&&realOwn.length===size?realOwn.map(m=>m.tag):planned?.length?planned:realOwn.length===size?realOwn.map(m=>m.tag):ownRoster.length===size?ownRoster.map(m=>m.tag):null;
-        const rosterMap=new Map([...registered,...realOwn].map(m=>[m.tag,m]));
-        const tactic=published?.tactics?.[round];
-        const plannedPlayers=(lineup||[]).map(tag=>rosterMap.get(tag)).filter(Boolean);
-        const comparison=roundComparison({fixed:!!r.war&&r.phase!=='preparation',war:r.war,scenarios:opponent?[{tag:opponent.tag,players:roster}]:[]},plannedPlayers,size||Math.max(plannedPlayers.length,roster.length));
-        const selectedPersonal=personal&&lineup?.includes(personal.tag);const provisional=!(r.war&&r.phase!=='preparation'&&realOwn.length===size)&&!planned?.length;
-        const match=selectedPersonal?memberCwlComparison({season,clan,war:r.war,opponent,lineup,roster:rosterMap,round:round,tag:personal.tag,tactic:tactic?.opponentTag===opponent?.tag?tactic:null,withPersonal:true,compactPersonal:true}).personal:'';
-        const personalStatus=selectedPersonal?(r.phase==='ended'?'Beendet':realOwn.find(m=>m.tag===personal.tag)?.attacks?.length?'Erledigt':provisional||r.phase==='future'||r.phase==='preparation'?'Vorläufig':'Aufgestellt'):lineup?.length?(provisional?'Voraussichtlich nicht aufgestellt':'Nicht aufgestellt'):'Aufstellung offen';
+        const selectedPersonal=personal&&lineup.includes(personal.tag);
+        const provisional=ownSource!=='actual'&&!data.fixed;
+        const match=selectedPersonal?memberCwlComparison({season,clan,war:r.war,opponent:data.opponent,lineup,roster:rosterMap,round,tag:personal.tag,tactic,roundData:data,withPersonal:true,compactPersonal:true}).personal:'';
+        const personalStatus=selectedPersonal?(r.phase==='ended'?'Beendet':realOwn.find(m=>m.tag===personal.tag)?.attacks?.length?'Erledigt':provisional||r.phase==='future'||r.phase==='preparation'?'Vorläufig':'Aufgestellt'):lineup?.length===data.size?(provisional?'Voraussichtlich nicht aufgestellt':'Nicht aufgestellt'):'Aufstellung offen';
         const personalHtml=personal?dashboardPersonalMatchupHtml({round:true,status:personalStatus,selected:!!selectedPersonal,content:match,empty:selectedPersonal?'Kein festes Angriffsziel verfügbar.':lineup?.length?'Für diese Runde ist kein Angriff vorgesehen.':'Die Aufstellung ist noch nicht freigegeben.'}):'';
-        panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:f,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
+        panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:forecast===undefined?undefined:f??null,roundData:data,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:forecast===undefined?undefined:f??null}))+personalHtml+
             (r.war?dashboardWarDetailsHtml(r.war,{comparison}):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster},kind:'cwl',teamSize:size,id:'dashboard-'+season.season+'-'+round,startTime:new Date(now).toISOString().replace(/[-:]/g,''),state:'preparation'},{projected:true,comparison}))+departureCard+
-            dashboardOpponentRosterHtml({opponent,warId:r.war?.id||season.season,roster,subtitle:actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung'+(!r.opponent&&candidate?' · Gegnerchance '+num(candidate.p*100,0)+'%':''):'Keine Aufstellung verfügbar'});
+            dashboardOpponentRosterHtml({opponent,warId:r.war?.id||season.season,roster,subtitle:actual?.length?'Spielaufstellung':enemySource==='partial'?'Teilweise erfasst':estimated.length?'Voraussichtliche Aufstellung'+(!r.opponent&&candidate?' · Gegnerchance '+num(candidate.p*100,0)+'%':''):'Keine Aufstellung verfügbar'});
         // A shared set of grid tracks, not just a shared outer height. Each
         // round has identical slots, even where no content is applicable.
         for(const [selector,slot] of [['.dashboard-round-personal','personal'],['.dashboard-war-details','details'],['.dashboard-round-departed','departed'],['.dashboard-opponent-roster','roster']]){
@@ -89,7 +83,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
             if(!node){node=document.createElement('div');node.setAttribute('aria-hidden','true');panel.append(node);}
             node.dataset.roundSlot=slot;
         }
-        if(!r.war){const slot=panel.querySelector('[data-cwl-hero-prob]');if(slot)slot.innerHTML=forecast?futureCwlProbabilityHtml(f,{bar:true}):'Prognose wird berechnet …';const score=panel.querySelector('[data-cwl-hero-score]');if(score&&f?.available)score.textContent=num(f.us.mean,1)+' – '+num(f.them.mean,1);const dest=panel.querySelector('[data-cwl-hero-dest]');if(dest&&f?.available&&Number.isFinite(f.us.dest)&&Number.isFinite(f.them.dest))dest.textContent=num(f.us.dest,1)+'% · '+num(f.them.dest,1)+'%';}
+
         if(opponent&&roster?.length)cleanups.push(mountTownHallSummary(panel.querySelector('[data-round-enemy]'),{clan:opponent,roster,href:clanHref(opponent.tag,r.war?.id||season.season),dashboard:true}));
         fillPredictions(panel);
     };

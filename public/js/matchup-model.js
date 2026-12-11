@@ -89,3 +89,13 @@ export function observedForm(history,tag,known,cutoff=null){
     return {skill,spread,usage,n:attacks.length};
 }
 
+
+// Conditional CWL odds: the same weighted form distribution used by the
+// league simulator. Attendance is applied separately by the caller.
+export function cwlConditionalOdds(history,context,clan,tag,level,target,form,targetTag=null){
+    if(!Number.isInteger(level)||level<=0||!Number.isInteger(target)||target<=0)return null;
+    const estimates=[-1,0,1].map(offset=>estimateMatchup(history,context,clan,tag,level,target,clamp(form.skill+offset*form.spread,.3,3),targetTag));
+    const distribution=[0,1,2,3].map(i=>.25*estimates[0].distribution[i]+.5*estimates[1].distribution[i]+.25*estimates[2].distribution[i]);
+    const e=estimates[1];
+    return {distribution,mu:expectedFromDistribution(distribution),p3:distribution[3],n:e.n,matchupAttacks:e.n,matchupWeight:e.evidence.personal.weight,poolAttacks:e.evidence.pool.n,poolWeight:e.evidence.pool.weight};
+}
