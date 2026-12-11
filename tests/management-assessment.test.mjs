@@ -52,3 +52,12 @@ test('newcomer rush recommendation and risk grading are separate from rule statu
  const [upgraded]=assessmentRows({...data,members:[{...m,townHallLevel:17}]},rules,options,now);
  assert.equal(upgraded.rush.offense,null);assert.notEqual(upgraded.recommendation,'recruitKick');
 });
+
+test('new recruit can be flagged from historical defenses in a former clan before any own war',()=>{
+ const m={tag:'#P0Y',name:'Player',townHallLevel:16};
+ const archiveWars=[5,6,7].map(day=>({tag:m.tag,clan:'#FORMER',enemy:'#ENEMY',kind:'CW',date:'2026-12-0'+day+'T00:00:00Z',defenses:[{defender:m.tag,th:13,target:16,stars:3,destruction:100,order:1}]}));
+ const data={clan:{tag:'#CLAN'},members:[m],wars:[],archiveWars,raids:[],games:{seasons:[]},history:{joinedAt:{[m.tag]:{date:'2026-12-09',beforeTracking:false}}},memberDates:[],available:{}};
+ const [row]=assessmentRows(data,defaultRules(),{settings:defaultValueSettings(),monitor:{notes:[],history:[]}},now);
+ assert.equal(row.rush.defense.archiveWars,3);assert.equal(row.rush.defense.status,'severe');
+ assert.equal(row.recommendation,'recruitKick');assert.notEqual(row.status,'violation');
+});

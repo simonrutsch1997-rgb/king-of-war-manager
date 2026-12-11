@@ -11,7 +11,7 @@ import { offenseScore, demoPlayer } from './offense.js';
 const ROOT='https://api.clashk.ing/v2/player/';
 const TTL=7*86400_000, RETRY=60*60_000, LIMIT=500, PAGES=8;
 export const WAR_SOURCE='war-stats-v2';
-const transportVersion=3;
+const transportVersion=4;
 const archiveFetch=(url,init)=>globalThis.fetch(url.toString(),init);
 const date = normalizedDate;
 const string = v => typeof v==='string'?v.slice(0,100):null;
@@ -84,7 +84,7 @@ export async function archivePages(tag,path,timeField,transform,fetcher=archiveF
 async function cache(db,tag,source,loader,storedRow=undefined) {
     const row=storedRow===undefined?await db.prepare('SELECT data,fetched_at FROM player_archive WHERE tag=? AND source=?').bind(tag,source).first():storedRow;
     const old=row?JSON.parse(row.data):null;
-    if(old&&(!(old.unavailable||old.failed)||old.transportVersion===transportVersion)&&Date.now()-Date.parse(row.fetched_at)<(old.unavailable||old.failed?RETRY:TTL))return {...old,fetchedAt:row.fetched_at};
+    if(old&&((source!==WAR_SOURCE&&!(old.unavailable||old.failed))||old.transportVersion===transportVersion)&&Date.now()-Date.parse(row.fetched_at)<(old.unavailable||old.failed?RETRY:TTL))return {...old,fetchedAt:row.fetched_at};
     const at=new Date().toISOString();
     let data;
     try {
@@ -162,14 +162,19 @@ export async function refreshRosterArchive(env,at=new Date()){
     const db=env.DB;
     const tags=await currentRosterTags(db);
     const rows=(await db.prepare("SELECT a.tag,a.fetched_at,json_extract(a.data,'$.unavailable') AS unavailable,json_extract(a.data,'$.failed') AS failed,json_extract(a.data,'$.transportVersion') AS transportVersion FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source=?").bind(WAR_SOURCE).all()).results;
-    const byTag=new Map(rows.map(r=>[r.tag,r]));
-    const due=tags.filter(tag=>{
-        const row=byTag.get(tag);
-        if(!row||((row.unavailable||row.failed)&&row.transportVersion!==transportVersion))return true;
-        return +at-Date.parse(row.fetched_at)>=(row.unavailable||row.failed?RETRY:TTL);
-    }).sort((a,b)=>(byTag.get(a)?.fetched_at||'').localeCompare(byTag.get(b)?.fetched_at||'')).slice(0,3);
+    const due=archiveRefreshCandidates(tags,rows,at);
     await Promise.all(due.map(tag=>refreshPlayerWars(db,tag)));
     return due.length;
+}
+// A schema backfill is queued before the normal weekly refresh, but new
+// players without an archive always take precedence. Existing rows remain usable.
+export function archiveRefreshCandidates(tags,rows,at=new Date()){
+    const byTag=new Map(rows.map(r=>[r.tag,r]));
+    return tags.filter(tag=>{
+        const row=byTag.get(tag);
+        if(!row||row.transportVersion!==transportVersion)return true;
+        return +at-Date.parse(row.fetched_at)>=(row.unavailable||row.failed?RETRY:TTL);
+    }).sort((a,b)=>{const priority=tag=>!byTag.has(tag)?0:byTag.get(tag).transportVersion!==transportVersion?1:2;return priority(a)-priority(b)||(byTag.get(a)?.fetched_at||'').localeCompare(byTag.get(b)?.fetched_at||'');}).slice(0,3);
 }
 // Compact evidence shared by prediction and planning. Never fetch externally here.
 export function compactCombatEvidence(rows,now=Date.now()){
@@ -177,7 +182,7 @@ export function compactCombatEvidence(rows,now=Date.now()){
     return mergeAppearances(rows).filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
         tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used??null,available:w.available??null,usageAvailable:w.usageAvailable??w.available??null,
         attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender})),
-        defenses:(w.defenses||[]).filter(a=>a.attackerTag&&a.defender===w.tag).map(a=>({attackerTag:a.attackerTag,defender:a.defender,th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order}))
+        defenses:(w.defenses||[]).filter(a=>a.defender===w.tag&&a.clan===w.enemy&&a.enemy===w.clan).map(a=>({attackerTag:normalizeTag(a.attackerTag)||null,defender:a.defender,th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,position:a.position}))
     }));
 }
 export async function archiveEvidence(env){

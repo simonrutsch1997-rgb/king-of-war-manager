@@ -167,7 +167,7 @@ test('opponent batch reuses fresh archive row without a second cache query or ne
         return {bind(){return this;},async all(){
             if(sql.includes('FROM wars')){warReads++;return {results:[]};}
             archiveReads++;
-            return {results:[{source:'war-stats-v2',fetched_at:new Date().toISOString(),data:JSON.stringify({items:[row]})}]};
+            return {results:[{source:'war-stats-v2',fetched_at:new Date().toISOString(),data:JSON.stringify({items:[row],transportVersion:4})}]};
         },async first(){throw Error('Redundant cache read');},async run(){throw Error('Unexpected cache write');}};
     }};
     const result=await opponentPerformanceBatch({DB:db,CLAN_TAG:'#PQL'},[tag]);
@@ -183,4 +183,22 @@ test('compact archive preserves both nominal and perfect-war adjusted attack all
     assert.equal(compact.available,2);
     assert.equal(compact.usageAvailable,1);
     assert.equal(compact.used,1);
+});
+
+test('legacy persisted defender-side archive records backfill without inventing attacker identities',async()=>{
+ const {compactCombatEvidence}=await import('../worker/player-history.js');
+ const row=archiveWar(warRecord,tag);
+ delete row.defenses[0].attackerTag;
+ const [compact]=compactCombatEvidence([row],Date.parse('2026-12-10T00:00:00Z'));
+ assert.equal(compact.defenses.length,1);
+ assert.equal(compact.defenses[0].attackerTag,null);
+ assert.equal(compact.defenses[0].defender,tag);
+ assert.equal(compact.defenses[0].target,row.th);
+ assert.equal(compact.defenses[0].stars,3);
+});
+test('archive refresh prioritizes new recruits, then pre-backfill archives, and keeps normal retry windows',async()=>{
+ const {archiveRefreshCandidates}=await import('../worker/player-history.js');
+ const at=new Date('2026-12-10T12:00:00Z'),fresh=at.toISOString(),old='2026-11-20T12:00:00Z';
+ const rows=[{tag:'#OLD',fetched_at:fresh,transportVersion:3},{tag:'#DUE',fetched_at:old,transportVersion:4},{tag:'#FRESH',fetched_at:fresh,transportVersion:4},{tag:'#FAILED',fetched_at:fresh,transportVersion:4,failed:true}];
+ assert.deepEqual(archiveRefreshCandidates(['#OLD','#NEW','#DUE','#FRESH','#FAILED'],rows,at),['#NEW','#OLD','#DUE']);
 });

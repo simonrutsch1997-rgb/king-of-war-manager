@@ -55,8 +55,24 @@ test('archive defense is verified, deduplicated against tracked war and contribu
  const rows=archiveDefenseAttacks([w,w],[],before);
  assert.equal(rows.length,1);
  assert.equal(archiveDefenseAttacks([w],rows,before).length,0);
- assert.equal(archiveDefenseAttacks([{...w,defenses:[{...w.defenses[0],attackerTag:null}]}],[],before).length,0);
+ assert.equal(archiveDefenseAttacks([{...w,defenses:[{...w.defenses[0],attackerTag:null}]}],[],before)[0].tag,null);
  const h=forecastAttackHistory([],before,{archiveWars:[w],matchupProfiles:[]});
  assert.ok(defenseAdjustment(h,ctx,'#B',16,-3).delta>0);
  assert.equal(defenseRisk(h,'#B',16).status,'unknown');
+});
+
+test('pre-join legacy defenses participate in the single risk model, deduplicate upgraded records and respect TH',async()=>{
+ const {archiveDefenseAttacks,defenseRisk}=await import('../public/js/matchup-history.js');
+ const wars=[3,4,5].map(day=>({tag:'#B',clan:'#FORMER',enemy:'#C',date:'2026-12-0'+day+'T00:00:00Z',kind:'CWL',defenses:[{defender:'#B',th:13,target:16,stars:3,destruction:100,order:1}]}));
+ const updated={...wars[0],date:'2026-12-03T00:00:00.500Z',defenses:[{...wars[0].defenses[0],attackerTag:'#A'}]};
+ const archived=archiveDefenseAttacks([...wars,updated],[],before);
+ assert.equal(archived.length,3);assert.equal(archived.find(a=>a.end.includes('12-03')).tag,'#A');
+ assert.equal(archived.filter(a=>a.tag===null).length,2);
+ const h=forecastAttackHistory([],before,{archiveWars:[...wars,updated],matchupProfiles:[]});
+ const risk=defenseRisk(h,'#B',16);
+ assert.equal(risk.status,'severe');assert.equal(risk.archiveWars,3);assert.equal(risk.trackedWars,0);
+ assert.equal(defenseRisk(h,'#B',17).score,null);
+ assert.equal(h.attacks.length,0);assert.equal(h.appearances.length,0);
+ const local={...archived[0],archiveDefense:false,end:'2026-12-03T00:00:00.700Z'};
+ assert.equal(archiveDefenseAttacks(wars,[local],before).length,2);
 });
