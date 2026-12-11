@@ -47,7 +47,12 @@ test('all imported CWL league rows use the eight shared official family crests',
  assert.equal(cwlLeagueIcon('not a league'),'');
  const {benchmarkHtml}=await import('../public/js/views/clanBenchmark.js');
  const html=benchmarkHtml(seed,{tag:'#A',warLeague:{name:'Crystal League III'}},[{townHallLevel:16}],null,'clan',[]);
- assert.match(html,/benchmark-combat-table/);assert.match(html,/benchmark-chart-columns/);assert.match(html,/benchmark-attack-grid/);assert.match(html,/benchmark-row is-current/);
+ assert.match(html,/benchmark-league-pair/);
+ assert.equal((html.match(/class="benchmark-gauge"/g)||[]).length,3);
+ assert.match(html,/Nächsthöhere Liga/);assert.match(html,/Crystal II/);
+ assert.doesNotMatch(html,/benchmark-chart-columns|benchmark-combat-table/);
+ assert.equal((html.match(/benchmark-gauge-marker next/g)||[]).length,2);
+ assert.match(html,/Offensivausbau/);
 });
 
 test('league display uses distinct player and CWL crests and official capital family icons',async()=>{
@@ -70,4 +75,13 @@ test('combat comparison includes archived own clan attacks without double counti
  const a={tag:'#P',clan:'#A',enemy:'#B',kind:'CW',date:'2026-12-01T12:00:00Z',attacks:[{order:1,defender:'#D',stars:2,destruction:80},{order:2,defender:'#E',stars:3,destruction:100}]};
  const older={...a,date:'2026-11-01T12:00:00Z',attacks:[{order:1,defender:'#D',stars:1,destruction:60}]};
  assert.deepEqual(recordedCombat([war,war],'#A','cw',[a,older,{...older,clan:'#OTHER'}],now),{attacks:3,stars:2,dest:80,triples:100/3});
+});
+
+test('benchmark gauge never draws markers or a fill for missing evidence',async()=>{
+ const {benchmarkGauge}=await import('../public/js/views/clanBenchmark.js');
+ const html=benchmarkGauge({label:'Offensivausbau',own:null,current:null,next:null,max:100,suffix:'%'});
+ assert.doesNotMatch(html,/class="benchmark-gauge-marker|class="benchmark-gauge-fill/);
+ assert.match(html,/Aktuelle Liga: —/);assert.match(html,/Nächste Liga: —/);
+ const known=benchmarkGauge({label:'Ø Sterne',own:2.5,current:2.4,next:2.7,max:3});
+ assert.match(known,/class="benchmark-gauge-marker current"/);assert.match(known,/class="benchmark-gauge-marker next"/);
 });
