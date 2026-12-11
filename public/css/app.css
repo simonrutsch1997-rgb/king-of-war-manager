@@ -3315,3 +3315,18 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #dashboardCwlRounds .dashboard-round-personal{gap:6px;padding:10px 12px}
 #dashboardCwlRounds .dashboard-round-personal .card-head{margin-bottom:0}
 @media(max-width:420px){.dashboard-matchup-versus{gap:4px;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr)}.dashboard-matchup-player{gap:4px}.dashboard-matchup-player>img{width:24px;height:24px}.dashboard-matchup-player strong,.dashboard-matchup-name{font-size:12px}.dashboard-matchup-kpis strong{font-size:14px}}
+
+.raid-week-personal-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(7rem, auto));
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+}
+.raid-week-personal-row .cell-player > div { min-width: 0; overflow-wrap: anywhere; }
+.raid-week-value { display: grid; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 599px) {
+    .raid-week-personal-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .raid-week-personal-row .cell-player { grid-column: 1 / -1; }
+    .raid-week-value { text-align: start; }
+}
