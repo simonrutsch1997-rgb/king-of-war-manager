@@ -49,3 +49,11 @@ test('unrecognized sessions cannot load score settings or open the score screen'
         await assert.rejects(readValueSettings(),/Forbidden/);
     }finally{store.session=prior;globalThis.fetch=oldFetch;}
 });
+
+test('own and foreign member dashboards use role-specific cards without admin controls',()=>{
+ const root={innerHTML:'',isConnected:false,querySelector(){return {addEventListener(){}};}};
+ mountPlayerDashboard(root,{tag:'#PQL',showValue:false,ownProfile:true});
+ assert.match(root.innerHTML,/pd-overview-donations/);assert.match(root.innerHTML,/pd-overview-activity/);assert.doesNotMatch(root.innerHTML,/pd-prediction|Score-Rangliste|pd-overview-league/);
+ mountPlayerDashboard(root,{tag:'#PQL',showValue:false,ownProfile:false});
+ assert.match(root.innerHTML,/pd-overview-match/);assert.match(root.innerHTML,/pd-overview-league/);assert.doesNotMatch(root.innerHTML,/pd-overview-donations|pd-overview-activity|pd-donations|pd-prediction|Score-Rangliste/);
+});

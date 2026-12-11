@@ -244,7 +244,12 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
     assert.equal((await g('member-signins')).status,403);
     sqlite.prepare('INSERT INTO village_snapshots (tag,exported_at,imported_at,th,data,summary) VALUES (?,?,?,?,?,?)').run('#DEPARTED','2000-01-01','2000-01-01',15,'{}','{}');
     assert.deepEqual(await (await request('member-signins')).json(),{tags:[m.tag]});
-    assert.equal((await g('village-history/'+encodeURIComponent(m.tag),'POST')).status,403);
+    assert.equal((await g('village-history/'+encodeURIComponent(m.tag),'POST')).status,415);
+    const upload={village:{tag:m.tag,timestamp:Math.floor(Date.now()/1000),buildings:[{data:1000001,lvl:15}]}};
+    const uploadRequest=(cookie,target,body=upload)=>worker.fetch(new Request('https://preview.example/api/village-history/'+encodeURIComponent(target),{method:'POST',headers:{Cookie:cookie,Origin:'https://preview.example','X-Requested-With':'fetch','Content-Type':'application/json'},body:JSON.stringify(body)}),preview,ctx);
+    assert.equal((await uploadRequest(gc,m.tag)).status,200);
+    assert.equal((await uploadRequest(gc,'#PQL')).status,403);
+    assert.equal((await uploadRequest(gc,m.tag,{village:{...upload.village,tag:'#PQL'}})).status,400);
     assert.equal((await g('clan-rules')).status,403);
     assert.equal((await g('clan-rules','PUT')).status,403);
     const guestValue=await g('member-value');
@@ -274,7 +279,7 @@ test('preview seed is isolated, synthetic, repeat-safe and bootstraps the dashbo
         }
         const history=await (await get('players/'+encodeURIComponent(m.tag))).json();
         assert.ok(history.daily.length);
-        assert.ok(history.daily.every(row=>!Object.hasOwn(row,'donations')&&!Object.hasOwn(row,'donations_received')));
+        assert.ok(history.daily.every(row=>get===g?Object.hasOwn(row,'donations')&&Object.hasOwn(row,'donations_received'):!Object.hasOwn(row,'donations')&&!Object.hasOwn(row,'donations_received')));
         const historical=await (await get('members?date='+clan.snapshotDate)).json();
         assert.ok(historical.members.length);
         assert.ok(historical.members.every(row=>!Object.hasOwn(row,'donations')&&!Object.hasOwn(row,'donationsReceived')));

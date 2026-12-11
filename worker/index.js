@@ -25,6 +25,7 @@ import { scoutClan, scoutPlayers, liveOpponent } from './scouting.js';
 import {leagueReference,playerLeagueContext} from './league-context.js';
 import {handleClashSpotImport} from './clashspot-import.js';
 import { playerHistory, archiveEvidence, personalCombatEvidence, refreshRosterArchive, opponentPerformance, opponentPerformanceBatch } from './player-history.js';
+import {importVillage} from './village-import.js';
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
 import { refreshGames, getClanGames } from './games.js';
@@ -237,6 +238,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
         const tag=normalizeTag(decodeParam(path.slice('players/'.length)));
         if(!tag)throw new BadRequest('Invalid player tag.');
         const data=await api.getPlayer(db,tag);
+        if(user.role!=='guest'&&user.tag===tag)return privateJson(data);
         return privateJson({...data,daily:data.daily.map(({donations,donations_received,...row})=>row)});
     }
     const route = publicRoute(path, url, db, previewScenario(env),previewClanTag(env));
@@ -326,6 +328,10 @@ export default {
                 await ensureSchema(env.DB);
                 const user=await getSession(req,env);
                 if (!user) return withSecurityHeaders(privateJson({error:'Sign in first.'},401));
+                if (req.method==='POST' && url.pathname.startsWith('/api/village-history/')) {
+                    if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                    return withSecurityHeaders(privateJson(await importVillage(req,env,user,decodeParam(url.pathname.slice('/api/village-history/'.length)))));
+                }
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
                 if (url.pathname === '/api/clan-benchmark') return withSecurityHeaders(await handleClanBenchmark(req,env,user));

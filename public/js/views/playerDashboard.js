@@ -37,7 +37,7 @@ const ports=new Map();
 /** Existing cards and chart tokens, one filter for the historical dashboard.
  * Current rules, current offense and member value intentionally remain unfiltered. */
 export function mountPlayerDashboard(root,data){
-    const showValue=data.showValue===true;
+    const showValue=data.showValue===true,ownProfile=data.ownProfile===true,foreign=!showValue&&!ownProfile;
     const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'};
     ports.set(data.tag,filters);
     root.innerHTML=`
@@ -49,8 +49,9 @@ export function mountPlayerDashboard(root,data){
         <div class="kpis" id="profileDashboardKpis" data-profile-section="overview"><div id="profileCoreKpis" style="display:contents"></div></div>
         <div class="grid-2 profile-overview-grid" id="pd-overview-grid" data-profile-section="overview">
             ${panel('pd-overview-stars','Leistungsentwicklung','Ø Sterne pro Monat · erfasste Angriffe')}
-            ${showValue||data.ownProfile?'<section class="card ps-card" id="pd-overview-activity"></section>':''}
+            ${foreign?panel('pd-overview-match','TH-Matchups','Ø Sterne nach tatsächlichem Rathausunterschied'):'<section class="card ps-card" id="pd-overview-activity"></section>'}
             <section class="card ps-card" id="pd-overview-development"></section>
+            ${!showValue?(ownProfile?panel('pd-overview-donations','Spendenentwicklung','Erfasste Änderungen pro Monat'):'<section class="card ps-card" id="pd-overview-league"></section>'):''}
         </div>
         <div class="kpis profile-kpis-three" data-profile-section="combat" hidden id="pd-combat-kpis"></div>
         <div data-profile-section="combat" hidden>
@@ -72,7 +73,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}
             ${panel('pd-games','CG history','Verified points per completed CG event.')}
         </div>
-        ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
+        ${showValue||ownProfile?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
         ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
         <div class="profile-chart-full" data-profile-section="development" hidden>
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
@@ -96,7 +97,7 @@ export function mountPlayerDashboard(root,data){
         if(showValue)el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi('Prognostizierte Zuverlässigkeit',metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
         const text=(s)=>`<span class="note">${esc(s)}</span>`;
         el('profileCoreKpis').innerHTML=[
-            ...(showValue?[kpi('Score',data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[]),
+            ...(showValue?[kpi('Score',data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length),d.attacks.length?d.stars[3]+'/'+d.attacks.length:tr('No data'))]),
             kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),tr('{0} attacks',d.attacks.length)+delta(d.avgStars,previous?.avgStars,' ★')),
             kpi(tr('Attack usage'),share(d.used,d.available),d.available?`${d.used}/${d.available} · ${tr('{0} missed',d.available-d.used)}`:tr('No data'))
         ].join('');
@@ -120,6 +121,7 @@ export function mountPlayerDashboard(root,data){
 
         const gapLabel=r=>(r.gap===0?tr('Same TH'):'TH '+(r.gap>0?'+':'')+r.gap)+' · '+r.n+'×';
         set('pd-match',bar(d.matchups.map(gapLabel),[series(tr('Avg stars'),p.a,d.matchups.map(r=>r.stars))],{max:3,horizontal:true}),d.matchups.length,text(tr('Historical attacker and target TH, not current TH.'))+' <button type="button" class="btn" data-matchup-details>'+tr('Historical TH matchups')+'</button>');
+        if(foreign)set('pd-overview-match',bar(d.matchups.map(gapLabel),[series(tr('Avg stars'),p.a,d.matchups.map(r=>r.stars))],{max:3,horizontal:true}),d.matchups.length,'<button class="btn" type="button" data-overview-tab="combat">Details</button>');
         const ds=[0,0,0,0];d.defenses.forEach(a=>ds[a.stars]++);
         set('pd-defense',doughnut(ds,[p.good,p.warn,p.b,p.bad]),d.defenses.length,text(tr('Avg stars')+': '+metric(avg(d.defenses,'stars'),' ★',2)+' · '+tr('Avg destruction')+': '+metric(avg(d.defenses,'destruction'),'%',1)));
         const months=monthlyAttackUsage(d.known);
@@ -144,10 +146,16 @@ export function mountPlayerDashboard(root,data){
         const cwlKnown=cwlStars.some(s=>s!=null);
         set('pd-cwl',bar(cwlLabels,[series(tr('Stars'),p.a,cwlStars)],{max:rounds?3:undefined}),cwlKnown,cwlKnown?text(rounds?fmtMonth(d.season):tr('Archived CWL seasons'))+' · '+text(tr('Stars')+': '+num(cwlStars.reduce((a,b)=>a+(b||0),0))):'');
         set('pd-rush',line(d.snapshots.map(r=>labelDate(r.date)),d.snapshots.map(r=>r.score),{label:'Rush',yMax:100,yFormat:v=>v+'%',tooltipTitle:title(d.snapshots)}),d.snapshots.length,text(d.snapshots.length?tr('Reference: previous TH {0}',d.snapshots.at(-1).target):tr('No data')));
-        if(showValue){
+        if(showValue||ownProfile){
             const raw=d.donations,byDay=new Map(raw.map(r=>[r.date,r])),first=raw[0]?.date,last=raw.at(-1)?.date;
             const days=first&&last?Array.from({length:Math.max(0,daysBetween(first,last)+1)},(_,i)=>addDays(first,i)):[];
             const gains=days.map(day=>{const a=byDay.get(addDays(day,-1)),b=byDay.get(day);return a&&b&&[a.donations,a.donations_received,b.donations,b.donations_received].every(v=>Number.isFinite(v)&&v>=0)?donationGain([[a.date,a.donations,a.donations_received],[b.date,b.donations,b.donations_received]]):null;});
+            if(!showValue&&ownProfile){
+                const groups=new Map();
+                days.forEach((date,i)=>{const month=date.slice(0,7),r=groups.get(month)||{month,donated:0,received:0,n:0};if(gains[i]){r.donated+=gains[i].donated;r.received+=gains[i].received;r.n++;}groups.set(month,r);});
+                const months=[...groups.values()],known=months.filter(r=>r.n);
+                set('pd-overview-donations',bar(months.map(r=>fmtMonth(r.month)),[series(tr('Donated'),p.good,months.map(r=>r.n?r.donated:null)),series(tr('Received'),p.b,months.map(r=>r.n?r.received:null))]),known.length,known.length?text(tr('Donated')+': '+num(known.reduce((n,r)=>n+r.donated,0)))+' '+text(tr('Received')+': '+num(known.reduce((n,r)=>n+r.received,0)))+' <button class="btn" type="button" data-overview-tab="activity">Details</button>':'');
+            }
             set('pd-donations',line(days.map(labelDate),gains.map(r=>r?.donated??null),{label:tr('Donated'),second:{label:tr('Received'),data:gains.map(r=>r?.received??null),color:p.b},tooltipTitle:items=>days[items[0]?.dataIndex]}),gains.some(Boolean),text(tr('Donations by day')));
         }
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');

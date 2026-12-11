@@ -3,6 +3,7 @@ import { icons, esc } from '../util.js';
 import { locale } from '../i18n.js';
 import { store, apiPost, isPrimaryAdmin } from '../store.js';
 import {mountClanBenchmarkImport} from './clanBenchmarkImport.js';
+import {mountVillageImport} from './villageHistory.js';
 import {renderClashSpotImport} from './clashspotImport.js';
 
 export async function signOut(all=false) {
@@ -28,6 +29,7 @@ export function accountOverviewHtml(session){
                 <p class="note">${esc(description)}</p>
                 ${player?`<a class="btn account-profile-link" href="#/members/${encodeURIComponent(session.tag.slice(1))}">${icons.user}${tr('My player profile')}</a>`:''}
             </section>
+            ${primary||player?'<section class="card account-panel"><h2 class="card-title">Dorf-Fortschritt</h2><div id="accountVillageImport"></div></section>':''}
             ${primary?'<section class="card account-panel account-data" id="clashspotImport" aria-labelledby="clashspotTitle"></section>':''}
             ${primary?'<section class="card account-panel account-benchmark" id="clanBenchmarkImport"></section>':''}
             <section class="card account-panel account-security" aria-labelledby="accountSecurityTitle">
@@ -52,6 +54,7 @@ async function mountLoginHistory(root){
 export function render(root) {
     if(store.session){
         root.innerHTML=accountOverviewHtml(store.session);
+        const importBox=(isPrimaryAdmin()||store.session?.tag?.startsWith('#'))?root.querySelector('#accountVillageImport'):null;if(importBox)mountVillageImport(importBox,{tag:isPrimaryAdmin()?null:store.session.tag,alive:()=>root.isConnected});
         if(store.session.shared)mountLoginHistory(root.querySelector('#loginHistory'));
         if(isPrimaryAdmin()){renderClashSpotImport(root.querySelector('#clashspotImport'));mountClanBenchmarkImport(root.querySelector('#clanBenchmarkImport'));}
         root.querySelector('#sharedLogout').addEventListener('click',()=>signOut());

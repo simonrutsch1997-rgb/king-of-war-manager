@@ -11,8 +11,8 @@ import {activityBadge} from '../member-activity.js';
 import {readManagementAssessment} from '../management-data.js';
 import {ruleDetailsHtml,noteMeta} from './managementDetails.js';
 import {recommendationLabels,recommendationTones} from '../management-assessment.js';
-import {renderAccountSummary,renderLeagueSummary,renderLeagueRankKpi,renderClanSummary} from './playerSummary.js';
-import {villageHistoryHtml} from './villageHistory.js';
+import {renderAccountSummary,renderLeagueSummary,renderLeagueRankKpi,renderClanSummary,renderCompactLeagueComparison} from './playerSummary.js';
+import {villageHistoryHtml,mountVillageImport} from './villageHistory.js';
 import {leagueCatalog} from '../league-reference.js';
 import { leagueHistory } from '../player-history-summary.js';
 import { newMemberBadge } from '../member-new.js';
@@ -27,6 +27,8 @@ import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 export function render(root, { tag }) {
     const showValue = canViewMemberValue();
+    const ownProfile=store.session?.tag===tag&&store.session?.role!=='guest';
+    const canImport=isPrimaryAdmin()||ownProfile;
     const current = members().find(m => m.tag === tag);
     root.innerHTML = `<a class="back-link" href="#/members">${icons.back}${tr("Members")}</a><p class="empty">${tr("Loading player…")}</p>`;
     let cancelled = false;
@@ -69,7 +71,7 @@ export function render(root, { tag }) {
                 ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button" aria-controls="playerNoteForm" aria-expanded="false">Notiz erstellen</button>':''}
                 ${exportButtons()}
             </div>
-            <div class="stack player-profile-layout"><nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
+            <div class="stack player-profile-layout"><nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||ownProfile?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
             <div class="stack player-profile-sections">
                 ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm" hidden><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div class="row-wrap"><button class="btn btn-primary" type="submit">Notiz speichern</button><button class="btn" type="button" id="playerNoteCancel">Abbrechen</button></div></form><p class="note" id="playerNoteMessage" role="status" hidden></p><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
@@ -81,7 +83,7 @@ export function render(root, { tag }) {
                 <section class="card ps-card" id="playerClanHistory" data-profile-section="history" hidden></section>
                 ${current&&showValue?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
                 <section class="card" data-profile-section="development" hidden><h2 class="card-title">${tr("Offense")}</h2><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></section>
-                ${showValue||store.session?.tag===tag?`<section class="card" data-profile-section="development" hidden><h2 class="card-title">${tr("Village progress")}</h2><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></section>`: ""}
+                ${showValue||ownProfile?`<section class="card" data-profile-section="development" hidden><h2 class="card-title">${tr("Village progress")}</h2>${canImport?'<div id="playerVillageImport"></div>':''}<div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></section>`: ""}
                 <details class="card" id="playerTrackingDetails" data-profile-section="history" hidden><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
                 </div></details>
                 <details class="card" id="playerCombatDetails" data-profile-section="combat" hidden><summary class="card-title">Angriffsdetails</summary><div class="stack">
@@ -97,14 +99,14 @@ export function render(root, { tag }) {
         const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name,iconUrls:{small:last.league_icon}}:null);
         const catalog=leagueCatalog(members(),daily,league);
         const clan=current?{tag:store.clan?.tag,name:store.clan?.name,joined:joined&&!joined.beforeTracking?joined.date:null}:null;
-        const drawLeague=()=>{const options={reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current,catalog};renderLeagueSummary(root.querySelector('#playerLeagueHistory'),options);renderLeagueRankKpi(root.querySelector('#playerLeagueRank'),options);};
+        const drawLeague=()=>{const options={reference,context:leagueContext,current:leagueContext?.demo&&leagueContext.current?leagueContext.current:league,th,local:leagueRows,isCurrent:!!current,catalog};renderLeagueSummary(root.querySelector('#playerLeagueHistory'),options);renderLeagueRankKpi(root.querySelector('#playerLeagueRank'),options);renderCompactLeagueComparison(root.querySelector('#pd-overview-league'),options);};
         const drawClan=()=>renderClanSummary(root.querySelector('#playerClanHistory'),leagueContext,clan,warClans);
         const drawAccount=()=>renderAccountSummary(root.querySelector('#playerAccountSummary'),accountProfile,village);
         const get=url=>fetch(url,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);
         drawLeague();drawClan();drawAccount();
         get('api/scouting/league-reference').then(r=>{if(!cancelled){reference=r;drawLeague();}});
         get('api/scouting/player-context/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){leagueContext=r;drawLeague();drawClan();}});
-        if(showValue||store.session?.tag===tag)get('api/village-history/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){village=r;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=r?villageHistoryHtml(r):'<p class="note">'+tr('Village history unavailable.')+'</p>'; }});
+        if(showValue||ownProfile)get('api/village-history/'+encodeURIComponent(tag)).then(r=>{if(!cancelled){village=r;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=r?villageHistoryHtml(r):'<p class="note">'+tr('Village history unavailable.')+'</p>'; }});
         const roleBox=root.querySelector('#playerAdminRole');
         if(roleBox){
             const url='api/player-admin/'+encodeURIComponent(tag);
@@ -124,9 +126,11 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,ownProfile:store.session?.tag===tag,performance:performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag),showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,ownProfile,performance:showValue?performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag):null,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
         const dashboardRoot=root.querySelector('#playerDashboard');
+        drawLeague();
+        const importRoot=root.querySelector('#playerVillageImport');if(importRoot)mountVillageImport(importRoot,{tag,alive:()=>!cancelled,onSaved:data=>{village=data;drawAccount();root.querySelector('#playerVillageHistory').innerHTML=villageHistoryHtml(data);}});
         const rank=root.querySelector('#playerLeagueRank');rank.removeAttribute('data-profile-section');dashboardRoot.querySelector('#profileDashboardKpis').append(rank);
         const sections=root.querySelector('.player-profile-sections');sections.prepend(dashboardRoot);
         const quick=root.querySelector('#playerQuickAssessment'),notes=root.querySelector('#playerNotes');if(quick){quick.removeAttribute('data-profile-section');dashboardRoot.querySelector('#pd-overview-grid').append(quick);}if(notes)dashboardRoot.after(notes);
@@ -233,7 +237,7 @@ export function render(root, { tag }) {
                 { name: tr("Attacks"), ...tableData(atkCols, attacks) },
                 { name: tr('Historical TH matchups'), ...tableData(matchCols,matchup) },
                 { name: tr("Raids"), ...tableData(raidCols, raids) },
-                ...(showValue?[{ name: tr("Donations by day"), header: [tr("Date"), tr("Donated"), tr("Received"), tr("Trophies")], body: daily.map(d => [d.date, d.donations, d.donations_received, d.trophies]) }]:[])
+                ...(showValue||ownProfile?[{ name: tr("Donations by day"), header: [tr("Date"), tr("Donated"), tr("Received"), tr("Trophies")], body: daily.map(d => [d.date, d.donations, d.donations_received, d.trophies]) }]:[])
             ]),
             pdf: () => exportPdf(title, `${tag} · TH${th}`, [
                 { title: tr("War attacks"), ...tableData(atkCols, attacks) },

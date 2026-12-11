@@ -2642,3 +2642,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .profile-summary-rows > div:last-child {border-bottom:0}
 .profile-overview-grid .ps-bar {height:8px}
 .page-head.player-profile-head {padding:0}
+.village-import-editor > summary {display:inline-flex;cursor:pointer;list-style:none}
+.village-import-editor > summary::-webkit-details-marker {display:none}
+.village-import-editor[open] > summary {margin-bottom:12px}
+.village-import-editor textarea {width:100%;min-height:120px;resize:vertical}

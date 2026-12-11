@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
 import {handleAuth,getSession,cleanupAuth} from '../worker/auth.js';
-import {parseVillage,villageHistory} from '../worker/village.js';
+import {canImportVillage,importVillage} from '../worker/village-import.js';
+import {parseVillage,villageHistory,memberSignins} from '../worker/village.js';
 import {storeClan} from '../worker/store.js';
 import {villageHistoryHtml} from '../public/js/views/villageHistory.js';
 
@@ -147,4 +148,25 @@ test('optional village login and admin-only successful login history',async t=>{
     await cleanupAuth(db,now+91*day);
     assert.equal(sqlite.prepare('SELECT count(*) n FROM login_events').get().n,0);
     assert.equal(sqlite.prepare('SELECT count(*) n FROM member_first_signin').get().n,1);
+});
+
+test('authenticated village import permits own player and primary admin, never guest or another member',async()=>{
+ const {db,sqlite}=database(),env={DB:db,CLAN_TAG:clanTag};
+ const member={tag,role:'member',shared:false},appointed={tag,role:'leader',shared:true},primary={tag:'shared-admin',role:'leader',shared:true},guest={tag:'shared-guest',role:'guest',shared:false};
+ const other='#QGR';
+ assert.equal(canImportVillage(member,tag),true);assert.equal(canImportVillage(appointed,tag),true);
+ assert.equal(canImportVillage(appointed,other),false);assert.equal(canImportVillage(guest,tag),false);assert.equal(canImportVillage(primary,other),true);
+ const readPlayer=async tag=>({tag,townHallLevel:15,clan:{tag:clanTag}});
+ const request=(village,origin='https://app.example')=>new Request('https://app.example/api/village-history/'+encodeURIComponent(village.tag),{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({village})});
+ const options={now,readPlayer};
+ await assert.rejects(importVillage(request(exportFor()),env,guest,tag,options),e=>e.status===403);
+ await assert.rejects(importVillage(request(exportFor()),env,member,other,options),e=>e.status===403);
+ await assert.rejects(importVillage(request({...exportFor(),tag:other}),env,member,tag,options),e=>e.status===400);
+ await assert.rejects(importVillage(request(exportFor(),'https://evil.example'),env,member,tag,options),e=>e.status===403);
+ assert.equal((await importVillage(request(exportFor()),env,member,tag,options)).snapshots.length,1);
+ assert.equal((await importVillage(request(exportFor()),env,member,tag,options)).snapshots.length,1);
+ assert.equal((await importVillage(request({...exportFor(),tag:other}),env,primary,other,options)).snapshots.length,1);
+ await storeClan(db,{tag:clanTag,name:'Clan',memberList:[{tag:other,name:'Other',role:'member',townHallLevel:15}]});
+ assert.deepEqual(await memberSignins(db),{tags:[]});
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM village_snapshots').get().n,2);
 });

@@ -137,3 +137,9 @@ export function renderClanSummary(root,context,current,warClans=[]){
         ${warClans.length?`<details class="ps-disclosure"><summary>${tr('Clans in recorded wars')}</summary>${warClans.map(r=>`<div class="ps-clan"><div><a class="player-link" href="${clanHref(r.tag)}">${esc(r.name||r.tag)}</a><small>${esc(date(r.first)+' – '+date(r.last))}</small></div><b>${tr('{0} attacks',r.n)}</b></div>`).join('')}</details>`:''}
         ${context?.demo?note(tr('Demo: no external calls.')):''}${context?.clans?.truncated||context?.clans?.stale||context?.clans?.unavailable?note(tr('Archive only partially refreshed.')):''}`;
 }
+
+export function renderCompactLeagueComparison(root,{reference,current,th,isCurrent=true,catalog=new Map()}={}){
+    if(!root)return;
+    const d=isCurrent?distributionForTH(reference,th,current?.id):null;
+    root.innerHTML=`<div class="card-head"><h2 class="card-title">Ligavergleich</h2><button class="btn" type="button" data-overview-tab="history">Details</button></div>${d?distributionSvg(d,current.id,catalog):note(tr('Ranked comparison not available for this league.'))}${d?note(tr('Share of TH {0}',th)+' · '+tr('Top {0}',topShareLabel(d))):''}`;
+}
