@@ -63,14 +63,28 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const personalHtml=personal?`<section class="card dashboard-round-personal"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge ${selectedPersonal?'win':'draw'}">${selectedPersonal?'Aufgestellt':lineup?.length?'Nicht aufgestellt':'Aufstellung offen'}</span></div>${match||'<p class="note">'+(selectedPersonal?'Kein festes Angriffsziel verfügbar.':lineup?.length?'Du bist in dieser Runde nicht eingeplant.':'Die Aufstellung ist noch nicht freigegeben.')+'</p>'}</section>`:'';
         const departed=store.session?.shared&&r.war?departedWarMembers(r.war,clan,now):null;
         panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
-            (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster}},{projected:true}))+(departed?.size?'<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
+            (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster}},{projected:true}))+(departed?.size?'<section class="card dashboard-round-departed"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
             (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung':'Keine Aufstellung verfügbar')+(stats.average!=null?' · Ø RH '+num(stats.average,1)+' · '+stats.total+' Spieler':'')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card dashboard-opponent-roster"><div class="card-head"><h2 class="card-title">Gegnerkader</h2></div><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
+        // A shared set of grid tracks, not just a shared outer height. Each
+        // round has identical slots, even where no content is applicable.
+        const hero=panel.querySelector('.war-hero');
+        const status=document.createElement('div');
+        status.className='dashboard-round-phase-slot';
+        for(const node of hero.querySelectorAll(':scope > .cw-hero-progress, :scope > .prob'))status.append(node);
+        if(!status.children.length)status.innerHTML='<p class="note">Kein bestätigter Kriegsstand verfügbar.</p>';
+        hero.querySelector('.scoreboard').after(status);
+        hero.querySelector('.dashboard-war-comparison')?.classList.add('dashboard-round-comparison-slot');
+        for(const [selector,slot] of [['.dashboard-round-personal','personal'],['.dashboard-war-details','details'],['.dashboard-round-departed','departed'],['.dashboard-opponent-roster','roster']]){
+            let node=panel.querySelector(selector);
+            if(!node){node=document.createElement('div');node.setAttribute('aria-hidden','true');panel.append(node);}
+            node.dataset.roundSlot=slot;
+        }
         if(!r.war){const slot=panel.querySelector('[data-cwl-hero-prob]');if(slot)slot.innerHTML=forecast?futureCwlProbabilityHtml(f,{bar:true}):'Prognose wird berechnet …';const score=panel.querySelector('[data-cwl-hero-score]');if(score&&f?.available)score.textContent=num(f.us.mean,1)+' – '+num(f.them.mean,1);}
         if(opponent&&roster?.length)cleanups.push(mountTownHallSummary(panel.querySelector('[data-round-enemy]'),{clan:opponent,roster,href:clanHref(opponent.tag,r.war?.id||season.season),dashboard:true}));
         fillPredictions(panel);
     };
-    // Every round occupies the same grid cell. Hidden (not display:none) panels
-    // still contribute their intrinsic height, so the tallest round reserves space.
+    // Every round shares the same eight intrinsic grid tracks. Hidden panels
+    // contribute to each track, so section boundaries remain aligned.
     const draw=()=>{
         cleanups.forEach(fn=>fn());cleanups=[];
         body.replaceChildren(...rounds.map(r=>{

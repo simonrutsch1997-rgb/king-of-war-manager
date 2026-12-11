@@ -76,10 +76,14 @@ try{
       const enemy=page.locator('[data-dashboard-round-body] .dashboard-round-panel.is-active .dashboard-opponent-roster');
       assert.ok(await enemy.count()<=1);
       const positions=await page.locator('[data-dashboard-round-body]').evaluate(body=>{
-       const nav=body.previousElementSibling,measure=()=>body.getBoundingClientRect().height;
+       const nav=body.previousElementSibling,measure=()=>{
+        const panel=body.querySelector('.is-active'),top=body.getBoundingClientRect().top;
+        const selectors=['.war-hero','.war-hero-top','.scoreboard','.dashboard-round-phase-slot','.dashboard-round-comparison-slot','[data-round-slot="personal"]','[data-round-slot="details"]','[data-round-slot="roster"]'];
+        return [body.getBoundingClientRect().height,...selectors.flatMap(selector=>{const r=panel.querySelector(selector).getBoundingClientRect();return [r.top-top,r.bottom-top];})];
+       };
        return [...nav.querySelectorAll('[data-dashboard-round]')].map(button=>{button.click();return measure();});
       });
-      assert.ok(Math.max(...positions)-Math.min(...positions)<1,'CWL round switching must keep identical height');
+      for(const [i,value] of positions[0].entries())assert.ok(positions.every(p=>Math.abs(p[i]-value)<1),'CWL round switching must align section edge '+i);
      }
      if(role==='admin'&&width===1440){
       const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));

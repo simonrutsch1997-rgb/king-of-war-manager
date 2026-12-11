@@ -2998,3 +2998,27 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #dashboardClanFeed .dashboard-feed-timeline{grid-template-columns:minmax(0,1fr);gap:0}
 #dashboardClanFeed .overview-list-row{background:transparent;border-bottom:1px solid var(--line);border-radius:0}
 @media(max-width:500px){.overview-dashboard .dashboard-comparison-pair{grid-template-columns:1fr}.overview-dashboard .dashboard-kpis .kpi{padding:11px}}
+
+/* CWL: shared tracks align each individual section across all seven rounds,
+   including asynchronous forecasts and variable-length player names. */
+#dashboardCwlRounds .dashboard-round-panels{grid-template-rows:repeat(8,auto);gap:0;align-content:start}
+#dashboardCwlRounds .dashboard-round-panels>.dashboard-round-panel{display:grid;grid-column:1;grid-row:1/9;grid-template-rows:subgrid;gap:0;align-items:stretch}
+#dashboardCwlRounds .dashboard-round-panel>.war-hero{display:grid;grid-row:1/5;grid-template-rows:subgrid;gap:0;min-height:0;padding:0;align-items:stretch}
+#dashboardCwlRounds .war-hero-top{grid-row:1;min-height:54px;padding:12px 16px}
+#dashboardCwlRounds .war-hero .scoreboard{grid-row:2;min-height:104px;padding:16px;align-items:center}
+#dashboardCwlRounds .dashboard-round-phase-slot{grid-row:3;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);min-width:0}
+#dashboardCwlRounds .dashboard-round-phase-slot .prob{margin:0;padding:0;border:0;min-height:0}
+#dashboardCwlRounds .dashboard-round-phase-slot .cw-hero-progress{padding:0;min-height:0}
+#dashboardCwlRounds .dashboard-round-comparison-slot{grid-row:4;border-top:1px solid var(--line);border-radius:0;padding:12px 16px;margin:0;align-content:center}
+#dashboardCwlRounds [data-round-slot="personal"]{grid-row:5}
+#dashboardCwlRounds [data-round-slot="details"]{grid-row:6}
+#dashboardCwlRounds [data-round-slot="departed"]{grid-row:7}
+#dashboardCwlRounds [data-round-slot="roster"]{grid-row:8}
+#dashboardCwlRounds .dashboard-round-panel>[data-round-slot].card{margin-top:12px;min-width:0}
+#dashboardCwlRounds .dashboard-round-personal{justify-content:flex-start}
+@media(max-width:600px){
+ #dashboardCwlRounds .war-hero-top,#dashboardCwlRounds .war-hero .scoreboard,#dashboardCwlRounds .dashboard-round-phase-slot,#dashboardCwlRounds .dashboard-round-comparison-slot{padding:10px}
+ #dashboardCwlRounds .war-hero .scoreboard{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr)}
+ #dashboardCwlRounds .score-num{font-size:clamp(16px,5vw,26px)}
+ #dashboardCwlRounds .team-name{max-width:100%}
+}
