@@ -1873,7 +1873,7 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:599px){.member-plan-row{grid-template-columns:minmax(0,1fr)}.member-plan-row>.stack{border-top:1px solid var(--line);padding-top:8px}}
 .live-opponent-dialog{width:min(720px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .live-opponent-dialog::backdrop{background:#0009}
-.opponent-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
+.opponent-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
 .opponent-levels>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line);min-width:0}
 .opponent-levels span{overflow-wrap:anywhere}
 .opponent-levels strong{white-space:nowrap}
@@ -3423,3 +3423,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-unified-war .prob .prob-legend,#dashboardCwlRounds .dashboard-round-phase-slot .prob .prob-legend{margin:0}
 .dashboard-forecast-grid .dashboard-war-metric>span{overflow-wrap:anywhere}
 .dashboard-war-usage-label strong{font-weight:600}
+
+.dashboard-departed-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
+.dashboard-departed-player{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:var(--radius-sm);background:var(--surface-2)}
+.dashboard-departed-player>img{width:36px;height:36px;object-fit:contain;flex:none}
+.dashboard-departed-player>div{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
+.dashboard-departed-player>.badge{flex:none}
