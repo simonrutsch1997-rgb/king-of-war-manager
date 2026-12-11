@@ -48,3 +48,24 @@ test('automatic first targets are distinct even when easy bases dominate',()=>{
   assert.equal(first.length,2);assert.equal(new Set(first).size,2);
  }
 });
+test('maximum preparation uses only necessary primary attacks, free players remain free',async()=>{
+ const {optimizePreparation}=await import('../public/js/war-slots.js');
+ const w=war();w.teamSize=15;w.clan.members=Array.from({length:15},(_,i)=>m('A'+i,i+1));w.opponent.members=Array.from({length:15},(_,i)=>m('B'+i,i+1));
+ const p=effectivePlan(null),slots=attackSlots(w,p,baseOwners(w,p));
+ const odds=tag=>({distribution:Number(tag.slice(1))<8?[0,0,0,1]:[0,1,0,0]});
+ const result=optimizePreparation(w,p,slots,odds,'max');
+ const targets=Object.values(result).flat().filter(s=>s.target);
+ assert.equal(targets.length,15);assert.equal(new Set(targets.map(s=>s.target)).size,15);
+ assert.equal(Object.entries(result).filter(([tag,s])=>Number(tag.slice(1))>=8&&s.some(x=>x.target)).length,0);
+ assert.equal(Object.values(result).flat().filter(s=>!s.target).length,15);
+ for(const mode of ['mirror','balanced']){
+  const r=optimizePreparation(w,p,slots,odds,mode);
+  assert.equal(Object.values(r).filter(s=>s[0].target).length,15);
+  assert.equal(Object.values(r).filter(s=>s[1].target).length,0);
+ }
+});
+test('unassigned first target remains free even when first attack normally binding',()=>{
+ const w=war(),p={strategy:'custom',optedOut:[],assignments:{},slots:{A:[blank(),blank()],B:[blank(),blank()]},rules:{firstAttack:'assigned',secondAttack:'free'},updatedAt:'2026-12-01T09:00:00Z'};
+ assert.equal(classifyWar(w,effectivePlan(p)).rows[0].verdict,'free');
+ assert.equal(lossPlanPenalties(w,p).size,0);
+});

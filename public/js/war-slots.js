@@ -1,3 +1,4 @@
+import {bestTargets} from './cwl-planner.js';
 // Explicit attack slots; legacy plans keep their original interpretation.
 export function attackSlots(war,plan,owners){
     if(plan.slots)return Object.fromEntries(war.clan.members.map(m=>[m.tag,[0,1].map(i=>({...plan.slots[m.tag]?.[i]||{target:null,locked:false,manual:false}}))]));
@@ -20,6 +21,41 @@ export function expectedGain(p,current){
 export function combineStars(a,b){
     const c=[0,0,0,0];for(let i=0;i<4;i++)for(let j=0;j<4;j++)c[Math.max(i,j)]+=a[i]*b[j];return c;
 }
+/** Preparation: one planned primary attack per enemy base. Max mode allocates
+ * up to two attacks per player, and leaves unused capacity genuinely free.
+ * The matching is globally optimal for the sum of conditional first-hit stars,
+ * not a prediction of the final result or a multi-attack cleanup simulation.
+ */
+export function optimizePreparation(war,plan,slots,odds,mode){
+    const out=structuredClone(slots),players=war.clan.members.filter(m=>!plan.optedOut.includes(m.tag)),bases=war.opponent.members;
+    const reserved=new Set();
+    for(const m of players)for(let i=0;i<2;i++){
+        const s=out[m.tag][i];
+        if(s.locked&&s.target)reserved.add(s.target);
+        else out[m.tag][i]={target:null,locked:false,manual:false};
+    }
+    const assign=(m,i,b)=>{out[m.tag][i]={target:b.tag,locked:false,manual:false};reserved.add(b.tag);};
+    if(mode==='mirror')for(const m of players){
+        const b=bases.find(b=>b.mapPosition===m.mapPosition);
+        if(b&&!reserved.has(b.tag)&&!out[m.tag][0].locked)assign(m,0,b);
+    }
+    const candidates=players.flatMap(m=>[0,1].filter(i=>!out[m.tag][i].locked&&!out[m.tag][i].target&&(i===0||mode==='max'&&plan.rules.secondAttack!=='cleanup'||plan.rules.secondAttack==='assigned')).map(i=>({tag:m.tag+':'+i,th:m.townhallLevel,m,i})));
+    const remaining=bases.filter(b=>!reserved.has(b.tag)).map(b=>({tag:b.tag,th:b.townhallLevel,position:b.mapPosition}));
+    const matches=bestTargets(candidates,remaining,(key,th,target,targetTag)=>{
+        const c=candidates.find(x=>x.tag===key),p=odds?.(c.m.tag,th,target,targetTag)?.distribution;
+        return {stars:Array.isArray(p)&&p.length===4?p.reduce((s,v,i)=>s+i*v,0):0};
+    });
+    for(const a of matches.assignments){
+        if(a.stars<=0)continue;
+        const c=candidates.find(x=>x.tag===a.tag),b=bases.find(x=>x.mapPosition===a.targetPosition);
+        if(c&&b)assign(c.m,c.i,b);
+    }
+    // A player with only one planned target should have it in slot 1, unless
+    // slot 2 was explicitly fixed. No invented second target for free attacks.
+    for(const m of players){const [a,b]=out[m.tag];if(!a.target&&!a.locked&&b.target&&!b.locked){out[m.tag][0]=b;out[m.tag][1]={target:null,locked:false,manual:false};}}
+    return out;
+}
+
 /** Greedy marginal allocation across both attack slots, respecting locks.
  * Balanced/mirror finish all first slots before allocating second slots.
  * Maximum mode allocates globally, with first slot preceding second for each player.
