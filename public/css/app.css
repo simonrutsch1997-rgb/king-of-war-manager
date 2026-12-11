@@ -3127,7 +3127,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-task-own>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .dashboard-task-own small{color:var(--muted)}
 .dashboard-task-versus .dashboard-task-opponent{flex-wrap:wrap}
-.dashboard-personal-task.is-battle{grid-column:1/-1}
+.dashboard-personal-task.is-war-task{grid-column:1/-1}
 .dashboard-membership-alert:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dashboard-clan-info-grid{display:block}
 .dashboard-clan-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
@@ -3155,7 +3155,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .overview-dashboard .dashboard-war-details>summary::after {content:'+';font-size:20px;line-height:1;color:var(--muted)}
 .overview-dashboard .dashboard-war-details[open]>summary::after {content:'−'}
 .dashboard-personal-tasks {grid-template-columns:repeat(2,minmax(0,1fr))}
-.dashboard-personal-task:last-child:nth-child(odd),.dashboard-personal-task.is-battle+.dashboard-personal-task:last-child {grid-column:1/-1}
+.dashboard-personal-task:last-child:nth-child(odd),.dashboard-personal-task.is-war-task+.dashboard-personal-task:last-child {grid-column:1/-1}
 .dashboard-membership-alert:has(>div:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
 .benchmark-gauge-description {line-height:1.45}
 .benchmark-gauge-track {margin:3px auto}
