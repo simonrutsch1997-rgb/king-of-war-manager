@@ -30,7 +30,7 @@ export function resultBadge(result) {
  * Scoreboard card for one war. Countdown elements update via startCountdowns().
  * `review`: also show the pre-war prediction once the war has ended (war detail).
  */
-export function warHero(war, { link = true, title = '', review = false, combatDetail=false, overview=false } = {}) {
+export function warHero(war, { link = true, title = '', review = false, combatDetail=false, overview=false,roundDashboard=false } = {}) {
     const phase = warPhase(war);
     const total = war.teamSize * (war.attacksPerMember ?? (war.kind==='cwl'?1:2));
     const target = phase === 'preparation' ? parseCoc(war.startTime) : phase === 'inWar' ? parseCoc(war.endTime) : null;
@@ -60,8 +60,9 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
             </a>
         </div>
         ${combatDetail&&phase!=='preparation'?`<div class="cw-hero-progress">${[[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>`<div><div class="row"><span>${esc(side.name)}</span><strong>${side.attacks??'—'} / ${total}</strong></div><div class="scout-bar-track"><i class="${cls}" style="width:${Number.isInteger(side.attacks)&&total>0?Math.min(100,Math.max(0,100*side.attacks/total)):0}%"></i></div></div>`).join('')}</div>`:''}
-        ${overview?overviewWarComparison(war,phase):''}
-        ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}"><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}
+        ${overview&&!(roundDashboard&&phase==='preparation')?overviewWarComparison(war,phase):''}
+        ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}" ${roundDashboard&&phase==='preparation'?'data-round-forecast-bar':''}><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}
+        ${overview&&roundDashboard&&phase==='preparation'?overviewWarComparison(war,phase):''}
         ${link ? `<div class="prob" style="padding-top:0;border-top:0"><a class="btn" href="#/wars/${encodeURIComponent(war.id)}">${tr("Open war details")}</a></div>` : ''}
     </section>`;
 }
@@ -93,16 +94,16 @@ export function futureCwlHero({round,clan,opponent,teamSize,season,ownRoster=[],
             <div class="score"><p class="score-num" data-cwl-hero-score="${round}">— – —</p><p class="score-sub">${tr('Expected final score')}</p><p class="score-sub" data-cwl-hero-dest="${round}">—</p><p class="score-sub">${teamSize?teamSize+' v '+teamSize:''}</p></div>
             ${opponent?`<a class="team right scout-clan-link" href="${esc(clanHref(opponent.tag,season))}" title="${tr('Open clan profile')}"><img src="${esc(assetUrl(opponent.badgeUrls?.small))}" alt=""><div class="min-w-0"><p class="team-name">${esc(opponent.name)}</p><p class="team-sub">${tr('Estimated lineup')}</p></div></a>`:`<div class="team right"><p class="team-name">${tr('Opponent not yet known')}</p></div>`}
         </div>
-        <div class="cw-hero-progress dashboard-round-pending"><span class="note">Angriffe beginnen am Kampftag</span></div>
-        ${overviewWarComparison({teamSize,clan:{members:ownRoster},opponent:{members:enemyRoster}},'future',forecast)}
+
         <div class="prob" data-cwl-hero-prob="${round}"><p class="note">${tr('Calculating CWL simulation…')}</p></div>
+        ${overviewWarComparison({teamSize,clan:{members:ownRoster},opponent:{members:enemyRoster}},'future',forecast)}
     </section>`;
 }
-export function futureCwlProbabilityHtml(r){
+export function futureCwlProbabilityHtml(r,{bar=false}={}){
     if(!r?.available)return `<p class="note">${tr('Forecast unavailable')}</p>`;
     const outcome=[['win',r.pWin],['draw',r.pDraw],['loss',r.pLoss]].sort((a,b)=>b[1]-a[1])[0][0];
     const p={...r,outcome};
-    return `${probHead(p)}${probLegend(p)}<p class="prob-stats">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p><p class="note">${tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')}</p>`;
+    return `${probHead(p)}${bar?probBar(p):''}${probLegend(p)}<p class="prob-stats">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p><p class="note">${tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')}</p>`;
 }
 
 /**
@@ -122,7 +123,7 @@ export function fillPredictions(root, { detailed = false } = {}) {
                 const live = phase === 'ended' ? null : predictWar(war, store.wars, { sims: war.teamSize > 30 ? 1200 : 2000 });
                 const pre = phase === 'inWar' || phase === 'ended' ? prewarPrediction(war, store.wars) : null;
                 if (!live && !pre) { slot.innerHTML = ''; continue; }
-                slot.innerHTML = live ? predictionHtml(live, war, detailed, pre) : reviewHtml(pre, war, detailed);
+                slot.innerHTML = live ? predictionHtml(live, war, detailed, pre,{bar:slot.hasAttribute('data-round-forecast-bar')}) : reviewHtml(pre, war, detailed);
                 const saved=store.warPlans?.plans?.[war.id];
                 if(live&&war.kind==='regular'&&saved&&!saved.frozen&&store.session?.shared===true){
                     const planned=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000,cwPlan:saved});
@@ -178,9 +179,10 @@ function prewarLine(pre) {
         </div>`;
 }
 
-export function predictionHtml(p, war, detailed, pre = null) {
+export function predictionHtml(p, war, detailed, pre = null,{bar=false}={}) {
     const phase = warPhase(war);
     return `${probHead(p)}
+        ${bar?probBar(p):''}
         ${probLegend(p)}
         <p class="prob-stats">${tr("Projected {0} stars", stars(Math.round(p.us.mean), Math.round(p.them.mean)))}</p>
         ${pre && phase === 'inWar' ? prewarLine(pre) : ''}

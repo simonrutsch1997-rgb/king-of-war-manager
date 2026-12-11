@@ -22,3 +22,9 @@ test('future comparison displays planned TH and simulated per-attack stars on bo
  assert.match(html,/15[,.]5/);
  assert.match(html,/2[,.]8/);
 });
+
+test('dashboard planning forecast explicitly enables probability bar',()=>{
+ const p={available:true,pWin:.7,pDraw:.05,pLoss:.25,us:{lo:25,hi:40},them:{lo:20,hi:36}};
+ assert.match(futureCwlProbabilityHtml(p,{bar:true}),/prob-bar/);
+ assert.doesNotMatch(futureCwlProbabilityHtml(p),/prob-bar/);
+});

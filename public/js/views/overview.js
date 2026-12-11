@@ -111,8 +111,8 @@ export function render(root) {
              ${leagueDistribution(members())}
             ${blocks.benchmark}
             ${management?'<section id="overviewRecruitment"><div data-recruitment-body>'+recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[])+'</div></section>':''}
-            <section class="dashboard-clan-information"><h2 class="card-title">${tr("Clan details")}</h2><div class="grid-3">
-                <section class="card span-2" aria-labelledby="about-h">
+            ${management?'<div id="dashboardClanFeed"></div>':''}<section class="card dashboard-clan-information"><div class="card-head"><div><h2 class="card-title">Claninformationen</h2><p class="card-sub">Profil, Ligen und Aufnahmebedingungen</p></div></div><div class="dashboard-clan-info-grid">
+                <section class="dashboard-clan-info-panel" aria-labelledby="about-h">
                     <h2 class="card-title" id="about-h" style="margin-bottom:10px">${tr("About {0}", esc(c.name))}</h2>
                     <p class="desc">${esc(c.description || '')}</p>
                     <div class="labels" style="margin-top:12px">${(c.labels || []).map(l => `<span class="badge"><img src="${esc(assetUrl(l.iconUrls?.small))}" alt="">${esc(l.name)}</span>`).join('')}</div>
@@ -123,7 +123,7 @@ export function render(root) {
                         <div><dt>${tr("Family friendly")}</dt><dd>${c.isFamilyFriendly ? tr("Yes") : tr("No")}</dd></div>
                     </dl>
                 </section>
-                <section class="card" aria-labelledby="req-h">
+                <section class="dashboard-clan-info-panel" aria-labelledby="req-h">
                     <h2 class="card-title" id="req-h">Liga & Aufnahme</h2>
                     <dl class="dl">
                         <div><dt>${tr("War league")}</dt><dd>${leagueDisplay(c.warLeague,"cwl")}</dd></div>
@@ -159,7 +159,7 @@ export function render(root) {
         warOptions:dashboardRosterOptions(c,store.wars,store.cwl,store.warPlans.cwlPublished)
     })];
     regularWars.forEach((w,i)=>{if(w.opponent?.tag)cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{clan:w.opponent,roster:[],href:clanHref(w.opponent.tag,w.id),remote:true,usage:recentCWUsage(store.wars,store.history?.warlog||[],w.opponent.tag),warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]}));});
-    if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),onScore:(value,state)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?value.count+'/'+members().length+' bewertet':tr(state==='loading'?'Loading…':'Data unavailable');card.querySelector('.dashboard-kpi-visual')?.remove();if(value)card.insertAdjacentHTML('beforeend',rateVisual(value.score/100,null));}}));
+    if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),feedRoot:root.querySelector('#dashboardClanFeed'),onScore:(value,state)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?value.count+'/'+members().length+' bewertet':tr(state==='loading'?'Loading…':'Data unavailable');card.querySelector('.dashboard-kpi-visual')?.remove();if(value)card.insertAdjacentHTML('beforeend',rateVisual(value.score/100,null));}}));
     cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark'),reference=>{const el=root.querySelector('[data-recruitment-body]');if(el)el.innerHTML=recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[],reference);}));
     if(!management&&!personal)cleanups.push(mountMemberClanDevelopment(root.querySelector('#memberClanDevelopment'),{clan:c,history:store.history,wars:store.wars,now}));
     mountOverviewPerformance(root.querySelector('#overviewPerformance'),{wars:store.wars,archiveWars:store.archiveWars,log:store.history?.warlog,tag:c.tag,now});

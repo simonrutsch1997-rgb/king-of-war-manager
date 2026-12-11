@@ -25,7 +25,7 @@ const tile=(label,value,detail,href,rate)=>`<a class="overview-stat" href="${hre
 const icon=(name,tone)=>`<span class="overview-list-icon tone-${tone}">${icons[name]}</span>`;
 const card=(title,sub,id,link,label)=>`<section class="card overview-management-card"><div class="card-head"><div><h2 class="card-title">${tr(title)}</h2><p class="card-sub">${tr(sub)}</p></div>${link?`<a class="btn" href="${link}">${tr(label)}</a>`:''}</div><div id="${id}">${loading()}</div></section>`;
 
-export function mountOverviewManagement(root,history,{historyRoot=null,onScore=()=>{}}={}){
+export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=null,onScore=()=>{}}={}){
     const showInactivity=canViewMemberSettings();
     let inactivityState=showInactivity?'loading':'hidden';
     let ruleSettings=null,alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
@@ -37,10 +37,11 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     let period=30,gameHistory=[],scoreHistory=[],scoreHistoryState='loading',liveScore=null;
     const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===30}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
 
-        ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/members/history','Details')}
+        ${feedRoot?'':card('Clanaktivitätsverlauf','Letzte 30 Tage','ovFeed','#/members/history','Details')}
     </div>`;
     if(historyRoot)historyRoot.innerHTML=historyHtml;else root.insertAdjacentHTML('beforeend',historyHtml);
-    const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id);
+    if(feedRoot)feedRoot.innerHTML=card('Clanaktivitätsverlauf','Joins, Austritte, Rathaus-Upgrades und Kriege · letzte 30 Tage','ovFeed','#/members/history','Details');
+    const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id)||feedRoot?.querySelector('#'+id);
     function drawComparison(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const daily=developmentDaily(store.history?.clanDaily||[],evidence?.development||[],store.clan,evidence?.scores||{});
@@ -121,7 +122,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         el('ovTrendNote').textContent=(!hasData?tr('No data')+' · ':'')+tr('Only completed events with confirmed totals; each recorded event has equal weight. Gaps indicate missing data.')+(raidState==='error'?' '+tr('Raid participation unavailable'):'');
     }
     function drawFeed(){
-        const events=clanFeed(store.history?.events,evidence?.upgrades,[],now);
+        const events=clanFeed(store.history?.events,evidence?.upgrades,history,now);
         el('ovFeed').innerHTML=(events.length?`<div class="list dashboard-feed-timeline">${events.map(e=>{
             const war=e.type==='war',tone=war?({win:'success',loss:'danger',draw:'neutral'}[e.result]):e.type==='join'?'success':e.type==='leave'?'neutral':'info';
             const title=war?tr('{0} against {1}',tr({win:'Win',loss:'Loss',draw:'Draw'}[e.result]),esc(e.opponent?.name||'CWL')):e.type==='upgrade'?tr('{0}: TH{1} → TH{2}',esc(e.name),e.from,e.to):tr(e.type==='join'?'{0} joined':'{0} left',esc(e.name));

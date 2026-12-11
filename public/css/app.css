@@ -2935,3 +2935,28 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-clan-information .dl dd{min-width:0;overflow-wrap:anywhere}
 @media(min-width:1000px){.overview-dashboard .dashboard-comparison-pair{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:end}}
 @media(max-width:600px){.dashboard-header-league{padding-left:8px}.dashboard-header-league .league-display{font-size:12px}.dashboard-hero-identity{gap:8px}.league-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Full-width CWL selector and single matchup in the existing planner language. */
+#dashboardCwlRounds .overview-round-selector{padding-inline:12px}
+#dashboardCwlRounds .overview-round-tabs{width:100%;max-width:none;gap:4px}
+#dashboardCwlRounds .overview-round-tabs button{padding-inline:4px}
+#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:flex}
+#dashboardCwlRounds .dashboard-round-personal .member-cwl-personal{border:1px solid var(--line);border-left:3px solid var(--good);padding:12px;background:var(--surface-2);border-radius:8px}
+#dashboardCwlRounds .dashboard-round-personal{min-height:210px}
+#dashboardCwlRounds .prob-bar{margin:8px 0}
+.dashboard-benchmark-compare{align-items:stretch}
+.dashboard-benchmark-compare .benchmark-insight{background:var(--surface-2);border-radius:8px;padding:14px}
+.dashboard-clan-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.dashboard-clan-info-panel{min-width:0;background:var(--surface-2);padding:14px;border-radius:8px}
+.dashboard-clan-info-panel .dl{display:grid;gap:0}
+.dashboard-clan-info-panel .dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.dashboard-clan-info-panel .dl dd{text-align:right}
+#dashboardClanFeed .dashboard-feed-timeline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dashboardClanFeed .overview-list-row{background:var(--surface-2);border:0}
+@media(max-width:650px){.dashboard-clan-info-grid,#dashboardClanFeed .dashboard-feed-timeline{grid-template-columns:minmax(0,1fr)}}
+#dashboardCwlRounds .war-hero .prob[data-round-forecast-bar],#dashboardCwlRounds .cwl-future-hero .prob{margin-top:0}
+.dashboard-benchmark-focus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.dashboard-benchmark-focus>div{display:grid;gap:7px;min-width:0;padding:12px;border-radius:8px;background:var(--surface-2)}
+.dashboard-benchmark-focus strong{font-size:22px;overflow-wrap:anywhere;min-width:0}
+.dashboard-benchmark-focus .benchmark-league-label{white-space:normal;font-size:15px}
+@media(max-width:500px){.dashboard-benchmark-focus{grid-template-columns:1fr}}
