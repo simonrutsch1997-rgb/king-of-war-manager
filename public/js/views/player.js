@@ -1,3 +1,4 @@
+import {profileDashboard,dateMs} from '../player-dashboard.js';
 import {chart,lineConfig,cssVar} from '../charts.js';
 import {addDays,daysBetween} from '../stats.js';
 import {performanceProfiles} from '../member-performance.js';
@@ -22,8 +23,6 @@ import {valueDetailsHtml} from './memberValue.js';
 import { loadOffense, offenseDetails } from '../scouting.js';
 import { esc, num, pct, thImg, roleNames, fmtDate, fmtDay, parseCoc, starsHtml, icons } from '../util.js';
 import { kpi, mountTable, exportButtons, tableData } from '../ui.js';
-import { memberWarStats } from '../stats.js';
-import { forecastAttackHistory, matchupRows } from '../matchup-history.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 export function render(root, { tag }) {
@@ -39,27 +38,19 @@ export function render(root, { tag }) {
         const th = current?.townHallLevel || last?.town_hall;
         const role = current?.role || last?.role;
         const joined = store.history?.joinedAt?.[tag];
-        const stats = memberWarStats(store.wars,store.archiveWars,{archiveScope:a=>a.clan===store.clan?.tag&&Date.parse(a.date)<=Date.now()}).find(s => s.tag === tag);
 
-        // Every attack this member made, newest first.
-        const attacks = [];
         const warMap=new Map([...store.cwl.flatMap(s=>s.wars||[]),...store.wars].filter(w=>w.id).map(w=>[w.id,w]));
-        for (const w of warMap.values()) {
-            const side=w.clan?.members?.some(x=>x.tag===tag)?w.clan:w.opponent;
-            const other=side===w.clan?w.opponent:w.clan;
-            const m=side?.members?.find(x=>x.tag===tag);
-            if (!m||!other) continue;
-            const opp = new Map((other.members || []).map(o => [o.tag, o]));
-            for (const a of m.attacks || []) {
-                const d = opp.get(a.defenderTag);
-                attacks.push({ war: w, date: parseCoc(w.startTime), opponent: other.name, kind: w.kind, defPos: d?.mapPosition, defTh: d?.townhallLevel, myTh: m.townhallLevel, stars: a.stars, dest: a.destructionPercentage, order: a.order });
-            }
-        }
-        attacks.sort((a, b) => b.date - a.date || b.order - a.order);
-
-        const historical=forecastAttackHistory([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],new Date().toISOString().replace(/[-:]/g,''),{archiveWars:store.archiveWars});
-        const matchup=matchupRows(historical,tag);
-        const raids = store.raids.map(r => ({ raid: r, m: (r.members || []).find(x => x.tag === tag) })).filter(x => x.m);
+        const evidence={tag,clan:store.clan?.tag,wars:[...warMap.values()],archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars};
+        let attacks=[],matchup=[];
+        const refreshCombat=archive=>{
+            const d=profileDashboard({...evidence,archive},{days:'all',scope:'all'});
+            attacks=d.attacks.map(a=>({date:new Date(dateMs(a.date)),opponent:a.enemy,kind:a.kind.toLowerCase(),defPos:a.defender,defTh:a.target,myTh:a.th,stars:a.stars,dest:a.destruction})).reverse();
+            const groups=new Map();
+            for(const a of d.attacks){if(!Number.isInteger(a.th)||!Number.isInteger(a.target))continue;const key=[a.kind,a.th,a.target].join('|'),r=groups.get(key)||{kind:a.kind.toLowerCase(),th:a.th,targetTh:a.target,n:0,stars:0,dest:0,triples:0};r.n++;r.stars+=a.stars;r.dest+=a.destruction;r.triples+=Number(a.stars===3);groups.set(key,r);}
+            matchup=[...groups.values()];
+        };
+        refreshCombat();
+        const raids = store.raids.filter(r=>r.state==='ended').map(r => ({ raid: r, m: (r.members || []).find(x => x.tag === tag) })).filter(x => x.m);
         const leagueRows=leagueHistory(daily);
 
         const tenure = current
@@ -84,25 +75,21 @@ export function render(root, { tag }) {
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
                 ${current&&showValue?'<section class="card" data-profile-section="overview" id="playerQuickAssessment"><p class="note">'+tr('Loading…')+'</p></section>':''}
                 <div id="playerDashboard" class="stack"></div>
-                <section id="playerLeagueRank" data-profile-section="overview" class="card player-league-rank"></section>
-                <div id="playerArchive" data-profile-section="history" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
-                <div class="profile-development-grid" data-profile-section="development" hidden><section class="card ps-card" id="playerLeagueHistory"></section><section class="card ps-card" id="playerAccountSummary"></section></div>
+                <section id="playerLeagueRank" data-profile-section="overview" class="kpi player-league-rank"></section>
+                <div id="playerArchive" hidden class="stack"><p class="note">${tr("Loading player archive…")}</p></div>
+                <section class="card ps-card" id="playerLeagueHistory" data-profile-section="history" hidden></section><section class="card ps-card" id="playerAccountSummary" data-profile-section="development" hidden></section>
                 <section class="card ps-card" id="playerClanHistory" data-profile-section="history" hidden></section>
-                ${current&&showValue?`<details class="card" data-profile-section="management" hidden open><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
+                ${current&&showValue?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Clan value")}</summary><a class="btn" href="#/members/value">${tr(canViewMemberSettings()?"Clan value weighting":"Clan value ranking")}</a><div id="playerValue"><p class="note">${tr("Loading…")}</p></div></details>`: ''}
                 <details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Offense")}</summary><div id="playerOffense"><p class="note">${tr("Loading…")}</p></div></details>
                 ${showValue||store.session?.tag===tag?`<details class="card" data-profile-section="development" hidden><summary class="card-title">${tr("Village progress")}</summary><div id="playerVillageHistory"><p class="note">${tr("Loading…")}</p></div></details>`: ""}
                 <details class="card" id="playerTrackingDetails" data-profile-section="history" hidden><summary class="card-title">${tr('Detailed statistics and archives')}</summary><div class="stack"><div id="playerArchiveDetails" class="stack"></div>
-                <details class="card"><summary class="card-title">${tr('Detailed tracking data')}</summary><div class="kpis">
-                    ${kpi(tr("War attacks"), stats ? `${stats.available?stats.knownUsed:stats.used}<span class="muted" style="font-size:16px"> / ${stats.available||"—"}</span>` : '—', stats ? tr("{0} wars · {1} missed", stats.wars, stats.missed) + " · " + tr("All tracked wars") : tr("No tracked wars"), stats?.missed ? 'down' : '')}
-                    ${kpi(tr("Avg stars"), stats?.avgStars != null ? num(stats.avgStars, 2) : '—', stats?.used ? tr("{0} three-stars", pct(stats.triples, stats.used)) : '')}
-                    ${kpi(tr("Capital gold"), num(raids.reduce((s,x)=>s+(x.m.capitalResourcesLooted||0),0)), tr("{0} raid weekends", raids.length))}
-                    ${showValue?kpi(tr("Donations"), num(current?.donations ?? last?.donations), tr("{0} received this season", num(current?.donationsReceived ?? last?.donations_received))):""}
                 </div></details>
-                <details class="card"><summary class="card-title">${tr("Local raw records")}</summary><div class="stack">
+                <details class="card" id="playerCombatDetails" data-profile-section="combat" hidden><summary class="card-title">Angriffsdetails</summary><div class="stack">
                 <section class="card" aria-labelledby="matchup-h"><div class="card-head"><div><h2 class="card-title" id="matchup-h">${tr("Historical TH matchups")}</h2><p class="card-sub">${tr("All recorded completed attacks; separate historical TH and CW/CWL.")}</p></div></div><div id="plMatchups"></div></section>
-                <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">${tr("{0} attacks in tracked wars", attacks.length)}</p></div></div><div id="plAttacks"></div></section>
-                ${raids.length ? `<section class="card" aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
-                </div></details></div></details>
+                <section class="card" aria-labelledby="atk-h"><div class="card-head"><div><h2 class="card-title" id="atk-h">${tr("War attacks")}</h2><p class="card-sub">Abgeschlossene, erfasste Angriffe</p></div></div><div id="plAttacks"></div></section>
+                </div></details>
+                ${raids.length ? `<section class="card" data-profile-section="activity" hidden aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
+
                 ${current&&isPrimaryAdmin()?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
             </div>`;
 
@@ -137,15 +124,19 @@ export function render(root, { tag }) {
             };void loadRole();
         }
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
-            tag,ownProfile:store.session?.tag===tag,performance:performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag),showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
+            tag,archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,ownProfile:store.session?.tag===tag,performance:performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag),showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
+        const dashboardRoot=root.querySelector('#playerDashboard');
+        const rank=root.querySelector('#playerLeagueRank');rank.removeAttribute('data-profile-section');dashboardRoot.querySelector('#profileDashboardKpis').append(rank);
+        const sections=root.querySelector('.player-profile-sections');sections.prepend(dashboardRoot);
+        const quick=root.querySelector('#playerQuickAssessment'),notes=root.querySelector('#playerNotes');if(quick)dashboardRoot.after(quick);if(notes)(quick||dashboardRoot).after(notes);
         const activateTab=id=>{
             for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);
             for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
             dashboard.update({tab:id});
         };
         root.querySelector('.profile-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
-        dashboard.update({openHistory:()=>activateTab('history')});
+        dashboard.update({openHistory:()=>activateTab('history'),openCombat:()=>activateTab('combat')});
         activateTab('overview');
         const noteForm=root.querySelector('#playerNoteForm');
         if(noteForm){
@@ -174,10 +165,10 @@ export function render(root, { tag }) {
             root.querySelector('#plRuleStatus').innerHTML='<span class="badge '+status[0]+'">'+tr(status[1])+'</span>';
             root.querySelector('#plRecommendation').innerHTML='<span class="badge '+recommendationTones[row.recommendation]+'">'+tr(recommendationLabels[row.recommendation])+'</span>';
             dashboard.update({activity:assessment,value:row.value,cgTarget:result.doc.settings.rules.games.enabled?result.doc.settings.rules.games.value:null});
-            const fmt=n=>n==null?'—':num(n);
+
             root.querySelector('#playerQuickAssessment').innerHTML=`<h2 class="card-title">${tr('Management assessment')}</h2><p><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span> · ${tr('Rule violations')}: ${row.failures}</p><button type="button" class="btn">${tr('Management')}</button>`;
             root.querySelector('#playerQuickAssessment button').addEventListener('click',()=>activateTab('management'));
-            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(tr('Recommendation'),tr(recommendationLabels[row.recommendation]))}${kpi(tr('Warnings'),result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—')}${kpi(tr('Donated'),fmt(row.donated))}${kpi(tr('Received'),fmt(row.received))}</div>${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
+            root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi('Score',row.value?.score==null?'—':num(row.value.score,1)+'/100',row.value?tr('Data coverage: {0}%',num(row.value.coverage,0)):'—')}<div><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span><p class="note">${tr('Warnings')}: ${result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—'}</p></div></div>${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 
             const snapshots=result.monitor?.history||[];
             if(snapshots.length){
@@ -195,7 +186,7 @@ export function render(root, { tag }) {
             }
             root.querySelector('#playerValue').innerHTML=row.value?valueDetailsHtml(row.value):'<p class="note">'+tr('No data')+'</p>';
         }).catch(()=>{if(!cancelled){for(const id of ['#playerValue','#playerManagementAssessment','#playerQuickAssessment'])root.querySelector(id).innerHTML='<p class="note">'+tr('No data')+'</p>';}});
-        void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'));
+        void renderPlayerArchive(root.querySelector('#playerArchive'),tag,()=>!cancelled,archive=>{dashboard.update({archive});refreshCombat(archive);attackTable.setRows(attacks);matchTable.setRows(matchup);warClans=archive?.clans||[];drawClan();},root.querySelector('#playerArchiveDetails'),{profile:true});
         loadOffense([current||{tag,townHallLevel:th}],data=>{
             if(cancelled)return;
             const p=data[tag];accountProfile=p;drawAccount();dashboard.update({profile:p});
@@ -208,9 +199,9 @@ export function render(root, { tag }) {
         },()=>!cancelled);
         const atkCols = [
             { key: 'date', label: tr("Date"), value: r => r.date.getTime(), render: r => `${fmtDay(r.date)}${r.kind === 'cwl' ? (" <span class=\"badge gold\">" + tr("CWL") + "</span>") : ''}`, exportValue: r => r.date.toISOString().slice(0, 10) },
-            { key: 'opp', label: tr("Opponent"), value: r => r.opponent, render: r => `<a class="player-link" href="#/wars/${encodeURIComponent(r.war.id)}">${esc(r.opponent)}</a>` },
-            { key: 'target', label: tr("Target"), value: r => r.defPos, render: r => `#${r.defPos ?? '?'} · TH${r.defTh ?? '?'}`, exportValue: r => `#${r.defPos} TH${r.defTh}` },
-            { key: 'diff', label: tr("TH diff"), num: true, value: r => r.defTh != null ? r.defTh - r.myTh : null, render: r => r.defTh != null ? (r.defTh - r.myTh > 0 ? `+${r.defTh - r.myTh}` : `${r.defTh - r.myTh}`) : '—' },
+            { key: 'opp', label: tr("Opponent"), value: r => r.opponent, render: r => esc(r.opponent||"—") },
+            { key: 'target', label: tr("Target"), value: r => r.defPos, render: r => `${esc(r.defPos ?? '?')} · TH${r.defTh ?? '?'}`, exportValue: r => `#${r.defPos} TH${r.defTh}` },
+            { key: 'diff', label: tr("TH diff"), num: true, value: r => r.defTh != null && r.myTh != null ? r.defTh - r.myTh : null, render: r => r.defTh != null && r.myTh != null ? (r.defTh - r.myTh > 0 ? `+${r.defTh - r.myTh}` : `${r.defTh - r.myTh}`) : '—' },
             { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars, render: r => starsHtml(r.stars) },
             { key: 'dest', label: tr("Destruction"), num: true, value: r => r.dest, render: r => `${r.dest}%` }
         ];
@@ -223,8 +214,8 @@ export function render(root, { tag }) {
             {key:'dest',label:tr('Avg destruction'),num:true,value:r=>r.dest/r.n,render:r=>num(r.dest/r.n,1)+'%'},
             {key:'triple',label:tr('Three-star rate'),num:true,value:r=>r.triples/r.n,render:r=>pct(r.triples,r.n,1)}
         ];
-        mountTable(root.querySelector('#plMatchups'),{columns:matchCols,rows:matchup,caption:tr('Historical TH matchups'),noun:'attacks'});
-        mountTable(root.querySelector('#plAttacks'), { columns: atkCols, rows: attacks, caption: tr("War attacks"), noun: 'attacks' });
+        const matchTable=mountTable(root.querySelector('#plMatchups'),{columns:matchCols,rows:matchup,caption:tr('Historical TH matchups'),noun:'attacks'});
+        const attackTable=mountTable(root.querySelector('#plAttacks'), { columns: atkCols, rows: attacks, caption: tr("War attacks"), noun: 'attacks' });
 
         const raidCols = [
             { key: 'date', label: tr("Weekend"), value: r => r.raid.startTime, render: r => fmtDate(parseCoc(r.raid.startTime)), exportValue: r => parseCoc(r.raid.startTime).toISOString().slice(0, 10) },

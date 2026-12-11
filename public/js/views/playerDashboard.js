@@ -4,7 +4,7 @@ import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
 import {seg,bindToggle,kpi} from '../ui.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {activityPanelHtml} from '../member-activity.js';
-import {profileDashboard,dateMs} from '../player-dashboard.js';
+import {profileDashboard,dateMs,monthlyAttackUsage} from '../player-dashboard.js';
 
 const labelDate=s=>fmtDay(new Date(dateMs(s)));
 const dateTitle=s=>fmtDate(new Date(dateMs(s)));
@@ -36,7 +36,7 @@ const ports=new Map();
 /** Existing cards and chart tokens, one filter for the historical dashboard.
  * Current rules, current offense and member value intentionally remain unfiltered. */
 export function mountPlayerDashboard(root,data){
-    const showValue=data.showValue===true, personal=showValue||data.ownProfile===true;
+    const showValue=data.showValue===true;
     const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'};
     ports.set(data.tag,filters);
     root.innerHTML=`
@@ -45,38 +45,42 @@ export function mountPlayerDashboard(root,data){
             <div class="profile-filter-grid"><div>${seg('profileRange',tr('Time range'),rangeOptions,filters.days)}</div><div data-profile-section="overview combat activity">${seg('profileKind',tr('War type'),kindOptions,filters.kind)}</div><div data-profile-section="overview combat activity">${seg('profileScope',tr('Clan'),scopeOptions,filters.scope)}</div></div>
             <p class="note">${tr(showValue?'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan; current status, Rush and clan value use their own settings.':'The war filters apply to CW/CWL charts only. Raids, CG and donations refer to our clan.')}</p>
         </div>
-        <div class="kpis${showValue?' five-md':''}" id="profileDashboardKpis" data-profile-section="overview"></div>
+        <div class="kpis" id="profileDashboardKpis" data-profile-section="overview"><div id="profileCoreKpis" style="display:contents"></div></div>
         ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
         <div class="kpis profile-kpis-three" data-profile-section="combat" hidden id="pd-combat-kpis"></div>
         <h2 class="card-title player-section-title" data-profile-section="combat" hidden>${tr('Combat performance')}</h2>
         <div class="grid-2" data-profile-section="combat" hidden>
             ${panel('pd-stars','Stars over time','Average stars per completed war; known attacks only.')}
-            ${panel('pd-dist','Star distribution','Distribution of recorded attack results.')}
+
             ${panel('pd-match','TH matchup performance','Average stars by actual target TH difference.')}
-            ${panel('pd-defense','Defense results','Stars received in recorded defenses.')}
+
         </div>
-        <div class="kpis profile-kpis-three" id="pd-activity-kpis" data-profile-section="activity" hidden></div>
+        <div class="card" id="pd-activity-kpis" data-profile-section="activity" hidden></div>
         <h2 class="card-title player-section-title" data-profile-section="activity" hidden>${tr('Clan activity')}</h2>
-        <div class="grid-2" data-profile-section="activity" hidden>
-            ${panel('pd-reliability','Attack reliability','Used and missed attacks per recorded completed lineup.')}
-            ${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}
-            ${panel('pd-games','CG history','Verified points per completed CG event.')}
-            ${panel('pd-cwl','CWL performance','Latest recorded rounds in the selected period, or archived season totals.')}
+        <div data-profile-section="activity" hidden>
+            ${panel('pd-reliability','Attack reliability','Monthly attack usage by war type.')}
+
+
+
         </div>
+        <details class="card" data-profile-section="combat" hidden><summary>Verteidigung</summary>${panel('pd-defense','Defense results','Stars received in recorded defenses.')}</details>
+        <details class="card" data-profile-section="combat" hidden><summary>CWL-Verlauf</summary>${panel('pd-cwl','CWL performance','Latest recorded rounds in the selected period, or archived season totals.')}</details>
+        <details class="card" data-profile-section="activity" hidden><summary>Raid-Verlauf</summary>${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}</details>
+        <details class="card" data-profile-section="activity" hidden><summary>Clanspiele-Verlauf</summary>${panel('pd-games','CG history','Verified points per completed CG event.')}</details>
         <h2 class="card-title player-section-title" data-profile-section="development" hidden>${tr('Development')}</h2>
         <div class="profile-chart-full" data-profile-section="development" hidden>
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
 
             </div>
         ${showValue?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history','Tägliche beobachtete Änderungen; fehlende Tage bleiben leer.')}</div>`:''}
-        ${showValue?'<section class="card" data-profile-section="overview combat" id="pd-prediction"></section>':''}
+        ${showValue?'<section class="card" data-profile-section="combat" hidden id="pd-prediction"></section>':''}
         <p id="pd-archive-note" class="note"></p>`;
     const el=id=>root.querySelector('#'+id);
     const set=(id,config,has,summary)=>{
-        const c=el(id);
+        const c=el(id);if(!c)return;
         c.parentElement.hidden=!has;el(id+'-empty').hidden=has;
         el(id+'-summary').innerHTML=summary||'';
-        if(has&&!c.closest('[data-profile-section][hidden]'))chart(c,config);else clearChart(c);
+        if(has&&!c.closest('[data-profile-section][hidden],details:not([open])'))chart(c,config);else clearChart(c);
     };
     const title=(rows)=>items=>dateTitle(rows[items[0].dataIndex].date);
     const draw=()=>{
@@ -87,32 +91,32 @@ export function mountPlayerDashboard(root,data){
         const model=data.performance;
         if(showValue)el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi('Prognostizierte Zuverlässigkeit',metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
         const text=(s)=>`<span class="note">${esc(s)}</span>`;
-        el('profileDashboardKpis').innerHTML=[
+        el('profileCoreKpis').innerHTML=[
             kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),tr('{0} attacks',d.attacks.length)+delta(d.avgStars,previous?.avgStars,' ★')),
             kpi(tr('Attack usage'),share(d.used,d.available),d.available?`${d.used}/${d.available} · ${tr('{0} missed',d.available-d.used)}`:tr('No data')),
-            kpi(tr('Avg destruction'),metric(d.avgDestruction,'%',1),tr('{0} recorded wars',d.appearances.length)),
-            personal?kpi(tr('Current Rush'),data.profile?.score==null?'—':num(data.profile.score,0)+'%',data.profile?.target?tr('Reference: previous TH {0}',data.profile.target):''):kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length)),
-            ...(showValue?[kpi(tr('Clan value'),data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[])
+            ...(showValue?[kpi('Score',data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[])
         ].join('');
         el('pd-combat-kpis').innerHTML=kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length))+kpi(tr('Avg destruction'),metric(d.avgDestruction,'%',1))+kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),delta(d.avgStars,previous?.avgStars,' ★'));
-        el('pd-activity-kpis').innerHTML=kpi(tr('Attack usage'),share(d.used,d.available),d.available?tr('{0} missed',d.available-d.used):tr('No data'))+kpi(tr('Raid participation'),share(d.raided,d.raidEligible),d.raidEligible?d.raided+'/'+d.raidEligible:'—')+kpi(tr('Clan Games'),metric(d.cg.some(r=>r.points!=null)?d.cg.reduce((n,r)=>n+(r.points??0),0):null),tr('Lifetime points')+': '+metric(d.cgLifetime));
+        const usage=kind=>{const rows=d.known.filter(r=>r.kind===kind);return [rows.reduce((n,r)=>n+r.used,0),rows.reduce((n,r)=>n+(r.usageAvailable??r.available),0)];};
+        const cg=d.cg.filter(r=>r.points!=null);
+        el('pd-activity-kpis').innerHTML='<h2 class="card-title">Teilnahme</h2>'+[['CW',...usage('CW')],['CWL',...usage('CWL')],['Raids',d.raided,d.raidEligible],['Clanspiele',cg.filter(r=>r.points>0).length,cg.length]].map(([label,n,total])=>`<div class="ps-category"><span>${label}</span><progress max="100" value="${total?100*n/total:0}"></progress><b>${total?share(n,total)+' · '+n+'/'+total:'—'}</b></div>`).join('');
         if(data.showActivity)el('pd-activity').innerHTML=activityPanelHtml(data.activity);
         const groups=new Map();
-        for(const a of d.attacks){const k=[a.date,a.clan,a.enemy].join('|');const g=groups.get(k)||{date:a.date,attacks:[]};g.attacks.push(a);groups.set(k,g);}
+        for(const a of d.attacks){const k=[a.date,a.clan,a.enemy].join('|');const g=groups.get(k)||{date:a.date,clan:a.clan,enemy:a.enemy,attacks:[]};g.attacks.push(a);groups.set(k,g);}
         const trend=[...groups.values()].sort((a,b)=>dateMs(a.date)-dateMs(b.date));
-        set('pd-stars',line(trend.map(r=>labelDate(r.date)),trend.map(r=>avg(r.attacks,'stars')),{label:tr('Avg stars'),yMax:3,tooltipTitle:title(trend)}),trend.length,
+        set('pd-stars',line(trend.map(r=>labelDate(r.date)),trend.map(r=>avg(r.attacks,'stars')),{label:tr('Avg stars'),yMax:3,tooltipTitle:title(trend),second:{label:'Clan · gleiches RH',color:p.b,data:trend.map(r=>d.peerByWar.get([dateMs(r.date),r.clan,r.enemy].join('|'))??null)}}),trend.length,
             text(tr('Clan peers: {0} · same TH: {1}',metric(d.peerAvg,' ★',2),metric(d.sameThAvg,' ★',2)))+' '+text(tr('Comparison uses shared own-clan wars only.')));
-        set('pd-dist',doughnut(d.stars,[p.muted,p.bad,p.warn,p.good]),d.attacks.length,text(tr('Three-star rate')+': '+share(d.stars[3],d.attacks.length)));
+
         const gapLabel=r=>(r.gap===0?tr('Same TH'):'TH '+(r.gap>0?'+':'')+r.gap)+' · '+r.n+'×';
         set('pd-match',bar(d.matchups.map(gapLabel),[series(tr('Avg stars'),p.a,d.matchups.map(r=>r.stars))],{max:3,horizontal:true}),d.matchups.length,text(tr('Historical attacker and target TH, not current TH.'))+' <button type="button" class="btn" data-matchup-details>'+tr('Historical TH matchups')+'</button>');
         const ds=[0,0,0,0];d.defenses.forEach(a=>ds[a.stars]++);
         set('pd-defense',doughnut(ds,[p.good,p.warn,p.b,p.bad]),d.defenses.length,text(tr('Avg stars')+': '+metric(avg(d.defenses,'stars'),' ★',2)+' · '+tr('Avg destruction')+': '+metric(avg(d.defenses,'destruction'),'%',1)));
-        set('pd-reliability',bar(d.known.map(r=>labelDate(r.date)),[series(tr('Attacks used'),p.good,d.known.map(r=>r.used)),series(tr('Missed attacks'),p.bad,d.known.map(r=>r.available-r.used))],{max:2,stacked:true,tooltipTitle:title(d.known)}),d.known.length,text(tr('{0} recorded wars',d.known.length)+' · '+share(d.used,d.available)));
-        const raidLabels=d.raidRows.map(r=>labelDate(r.date)+(r.eligible&&!r.participated?' ×':''));
+        const months=monthlyAttackUsage(d.known);
+        const usageConfig=bar(months.map(r=>fmtMonth(r.month+'-01')),[series('CW',p.a,months.map(r=>r.CW?.available?100*r.CW.used/r.CW.available:null)),series('CWL',p.b,months.map(r=>r.CWL?.available?100*r.CWL.used/r.CWL.available:null))],{max:100,format:v=>v+'%'});
+        usageConfig.options.plugins.tooltip.callbacks.label=c=>{const r=months[c.dataIndex][c.dataset.label];return c.dataset.label+': '+num(c.raw,1)+'% ('+r.used+'/'+r.available+')';};
+        set('pd-reliability',usageConfig,months.length,text('Genutzte Angriffe pro Monat · nur bestätigte Aufstellungen'));
+        const raidLabels=d.raidRows.map(r=>labelDate(r.date));
         const raidConf=bar(raidLabels,[series(tr('Attacks used'),p.good,d.raidRows.map(r=>r.used)),series(tr('Unused attacks'),p.warn,d.raidRows.map(r=>r.available==null?null:Math.max(0,r.available-r.used)))],{max:6,stacked:true,tooltipTitle:title(d.raidRows)});
-        if(d.raidRows.some(r=>r.eligible&&!r.participated)){
-            raidConf.data.datasets.push({...series(tr('No participation'),p.bad,d.raidRows.map(r=>r.eligible&&!r.participated?0:null)),type:'line',showLine:false,pointRadius:5,pointStyle:'crossRot',borderWidth:2});
-        }
         set('pd-raid',raidConf,d.raidRows.some(r=>r.used!=null),
             text(tr('Member participation')+': '+share(d.raided,d.raidEligible)+(d.raidEligible?' ('+d.raided+'/'+d.raidEligible+')':'')+' · '+tr('Capital gold')+': '+num(d.raidRows.some(r=>r.gold!=null)?d.raidRows.reduce((n,r)=>n+(r.gold||0),0):null)));
         const cgKnown=d.cg.filter(r=>r.points!=null);
@@ -137,9 +141,10 @@ export function mountPlayerDashboard(root,data){
         }
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
-    root.addEventListener?.('click',e=>{if(e.target.closest('[data-matchup-details]')){data.openHistory?.();const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
+    root.addEventListener?.('click',e=>{if(e.target.closest('[data-matchup-details]')){data.openCombat?.();const target=document.getElementById('playerCombatDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
     el('pd-details').addEventListener('click',()=>{data.openHistory?.();const target=document.getElementById('playerTrackingDetails');if(target){target.open=true;target.scrollIntoView({block:'start'});}});
     for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindToggle(root,name,v=>{filters[key]=v;draw();});
+    root.addEventListener?.('toggle',e=>{if(e.target.open)draw();},true);
     draw();
     return {update:patch=>{Object.assign(data,patch);draw();}};
 }

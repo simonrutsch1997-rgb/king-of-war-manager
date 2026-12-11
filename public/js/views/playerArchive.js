@@ -14,7 +14,7 @@ function note(source){
     if(source?.unavailable)return tr('Archive unavailable. Please try again later.');
     return [source?.stale||source?.failed?tr('Archive only partially refreshed.'):null,source?.truncated?tr('Archive retrieval limit reached; older records may be missing.'):null].filter(Boolean).join(' ');
 }
-export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{},detailsRoot=root){
+export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{},detailsRoot=root,{profile=false}={}){
     const res=await fetch('api/scouting/player-history/'+encodeURIComponent(tag),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>null);
     if(!alive())return;
     onData(res);
@@ -24,7 +24,7 @@ export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{},
     const {formats,matchups}=historySummary(history,appearances);
     const raw=(id,title,sub='')=>`<details class="card"><summary class="card-title">${tr(title)}</summary>${sub?`<p class="note">${tr(sub)}</p>`:''}<div id="${id}"></div></details>`;
     if(detailsRoot===root){root.innerHTML='<div id="archiveVisualSummary"></div><div id="archiveVisualDetails" class="stack"></div>';detailsRoot=root.querySelector('#archiveVisualDetails');renderWarSummary(root.querySelector('#archiveVisualSummary'),{formats,matchups},attacks);}
-    else renderWarSummary(root,{formats,matchups},attacks);
+    else if(!profile)renderWarSummary(root,{formats,matchups},attacks);else root.innerHTML='';
     detailsRoot.innerHTML=`
         ${raw('archiveCwl','Historical CWL seasons','ClashKing season archive; recorded coverage may be incomplete.')}
         ${raw('archiveAttacks','Public CW/CWL attack archive','Dates are war end dates, not exact attack times.')}
@@ -42,6 +42,7 @@ export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{},
     mountTable(el('archiveWars'),{rows:appearances,columns:[dateCol,{key:'kind',label:tr('Wars'),value:r=>r.kind},{key:'clan',label:tr('Clan'),value:r=>r.clanName,render:r=>clanLink(r.clan,r.clanName)},{key:'enemy',label:tr('Opponent'),value:r=>r.enemyName,render:r=>clanLink(r.enemy,r.enemyName)},{key:'th',label:'TH',num:true,value:r=>r.th},{key:'used',label:tr('Attacks'),value:r=>r.used,render:r=>r.used==null?'—':r.used+' / '+r.available},{key:'stars',label:tr('Stars'),num:true,value:r=>r.attacks.reduce((n,a)=>n+a.stars,0)}],limit:15,sort:{key:'date',dir:'desc'}});
     mountTable(el('archiveDefenses'),{rows:defenses,columns:[dateCol,{key:'kind',label:tr('Wars'),value:r=>r.kind},{key:'attacker',label:tr('Player'),value:r=>r.attacker},{key:'th',label:tr('Attacker TH'),num:true,value:r=>r.th,render:r=>th(r.th)},{key:'target',label:tr('Target'),num:true,value:r=>r.target,render:r=>th(r.target)},{key:'stars',label:tr('Stars'),num:true,value:r=>r.stars,render:r=>starsHtml(r.stars)},{key:'dest',label:tr('Destruction'),num:true,value:r=>r.destruction,render:r=>num(r.destruction,0)+'%'}],limit:15,sort:{key:'date',dir:'desc'}});
     mountTable(el('archiveCwl'),{rows:cwl.items||[],columns:[dateCol,{key:'clan',label:tr('Clan'),value:r=>r.name,render:r=>clanLink(r.clan,r.name)},{key:'th',label:'TH',num:true,value:r=>r.th},{key:'n',label:tr('Attacks'),num:true,value:r=>r.attacks},{key:'stars',label:tr('Stars'),num:true,value:r=>r.stars},{key:'missed',label:tr('Missed attacks'),num:true,value:r=>r.missed}],sort:{key:'date',dir:'desc'}});
+    if(profile)el('archiveAttacks').closest('details').remove();
     const grouped=new Map();
     for(const c of changes.items){
         const date=c.date.slice(0,10),key=date+'|'+c.category;

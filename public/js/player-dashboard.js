@@ -30,14 +30,14 @@ export function localRows(wars,tag){
     return rows;
 }
 export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.now()}={}){
-    const {tag,clan,daily=[],wars:inputWars=[],archive,raids=[],games,memberDates=[],cgTarget=null}=data;
+    const {tag,clan,daily=[],wars:inputWars=[],archive,archiveWars=[],raids=[],games,memberDates=[],cgTarget=null}=data;
     const wars=[...new Map(inputWars.map(w=>[w.id??[w.clan?.tag,w.opponent?.tag,w.endTime].join('|'),w])).values()];
     const from=days==='all'?-Infinity:now-Number(days)*DAY;
     const inRange=s=>dateMs(s)>=from&&dateMs(s)<=now;
     const matches=w=>(kind==='all'||w.kind===kind)&&(scope==='all'||w.clan===clan)&&inRange(w.date);
     const local=localRows(wars,tag);
-    const appearances=nominalCombatEvidence(combineCombatEvidence(tag,archive?.appearances||[],local,archive?.attacks?.items||[])).filter(matches).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
-    const attacks=appearances.flatMap(w=>(w.attacks||[]).filter(attackValid).map(a=>({...a,date:w.date,clan:w.clan,kind:w.kind})));
+    const appearances=nominalCombatEvidence(combineCombatEvidence(tag,[...archiveWars.filter(w=>w.tag===tag),...(archive?.appearances||[])],local,archive?.attacks?.items||[])).filter(matches).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
+    const attacks=appearances.flatMap(w=>(w.attacks||[]).filter(attackValid).map(a=>({...a,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind})));
     attacks.sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const known=appearances.filter(knownParticipation);
     const {knownUsed:used,available}=combatStatistics(appearances);
@@ -62,14 +62,17 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
         return {date:s.end,eligible,points:eligible&&observation.complete?observation.points:null};
     }).filter(s=>s.eligible).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const benchmark=local.filter(w=>w.localComplete&&matches(w)); // only verified local wars are suitable for like-for-like comparison
-    const peers=[], sameTh=[];
+    const peers=[], sameTh=[],peerByWar=new Map();
     for(const w of wars){
         if(!completeWar(w)||!matches({date:w.endTime,kind:type(w),clan}))continue;
         const side=[w.clan,w.opponent].find(s=>s.tag===clan), m=side?.members.find(m=>m.tag===tag);
         if(!m)continue;
+        const ownPeers=[];
         for(const p of side.members)if(p.tag!==tag)for(const a of p.attacks||[]){
-            peers.push(a.stars);if(th(p)===th(m))sameTh.push(a.stars);
+            if(!attackValid({...a,destruction:a.destructionPercentage}))continue;
+            peers.push(a.stars);if(th(p)===th(m)){sameTh.push(a.stars);ownPeers.push(a.stars);}
         }
+        if(ownPeers.length)peerByWar.set([dateMs(w.endTime),side.tag,(side===w.clan?w.opponent:w.clan).tag].join('|'),ownPeers.reduce((a,b)=>a+b,0)/ownPeers.length);
     }
     const snapshots=(archive?.snapshots||[]).filter(s=>inRange(s.date)&&valid(s.score)).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const latest=snapshots.at(-1), comparable=snapshots.filter(s=>s.th===latest?.th&&s.target===latest?.target&&s.build===latest?.build);
@@ -78,8 +81,24 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const season=cwl.at(-1)?.season;
     const cwlRounds=cwl.filter(w=>w.season===season).sort((a,b)=>a.round-b.round);
     return {attacks,appearances,known,used,available,stars,avgStars:metrics.avgStars,avgDestruction:metrics.avgDestruction,defenses,
-        matchups,raidRows,raidEligible:eligible.length,raided,cg,cgTarget,cgLifetime:games?.lifetime?.[tag]?.value??null,
+        peerByWar,matchups,raidRows,raidEligible:eligible.length,raided,cg,cgTarget,cgLifetime:games?.lifetime?.[tag]?.value??null,
         donations:daily.filter(d=>inRange(d.date)),snapshots:comparable,cwlRounds,season,
         cwlSeasons:(kind==='CW'?[]:archive?.cwl?.items||[]).filter(s=>inRange(s.date)&&(scope==='all'||s.clan===clan)).sort((a,b)=>dateMs(a.date)-dateMs(b.date)),
         peerAvg:peers.length?peers.reduce((a,b)=>a+b,0)/peers.length:null,sameThAvg:sameTh.length?sameTh.reduce((a,b)=>a+b,0)/sameTh.length:null,benchmarkCount:benchmark.length};
+}
+
+export function monthlyAttackUsage(known){
+    const months=new Map();
+    for(const r of known){
+        const date=day(r.date);if(!date||!knownParticipation(r))continue;
+        const key=date.slice(0,7), row=months.get(key)||{month:key,CW:{used:0,available:0},CWL:{used:0,available:0}};
+        const v=row[r.kind];if(!v)continue;
+        v.used+=r.used;v.available+=r.usageAvailable??r.available;months.set(key,row);
+    }
+    const keys=[...months.keys()].sort();if(!keys.length)return [];
+    const result=[],cursor=new Date(keys[0]+'-01T00:00:00Z');
+    while(cursor.toISOString().slice(0,7)<=keys.at(-1)){
+        const key=cursor.toISOString().slice(0,7);result.push(months.get(key)||{month:key,CW:null,CWL:null});cursor.setUTCMonth(cursor.getUTCMonth()+1);
+    }
+    return result;
 }

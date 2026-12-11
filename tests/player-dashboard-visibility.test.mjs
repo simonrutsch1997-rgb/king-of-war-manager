@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 test('dashboard uses separate profile tabs, shared assessment and collapsed archives',()=>{
     const dashboard=readFileSync(new URL('../public/js/views/playerDashboard.js',import.meta.url),'utf8');
     const profile=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
-    assert.doesNotMatch(dashboard,/pd-trends|<details/);
+    assert.doesNotMatch(dashboard,/pd-trends|pd-dist/);
+    assert.match(dashboard,/<details class="card" data-profile-section="combat"/);
     assert.match(dashboard,/id="pd-activity"/);
     assert.match(dashboard,/activityPanelHtml\(data.activity\)/);
     assert.match(profile,/activityBadge\(assessment.activity,true\)/);

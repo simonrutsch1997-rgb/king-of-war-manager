@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {profileDashboard} from '../public/js/player-dashboard.js';
+import {profileDashboard,monthlyAttackUsage} from '../public/js/player-dashboard.js';
 const now=Date.parse('2026-12-09T12:00:00Z'), own='#OWN', tag='#A';
 const attack=(stars=3,other={})=>({stars,destruction:stars===3?100:75,th:17,target:17,defender:'#B',order:1,...other});
 const archiveWar=(date,kind='CW',clan=own,overrides={})=>({date,clan,enemy:'#ENEMY',kind,used:1,available:kind==='CWL'?1:2,attacks:[attack()],defenses:[],...overrides});
@@ -46,4 +46,15 @@ test('partial local war contributes observed attacks but cannot establish missed
  const archived=archiveWar('2026-12-04T10:00:00Z','CW',own,{used:1,available:2,attacks:[attack(2,{destruction:80,th:16,target:17})]});
  const combined=profileDashboard({...base,wars:[w],archive:{appearances:[archived]}},{now});
  assert.equal(combined.attacks.length,1);assert.equal(combined.known.length,1);assert.equal(combined.available,2);
+});
+
+test('monthly usage separates CW and CWL, retains missing months and confirmed zero',()=>{
+ const rows=[archiveWar('2026-09-10T00:00:00Z'),archiveWar('2026-11-02T00:00:00Z','CWL',own,{used:0,attacks:[]}),archiveWar('2026-11-03T00:00:00Z','CW',own,{used:null,available:null})];
+ const result=monthlyAttackUsage(rows);
+ assert.equal(result.length,3);assert.deepEqual(result[0].CW,{used:1,available:2});assert.equal(result[1].CW,null);assert.deepEqual(result[2].CWL,{used:0,available:1});assert.equal(result[2].CW.available,0);
+});
+test('global archive and player archive merge without duplicated attacks',()=>{
+ const row=archiveWar('2026-12-01T00:00:00Z','CW',own,{tag});
+ const result=profileDashboard({...base,archiveWars:[row],archive:{appearances:[row]}},{now});
+ assert.equal(result.attacks.length,1);assert.equal(result.available,2);assert.equal(result.attacks[0].enemy,'#ENEMY');
 });
