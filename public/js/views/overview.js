@@ -1,6 +1,6 @@
 import {liveRaidMetrics} from '../event-evidence.js';
 import {gameRewardTiers} from '../event-evidence.js';
-import {dashboardWarDetailsHtml} from './warParts.js';
+import {dashboardWarDetailsHtml,dashboardDepartedPlayersHtml} from './warParts.js';
 import {mountDashboardCwlRounds} from './dashboardCwlRounds.js';
 import {leagueIconHtml} from '../league-display.js';
 import {leagueAssets} from '../league-assets.js';
@@ -74,7 +74,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,roundDashboard:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${dashboardWarDetailsHtml(w)}${management&&absentWarMembers(w,c).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>absentWarMembers(w,c).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · ${esc(w.opponent.name)}</h2><p class="card-sub">Spielaufstellung</p></div><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Clanprofil</a></div><div id="overviewEnemyTH${i}"></div></section></div>`).join('')}${regularWars.length?'</div>':''}`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,roundDashboard:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${dashboardWarDetailsHtml(w)}${management?dashboardDepartedPlayersHtml((w.clan.members||[]).filter(m=>absentWarMembers(w,c).has(m.tag))):''}<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · ${esc(w.opponent.name)}</h2><p class="card-sub">Spielaufstellung</p></div><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Clanprofil</a></div><div id="overviewEnemyTH${i}"></div></section></div>`).join('')}${regularWars.length?'</div>':''}`:''
 
     };
     root.innerHTML = `
