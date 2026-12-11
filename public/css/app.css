@@ -2217,3 +2217,12 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-report-wide{grid-column:1/-1}
 .cw-forecast-method .cw-report-metric{align-content:start}
 @media(max-width:600px){.cw-forecast-method{grid-template-columns:1fr}}
+
+/* Align the sort direction with the actual select, not its label. */
+main .controls.cw-report-sort{align-items:flex-end}
+main .cw-report-sort [data-report-sort],main .cw-report-sort [data-report-direction]{height:38px;min-height:38px;box-sizing:border-box}
+main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content:center;padding-block:0;white-space:nowrap;flex:0 0 auto;min-width:120px}
+@media(max-width:899px){
+    main .cw-report-sort > .field{flex:1 1 0;min-width:0}
+    main .cw-report-sort [data-report-sort],main .cw-report-sort [data-report-direction]{height:44px;min-height:44px}
+}
