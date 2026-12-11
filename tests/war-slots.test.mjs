@@ -38,3 +38,13 @@ test('validation accepts two explicit slots including same cleanup target, rejec
  assert.throws(()=>validateRules({liveEdits:'x'}));
  body.slots.A[0].target='Z';assert.throws(()=>validatePlan(body,w));
 });
+test('automatic first targets are distinct even when easy bases dominate',()=>{
+ const w=war();w.clan.members.forEach(m=>m.attacks=[]);
+ const p=effectivePlan(null),slots=attackSlots(w,p,baseOwners(w,p));
+ const odds=(tag,th,t,b)=>({distribution:b==='X'?[0,0,0,1]:[.8,.2,0,0]});
+ for(const mode of ['mirror','balanced','max']){
+  const result=optimizeSlots(w,p,slots,odds,mode);
+  const first=Object.values(result).map(x=>x[0].target).filter(Boolean);
+  assert.equal(first.length,2);assert.equal(new Set(first).size,2);
+ }
+});

@@ -26,18 +26,19 @@ export function combineStars(a,b){
  */
 export function optimizeSlots(war,plan,slots,odds,mode,eligible=()=>true){
     const out=structuredClone(slots),bases=war.opponent.members,players=war.clan.members.filter(m=>!plan.optedOut.includes(m.tag));
+    const firstTargets=new Set();
     const known=new Map(bases.map(b=>[b.tag,[1,0,0,0]]));
     const prior=players.flatMap(m=>m.attacks||[]);
     for(const b of bases){const best=Math.max(0,...prior.filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0));known.set(b.tag,[0,1,2,3].map(i=>Number(i===best)));}
     const cache=new Map();const dist=(m,b)=>{const key=m.tag+'|'+b.tag;if(!cache.has(key))cache.set(key,odds?.(m.tag,m.townhallLevel,b.townhallLevel,b.tag)?.distribution);return cache.get(key);};
-    const commit=(m,i,b)=>{out[m.tag][i]={target:b.tag,locked:false,manual:false};const p=dist(m,b);if(p)known.set(b.tag,combineStars(known.get(b.tag),p));};
+    const commit=(m,i,b)=>{if(i===0)firstTargets.add(b.tag);out[m.tag][i]={target:b.tag,locked:false,manual:false};const p=dist(m,b);if(p)known.set(b.tag,combineStars(known.get(b.tag),p));};
     for(const m of players)for(let i=0;i<2;i++){
         const s=out[m.tag][i],b=bases.find(b=>b.tag===s.target);
-        if(s.locked||i<(m.attacks?.length||0)){if(b&&i>=(m.attacks?.length||0)){const p=dist(m,b);if(p)known.set(b.tag,combineStars(known.get(b.tag),p));}}
+        if(s.locked||i<(m.attacks?.length||0)){if(i===0){const actual=m.attacks?.slice().sort((a,b)=>a.order-b.order)[0]?.defenderTag;if(actual||s.target)firstTargets.add(actual||s.target);}if(b&&i>=(m.attacks?.length||0)){const p=dist(m,b);if(p)known.set(b.tag,combineStars(known.get(b.tag),p));}}
         else out[m.tag][i]={target:null,locked:false,manual:false};
     }
     const pending=players.flatMap(m=>[0,1].filter(i=>i>=(m.attacks?.length||0)&&!out[m.tag][i].locked).map(i=>({m,i})));
-    if(mode==='mirror')for(const q of pending.filter(q=>q.i===0)){const b=bases.find(b=>b.mapPosition===q.m.mapPosition);if(b&&eligible(q.m,q.i,b))commit(q.m,q.i,b);pending.splice(pending.indexOf(q),1);}
+    if(mode==='mirror')for(const q of pending.filter(q=>q.i===0)){const b=bases.find(b=>b.mapPosition===q.m.mapPosition);if(b&&!firstTargets.has(b.tag)&&eligible(q.m,q.i,b)){commit(q.m,q.i,b);pending.splice(pending.indexOf(q),1);}}
     while(pending.length){
         let pick=null;
         const first=pending.some(q=>q.i===0);
@@ -45,13 +46,13 @@ export function optimizeSlots(war,plan,slots,odds,mode,eligible=()=>true){
             if(mode!=='max'&&first&&q.i===1)continue;
             if(q.i===1&&pending.some(x=>x.m===q.m&&x.i===0))continue;
             for(const b of bases){
-                if(!eligible(q.m,q.i,b))continue;
+                if(!eligible(q.m,q.i,b)||q.i===0&&firstTargets.has(b.tag))continue;
                 const p=dist(q.m,b);if(!Array.isArray(p)||p.length!==4)continue;
                 const gain=expectedGain(p,known.get(b.tag));
                 if(!pick||gain>pick.gain)pick={q,b,gain};
             }
         }
-        if(!pick||pick.gain<=0)break;
+        if(!pick||pick.gain<=0){const blocked=pending.filter(q=>q.i===0);if(blocked.length&&mode!=='max'){for(const q of blocked)pending.splice(pending.indexOf(q),1);continue;}break;}
         commit(pick.q.m,pick.q.i,pick.b);pending.splice(pending.indexOf(pick.q),1);
     }
     return out;
