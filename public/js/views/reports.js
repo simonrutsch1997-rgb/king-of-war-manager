@@ -25,6 +25,10 @@ import { plansLockedHtml, plansState } from './warPlanCard.js';
 import { playerRows as gamesRows, isLive, BONUS_POINTS, MAX_POINTS } from './games.js';
 
 function renderRaidPlayers(body, state) {
+    if (location.hash === '#/raids/players/open') {
+        state.raidMode = 'week';
+        state.raidFilter = 'open';
+    }
     const raids = store.raids || [];
     const latest = raids[0];
     const live = latest?.state === 'ongoing' && +parseCoc(latest.endTime) > Date.now();
