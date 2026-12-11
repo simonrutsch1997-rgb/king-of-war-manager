@@ -6,9 +6,9 @@ import {roundComparison} from './cwlLineups.js';
 import {esc,thImg,num,chance,assetUrl} from '../util.js';
 // Confirmed map positions take precedence. Estimated rosters are not assignments.
 export function memberCwlComparison({season,clan,war,opponent,lineup,roster,round,tag,oddsFor=memberOdds,withPersonal=false}){
-    const size=war?.teamSize||season.wars.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
+    const size=war?.teamSize||season.wars.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize||([15,30].includes(lineup?.length)?lineup.length:null);
     const known=Array.isArray(war?.opponent?.members)&&war.opponent.members.length===size&&size>0;
-    const ownKnown=Array.isArray(war?.clan?.members)&&war.clan.members.length===size&&size>0;
+    const ownKnown=Array.isArray(war?.clan?.members)&&war.clan.members.length===size&&size>0&&(war.state!=='preparation'||!lineup?.length||war.clan.members.every(m=>lineup.includes(m.tag)));
     const position=(m,i)=>({...m,townhallLevel:memberTh(m),mapPosition:m.mapPosition??i+1});
     const own=ownKnown?war.clan.members.map(position):((lineup||[]).map(t=>roster.get(t)||{tag:t,name:t}).sort((a,b)=>(memberTh(b)||0)-(memberTh(a)||0)).map(position));
     const group=season.group?.clans?.find(c=>c.tag===opponent?.tag);
@@ -36,7 +36,7 @@ export function memberCwlComparison({season,clan,war,opponent,lineup,roster,roun
 export function memberCwlHtml(season,clan,session,published,forecast){
     const tag=session.tag, roster=new Map([...(clan.memberList||[]),...(season.group?.clans?.find(c=>c.tag===clan.tag)?.members||[])].map(m=>[m.tag,m]));
     const wars=season.wars.filter(w=>w.ours);
-    return '<section class="card"><div class="card-head"><div><h2 class="card-title">Meine CWL-Aufstellung</h2><p class="card-sub">Bestätigte Spielaufstellungen haben Vorrang vor freigegebenen Plänen.</p></div></div><div class="member-live-tasks">'+Array.from({length:season.group?.rounds?.length||7},(_,i)=>{
+    return '<section class="card"><div class="card-head"><div><h2 class="card-title">Meine CWL-Aufstellung</h2><p class="card-sub">Freigegebene Planung ist bis zum Kampftag vorläufig. Danach zählt die Spielaufstellung.</p></div></div><div class="member-live-tasks">'+Array.from({length:season.group?.rounds?.length||7},(_,i)=>{
         const round=i+1,w=wars.find(x=>x.round===round),actual=w?.clan?.members,confirmed=Array.isArray(actual)&&actual.length===w.teamSize&&w.state!=='notInWar';
         const scheduled=season.group?.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(clan.tag));
         const f=forecast?.rounds?.find(r=>r.round===round);
@@ -48,7 +48,7 @@ export function memberCwlHtml(season,clan,session,published,forecast){
         const lineup=confirmed&&w.state!=='preparation'?actual.map(m=>m.tag):planned?.length?planned:confirmed?actual.map(m=>m.tag):null;
         const selected=lineup?.includes(tag),own=confirmed?actual.find(m=>m.tag===tag):null;
         const prepNote=w?.state==='preparation'&&planned?.length&&planned.includes(tag)!==!!own?'<p class="note">Freigegebene Planung weicht von der aktuellen Spielaufstellung ab.</p>':'';
-        const status=!lineup?.length?'Keine Aufstellung bestätigt':selected?(confirmed?(own?.attacks?.length?'Angriff erledigt':w.state==='warEnded'?'Kein Angriff erfasst':'Aufgestellt'):'Eingeplant'):'Nicht aufgestellt';
+        const status=!lineup?.length?'Keine Aufstellung veröffentlicht':selected?(confirmed&&w.state!=='preparation'?(own?.attacks?.length?'Angriff erledigt':w.state==='warEnded'?'Kein Angriff erfasst':'Aufgestellt'):'Eingeplant'):'Nicht aufgestellt';
         const releasedLineup=published?.lineups?.[round]||[];
         const validRelease=!confirmed||releasedLineup.length===actual.length&&actual.every(p=>releasedLineup.includes(p.tag));
         const tactic=validRelease?published?.tactics?.[round]:null,targetTag=tactic?.opponentTag===opponent?.tag?tactic?.targets?.[tag]:null;

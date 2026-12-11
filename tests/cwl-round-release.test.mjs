@@ -16,3 +16,18 @@ test('tactical release requires same published lineup and confirmed active oppon
  assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{3:{state:'warEnded'}},at),/Completed/);
  assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{},at),/confirmed/);
 });
+test('future lineup can be released without enemy data, privately edited and released again',()=>{
+ const first=releaseCwlRound(plan,null,{round:4,kind:'lineup'},{},at);
+ assert.deepEqual(first.lineups[4],next);
+ const edited={...plan,lineups:{...plan.lineups,4:old}};
+ assert.deepEqual(first.lineups[4],next);
+ const second=releaseCwlRound(edited,first,{round:4,kind:'lineup'},{},'2026-12-11T01:00:00Z');
+ assert.deepEqual(second.lineups[4],old);assert.equal(second.tactics[4],undefined);
+ assert.deepEqual(first.lineups[4],next);
+});
+test('confirmed round publishes both parts atomically, unrelated rounds remain unchanged',()=>{
+ const result=releaseCwlRound(plan,prior,{round:4,kind:'round'},{4:{state:'preparation'}},at);
+ assert.deepEqual(result.lineups[4],next);assert.deepEqual(result.tactics[4],t);
+ assert.deepEqual(result.lineups[3],old);assert.deepEqual(result.tactics[3],t);
+ assert.throws(()=>releaseCwlRound(plan,prior,{round:4,kind:'round'},{},at),/confirmed/);
+});
