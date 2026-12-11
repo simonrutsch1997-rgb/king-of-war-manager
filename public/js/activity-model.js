@@ -6,7 +6,7 @@ import {warResult} from './util.js';
 import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
-import {lossPlanPenalties,classifyWar,effectivePlan,planApplies} from './warPlan.js';
+import {lossPlanPenalties,auditWarPlan,planApplies} from './warPlan.js';
 import {confirmedRaidMembers, raidPlayerEvidence, gameObservation} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
@@ -39,7 +39,7 @@ export function activityRows(data, settings, now = Date.now()) {
     const wars = has('wars') ? [...new Map((data.wars ?? []).filter(w => w.state === 'warEnded' &&
         between(eventTime(w.endTime), from, now) && Array.isArray(w.clan?.members)&&(!data.clan?.tag||!w.clan.tag||w.clan.tag===data.clan.tag)).map(w=>[[w.clan.tag??data.clan?.tag,w.opponent?.tag??w.id,normalizedDate(w.endTime),w.kind].join('|'),w])).values()] : [];
     const fidelity=new Map();
-    for(const w of wars){const p=data.warPlans?.plans?.[w.id];if(!p||p.frozen||(!p.revisions?.length&&Date.parse(p.updatedAt)>+parseCoc(w.startTime))||!planApplies(w)||!confirmedWarSide(w,w.clan))continue;for(const r of classifyWar(w,effectivePlan(p)).rows){if(!r.attack||!['onTarget','cleanup','violation'].includes(r.verdict))continue;const entry=fidelity.get(r.attacker.tag)||{total:0,correct:0,violations:0};entry.total++;entry.correct+=Number(r.verdict!=='violation');entry.violations+=Number(r.verdict==='violation');fidelity.set(r.attacker.tag,entry);}}
+    for(const w of wars){const p=data.warPlans?.plans?.[w.id];if(!p||p.frozen||!planApplies(w)||!confirmedWarSide(w,w.clan))continue;for(const r of auditWarPlan(w,p).rows){if(!r.attack||!['onTarget','cleanup','violation'].includes(r.verdict))continue;const entry=fidelity.get(r.attacker.tag)||{total:0,correct:0,violations:0};entry.total++;entry.correct+=Number(r.verdict!=='violation');entry.violations+=Number(r.verdict==='violation');fidelity.set(r.attacker.tag,entry);}}
     const penalties=new Map(wars.map(w=>[w.id,lossPlanPenalties(w,data.warPlans?.plans?.[w.id])]));
     for(const w of wars.filter(w=>w.kind==='cwl'&&confirmedWarSide(w,w.clan)&&confirmedWarSide(w,w.opponent))){
         const history=data.warPlans?.cwlPublished?.[String(w.season).slice(0,7)]?.history||[];

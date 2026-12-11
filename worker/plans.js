@@ -199,12 +199,20 @@ export async function putWarPlan(db, id, req, user, now = new Date()) {
 
     const current = await db.prepare('SELECT updated_at, data FROM war_plans WHERE war_id = ?').bind(id).first();
     if ((current?.updated_at ?? null) !== expected) throw conflict();
+    const preparing=row.state==='preparation'&&+parseCocDate(war.startTime)>+now;
     const previous=current?validateRules(JSON.parse(current.data).rules):validateRules((await getDefaults(db)).rules);
-    if(row.state!=='preparation' && ['firstAttack','targetRelease','secondAttack','planPenalty','recommendations','manualBinding','liveEdits'].some(k=>plan.rules[k]!==previous[k]))throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
+    if(!preparing && ['firstAttack','targetRelease','secondAttack','planPenalty','recommendations','manualBinding','liveEdits'].some(k=>plan.rules[k]!==previous[k]))throw bad('Kriegsregeln können nur am Vorbereitungstag geändert werden.');
     const old=current?JSON.parse(current.data):null;
     let revisions=[];
-    if(row.state!=='preparation'){
-        if(!plan.slots&&old?.slots)throw bad('Angriffsplätze dürfen nicht zurückgesetzt werden.');
+    if(!preparing){
+        if(!plan.slots){
+            if(old?.slots)throw bad('Angriffsplätze dürfen nicht zurückgesetzt werden.');
+            // Legacy payloads cannot bypass the slot-level locks or erase the revision history.
+            const before=effectivePlan(old,{rules:previous});
+            if(plan.strategy!==before.strategy||JSON.stringify(plan.assignments)!==JSON.stringify(before.assignments)||JSON.stringify(plan.optedOut)!==JSON.stringify(before.optedOut))throw bad('Zieländerungen erfordern einzelne Angriffsplätze.');
+            if(old&&!old.frozen)return old;
+            revisions=[...(old?.revisions||[])];
+        }
         if(plan.slots){
             if(!warAttackSlots(war,war.clan).players)throw bad('Angriffsstand nicht eindeutig; bitte aktualisieren.');
             const before=effectivePlan(old,{rules:previous}), oldSlots=attackSlots(war,before,baseOwners(war,before));

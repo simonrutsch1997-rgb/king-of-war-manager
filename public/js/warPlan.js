@@ -240,9 +240,21 @@ export function revisionForAttack(war,plan,attack){
         const at=Date.parse(v.at);
         if(at<=start||(window&&at<=window.from))selected=v;
         else if(window&&at>window.to)break;
-        else return null;
+        else {
+            // An uncertain change to another player's slot does not invalidate
+            // this attack if its own applicable rules and targets are unchanged.
+            if(!selected)return null;
+            const member=war.clan.members.find(m=>(m.attacks||[]).some(a=>a.order===attack.order));
+            if(!member)return null;
+            const nth=(member.attacks||[]).filter(a=>a.order<=attack.order).length;
+            const signature=x=>{
+                const rules=cleanRules({...DEFAULT_RULES,...x.rules});
+                return JSON.stringify([rules.firstAttack,rules.targetRelease,rules.secondAttack,rules.planPenalty,rules.manualBinding,x.optedOut?.includes(member.tag)||false,slotOwn(x,member.tag,nth,targetsByAttacker(baseOwners(war,x)).get(member.tag)||[]),slotBinding({...x,rules},member.tag,nth)]);
+            };
+            if(signature(selected)!==signature(v))return null;
+        }
     }
-    return selected;
+    return selected?{...selected,rules:cleanRules({...DEFAULT_RULES,...selected.rules})}:null;
 }
 export function classifyWar(war, plan, { now = Date.now() } = {}) {
     const owners = baseOwners(war, plan);
@@ -269,7 +281,7 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         const allowed=attackEligibility(rules,own,m.tag,nth,all.filter(x=>x.order<a.order),[...enemy.keys()],reliable);
         if(allowed.free)return {verdict:'free',reason:allowed.reason};
         if(allowed.tags.has(a.defenderTag))return {verdict:nth===2&&rules?.secondAttack==='cleanup'?'cleanup':'onTarget',reason:allowed.reason};
-        if(allowed.uncertain||(!confirmedWarSide(war,war.clan)&&war.state==='warEnded'&&(plan.rules?.targetRelease!=='never'||plan.rules?.secondAttack==='cleanup')))return {verdict:'unclear',reason:'Angriffsreihenfolge oder Zielstatus nicht eindeutig.'};
+        if(allowed.uncertain||(!confirmedWarSide(war,war.clan)&&war.state==='warEnded'&&(version.rules?.targetRelease!=='never'||version.rules?.secondAttack==='cleanup')))return {verdict:'unclear',reason:'Angriffsreihenfolge oder Zielstatus nicht eindeutig.'};
         return {verdict:'violation',reason:'Angriff außerhalb der zum Angriffszeitpunkt erlaubten Ziele.'};
     };
 
@@ -321,7 +333,7 @@ export function auditWarPlan(war,stored,defaults){
     const plan=effectivePlan(stored,defaults),classified=classifyWar(war,plan);
     const confirmed=confirmedWarSide(war,war.clan);
     const penalties=lossPlanPenalties(war,stored);
-    const rows=classified.rows.map(r=>r.attack&&!planAttackProven(war,stored,r.attack)?
+    const rows=classified.rows.map(r=>r.attack&&((war.state==='warEnded'&&!confirmed)||!planAttackProven(war,stored,r.attack))?
         {...r,verdict:'unclear',reason:stored&&!stored.frozen?'Plan zum Angriffszeitpunkt nicht sicher belegt.':'Kein verbindlicher historischer Plan belegt.'}:r);
     const members=classified.members.map(m=>{
         const mine=rows.filter(r=>r.attacker.tag===m.tag),count=(...v)=>mine.filter(r=>v.includes(r.verdict)).length;
@@ -340,13 +352,16 @@ export function lossPlanPenalties(war,stored){
     const penalties=new Map();
     if(!stored||stored.frozen||!planApplies(war)||war.state!=='warEnded'||war.finalizedFromWarLog||
         !confirmedWarSide(war,war.clan)||!confirmedWarSide(war,war.opponent)||
-        ![war.clan.stars,war.opponent.stars,war.clan.destructionPercentage,war.opponent.destructionPercentage].every(Number.isFinite)||
-        (stored.rules?.planPenalty==='never'||(stored.rules?.planPenalty!=='always'&&warResult(war)!=='loss')))return penalties;
+        ![war.clan.stars,war.opponent.stars,war.clan.destructionPercentage,war.opponent.destructionPercentage].every(Number.isFinite))return penalties;
     const saved=Date.parse(stored.updatedAt),start=+parseCoc(war.startTime);
     if(!Number.isFinite(saved)||!Number.isFinite(start))return penalties;
     for(const row of classifyWar(war,effectivePlan(stored)).rows){
         if(row.verdict!=='violation'||!row.attack||!row.base?.tag||!war.opponent.members.some(m=>m.tag===row.base.tag))continue;
         if(!planAttackProven(war,stored,row.attack))continue;
+        const effective=effectivePlan(stored);
+        const rules=effective.revisions.length?revisionForAttack(war,effective,row.attack)?.rules:effective.rules;
+        const mode=cleanRules(rules||{}).planPenalty;
+        if(mode==='never'||mode==='loss'&&warResult(war)!=='loss')continue;
         penalties.set(row.attacker.tag,1);
     }
     return penalties;

@@ -9,7 +9,7 @@ import { esc, thImg, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '
 import { seg, chips, bindToggle, select, bindSelect, kpi, exportButtons, mountPagedList } from '../ui.js';
 import { warHero, fillPredictions, startCountdowns } from './warParts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { planApplies, effectivePlan, classifyWar, attackWindow } from '../warPlan.js';
+import { planApplies, auditWarPlan } from '../warPlan.js';
 import {memberOdds} from '../predict.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {warNav} from './war-nav.js';
@@ -99,7 +99,7 @@ export function render(root, { id, current=false }) {
                 ${war.kind==='cwl'?cwlPlanOutput(war,odds):hasPlan?planCardHtml(war,{embedded:true}):''}
                 <div data-roster-panel>
                 <div class="controls" style="margin:12px 0">
-                    <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter','Basisfilter',[{value:'all',label:'Alle'},{value:'open',label:'Offene Gegnerbasen'},{value:'critical',label:'Kritische Matchups'},{value:'done',label:'3 Sterne'}],'all')}</div>
+                    <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: phase==='ended'?'Verpasste Angriffe':tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter','Basisfilter',[{value:'all',label:'Alle'},{value:'open',label:'Offene Gegnerbasen'},{value:'critical',label:'Kritische Matchups'},{value:'done',label:'3 Sterne'}],'all')}</div>
                     ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
 
                 </div>
@@ -137,7 +137,7 @@ export function render(root, { id, current=false }) {
         if(phase==='preparation'){root.querySelector('#roster').hidden=true;root.querySelector('[data-roster-panel] .controls').hidden=true;return;}
         const confirmed=warAttackSlots(war,side).players!==null;
         const saved=store.warPlans?.plans?.[war.id];
-        const verdicts=store.session?.shared===true&&state.side==='us'&&saved&&!saved.frozen?new Map(classifyWar(war,effectivePlan(saved)).rows.filter(r=>r.attack).map(r=>{const savedAt=Date.parse(saved.updatedAt),start=+parseCoc(war.startTime),window=attackWindow(war,r.attack.order);const provable=Number.isFinite(savedAt)&&(saved.revisions?.length||savedAt<=start||(Number.isFinite(window?.from)&&savedAt<=window.from));return [r.attacker.tag+'|'+r.attack.order,provable?r:{verdict:'unclear',reason:'Plan zum Angriffszeitpunkt nicht sicher belegt.'}];})):new Map();
+        const verdicts=store.session?.shared===true&&state.side==='us'&&saved&&!saved.frozen?new Map(auditWarPlan(war,saved).rows.filter(r=>r.attack).map(r=>[r.attacker.tag+'|'+r.attack.order,r])):new Map();
         const list = state.side === 'us' ? war.clan.members : war.opponent.members;
         const targets = state.side === 'us' ? theirMap : ourMap;
         const stars = (m) => (m.attacks || []).reduce((s, x) => s + x.stars, 0);

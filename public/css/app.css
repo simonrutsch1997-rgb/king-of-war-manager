@@ -2495,3 +2495,14 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-action-block{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px;min-width:0}
 .cwl-round-action-block>.card-head{margin:0}
 .cwl-round-action-block .cwl-round-release{background:var(--surface);padding:10px}
+
+/* CW archive: comparable monthly rates rather than result-only dots. */
+.cw-history-trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:12px 0}
+.cw-history-month{background:var(--surface-2,var(--card));border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:8px}
+.cw-history-month>.row{justify-content:space-between}
+.cw-history-bar{display:grid;grid-template-columns:90px minmax(30px,1fr) 54px;gap:8px;align-items:center;font-size:.8rem}
+.cw-history-bar strong{text-align:right;font-variant-numeric:tabular-nums}
+.cw-history-bar .atk-bar{height:7px}
+.cw-history-bar .cw-trend-win{background:var(--good)}
+.cw-history-bar .cw-trend-stars{background:var(--accent-solid)}
+.cw-history-bar .cw-trend-usage{background:var(--warn)}

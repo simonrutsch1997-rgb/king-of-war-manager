@@ -53,6 +53,31 @@ export function optimizePreparation(war,plan,slots,odds,mode,departed=new Set())
     // A player with only one planned target should have it in slot 1, unless
     // slot 2 was explicitly fixed. No invented second target for free attacks.
     for(const m of players){const [a,b]=out[m.tag];if(!a.target&&!a.locked&&b.target&&!b.locked){out[m.tag][0]=b;out[m.tag][1]={target:null,locked:false,manual:false};}}
+    // In maximum mode, use otherwise open slots only when a follow-up
+    // improves the expected best result. Perfectly covered bases need no
+    // additional speculative target. Cleanup-only attacks stay dynamic.
+    if(mode==='max'&&plan.rules.secondAttack!=='cleanup'){
+        const current=new Map(bases.map(b=>[b.tag,[1,0,0,0]]));
+        const dist=(m,b)=>odds?.(m.tag,m.townhallLevel,b.townhallLevel,b.tag)?.distribution;
+        for(const m of players)for(const slot of out[m.tag]){
+            const b=bases.find(x=>x.tag===slot.target),p=b&&dist(m,b);
+            if(p?.length===4)current.set(b.tag,combineStars(current.get(b.tag),p));
+        }
+        while(true){
+            let pick=null;
+            for(const m of players)for(let i=0;i<2;i++){
+                if(out[m.tag][i].target||out[m.tag][i].locked||i===1&&!out[m.tag][0].target)continue;
+                for(const b of bases){
+                    const p=dist(m,b);if(p?.length!==4)continue;
+                    const gain=expectedGain(p,current.get(b.tag));
+                    if(gain>1e-6&&(!pick||gain>pick.gain))pick={m,i,b,p,gain};
+                }
+            }
+            if(!pick)break;
+            assign(pick.m,pick.i,pick.b);
+            current.set(pick.b.tag,combineStars(current.get(pick.b.tag),pick.p));
+        }
+    }
     return out;
 }
 

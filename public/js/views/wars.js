@@ -1,3 +1,4 @@
+import {confirmedWarSide} from '../combat-statistics.js';
 import {attackUsageRows,averageAttackUsage} from '../attack-usage.js';
 import {render as renderWar} from './war.js';
 import {warTasks} from '../operational.js';
@@ -13,7 +14,7 @@ import { t as tr } from "../i18n.js";
 import { store, members } from '../store.js';
 import { esc, num, parseCoc, fmtDate, assetUrl } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, noDataMessage, mountPagedList, mountMultiSelect } from '../ui.js';
-import { warHistory, record } from '../stats.js';
+import { warHistory, record, warStarHistory } from '../stats.js';
 import { warHero, warRow, fillPredictions, startCountdowns, predictionRecord, recordAccuracy } from './warParts.js';
 
 const state = { result: 'all', members: [], match: 'any', period:'all' };
@@ -34,12 +35,24 @@ export function historyOverview(entries,usageRows=[]){
     const known=usageRows.filter(r=>r.kind==='regular'&&completed.some(e=>e.id&&e.id===r.id||e.opponent?.tag===r.enemy?.tag&&Math.abs(+parseCoc(e.endTime)- +parseCoc(r.endTime))<3600000));
     const usage=averageAttackUsage(known);
     const destruction=completed.filter(e=>Number.isFinite(e.clanDest)&&e.clanDest>=0&&e.clanDest<=100);
-    const latest=completed.slice(0,20).reverse();
+    const scores=warStarHistory(completed);
+    const detailed=completed.filter(e=>e.war&&confirmedWarSide(e.war,e.war.clan));
+    const attacks=detailed.flatMap(e=>e.war.clan.members.flatMap(m=>m.attacks||[]));
+    const groups=new Map();
+    for(const e of completed){
+        const date=parseCoc(e.endTime);if(!Number.isFinite(+date))continue;
+        const key=date.toISOString().slice(0,7);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e);
+    }
+    const rows=[...groups].sort(([a],[b])=>a.localeCompare(b)).slice(-12);
+    const match=(e,r)=>e.id&&e.id===r.id||e.opponent?.tag===r.enemy?.tag&&Math.abs(+parseCoc(e.endTime)- +parseCoc(r.endTime))<3600000;
+    const rate=(v)=>v==null?'—':num(v*100,1)+'%';
+    const bar=(label,value,cls)=>`<div class="cw-history-bar"><span>${label}</span><div class="atk-bar"><span class="${cls}" style="width:${value==null?0:value*100}%"></span></div><strong>${rate(value)}</strong></div>`;
     const tile=(label,value,sub)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${value}</strong><small class="note">${sub}</small></div>`;
-    return `<section class="card"><h2 class="card-title">Kampfentwicklung</h2><p class="card-sub">Ausgewählter Zeitraum · reguläre Clankriege</p><div class="scout-kpis">${tile('Siegquote',r.total?num(100*r.win/r.total,1)+'%':'—',r.win+' / '+r.total+' Kriege')}${tile('Angriffsquote',usage.rate!=null?num(100*usage.rate,1)+'%':'—',usage.count+' / '+r.total+' Kriege mit bestätigter Angriffsanzahl')}${tile('Ø Zerstörung',destruction.length?num(destruction.reduce((n,e)=>n+e.clanDest,0)/destruction.length,1)+'%':'—',destruction.length+' Kriege mit Daten')}${tile('Kriege',r.total,r.win+' Siege · '+r.draw+' Remis · '+r.loss+' Niederlagen')}</div>
-    ${r.total?`<div class="scout-rush-bar">${[['win','scout-good'],['draw','scout-warn'],['loss','scout-bad']].map(([key,cls])=>`<i class="${cls}" style="width:${100*r[key]/r.total}%"></i>`).join('')}</div><div class="scout-legend"><span><i class="scout-good"></i>Siege ${r.win}</span><span><i class="scout-warn"></i>Unentschieden ${r.draw}</span><span><i class="scout-bad"></i>Niederlagen ${r.loss}</span></div>`:''}
-    <h3 class="card-title">Letzte Kriegsergebnisse</h3>${latest.length?`<div class="scout-result-chart" role="img" aria-label="Chronologische Kriegsergebnisse"><div class="scout-result-axis"><span>Sieg</span><span>Unentschieden</span><span>Niederlage</span></div><div class="scout-result-plot">${latest.map((e,i)=>`<div class="scout-result-column"><i class="scout-result-${e.result==='draw'?'tie':e.result==='loss'?'lose':'win'}" title="${esc(fmtDate(parseCoc(e.endTime))+' · '+(e.opponent?.name||'')+' · '+(e.result==='win'?'Sieg':e.result==='loss'?'Niederlage':'Unentschieden'))}"></i><small>${i+1}</small></div>`).join('')}</div></div><p class="note">Letzte ${latest.length} bestätigte Kriege · ältester links · neuester rechts</p>`:'<p class="note">Keine bestätigten Ergebnisse.</p>'}
+    return `<section class="card"><h2 class="card-title">Kampfentwicklung</h2><p class="card-sub">Ausgewählter Zeitraum und Filter · reguläre Clankriege</p><div class="scout-kpis">${tile('Siegquote',r.total?rate(r.win/r.total):'—',r.win+' Siege · '+r.draw+' Remis · '+r.loss+' Niederlagen')}${tile('Angriffsquote',rate(usage.rate),usage.count+' / '+r.total+' Kriege mit bestätigter Angriffsanzahl')}${tile('Sternquote',rate(scores.length?scores.reduce((n,e)=>n+e.rate,0)/scores.length:null),scores.length+' Kriege mit bestätigtem Sternestand')}${tile('Ø Zerstörung',destruction.length?num(destruction.reduce((n,e)=>n+e.clanDest,0)/destruction.length,1)+'%':'—',destruction.length+' Kriege mit Daten')}${tile('Dreisternequote',rate(attacks.length?attacks.filter(a=>a.stars===3).length/attacks.length:null),attacks.length+' Angriffe in '+detailed.length+' vollständig erfassten Kriegen')}</div>
+    <h3 class="card-title">Monatliche Leistungsentwicklung</h3>${rows.length?`<div class="cw-history-trends">${rows.map(([month,entries])=>{const r=record(entries),s=warStarHistory(entries),u=averageAttackUsage(known.filter(x=>entries.some(e=>match(e,x))));return `<article class="cw-history-month"><div class="row"><strong>${esc(month)}</strong><span class="note">${r.total} Kriege</span></div>${bar('Siegquote',r.win/r.total,'cw-trend-win')}${bar('Sternquote',s.length?s.reduce((n,e)=>n+e.rate,0)/s.length:null,'cw-trend-stars')}${bar('Angriffsquote',u.rate,'cw-trend-usage')}</article>`;}).join('')}</div>`:'<p class="note">Keine bestätigten Ergebnisse.</p>'}
+    <p class="note">Letzte zwölf Monate der Auswahl · fehlende Daten werden nicht als 0 gewertet.</p><a class="player-link" href="#/wars/analysis/war-stats">Vertiefende Clankriegsstatistik und Export</a>
     </section>`;
+
 }
 export function render(root, {tab = 'current'} = {}) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Wars")}</h1>${noDataMessage()}`; return; }
@@ -63,7 +76,7 @@ export function render(root, {tab = 'current'} = {}) {
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Wars")}</h1>
-            <p class="page-sub">${rec.total ? tr("{0} wins, {1} losses, {2} draws in {3} recorded wars", rec.win, rec.loss, rec.draw, rec.total) : tr("No finished wars yet")}</p></div>
+            <p class="page-sub">${rec.total ? rec.total+' bestätigte Kriege insgesamt' : tr("No finished wars yet")}</p></div>
         </div>
         ${warNav(tab)}
         <div class="stack cw-layout">
@@ -89,7 +102,7 @@ export function render(root, {tab = 'current'} = {}) {
     const draw = () => {
 
         const period=past.filter(e=>state.period==='all'||+parseCoc(e.endTime)>=Date.now()-Number(state.period)*86400000);
-        root.querySelector('#historyOverview').innerHTML=historyOverview(period,attackUsageRows(store.wars,store.history?.warlog||[],store.clan.tag));
+
         const list = period
             .filter(e => state.result === 'all' || e.result === state.result)
 
@@ -99,6 +112,7 @@ export function render(root, {tab = 'current'} = {}) {
                 const lineup = new Set((e.war?.clan.members || []).map(m => m.tag));
                 return state.match === 'all' ? state.members.every(t => lineup.has(t)) : state.members.some(t => lineup.has(t));
             });
+        root.querySelector('#historyOverview').innerHTML=historyOverview(list,attackUsageRows(store.wars,store.history?.warlog||[],store.clan.tag));
         root.querySelector('#warListCount').textContent=list.length+' Kriege in der Auswahl';
         warList.setItems(list.map(e=>warRow(e,{visual:true})));
     };

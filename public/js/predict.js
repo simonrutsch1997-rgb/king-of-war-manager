@@ -1,3 +1,5 @@
+import {effectivePlan,baseOwners,targetsByAttacker,attackEligibility} from './warPlan.js';
+import {slotOwn,slotBinding} from './war-slots.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {departedWarMembers} from './war-availability.js';
 /**
@@ -96,6 +98,7 @@ export function makeSide(attackers, defenders) {
     const best = new Int8Array(D), dest = new Float64Array(D);
     const present = new Uint8Array(A);
     return (r, use = null) => {
+        const prior = attackers[0]?.prior ? [...attackers[0].prior] : [];
         for (let t = 0; t < D; t++) { best[t] = defenders[t].best; dest[t] = defenders[t].bestDest; }
         // Usage is whether a member shows up, drawn once per member: one who does makes
         // their remaining attacks, so clean-ups aren't skipped at random. (Skipping each
@@ -107,7 +110,9 @@ export function makeSide(attackers, defenders) {
                 // Greedy target choice with a little noise for imperfect coordination.
                 let bestT = attackers[a].targetTag?defenders.findIndex(d=>d.tag===attackers[a].targetTag):-1, bestG = -1;
                 const assigned=bestT>=0;
+                const allowed=attackers[a].eligible?.(round,prior);
                 for (let t = 0; !assigned && t < D; t++) {
+                    if(allowed&&!allowed.has(defenders[t].tag))continue;
                     const g = gain[(a * D + t) * 4 + best[t]] * (0.9 + 0.2 * r());
                     if (g > bestG) { bestG = g; bestT = t; }
                 }
@@ -117,6 +122,7 @@ export function makeSide(attackers, defenders) {
                 const evidence = (attackers[a].destruction?.get(defenders[bestT].tag)??attackers[a].destruction?.get(defenders[bestT].th));
                 const random = s===3 ? 0 : r();
                 const d = evidence ? learnedDestruction(s,random,evidence,sampleDestruction) : sampleDestruction(s,random);
+                if(attackers[a].eligible)prior.push({attackerTag:attackers[a].tag,defenderTag:defenders[bestT].tag,stars:s});
                 if (s > best[bestT] || (s === best[bestT] && d > dest[bestT])) { best[bestT] = s; dest[bestT] = d; }
             }
         }
@@ -586,7 +592,7 @@ function prewarSnapshot(war) {
     return snapshot;
 }
 
-export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog = store.history?.warlog || EMPTY_LOG, calibrate = true, model='learned', foreignWars=foreignHistory(), historical=false } = {}) {
+export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog = store.history?.warlog || EMPTY_LOG, calibrate = true, model='learned', foreignWars=foreignHistory(), historical=false, cwPlan=null } = {}) {
     const phase = warPhase(war, now);
     if (phase === 'ended' || phase === 'unconfirmed') return null;
     const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
@@ -643,7 +649,18 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const release=!historical&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published:null;
     const tactic=release?.tactics?.[war.round],releasedLineup=release?.lineups?.[war.round];
     const targets=cwlReleaseConfirmed(war,release)&&tactic.strategy!=='free'?tactic.targets:{};
+    const plan=!historical&&war.kind==='regular'&&cwPlan&&!cwPlan.frozen?effectivePlan(cwPlan):null;
+    const planTargets=plan?targetsByAttacker(baseOwners(war,plan)):null;
+    const priorHits=plan?ourMembers.flatMap(m=>(m.attacks||[]).map(a=>({...a,attackerTag:m.tag}))):null;
+    const enemyTags=theirMembers.map(m=>m.tag);
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
+        tag:m.tag,prior:priorHits,
+        eligible:plan?(round,hits)=>{
+            const nth=(m.attacks||[]).length+round+1;
+            const own=slotOwn(plan,m.tag,nth,planTargets.get(m.tag)||[]);
+            const rules=slotBinding(plan,m.tag,nth)?{...plan.rules,...(nth===1?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:plan.rules;
+            return attackEligibility(rules,own,m.tag,nth,hits,enemyTags).tags;
+        }:null,
         targetTag:targets?.[m.tag],
         skill: refine(clampSkill(L + ours.relative(m.tag)), m.tag), th: m.townhallLevel,
         evidence:evidence.get(m.tag), destruction:destruction.get(m.tag),

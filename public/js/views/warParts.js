@@ -100,6 +100,11 @@ export function fillPredictions(root, { detailed = false } = {}) {
                 const pre = phase === 'inWar' || phase === 'ended' ? prewarPrediction(war, store.wars) : null;
                 if (!live && !pre) { slot.innerHTML = ''; continue; }
                 slot.innerHTML = live ? predictionHtml(live, war, detailed, pre) : reviewHtml(pre, war, detailed);
+                const saved=store.warPlans?.plans?.[war.id];
+                if(live&&war.kind==='regular'&&saved&&!saved.frozen&&store.session?.shared===true){
+                    const planned=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000,cwPlan:saved});
+                    if(planned)slot.insertAdjacentHTML('beforeend',`<div class="scout-kpis cw-plan-metrics"><div class="scout-kpi"><span class="note">Ohne feste Zielvorgaben</span><strong>${esc(chance(live.pWin,live.decided))}</strong><small class="note">${num(live.us.mean,1)} ★ erwartet</small></div><div class="scout-kpi"><span class="note">Mit veröffentlichtem Plan</span><strong>${esc(chance(planned.pWin,planned.decided))}</strong><small class="note">${num(planned.us.mean,1)} ★ erwartet · verbindliche Ziele berücksichtigt</small></div></div>`);
+                }
                 if (detailed && phase !== 'preparation') drawTimeline(slot, war);
             } catch (e) {
                 console.error(tr("Prediction failed"), e);

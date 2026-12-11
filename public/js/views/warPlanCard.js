@@ -11,10 +11,10 @@ import { t as tr } from "../i18n.js";
  * ended, only the Leader), and saves go to the Worker for the whole clan.
  */
 import { store, saveWarPlan, loadWarPlans, reloadWarPlan } from '../store.js';
-import { esc, warPhase, timeAgo, fmtDate, thImg, num } from '../util.js';
+import { esc, warPhase, timeAgo, fmtDate, thImg, num, chance } from '../util.js';
 import { effectivePlan, baseOwners, moveSelected, mirrorSelected, planFromOwners, targetsByAttacker, planSummary, planMessage, byPos, MAX_TARGETS, mirrorOwners, SECOND_ATTACK_LABELS, warRuleDescription, attackEligibility, validAttackOrder } from '../warPlan.js';
 import {bestTargets} from '../cwl-planner.js';
-import { memberOdds } from '../predict.js';
+import { memberOdds, predictWar } from '../predict.js';
 
 
 
@@ -94,12 +94,18 @@ export function swapPlanTarget(owners,attacker,oldTarget,newTarget){
     next.set(oldTarget,displaced||null);next.set(newTarget,attacker);
     return next;
 }
-export function planComparisonHtml(war,owners,odds,optedOut=[]){
+export function planComparisonHtml(war,owners,odds,optedOut=[],slots=null){
     const a=planMetrics(war,owners,odds),b=planMetrics(war,mirrorOwners(war,optedOut),odds);
+    if(slots){
+        const pairs=war.clan.members.flatMap(m=>(slots[m.tag]||[]).map(s=>war.opponent.members.find(e=>e.tag===s.target)).filter(Boolean).map(e=>targetDifficulty(m,e,odds)));
+        a.stars=slotExpectedStars(war,slots,odds);
+        a.critical=odds&&pairs.every(f=>Number.isFinite(f.mu))?pairs.filter(f=>['warn','loss'].includes(f.tone)).length:null;
+        a.p3=odds&&pairs.length&&pairs.every(f=>Number.isFinite(f.pct))?pairs.reduce((n,f)=>n+f.pct,0)/pairs.length:null;
+    }
     const fmt=v=>v==null?'—':num(v,1),delta=a.stars==null||b.stars==null?null:a.stars-b.stars;
     const signed=v=>v==null?'—':(v>0?'+':'')+num(v,1);
     const tile=(label,value,sub)=>`<div class="card"><p class="note">${label}</p><strong>${value}</strong><p class="note">${sub}</p>${label==='Kritische Matchups'&&a.critical>0?'<button type="button" class="btn btn-sm" data-critical-targets>Matchups ansehen</button>':''}</div>`;
-    return `<div class="kpis cw-plan-metrics">${tile('Zielsterne (ohne Folgeangriffe)',fmt(a.stars),signed(delta)+' gegenüber Spiegel')}${tile('Zielabdeckung',a.coverage+' / '+war.teamSize,'Spiegel: '+b.coverage)}${tile('Kritische Matchups',a.critical==null?'—':a.critical,a.critical==null||b.critical==null?'Keine Prognosedaten':String(a.critical-b.critical)+' gegenüber Spiegel')}${tile('Ø Dreisternechance',a.p3==null?'—':num(a.p3,0)+'%','Über zugewiesene Ziele')}</div><div class="cw-plan-comparison"><strong>Qualität der Zielzuordnung</strong>${[['Spiegelstrategie',b.stars],['Aktueller Kriegsplan',a.stars]].map(([label,v])=>`<div class="row"><span>${label}</span><strong>${fmt(v)} ★</strong></div><div class="atk-bar"><span style="width:${v==null?0:Math.min(100,v/(war.teamSize*3)*100)}%"></span></div>`).join('')}</div><p class="note">Summe der erwarteten Sterne aus je einem Angriff pro zugewiesener Basis (Mehrfachziele zählen hier nur einmal), unter der Annahme, dass alle diese Angriffe stattfinden. Die Endstandprognose im Dashboard und oben simuliert dagegen auch Zweitangriffe, Aufräumangriffe, Teilnahme und bestehende Ergebnisse. Sie ist unabhängig von dieser Zielzuordnung. Die Teilnahme bleibt für alle Kriegsteilnehmer verpflichtend.</p>${war.state==='inWar'?`<p class="note">Kampfstand: ${war.opponent.members.filter(e=>e.bestOpponentAttack?.stars===3).length} / ${war.teamSize} Basen bereits mit 3★ abgeschlossen. Offene Basen werden bei Alternativvorschlägen priorisiert.</p>`:''}`;
+    return `<div class="kpis cw-plan-metrics">${tile(slots?'Erwartete Zielsterne':'Zielsterne (ohne Folgeangriffe)',fmt(a.stars),signed(delta)+' gegenüber Spiegel')}${tile('Zielabdeckung',a.coverage+' / '+war.teamSize,'Spiegel: '+b.coverage)}${tile('Kritische Matchups',a.critical==null?'—':a.critical,a.critical==null||b.critical==null?'Keine Prognosedaten':String(a.critical-b.critical)+' gegenüber Spiegel')}${tile('Ø Dreisternechance',a.p3==null?'—':num(a.p3,0)+'%','Über zugewiesene Ziele')}</div><div class="cw-plan-comparison"><strong>Qualität der Zielzuordnung</strong>${[['Spiegelstrategie',b.stars],['Aktueller Kriegsplan',a.stars]].map(([label,v])=>`<div class="row"><span>${label}</span><strong>${fmt(v)} ★</strong></div><div class="atk-bar"><span style="width:${v==null?0:Math.min(100,v/(war.teamSize*3)*100)}%"></span></div>`).join('')}</div><p class="note">${slots?'Erwartetes bestes Ergebnis pro Basis aus allen zugewiesenen Angriffen, einschließlich Folgeangriffen.':'Summe der erwarteten Sterne aus je einem Angriff pro zugewiesener Basis (Mehrfachziele zählen hier nur einmal).'} Alle geplanten Angriffe werden als ausgeführt angenommen. Die Endstandprognose im Dashboard und oben simuliert dagegen auch Zweitangriffe, Aufräumangriffe, Teilnahme und bestehende Ergebnisse. Die Basisprognose ist unabhängig von dieser Zielzuordnung; die zusätzliche Planprognose berücksichtigt verbindliche veröffentlichte Ziele. Die Teilnahme bleibt für alle Kriegsteilnehmer verpflichtend.</p>${war.state==='inWar'?`<p class="note">Kampfstand: ${war.opponent.members.filter(e=>e.bestOpponentAttack?.stars===3).length} / ${war.teamSize} Basen bereits mit 3★ abgeschlossen. Offene Basen werden bei Alternativvorschlägen priorisiert.</p>`:''}`;
 }
 
 /** One distinct next target per available player; maximize incremental expected stars. */
@@ -267,7 +273,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const tag=store.session?.tag, own=war.clan.members.find(m=>m.tag===tag);
         let odds=null;try{odds=memberOdds(war);}catch(err){console.warn('War plan odds unavailable',err);}
         
-        body.innerHTML=`${store.session?.shared?tacticalOverview(war,effectivePlan(stored,store.warPlans.defaults),odds):''}${store.session?.shared?'<details class="scout-more"><summary>Planvergleich und Prognose</summary>'+planComparisonHtml(war,baseOwners(war,effectivePlan(stored,store.warPlans.defaults)),odds,stored?.optedOut||[])+'</details>':''}${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+personalSlotsHtml(war,own,effectivePlan(stored,store.warPlans.defaults),odds)+'</section>':''}${memberPlanHtml(war,targets,odds,effectivePlan(stored,store.warPlans.defaults))}${openTargetsHtml(war,effectivePlan(stored,store.warPlans.defaults),odds)}${store.session?.shared && ['preparation','inWar'].includes(warPhase(war))?'<div class="row-wrap"><a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a></div>':''}`;
+        body.innerHTML=`${store.session?.shared?tacticalOverview(war,effectivePlan(stored,store.warPlans.defaults),odds):''}${store.session?.shared?'<details class="scout-more"><summary>Planvergleich und Prognose</summary>'+planComparisonHtml(war,baseOwners(war,effectivePlan(stored,store.warPlans.defaults)),odds,stored?.optedOut||[],attackSlots(war,effectivePlan(stored,store.warPlans.defaults),baseOwners(war,effectivePlan(stored,store.warPlans.defaults))))+'</details>':''}${own?'<section class="card"><h3 class="card-title">Meine Angriffsziele</h3>'+personalSlotsHtml(war,own,effectivePlan(stored,store.warPlans.defaults),odds)+'</section>':''}${memberPlanHtml(war,targets,odds,effectivePlan(stored,store.warPlans.defaults))}${openTargetsHtml(war,effectivePlan(stored,store.warPlans.defaults),odds)}${store.session?.shared && ['preparation','inWar'].includes(warPhase(war))?'<div class="row-wrap"><a class="btn" href="#/wars/plan">Kriegsplan bearbeiten</a></div>':''}`;
         if(store.session?.shared&&warPhase(war)==='inWar'){
             const reminder=openAttackMessage(war);
             if(reminder)body.innerHTML+=`<section class="card"><h3 class="card-title">Nachricht für den Clanchat</h3><textarea class="input" rows="3" data-cw-reminder>${esc(reminder)}</textarea><button type="button" class="btn" data-cw-copy>Nachricht kopieren</button><p class="note" role="status" data-cw-copy-status></p></section>`;
@@ -322,7 +328,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     ];
     const controls=(scope,rules,disabled)=>fields.filter(([k])=>k!=='targetRelease'||rules.firstAttack==='assigned').map(([key,label,values])=>`<div class="cw-rule-item"><div class="cw-rule-label"><label for="cw-rule-${scope}-${key}">${label}</label>${info(label,ruleHelp[key])}</div><select class="select" id="cw-rule-${scope}-${key}" data-cw-rule="${scope}" data-rule-key="${key}" ${disabled?'disabled':''}>${Object.entries(values).map(([v,l])=>`<option value="${v}" ${v===String(rules[key])?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`).join('');
     const rulesPanel=()=>`<details class="cw-rules-panel" data-cw-rules ${rulesOpen?'open':''}>
-        <summary><strong>1 · Kriegsregeln</strong><span class="note">${esc(warRuleDescription(draft.rules))}</span></summary>
+        <summary><strong>2 · Kriegsregeln</strong><span class="note">${esc(warRuleDescription(draft.rules))}</span></summary>
         <div class="cw-rules-content"><div class="row-wrap" role="group" aria-label="Regelbereich"><button type="button" class="btn ${ruleScope==='current'?'btn-primary':''}" data-plan-act="rulesCurrent" aria-pressed="${ruleScope==='current'}">Dieser Krieg</button><button type="button" class="btn ${ruleScope==='default'?'btn-primary':''}" data-plan-act="rulesDefault" aria-pressed="${ruleScope==='default'}">Clanstandard</button></div>
         <p class="note">${ruleScope==='current'?'Gilt nur für diesen Krieg. Bei freier Zielwahl sind Vorschläge unverbindlich, sofern keine verbindliche Einzelanweisung erlaubt ist.':'Gilt ausschließlich für zukünftige Kriege. Bereits bestehende Kriege behalten ihre Regeln.'}</p>
         <div class="cw-rule-items">${controls(ruleScope,ruleScope==='current'?draft.rules:defaultRules,ruleScope==='current'&&!rulesEditable())}</div>
@@ -580,9 +586,9 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const slots=attackSlots(war,draft,owners), count=Object.values(slots).flat(), coverage=new Set(count.map(s=>s.target).filter(Boolean)).size;
         const expected=slotExpectedStars(war,slots,odds);
         const tile=(label,value,sub)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${value}</strong><small class="note">${sub}</small></div>`;
-        const choices=[['mirror','Spiegel','Eigene Nummer als Erstziel.'],['balanced','Ausgewogen','Optimiert die Erstziele gleichmäßig; freie Zweitangriffe bleiben offen.'],['max','Maximale Sterneausbeute','Verteilt bis zu zwei Ziele je Spieler; nicht benötigte Angriffe bleiben frei.']];
-        return `<section class="cw-editor-step"><h3 class="card-title">2 · Strategie und Zielabdeckung</h3>${warPhase(war)==='preparation'&&odds?`<p class="card-sub">Strategie wählen und Vorschlag berechnen. Erst Speichern veröffentlicht den Plan.</p><div class="cw-strategy-grid" role="group" aria-label="Planungsstrategie">${choices.map(([value,label,desc])=>`<button type="button" class="cw-strategy-choice" data-plan-act="strategy" data-strategy="${value}" aria-pressed="${strategyMode===value}"><strong>${label}</strong><span class="note">${desc}</span></button>`).join('')}</div><button type="button" class="btn btn-primary" data-plan-act="optimize">Zielvorschlag berechnen</button>`:'<p class="note">In der Kampfphase werden nur zulässige offene Angriffsplätze manuell geändert.</p>'}
-        <div class="scout-kpis">${tile('Zielabdeckung',coverage+' / '+war.teamSize,'Unterschiedliche Gegnerbasen')}${tile('Zugewiesene Angriffe',count.filter(s=>s.target).length+' / '+count.length,'Beide Angriffsplätze')}${tile('Erwartete Zielsterne',expected==null?'—':num(expected,1)+' ★','Geplante Ziele, keine Endstandprognose')}</div><details class="scout-more"><summary>Spiegelvergleich und Prognosedetails</summary>${planComparisonHtml(war,owners,odds,draft.optedOut)}</details></section>`;
+        const choices=[['mirror','Spiegel','Eigene Nummer als Erstziel.'],['balanced','Ausgewogen','Optimiert die Erstziele gleichmäßig; freie Zweitangriffe bleiben offen.'],['max','Maximale Sterneausbeute','Verteilt Erst- und Folgeziele nach zusätzlichem erwartetem Sterngewinn. Ohne Mehrwert bleiben Angriffe frei.']];
+        return `<section class="cw-editor-step"><h3 class="card-title">1 · Strategie und Zielabdeckung</h3>${warPhase(war)==='preparation'&&odds?`<p class="card-sub">Strategie wählen und Vorschlag berechnen. Erst Speichern veröffentlicht den Plan.</p><div class="cw-strategy-grid" role="group" aria-label="Planungsstrategie">${choices.map(([value,label,desc])=>`<button type="button" class="cw-strategy-choice" data-plan-act="strategy" data-strategy="${value}" aria-pressed="${strategyMode===value}"><strong>${label}</strong><span class="note">${desc}</span></button>`).join('')}</div><button type="button" class="btn btn-primary" data-plan-act="optimize">Zielvorschlag berechnen</button>`:'<p class="note">In der Kampfphase werden nur zulässige offene Angriffsplätze manuell geändert.</p>'}
+        <div class="scout-kpis">${tile('Zielabdeckung',coverage+' / '+war.teamSize,'Unterschiedliche Gegnerbasen')}${tile('Zugewiesene Angriffe',count.filter(s=>s.target).length+' / '+count.length,'Beide Angriffsplätze')}${tile('Erwartete Zielsterne',expected==null?'—':num(expected,1)+' ★','Geplante Ziele, keine Endstandprognose')}</div><details class="scout-more"><summary>Spiegelvergleich und Prognosedetails</summary>${planComparisonHtml(war,owners,odds,draft.optedOut,slots)}</details>${['preparation','inWar'].includes(warPhase(war))&&odds?'<div class="row-wrap"><button type="button" class="btn" data-plan-act="forecast">Planprognose berechnen</button><span class="note">Vergleicht den aktuellen Entwurf mit freier Zielwahl; ohne Veröffentlichung.</span></div><div data-draft-forecast aria-live="polite"></div>':''}</section>`;
     };
 
     const draw = (focus) => {
@@ -597,8 +603,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         $('[data-plan-sub]').textContent = (draft.strategy==='custom'?'Individuelle Ziele':'Spiegelstrategie')+' · '+ours.length+' Kriegsteilnehmer';
         $('[data-plan-body]').innerHTML = `
             ${savedNote()}
-            ${editing?rulesPanel():''}
             ${strategySummary()}
+            ${editing?rulesPanel():''}
             <section data-plan-details>
                 <h3 class="card-title">3 · Angriffsziele</h3>
                 <div class="stack" style="gap:12px">
@@ -739,6 +745,23 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             const status=label+(missed.length?' · Grenzposition bei '+nameList(missed):'')+' · Noch nicht gespeichert.';
             setStatus(status);$('[data-bulk-status]').textContent=status;
         };
+        if(act==='forecast'){
+            const box=card.querySelector('[data-draft-forecast]');
+            if(!box)return;
+            btn.disabled=true;box.textContent='Prognose wird berechnet …';
+            const snapshot=structuredClone(draft);
+            await new Promise(resolve=>setTimeout(resolve,30));
+            if(!box.isConnected)return;
+            try{
+                const opts={sims:war.teamSize>30?600:1000};
+                const baseline=predictWar(war,store.wars,opts),planned=predictWar(war,store.wars,{...opts,cwPlan:snapshot});
+                if(!baseline||!planned){box.textContent='Keine belastbare Prognose verfügbar.';return;}
+                const tile=(label,p)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${esc(chance(p.pWin,p.decided))} Sieg</strong><small class="note">${num(p.us.mean,1)} ★ erwartet</small></div>`;
+                box.innerHTML=`<div class="scout-kpis">${tile('Freie Zielwahl',baseline)}${tile('Mit Entwurf',planned)}</div><p class="note">Simulation der verbindlichen Regeln und Zielvorgaben. Freie Angriffe bleiben dynamisch. Änderungen am Entwurf erfordern eine neue Berechnung.</p>`;
+            }catch(err){box.textContent='Prognose konnte nicht berechnet werden.';console.warn(err);}
+            finally{btn.disabled=false;}
+            return;
+        }
         if(act==='strategy'){strategyMode=btn.dataset.strategy;draw();return;}
         if(act==='optimize'){draft.slots=optimizePreparation(war,draft,attackSlots(war,draft,owners),odds,strategyMode,departedWarMembers(war,store.clan));draft.strategy='custom';draft.assignments={};commit();setStatus('Optimierter Vorschlag – noch nicht gespeichert.');return;}
         if (act === 'copy') {
