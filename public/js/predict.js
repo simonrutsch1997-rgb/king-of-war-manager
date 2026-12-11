@@ -76,7 +76,7 @@ function sampleDestruction(stars, r) {
  * Returns a per-simulation function (r, use?) -> [stars, destruction]; `use`
  * optionally replaces each attacker's usage for that simulation.
  */
-export function makeSide(attackers, defenders) {
+export function makeSide(attackers, defenders, recordAttacks=false) {
     const A = attackers.length, D = defenders.length;
     // Cumulative star distributions per attacker/defender pair.
     const cdf = new Float64Array(A * D * 4);
@@ -98,6 +98,7 @@ export function makeSide(attackers, defenders) {
     const best = new Int8Array(D), dest = new Float64Array(D);
     const present = new Uint8Array(A);
     return (r, use = null) => {
+        let attackCount=0,attackStars=0,triples=0;
         const prior = attackers[0]?.prior ? [...attackers[0].prior] : [];
         for (let t = 0; t < D; t++) { best[t] = defenders[t].best; dest[t] = defenders[t].bestDest; }
         // Usage is whether a member shows up, drawn once per member: one who does makes
@@ -119,6 +120,7 @@ export function makeSide(attackers, defenders) {
                 if (bestT < 0) continue;
                 const u = r(), base = (a * D + bestT) * 4;
                 const s = u < cdf[base] ? 0 : u < cdf[base + 1] ? 1 : u < cdf[base + 2] ? 2 : 3;
+                if(recordAttacks){attackCount++;attackStars+=s;triples+=Number(s===3);}
                 const evidence = (attackers[a].destruction?.get(defenders[bestT].tag)??attackers[a].destruction?.get(defenders[bestT].th));
                 const random = s===3 ? 0 : r();
                 const d = evidence ? learnedDestruction(s,random,evidence,sampleDestruction) : sampleDestruction(s,random);
@@ -128,7 +130,7 @@ export function makeSide(attackers, defenders) {
         }
         let stars = 0, dsum = 0;
         for (let t = 0; t < D; t++) { stars += best[t]; dsum += dest[t]; }
-        return [stars, dsum / D];
+        return recordAttacks?[stars,dsum/D,attackCount,attackStars,triples]:[stars,dsum/D];
     };
 }
 
@@ -683,8 +685,8 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const side = (who, i) => {
         const key = `${who}:${i}`;
         if (!cache.has(key)) cache.set(key, who === 'us'
-            ? makeSide(ourAttackersFor(LEVELS[i]), theirBases)
-            : makeSide(theirAttackersFor(LEVELS[i]), ourBases));
+            ? makeSide(ourAttackersFor(LEVELS[i]), theirBases,true)
+            : makeSide(theirAttackersFor(LEVELS[i]), ourBases,true));
         return cache.get(key);
     };
 
@@ -692,9 +694,15 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     let win = 0, draw = 0;
     const usStars = [], themStars = [];
     let usDest = 0, themDest = 0;
+    const combat=[ourMembers,theirMembers].map(list=>{
+        const attacks=list.flatMap(m=>m.attacks||[]).filter(a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3);
+        return {count:attacks.length*sims,stars:attacks.reduce((sum,a)=>sum+a.stars,0)*sims,triples:attacks.filter(a=>a.stars===3).length*sims};
+    });
+    const addCombat=(i,count,stars,triples)=>{combat[i].count+=count;combat[i].stars+=stars;combat[i].triples+=triples;};
     for (let i = 0; i < sims; i++) {
-        const [s1, d1] = side('us', pick(ourCdf, r()))(r, ourUse.draw(r()));
-        const [s2, d2] = side('them', pick(theirCdf, r()))(r, theirUse.draw(r()));
+        const [s1, d1,c1,g1,t1] = side('us', pick(ourCdf, r()))(r, ourUse.draw(r()));
+        const [s2, d2,c2,g2,t2] = side('them', pick(theirCdf, r()))(r, theirUse.draw(r()));
+        addCombat(0,c1,g1,t1);addCombat(1,c2,g2,t2);
         usStars.push(s1); themStars.push(s2); usDest += d1; themDest += d2;
         if (s1 > s2 || (s1 === s2 && d1 - d2 > 0.005)) win++;
         else if (s1 === s2 && Math.abs(d1 - d2) <= 0.005) draw++;
@@ -713,10 +721,11 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const avg = (list, k) => list.reduce((s, x) => s + x[k], 0) / (list.length || 1);
     const madeBy = (list) => list.reduce((s, m) => s + (m.attacks || []).length, 0);
     const toCome = (list) => list.reduce((s, x) => s + x.remaining * x.usage, 0);
+    const metrics=i=>({avgStars:combat[i].count?combat[i].stars/combat[i].count:null,tripleRate:combat[i].count?combat[i].triples/combat[i].count:null});
     return {
         pWin, pDraw, pLoss, outcome, decided, simulations:sims,
-        us: { ...stat(usStars), dest: usDest / sims },
-        them: { ...stat(themStars), dest: themDest / sims },
+        us: { ...stat(usStars), dest: usDest / sims,...metrics(0) },
+        them: { ...stat(themStars), dest: themDest / sims,...metrics(1) },
         maxStars: war.teamSize * 3,
         expectedAttacks: madeBy(ourMembers) + madeBy(theirMembers) + toCome(ourAttackers) + toCome(theirAttackers),
         calibration: cal,
@@ -814,8 +823,13 @@ export async function predictionTimeline(war, allWars, { sims = 400, maxPoints =
  * Returns (memberTag, ourTh, enemyTh) -> { mu, p3, d, attacks }: expected stars,
  * chance of three stars, Town Hall gap (ours - theirs) and tracked attacks behind it.
  */
-export function memberOdds(war, allWars = store.wars || [], warlog = store.history?.warlog || EMPTY_LOG) {
-    const model = remember(`odds:${war.id}:${dataKey(allWars, warlog)}`, () => {
+export function prewarMemberOdds(war){
+    if(!war?.startTime||!war.clan?.members||!war.opponent?.members)return null;
+    return memberOdds(prewarSnapshot(war),store.wars,store.history?.warlog||EMPTY_LOG,{historical:true});
+}
+
+export function memberOdds(war, allWars = store.wars || [], warlog = store.history?.warlog || EMPTY_LOG,{historical=false}={}) {
+    const model = remember(`odds:${historical}:${war.id}:${dataKey(allWars, warlog)}`, () => {
         const prior = allWars.filter(w => w.id !== war.id && w.state==='warEnded' && w.endTime < war.startTime);
         const ours = ourMemberModel(prior.filter(completeWar), ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime)));
         const counts = new Map();
@@ -827,7 +841,7 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
     const own = new Map(war.clan.members.map(m => [m.tag,
         (m.attacks || []).map(a => ({ stars: a.stars, d: m.townhallLevel - (thOf.get(a.defenderTag) ?? m.townhallLevel) }))]));
     const enemyTags=new Set(war.opponent.members.map(m=>m.tag));
-    const opponent=opponentClanModel(war,ourWarLogSummary(warlog.filter(e=>e.endTime<war.startTime)),warPhase(war)==='ended'?null:store.clan?.warLeague?.name);
+    const opponent=opponentClanModel(war,ourWarLogSummary(warlog.filter(e=>e.endTime<war.startTime)),historical||warPhase(war)==='ended'?null:store.clan?.warLeague?.name);
     return (tag, th, enemyTh,targetTag=null) => {
         const enemy=enemyTags.has(tag);
         let skill = enemy?opponent.skill:clampSkill(model.ours.clanSkill + model.ours.relative(tag));
