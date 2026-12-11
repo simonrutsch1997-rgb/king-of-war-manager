@@ -95,19 +95,22 @@ function sampler(side,other,history,context,form,now,war,targets={}){
     const start=war&&parseCoc(war.startTime)?.getTime(),end=war&&parseCoc(war.endTime)?.getTime();
     const tau=war?.state==='inWar'&&end>start?clamp((now-start)/(end-start),0,.995):0;
     const pace=tau>0?paceScenarios(members,m=>usage.get(m.tag),1,1-(1-tau)**1.4,tau**3,.25):null;
-    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace?pace.slot(i):usage.get(m.tag),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases));
-    return r=>{const u=r();return draws[u<.25?0:u<.75?1:2](r,pace?pace.draw(r()):null);};
+    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace?pace.slot(i):usage.get(m.tag),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases,true));
+    const attacks=members.flatMap(m=>m.attacks);
+    const stars=sum(attacks.map(a=>a.stars)),triples=attacks.filter(a=>a.stars===3).length;
+    return r=>{const u=r();const [s,d,n,g,t]=draws[u<.25?0:u<.75?1:2](r,pace?pace.draw(r()):null);return [s,d,n+attacks.length,g+stars,t+triples];};
 }
 const stat=xs=>{const s=xs.slice().sort((a,b)=>a-b);return {mean:sum(xs)/xs.length,lo:s[Math.floor(.1*(s.length-1))],hi:s[Math.floor(.9*(s.length-1))]};};
-const accumulator=()=>({s:[],t:[],d:[],e:[],w:0,l:0,draw:0,n:0,opponents:new Map(),observed:0});
-function addMatch(acc,s,t,d,e,opp,observed){
+const accumulator=()=>({s:[],t:[],d:[],e:[],w:0,l:0,draw:0,n:0,opponents:new Map(),observed:0,combat:[[0,0,0],[0,0,0]]});
+function addMatch(acc,s,t,d,e,opp,observed,ownStats,enemyStats){
+    if(ownStats&&enemyStats)for(const [i,v] of [ownStats,enemyStats].entries())v.forEach((n,j)=>acc.combat[i][j]+=n);
     acc.s.push(s);acc.t.push(t);acc.d.push(d);acc.e.push(e);acc.n++;
     const res=scoreResult(s,t,Math.round(d*100),Math.round(e*100));
     if(res==='win')acc.w++;else if(res==='loss')acc.l++;else acc.draw++;
     acc.opponents.set(opp,(acc.opponents.get(opp)||0)+1);if(observed)acc.observed++;
     return res;
 }
-function result(acc){return acc.n?{us:{...stat(acc.s),dest:sum(acc.d)/acc.n},them:{...stat(acc.t),dest:sum(acc.e)/acc.n},pWin:acc.w/acc.n,pDraw:acc.draw/acc.n,pLoss:acc.l/acc.n,observed:acc.observed===acc.n,opponents:[...acc.opponents].map(([tag,n])=>({tag,p:n/acc.n})).sort((a,b)=>b.p-a.p)}:null;}
+function result(acc){const metrics=([n,s,t])=>({avgStars:n?s/n:null,tripleRate:n?t/n:null});return acc.n?{us:{...stat(acc.s),dest:sum(acc.d)/acc.n,...metrics(acc.combat[0])},them:{...stat(acc.t),dest:sum(acc.e)/acc.n,...metrics(acc.combat[1])},pWin:acc.w/acc.n,pDraw:acc.draw/acc.n,pLoss:acc.l/acc.n,observed:acc.observed===acc.n,opponents:[...acc.opponents].map(([tag,n])=>({tag,p:n/acc.n})).sort((a,b)=>b.p-a.p)}:null;}
 
 /** Real final wars are always exact; future rounds need real registered
  * player rosters and a complete own planned lineup. No fabricated league. */
@@ -146,7 +149,7 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
             if(x.members?.length===teamSize&&y.members?.length===teamSize){
                 const tactic=tactics[rd],targets=tactic?.strategy!=='free'&&tactic?.opponentTag===(a===ownTag?b:a)?tactic.targets:{};
                 const X=sampler(x,y,history,context,forms.get(a),now,actual,a===ownTag?targets:{}),Y=sampler(y,x,history,context,forms.get(b),now,actual,b===ownTag?targets:{});
-                if(X&&Y)f=()=>{const [s,d]=X(r),[t,e]=Y(r);return {s,t,d,e,observed:false};};
+                if(X&&Y)f=()=>{const [s,d,...xs]=X(r),[t,e,...ys]=Y(r);return {s,t,d,e,xs,ys,observed:false};};
             }
         }
         fixtures.set(k,f);return f;
@@ -163,13 +166,13 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
         for(const matches of s){
             for(const {a,b,rd,sample} of matches){
                 if(!sample)continue;
-                const {s,t,d,e,observed}=sample();
+                const {s,t,d,e,observed,xs,ys}=sample();
                 const res=scoreResult(s,t,Math.round(d*100),Math.round(e*100));
                 const x=totals.get(a),y=totals.get(b);
                 x.stars+=s+(res==='win'?10:0);y.stars+=t+(res==='loss'?10:0);x.dest+=d*teamSize;y.dest+=e*teamSize;
                 x.wins+=Number(res==='win');y.wins+=Number(res==='loss');
-                if(a===ownTag)addMatch(perRound[rd-1],s,t,d,e,b,observed);
-                else if(b===ownTag)addMatch(perRound[rd-1],t,s,e,d,a,observed);
+                if(a===ownTag)addMatch(perRound[rd-1],s,t,d,e,b,observed,xs,ys);
+                else if(b===ownTag)addMatch(perRound[rd-1],t,s,e,d,a,observed,ys,xs);
             }
             if(complete)for(const [tag,tot] of totals)standing.get(tag).progress[matches[0].rd-1].push(tot.stars);
         }
