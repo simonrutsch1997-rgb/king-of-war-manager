@@ -17,7 +17,7 @@ export function roundComparison(round,planned,teamSize,selectedTag){
     const candidates=round.fixed&&!round.war||round.war?.state==='warEnded'?[]:round.scenarios||[];
     const scenario=candidates.find(c=>c.tag===selectedTag)||candidates[0];
     const ownConfirmed=round.fixed||round.war?.state==='preparation'&&actualOur.length===teamSize&&planned.length===teamSize&&actualOur.every(m=>planned.some(p=>p.tag===m.tag));
-    const ours=unique(ownConfirmed?byPosition(actualOur):ranked(planned.map(normalize))).slice(0,teamSize);
+    const ours=unique(ownConfirmed?byPosition(actualOur):round.preserveOwnOrder?planned.map(normalize).sort((a,b)=>(b.th||0)-(a.th||0)):ranked(planned.map(normalize))).slice(0,teamSize);
     const complete=actualEnemy.length===teamSize&&unique(actualEnemy).length===teamSize&&teamSize>0;
     const useActual=complete||actualEnemy.length>0&&(round.fixed||!scenario?.players?.length);
     const theirs=unique(useActual?byPosition(actualEnemy):ranked((scenario?.players||[]).map(normalize))).slice(0,teamSize);

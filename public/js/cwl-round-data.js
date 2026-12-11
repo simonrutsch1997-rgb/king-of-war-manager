@@ -26,11 +26,11 @@ export function resolveCwlRound({season,clan,round,published=null,forecast=null,
     const group=season.group?.clans?.find(c=>c.tag===opponentTag);
     const opponent=war?.opponent?.tag?{...group,...war.opponent}:group||null;
     const estimated=!fixed&&group&&size?forecastOpponent(group,season.wars,size,round):[];
-    const comparison=roundComparison({fixed,war,scenarios:opponent?[{...opponent,players:estimated}]:[]},own,size||Math.max(own.length,actualEnemy.length,estimated.length));
+    const comparison=roundComparison({fixed,war,preserveOwnOrder:released,scenarios:opponent?[{...opponent,players:estimated}]:[]},own,size||Math.max(own.length,actualEnemy.length,estimated.length));
     const lineup=comparison.rows.flatMap(r=>r.ours?[r.ours.tag]:[]);
     const enemy=comparison.rows.flatMap(r=>r.enemy?[r.enemy]:[]);
     const confirmed=cwlReleaseConfirmed(war,published);
-    const permitted=tactic&&tactic.opponentTag===opponentTag&&(confirmed||!fixed&&released);
+    const permitted=tactic&&(tactic.opponentTag??null)===(opponentTag??null)&&(confirmed||!fixed&&released);
     const effectiveTactic=permitted?{...tactic,confirmed,targets:Object.fromEntries(Object.entries(tactic.targets||{}).filter(([tag,target])=>lineup.includes(tag)&&enemy.some(e=>e.tag===target)))}:null;
     return {war,size,phase,fixed,opponent,comparison,own:comparison.rows.flatMap(r=>r.ours?[r.ours]:[]),enemy,lineup,roster,ownSource,enemySource:comparison.mode,tactic:effectiveTactic,confirmed,candidates,released,memberTh};
 }

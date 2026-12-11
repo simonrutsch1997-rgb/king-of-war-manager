@@ -105,7 +105,7 @@ export function render(root, { id, current=false }) {
             <section class="card" aria-labelledby="roster-h">
                 <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
                 ${seg('side', tr("View"), views, state.side, { submenu: true })}
-                ${war.kind==='cwl'?cwlPlanOutput(war,odds):hasPlan?planCardHtml(war,{embedded:true}):''}
+                ${war.kind==='cwl'?cwlPlanOutput(war,odds,published,roundData):hasPlan?planCardHtml(war,{embedded:true}):''}
                 <div data-roster-panel>
                 <div class="controls" style="margin:12px 0">
                     <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: phase==='ended'?'Verpasste Angriffe':tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter','Basisfilter',[{value:'all',label:'Alle'},{value:'open',label:'Offene Gegnerbasen'},{value:'critical',label:'Kritische Matchups'},{value:'done',label:'3 Sterne'}],'all')}</div>

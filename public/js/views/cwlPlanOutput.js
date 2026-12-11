@@ -6,13 +6,13 @@ import {memberTh} from '../cwl-planner.js';
 import {roundComparison} from './cwlLineups.js';
 import {targetDifficulty} from './warPlanCard.js';
 
-export function cwlPlanOutput(war,odds,published=store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published){
-    const t=published?.tactics?.[war.round],actual=war.clan.members||[],enemy=war.opponent.members||[];
+export function cwlPlanOutput(war,odds,published=store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published,roundData=null){
+    const t=roundData?roundData.tactic:published?.tactics?.[war.round],actual=war.clan.members||[],enemy=roundData?roundData.enemy:war.opponent.members||[];
     const released=published?.lineups?.[war.round]||[];
-    const valid=cwlReleaseConfirmed(war,published);
+    const valid=roundData?roundData.confirmed:cwlReleaseConfirmed(war,published);
     const provisional=war.state==='preparation'&&t?.opponentTag===war.opponent.tag&&released.length===war.teamSize&&enemy.length===war.teamSize&&!valid;
     const viewRoster=(provisional||war.state==='preparation'&&released.length===war.teamSize)?released.map(tag=>actual.find(p=>p.tag===tag)||(store.clan?.memberList||[]).find(p=>p.tag===tag)||{tag,name:tag}):actual;
-    const comparison=roundComparison({fixed:war.state!=='preparation'||released.length!==war.teamSize,war},viewRoster,war.teamSize);
+    const comparison=roundData?.comparison??roundComparison({fixed:war.state!=='preparation'||released.length!==war.teamSize,war},viewRoster,war.teamSize);
     const ordered=comparison.rows.filter(r=>r.ours).map(r=>({...r.ours,townhallLevel:memberTh(r.ours),mapPosition:r.position,displayPosition:r.position}));
     const enemyPositions=new Map(comparison.rows.filter(r=>r.enemy).map(r=>[r.enemy.tag,r.position]));
     const ended=war.state==='warEnded';
