@@ -1,3 +1,4 @@
+import {leagueAssets} from '../league-assets.js';
 import {store,members,fetchMembersOn,fetchDonations} from '../store.js';
 import {esc,num,thImg,fmtDate,fmtDay,roleNames,leagueName} from '../util.js';
 import {leagueDisplay} from '../league-display.js';
@@ -10,6 +11,12 @@ const valid=n=>Number.isFinite(n)&&n>=0;
 const player=r=>`<div class="cell-player"><img src="${thImg(r.th||r.townHallLevel)}" alt=""><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a></div>`;
 const group=(rows,key)=>[...rows.reduce((m,r)=>{const k=key(r);m.set(k,(m.get(k)||0)+1);return m;},new Map())];
 const bars=(items,total)=>`<div class="member-distribution">${items.map(([label,n])=>`<div class="member-distribution-row"><span>${label}</span><div class="atk-bar"><span style="width:${total?100*n/total:0}%;background:var(--accent-solid)"></span></div><b>${n}</b><small class="note">${total?num(100*n/total,0)+'%':'—'}</small></div>`).join('')||'<p class="note">Keine Daten</p>'}</div>`;
+export function leagueRank(league){
+    if(Number.isInteger(league?.id)&&league.id>=105000000)return league.id-105000000;
+    const name=league?.name?.trim().toLowerCase();
+    for(const [id,l] of leagueAssets)if(l.name.toLowerCase()===name)return id-105000000;
+    return Number.isInteger(league?.id)&&league.id>=29000000?league.id-29000000:-1;
+}
 export function rosterHistoryData(daily,events,days=90){
     const byDate=new Map(daily.filter(d=>valid(d.member_count)).map(d=>[d.date,d.member_count]));
     const all=[...byDate.keys()].sort(),end=all.at(-1);
@@ -37,7 +44,7 @@ export function renderRosterAnalytics(body,s){
     const stale=store.dataAvailability.clan===false||store.dataAvailability.history===false||!store.status?.lastSuccess||Date.now()-Date.parse(store.status.lastSuccess)>24*3600000;
     const th=group(list,m=>valid(m.townHallLevel)&&m.townHallLevel>0?m.townHallLevel:null).sort((a,b)=>(b[0]??0)-(a[0]??0)), roles=group(list,m=>m.role||'unknown').sort((a,b)=>b[1]-a[1]);
     const leagueFor=m=>m.leagueTier||m.league, leagueKey=m=>leagueFor(m)?.id??leagueFor(m)?.name??'unknown';
-    const leagueMap=new Map(list.map(m=>[leagueKey(m),leagueFor(m)])),leagues=group(list,leagueKey).sort((a,b)=>b[1]-a[1]);
+    const leagueMap=new Map(list.map(m=>[leagueKey(m),leagueFor(m)])),leagues=group(list,leagueKey).sort((a,b)=>leagueRank(leagueMap.get(b[0]))-leagueRank(leagueMap.get(a[0])));
     const levels=list.map(m=>m.townHallLevel).filter(n=>valid(n)&&n>0), newest=list.filter(m=>joined[m.tag]?.beforeTracking===false&&daysBetween(joined[m.tag].date,new Date().toISOString().slice(0,10))>=0&&daysBetween(joined[m.tag].date,new Date().toISOString().slice(0,10))<7).length;
     s.rosterPeriod??='90';
     const tenure=list.map(m=>({...m,th:m.townHallLevel,since:joined[m.tag]?.date,before:joined[m.tag]?.beforeTracking}));
