@@ -2379,3 +2379,10 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
  .cwl-round-panel .cwl-tactical-estimate {grid-template-columns:minmax(0,1fr)}
  .cwl-round-panel .cwl-tactical-estimate strong {text-align:left}
 }
+/* CWL replacement choices: visible semantic badges on desktop and mobile. */
+.cwl-swap-menu{min-width:0;border-top:1px solid var(--line);padding-top:8px}
+.cwl-swap-menu summary{cursor:pointer;font-weight:600}
+.cwl-swap-options{display:grid;gap:6px;margin-top:8px;max-height:320px;overflow:auto}
+.cwl-swap-choice.btn{display:grid;text-align:left;white-space:normal;min-width:0;width:100%;gap:4px;padding:8px}
+.cwl-swap-main{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cwl-swap-main strong{min-width:0;overflow-wrap:anywhere}
