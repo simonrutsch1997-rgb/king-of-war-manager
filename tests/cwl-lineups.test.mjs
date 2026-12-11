@@ -113,3 +113,13 @@ test('round clan badge uses actual or group clan metadata and omits unknown oppo
     assert.equal(roundClanBadge(null), '');
     assert.equal(roundClanBadge({tag:'#B'},[{tag:'#A',badgeUrls:{small:badge}}]), '');
 });
+
+test('season forecast separates KPIs, ranking table and progression and displays rank probabilities',()=>{
+ const stat={mean:2,lo:1,hi:3};
+ const sim={sims:1200,observedMatches:5,possibleMatches:28,scheduleScenarios:3,complete:true,standings:[{tag:'#A',name:'Own',rank:stat,stars:stat,pFirst:.25,pTop3:.8,rankProbabilities:[.25,.5,.25],progress:[stat]}]};
+ const html=leagueSimulationHtml(sim,'#A',[],'2026-12');
+ assert.match(html,/Wahrscheinlichkeit je Platzierung/);
+ assert.equal((html.match(/class="card cwl-forecast-section"/g)||[]).length,3);
+ assert.match(html,/height:50%/);
+ assert.match(html,/polygon/);
+});
