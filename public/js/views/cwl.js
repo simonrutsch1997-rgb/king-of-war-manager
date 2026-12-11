@@ -42,7 +42,7 @@ export function futureMatchupCards(comparison,matchupOdds={}){
     if(!comparison?.rows?.length)return '<p class="note">Keine belastbaren Aufstellungsdaten verfügbar.</p>';
     const normalize=(m,position)=>m?{...m,townhallLevel:m.th??m.townhallLevel??m.townHallLevel,mapPosition:position}:null;
     const odds=(tag,th,targetTh,target)=>matchupOdds[tag+'|'+target];
-    return comparison.rows.map(r=>matchupRow(normalize(r.ours,r.position),normalize(r.enemy,r.position),odds,{phase:'preparation',position:r.position,estimated:true})).join('');
+    return (comparison.strategy?'<p class="note">Vorläufig freigegeben · '+({mirror:'Spiegelangriff',max:'Maximale Sterneausbeute',manual:'Manuelle Zielzuweisung',free:'Freie Zielwahl'}[comparison.strategy]||'')+'</p>':'')+comparison.rows.map(r=>matchupRow(normalize(r.ours,r.position),normalize(r.enemy,r.enemy?.mapPosition??r.position),odds,{phase:'preparation',position:r.position,estimated:true})).join('');
 }
 function renderFutureRound(root,season,round){
     const base='#/cwl/'+encodeURIComponent(season.season),ownTag=store.clan.tag;

@@ -35,7 +35,7 @@ test('no known opponents never fabricates player names or TH and completed missi
     assert.match(lineupPlayerHtml({name:'<script>',th:17,tag:'#A'},{own:true,core:true}),/&lt;script&gt;/);
     assert.doesNotMatch(lineupPlayerHtml({name:'Unknown'}),/Town_Hall1/);
     const ui=readFileSync(new URL('../public/js/views/cwlPlanner.js',import.meta.url),'utf8');
-    assert.match(ui,/roundComparison\(active,rm,draft.teamSize,opponentChoice\[active.round\]\)/);
+    assert.match(ui,/roundComparison\(active,rm,draft.teamSize,opponentChoice\[active.round\]/);
     assert.match(ui,/cwlOpponentChoice.*draw\(\).*return;\}/);
 });
 

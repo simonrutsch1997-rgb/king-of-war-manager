@@ -45,3 +45,12 @@ test('sparse confirmed CWL positions use actual roster order and preserve real a
  assert.match(cards.personal,/Meine Position #2/);assert.match(cards.personal,/Gegner #2/);assert.doesNotMatch(cards.personal,/#19/);
  assert.doesNotMatch(cards.comparison,/<strong>#19<\/strong>/);
 });
+
+test('future round without opponent publishes mirror position or free strategy without inventing target',()=>{
+ const members=Array.from({length:15},(_,i)=>({tag:'#P'+i,name:'Player '+i,townHallLevel:15}));
+ const clan={tag:'#A',memberList:members},season={state:'inWar',wars:[],group:{clans:[clan]}};
+ const published={lineups:{7:members.map(p=>p.tag)},tactics:{7:{strategy:'mirror',confirmed:false,opponentTag:null,targets:{}}}};
+ assert.match(memberCwlHtml(season,clan,{tag:'#P2'},published,null),/Spiegelangriff · Position 3 · Vorläufig/);
+ published.tactics[7].strategy='free';
+ assert.match(memberCwlHtml(season,clan,{tag:'#P2'},published,null),/Freie Zielwahl/);
+});

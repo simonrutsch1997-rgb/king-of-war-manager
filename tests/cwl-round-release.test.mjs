@@ -9,12 +9,12 @@ test('lineup release only replaces selected round, withdrawing incompatible targ
  const r=releaseCwlRound(plan,prior,{round:4,kind:'lineup'},{4:{state:'preparation'}},at);
  assert.deepEqual(r.lineups[3],old);assert.deepEqual(r.tactics[3],t);assert.deepEqual(r.lineups[4],next);assert.equal(r.tactics[4],undefined);assert.equal(r.lineups[5],undefined);
  const p=releaseCwlRound(plan,r,{round:4,kind:'tactics'},{4:{state:'preparation'}},at);
- assert.deepEqual(p.tactics[4],t);assert.equal(p.rounds[4].tacticsAt,at);assert.deepEqual(p.tactics[3],t);
+ assert.equal(p.tactics[4].confirmed,false);assert.equal(p.rounds[4].tacticsAt,at);assert.deepEqual(p.tactics[3],t);
 });
 test('tactical release requires same published lineup and confirmed active opponent',()=>{
  assert.throws(()=>releaseCwlRound(plan,prior,{round:4,kind:'tactics'},{4:{state:'preparation'}},at),/lineup/);
  assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{3:{state:'warEnded'}},at),/Completed/);
- assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{},at),/confirmed/);
+ assert.equal(releaseCwlRound(plan,prior,{round:3,kind:'tactics'},{},at).tactics[3].confirmed,false);
 });
 test('future lineup can be released without enemy data, privately edited and released again',()=>{
  const first=releaseCwlRound(plan,null,{round:4,kind:'lineup'},{},at);
@@ -27,9 +27,9 @@ test('future lineup can be released without enemy data, privately edited and rel
 });
 test('confirmed round publishes both parts atomically, unrelated rounds remain unchanged',()=>{
  const result=releaseCwlRound(plan,prior,{round:4,kind:'round'},{4:{state:'preparation'}},at);
- assert.deepEqual(result.lineups[4],next);assert.deepEqual(result.tactics[4],t);
+ assert.deepEqual(result.lineups[4],next);assert.equal(result.tactics[4].confirmed,false);
  assert.deepEqual(result.lineups[3],old);assert.deepEqual(result.tactics[3],t);
- assert.throws(()=>releaseCwlRound(plan,prior,{round:4,kind:'round'},{},at),/confirmed/);
+ assert.equal(releaseCwlRound(plan,prior,{round:4,kind:'round'},{},at).tactics[4].confirmed,false);
 });
 test('preparation allows provisional tactics for published planned lineup; live rejects provisional',()=>{
  const provisional={...t,confirmed:false};

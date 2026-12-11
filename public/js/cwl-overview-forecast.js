@@ -14,7 +14,13 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?r.actual:published?.lineups?.[r.round]?.length===teamSize?published.lineups[r.round]:competitiveBaseline(roster,r,teamSize,rating).baseline]));
     const round=rounds.find(r=>r.round===detailRound);
     const detail=round?{round,planned:roster.filter(m=>lineups[detailRound]?.includes(m.tag)),teamSize}:null;
-    const comparison=detail?roundComparison(round,detail.planned,teamSize):null;
+    const tactic=published?.tactics?.[detailRound];
+    const comparison=detail?roundComparison(round,detail.planned,teamSize,tactic?.opponentTag):null;
+    if(comparison&&tactic){
+        const enemies=comparison.rows.map(r=>r.enemy).filter(Boolean);
+        comparison.strategy=tactic.strategy;
+        comparison.rows=comparison.rows.map(r=>({...r,enemy:tactic.strategy==='free'?null:(tactic.opponentTag===comparison.opponent?.tag&&enemies.find(e=>e.tag===tactic.targets?.[r.ours?.tag]))||(tactic.strategy==='mirror'?r.enemy:null)}));
+    }
     const detailPairs=comparison?.rows.filter(r=>r.ours&&r.enemy).map(r=>({ours:r.ours,enemy:r.enemy,enemyClan:comparison.opponent?.tag}))||[];
     const result=simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars,archiveWars,matchupProfiles,now,sims,detailPairs,tactics:published?.tactics||{}});
     if(detail)result.detail={...detail,comparison};
