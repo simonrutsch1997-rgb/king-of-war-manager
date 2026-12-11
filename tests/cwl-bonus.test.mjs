@@ -19,3 +19,10 @@ test('rotation can outrank weaker core; pending is not a missed attack',()=>{
     assert.ok(result.findIndex(p=>p.tag==='rotation')<result.findIndex(p=>p.tag==='core'));
     assert.equal(rankBonuses([player('miss',7,6,18,100,1)],7,{excludeMissed:false})[0].eligible,true);
 });
+
+test('bonus endpoint rejects member and guest reads before database access',async()=>{
+    const {handleCwlBonus}=await import('../worker/cwl-bonus.js');
+    for(const user of [{shared:false,tag:'#PLAYER',role:'member'},{shared:false,role:'guest'}]){
+        await assert.rejects(handleCwlBonus(new Request('https://example.test/api/cwl-bonus/2026-12'),{},'2026-12',user),/Forbidden/);
+    }
+});

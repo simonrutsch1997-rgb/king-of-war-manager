@@ -7,9 +7,9 @@ import {isSnapshotPreview} from './preview.js';
 
 export async function handleCwlBonus(req,env,month,user){
     if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))throw new HttpError(400,'Invalid CWL season.');
-    if(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest'))throw new HttpError(403,'Forbidden');
+    if(user.shared!==true)throw new HttpError(403,'Forbidden');
     const key='cwl_bonus:'+month;
-    if(req.method==='GET')return {published:await getMeta(env.DB,key)};
+    if(req.method==='GET')return {saved:await getMeta(env.DB,key)};
     if(req.method!=='POST'||!user.shared)throw new HttpError(403,'Forbidden');
     checkCsrf(req);
     const {tags}=await readJson(req);
@@ -27,7 +27,7 @@ export async function handleCwlBonus(req,env,month,user){
     const budget=bonusBudget({season:month,state:g.state,group,wars},clan.tag);
     const roster=new Set([...group.clans?.find(c=>c.tag===clan.tag)?.members||[],...wars.flatMap(w=>w.clan?.members||[])].map(m=>m.tag));
     if(!budget.complete||budget.secured==null||tags.length!==budget.secured||tags.some(t=>!roster.has(t)))throw new HttpError(409,'Bonus budget or roster changed.');
-    const published={tags,at:new Date().toISOString(),budget:budget.secured,medals:budget.medals};
-    await setMeta(env.DB,key,published);
-    return {published};
+    const saved={tags,at:new Date().toISOString(),budget:budget.secured,medals:budget.medals};
+    await setMeta(env.DB,key,saved);
+    return {saved};
 }
