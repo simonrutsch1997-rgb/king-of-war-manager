@@ -11,7 +11,7 @@ export function performanceProfiles(wars,clanTag,cutoff,roster,archiveWars=[],op
     return new Map(normalized.map(m=>{
         const p=profile.get(m.tag),r=rating(m.tag,m.th,m.th);
         const observed=combatStatistics(nominalCombatEvidence(combineCombatEvidence(m.tag,archiveWars,localRows(wars,m.tag))).filter(w=>dateMs(w.date)<=dateMs(cutoff)));
-        return [m.tag,{...p,attacks:observed.used,avgStars:observed.avgStars,destruction:observed.avgDestruction,triples:observed.tripleRate,observedUsed:observed.knownUsed,observedAvailable:observed.available,observedUsage:observed.participation,combat:r.n>0?r.conditionalStars:null,reliability:p.available>0?p.usage:null,
+        return [m.tag,{...p,attacks:observed.used,avgStars:observed.avgStars,destruction:observed.avgDestruction,triples:observed.tripleRate,observedUsed:observed.knownUsed,observedAvailable:observed.available,observedUsage:observed.participation,observedWars:observed.knownWars,combat:r.n>0?r.conditionalStars:null,reliability:p.available>0?p.usage:null,
             expected:r.stars,matchupSamples:r.n}];
     }));
 }

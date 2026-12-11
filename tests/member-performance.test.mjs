@@ -15,13 +15,13 @@ test('matrix keeps unknown evidence separate and shares CWL expected stars',()=>
     assert.match(matrixHtml(roster,profiles),/2 Spieler/);
 });
 
-test('four equally weighted visual fields retain the planner thresholds and no dropdown',()=>{
-    assert.equal(matrixZone({combat:2,reliability:.9}),'top');
-    assert.equal(matrixZone({combat:1.99,reliability:.9}),'reliable');
-    assert.equal(matrixZone({combat:2,reliability:.899}),'attendance');
-    assert.equal(matrixZone({combat:1.99,reliability:.899}),'development');
-    assert.equal(matrixZone({combat:null,reliability:.95}),'unknown');
-    const html=matrixHtml([{tag:'#A',name:'Alpha'}],new Map([['#A',{combat:2,reliability:.9}]]));
+test('four equally weighted visual fields use confirmed participation and preserve thresholds',()=>{
+    assert.equal(matrixZone({combat:2,observedUsage:.9,matchupSamples:3,observedWars:3}),'top');
+    assert.equal(matrixZone({combat:1.99,observedUsage:.9,matchupSamples:3,observedWars:3}),'reliable');
+    assert.equal(matrixZone({combat:2,observedUsage:.899,matchupSamples:3,observedWars:3}),'attendance');
+    assert.equal(matrixZone({combat:1.99,observedUsage:.899,matchupSamples:3,observedWars:3}),'development');
+    assert.equal(matrixZone({combat:null,observedUsage:.95,matchupSamples:3,observedWars:3}),'unknown');
+    const html=matrixHtml([{tag:'#A',name:'Alpha'}],new Map([['#A',{combat:2,observedUsage:.9,matchupSamples:3,observedWars:3}]]));
     assert.equal([...html.matchAll(/class="matrix-cell matrix-cell-/g)].length,4);
     assert.doesNotMatch(html,/<select/);
     assert.match(html,/Alpha/);
@@ -55,4 +55,15 @@ test('partial evidence is identical in matrix, lineup rating and conditional mat
     assert.equal(odds.matchupAttacks,1);
     assert.equal(profile.get('#A').available,0);
     assert.equal(matrix.reliability,null);
+});
+
+test('matrix treats perfect CW misses as actual missed attacks and sparse evidence as provisional',()=>{
+ const w={id:'w',state:'warEnded',kind:'regular',teamSize:1,attacksPerMember:2,startTime:'20261201T000000.000Z',endTime:'20261202T000000.000Z',clan:{tag:'#C',stars:3,attacks:1,members:[{tag:'#A',townhallLevel:16,attacks:[{defenderTag:'#B',stars:3,destructionPercentage:100,order:1}]}]},opponent:{tag:'#E',stars:0,attacks:0,members:[{tag:'#B',townhallLevel:16,attacks:[]}]}};
+ const roster=[{tag:'#A',th:16,name:'Alpha'}];
+ const p=performanceProfiles([w],'#C','20261211T000000.000Z',roster).get('#A');
+ assert.equal(p.observedUsage,.5);assert.equal(p.observedAvailable,2);assert.equal(p.observedWars,1);
+ assert.ok(p.reliability>.9);assert.equal(matrixZone(p),'provisional');
+ assert.equal(matrixZone({...p,combat:2.5,matchupSamples:3,observedWars:3}),'attendance');
+ assert.match(matrixHtml(roster,new Map([['#A',p]])),/0\/1 belastbar/);
+ assert.match(matrixHtml(roster,new Map([['#A',p]])),/Vorläufig/);
 });
