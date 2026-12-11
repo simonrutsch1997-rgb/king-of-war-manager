@@ -17,7 +17,7 @@ import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarT
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { playerRows } from './raids.js';
+import { playerRows,raidMemberCard } from './raids.js';
 import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
@@ -130,7 +130,7 @@ function renderRaidPlayers(body, state) {
             if (metrics) content += seg('raidFilter','Spielerfilter',options([['all','Alle'],['open','Offen'],['done','Fertig']]),state.raidFilter || 'all');
             const visible = rows.filter(m => !metrics || !state.raidFilter || state.raidFilter==='all' || (state.raidFilter==='open'?m.remaining>0:m.raidStatus==='done'))
                 .sort((a,b)=>Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||(b.remaining||0)-(a.remaining||0)||a.name.localeCompare(b.name));
-            content += '<div class="cw-analysis-grid">'+visible.map(m=>'<article class="card"><span class="note">'+status(m)+'</span><h3 class="card-title">'+esc(m.name)+'</h3><strong>'+num(m.attacks)+' / '+num(m.limit)+'</strong> Angriffe<div class="note">'+num(m.capitalResourcesLooted)+' Gold</div></article>').join('')+'</div>';
+            content += '<div class="matrix-detail-grid">'+visible.map(m=>raidMemberCard(m,latest,status(m))).join('')+'</div>';
             if (recorded && !visible.length) content += '<p class="note">Keine Spieler für diese Auswahl.</p>';
             sheet = {name:'Wochenende',header:['Spieler','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
         } else if (!history.length) content += '<p class="card">Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.</p>';
