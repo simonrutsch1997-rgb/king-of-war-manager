@@ -2729,11 +2729,14 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(min-width:900px){.overview-dashboard .overview-management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:850px){.dashboard-league-distribution{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.overview-dashboard .overview-management-grid>.card{height:auto}.dashboard-league-row{grid-template-columns:minmax(0,1.35fr) minmax(30px,1fr) 24px;gap:6px;padding:7px}.dashboard-league-name{gap:6px}.dashboard-league-name img{width:26px;height:26px}}
-/* Seven comparison KPIs: four above, three below; small screens use a lead tile plus pairs. */
-.overview-dashboard .dashboard-comparison-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
-.overview-dashboard .dashboard-comparison-tile{grid-column:span 3}
-.overview-dashboard .dashboard-comparison-tile:nth-child(n+5){grid-column:span 4}
-@media(max-width:850px){.overview-dashboard .dashboard-comparison-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-dashboard .dashboard-comparison-tile,.overview-dashboard .dashboard-comparison-tile:nth-child(n+5){grid-column:span 1}.overview-dashboard .dashboard-comparison-tile:first-child:nth-last-child(odd){grid-column:1/-1}}
+/* Six equal comparison cards, two columns at every viewport. */
+.overview-dashboard .dashboard-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.overview-dashboard .dashboard-comparison-tile{grid-column:auto;min-width:0}
+.dashboard-comparison-league{display:grid;grid-template-columns:minmax(0,.7fr) repeat(2,minmax(0,1fr));gap:10px;align-items:center;padding:12px;margin-bottom:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);text-decoration:none}
+.dashboard-comparison-league>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.dashboard-comparison-league .league-display{max-width:100%;white-space:normal}
+@media(max-width:500px){.dashboard-comparison-league{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-comparison-league>strong{grid-column:1/-1}}
+
 
 /* Personal dashboard: one actionable tile per live event, not per war section. */
 .dashboard-personal-tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px}
