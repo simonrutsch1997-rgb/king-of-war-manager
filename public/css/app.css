@@ -2412,3 +2412,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-clan-badge {width:40px;height:40px;object-fit:contain;flex:none}
 .cwl-round-tabs .cwl-round-clan-badge {width:24px;height:24px}
 @media(max-width:600px){.cwl-round-clan-side {flex-direction:column;text-align:center}.cwl-round-clan-side:last-child{text-align:center}.cwl-round-clan-match{gap:6px}}
+
+/* Release actions share the bottom edge regardless of copy or warning length. */
+.cwl-release-copy {display:flex;flex-direction:column;gap:6px;min-width:0}
+.cwl-release-item > .btn {align-self:end}
+.cwl-round-status {justify-content:flex-start;gap:6px}
