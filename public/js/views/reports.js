@@ -17,12 +17,79 @@ import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarT
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
-import { playerRows,drawParticipation } from './raids.js';
+import { playerRows } from './raids.js';
 import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
 import { playerRows as gamesRows, isLive, BONUS_POINTS, MAX_POINTS } from './games.js';
+
+function mountRaidHistory(body, raids, state) {
+    if (!raids.length) {
+        body.innerHTML='<p class="card">'+(store.dataAvailability.raids===false?'Wochenenden konnten nicht geladen werden.':'Noch kein abgeschlossenes Wochenende erfasst.')+'</p>';
+        return ()=>{};
+    }
+    const metrics=[
+        {value:'participationRate',label:'Beteiligung'},
+        {value:'attackUsage',label:'Angriffsnutzung'},
+        {value:'gold',label:'Gold'}
+    ];
+    const timeline=[];
+    const week=7*86400000;
+    for(const raid of raids){
+        const date=parseCoc(raid.startTime);
+        const previous=timeline.at(-1)?.date;
+        if(previous)for(let ms=+previous+week;ms<+date-86400000;ms+=week)timeline.push({date:new Date(ms)});
+        timeline.push({date,raid});
+    }
+    state.raidWeekend=raids.find(r=>r.startTime===state.raidWeekend)?.startTime || raids.at(-1).startTime;
+    state.raidMetric??='participationRate';
+    let evidence=new Map(), loadStatus='loading';
+    body.innerHTML='<section class="card"><div class="card-head"><h2 class="card-title">Überfallverlauf</h2></div>'+
+        seg('raidMetric','Kennzahl',metrics,state.raidMetric,{submenu:true})+
+        '<div class="chart-box"><canvas id="rdChart" aria-label="Überfallverlauf"></canvas></div><p class="note" role="status" data-raid-note></p></section>'+
+        '<section class="card"><div class="card-head"><h2 class="card-title">Wochenendergebnis</h2>'+
+        select('raidWeekend','Wochenende',[...raids].reverse().map(r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime))})),state.raidWeekend)+
+        '</div><div class="kpis" data-raid-result></div><a class="btn" data-raid-link>Wochenende öffnen</a></section>';
+    const canvas=body.querySelector('#rdChart');
+    function draw(){
+        const key=state.raidMetric, gold=key==='gold';
+        const selected=raids.find(r=>r.startTime===state.raidWeekend);
+        const row=evidence.get(selected.startTime);
+        const fraction=(n,d)=>n!=null && d!=null?num(n)+' / '+num(d):'—';
+        body.querySelector('[data-raid-result]').innerHTML=kpi('Beteiligung',fraction(row?.memberParticipants,row?.rosterCount),'Mitglieder am Starttag')+
+            kpi('Angriffsnutzung',fraction(row?.used,row?.available),'Angriffe der Teilnehmer')+
+            kpi('Hauptstadtgold',num(selected.capitalTotalLoot))+kpi('Hauptstädte geräumt',num(selected.raidsCompleted));
+        body.querySelector('[data-raid-link]').href='#/raids/'+encodeURIComponent(selected.startTime);
+        body.querySelector('[data-select="raidWeekend"]').value=selected.startTime;
+        const values=timeline.map(({raid})=>{
+            const rate=evidence.get(raid?.startTime)?.[key];
+            return gold?raid?.capitalTotalLoot??null:rate==null?null:rate*100;
+        });
+        const available=values.some(v=>v!=null);
+        const note=gold?'Hauptstadtgold des gesamten Wochenendes.':key==='participationRate'?'Aktive Mitglieder im Verhältnis zum Kader am Starttag.':'Genutzte Angriffe im Verhältnis zum verfügbaren Kontingent der Teilnehmer, einschließlich Externer.';
+        body.querySelector('[data-raid-note]').textContent=(store.dataAvailability.raids===false?'Wochenenden konnten nicht aktualisiert werden. ':'')+
+            (!gold&&loadStatus==='loading'?'Beteiligungsdaten werden geladen …':!gold&&loadStatus==='error'?'Beteiligungsdaten konnten nicht geladen werden.':available?note:'Für diese Kennzahl fehlen belegte Werte.');
+        canvas.parentElement.hidden=!available;
+        if(!available){clearChart(canvas);return;}
+        const config=lineConfig(timeline.map(d=>fmtDay(d.date)),values,{label:metrics.find(m=>m.value===key).label,yMin:0,yMax:gold?undefined:100,yFormat:v=>gold?num(v):num(v)+' %',tooltipTitle:items=>fmtDate(timeline[items[0].dataIndex].date)});
+        Object.assign(config.data.datasets[0],{spanGaps:false,tension:0,pointRadius:timeline.map(d=>d.raid?.startTime===selected.startTime?6:3)});
+        config.options.onClick=(_,points)=>{
+            const raid=timeline[points[0]?.index]?.raid;
+            if(raid){state.raidWeekend=raid.startTime;draw();}
+        };
+        chart(canvas,config);
+    }
+    bindToggle(body,'raidMetric',key=>{state.raidMetric=key;draw();});
+    bindSelect(body,'raidWeekend',start=>{state.raidWeekend=start;draw();});
+    draw();
+    return rows=>{
+        if(!body.isConnected)return;
+        loadStatus=Array.isArray(rows)?'ready':'error';
+        evidence=new Map((rows||[]).map(r=>[r.startTime,r]));
+        draw();
+    };
+}
 
 function renderRaidPlayers(body, state) {
     if (location.hash === '#/raids/players/open') {
@@ -550,16 +617,7 @@ const REPORTS = [
                 players.set(p.tag, x);
             }));
             const matrix = [...players.values()];
-            const showHistory=s.eventTab!=='players',showPlayers=s.eventTab!=='history';
-            body.innerHTML = `${showHistory?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Capital gold per weekend")}</h2></div></div>
-                    <div class="chart-box sm"><canvas id="rdChart" aria-label="${tr("Capital gold per weekend")}"></canvas></div></section>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Weekends")}</h2></div></div><div id="rdTable"></div></section><section class="card"><h2 class="card-title">${tr("Raid participation over time")}</h2><div class="stack" id="rdParticipation"><p class="note">${tr("Loading…")}</p></div></section>`:''}
-                ${showPlayers?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Gold by player")}</h2><p class="card-sub">${tr("last {0} weekends", recent.length)}</p></div></div><div id="rdMatrix"></div><p class="note">${tr("Raid player rate uses confirmed historical roster only.")}</p></section>`:''}`;
-            if(showHistory)chart(body.querySelector('#rdChart'), {
-                type: 'bar',
-                data: { labels: raids.map(r => fmtDay(parseCoc(r.startTime))), datasets: [{ label: tr("Capital gold"), data: raids.map(r => r.capitalTotalLoot), backgroundColor: cssVar('--series-1'), borderRadius: 4, maxBarThickness: 36 }] },
-                options: { scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => v >= 1000 ? `${Math.round(v / 1000)}k` : v } } } }
-            });
+            const updateHistory=mountRaidHistory(body,raids,s);
             const wkCols = [
                 { key: 'date', label: tr("Weekend"), value: r => r.startTime, render: r => `<a class="player-link" href="#/raids/${encodeURIComponent(r.startTime)}">${fmtDate(parseCoc(r.startTime))}</a>`, exportValue: r => cocDay(r.startTime) },
                 { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalTotalLoot, render: r => num(r.capitalTotalLoot) },
@@ -576,20 +634,16 @@ const REPORTS = [
                 {key:'avgGold',label:tr('Avg gold per weekend'),num:true,value:r=>r.gold.filter(v=>v!=null).length?r.total/r.gold.filter(v=>v!=null).length:null,render:r=>r.gold.filter(v=>v!=null).length?num(r.total/r.gold.filter(v=>v!=null).length):'—'},
                 {key:'rate',label:tr('Participation rate'),num:true,value:r=>r.eligible?r.played/r.eligible:null,render:r=>r.eligible?pctCell(r.played/r.eligible,1)+' · '+r.played+'/'+r.eligible:'—'}
             ];
-            if(showHistory)mountTable(body.querySelector('#rdTable'), { columns: wkCols, rows: [...raids].reverse(), caption: tr("Raid Weekends"), noun: 'weekends' });
-            const mx = showPlayers?mountTable(body.querySelector('#rdMatrix'), { columns: mxCols, rows: matrix, sort: { key: 'total', dir: 'desc' }, caption: tr("Capital gold by player"), noun: 'players' }):null;
             fetchRaidParticipation().then(evidence=>{
                 if(!body.isConnected)return;
-                if(showHistory)drawParticipation(body.querySelector('#rdParticipation'),evidence);
-                if(!showPlayers)return;
+                updateHistory(evidence);
                 const stats=raidPlayerStats(evidence.filter(w=>recent.some(r=>r.startTime===w.startTime)));
                 const names=new Map(members().map(m=>[m.tag,m]));
                 for(const [tag,stat] of stats){let row=players.get(tag);if(!row){const m=names.get(tag);row={tag,name:m?.name||tag,th:m?.townHallLevel,gold:Array(recent.length).fill(null),total:0,attacks:0};players.set(tag,row);matrix.push(row);}Object.assign(row,stat);}
-                mx.setRows(matrix);
-            }).catch(()=>{const box=body.querySelector('#rdParticipation');if(box)box.textContent=tr('Raid participation could not be loaded.');});
+            }).catch(()=>updateHistory(null));
             return {
-                xlsx: () => exportExcel(tr("Raid Weekends"), [{ name: tr("Weekends"), ...tableData(wkCols, [...raids].reverse()) }, { name: tr("Gold by player"), ...tableData(mxCols, mx?mx.getSorted():matrix) }], { subtitle: tr("{0} weekends", raids.length) }),
-                pdf: () => exportPdf(tr("Raid Weekends"), tr("{0} weekends", raids.length), [{ title: tr("Weekends"), ...tableData(wkCols, [...raids].reverse()) }, { title: tr("Gold by player"), ...tableData(mxCols, mx?mx.getSorted():matrix) }], { charts: [body.querySelector('#rdChart')].filter(Boolean) })
+                xlsx: () => exportExcel(tr("Raid Weekends"), [{ name: tr("Weekends"), ...tableData(wkCols, [...raids].reverse()) }, { name: tr("Gold by player"), ...tableData(mxCols, matrix) }], { subtitle: tr("{0} weekends", raids.length) }),
+                pdf: () => exportPdf(tr("Raid Weekends"), tr("{0} weekends", raids.length), [{ title: tr("Weekends"), ...tableData(wkCols, [...raids].reverse()) }, { title: tr("Gold by player"), ...tableData(mxCols, matrix) }], { charts: [body.querySelector('#rdChart')].filter(Boolean) })
             };
         }
     },
