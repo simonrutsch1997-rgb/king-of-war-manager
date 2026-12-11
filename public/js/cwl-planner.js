@@ -257,11 +257,13 @@ export function assessCwlSwap({lineup,out,incoming,round,teamSize,rating,protect
     const grade=removedCore||weakened||gain<-.65?'risk':gain>.15?'better':gain>=-.15?'neutral':'tradeoff';
     return {grade,starDelta:after-before,marginDelta,rewardLeft,removedCore,weakened};
 }
-export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={},lineupLocks={}}){
+export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={},lineupLocks={},onlyRound=null,existingLineups={}}){
     const players=roster.filter(m=>selected.includes(m.tag)&&!isAutoBlocked(m.tag,missedRounds,reinstatedMisses)).sort((a,b)=>a.tag.localeCompare(b.tag));
     const byTag=new Map(roster.map(m=>[m.tag,m]));
     const count=new Map(players.map(m=>[m.tag,rounds.filter(r=>r.fixed&&r.actual.includes(m.tag)).length]));
-    const open=rounds.filter(r=>!r.fixed);
+    const allOpen=rounds.filter(r=>!r.fixed);
+    const open=allOpen.filter(r=>onlyRound===null||r.round===onlyRound);
+    const held=allOpen.filter(r=>onlyRound!==null&&r.round!==onlyRound);
     const locked=(r,t)=>(lineupLocks[r]||[]).includes(t);
     // Actual earned stars, never projected stars, remove only reward priority. Until
     // then plan roughly enough opportunities to bridge the gap (including
@@ -271,13 +273,15 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
         const p=progress[m.tag]||{stars:0,attacks:0,pending:0};
         const actual=count.get(m.tag)||0;
         if((p.stars||0)>=REWARD_STARS)return [m.tag,actual];
-        const allowed=open.filter(r=>!(unavailable[m.tag]||[]).includes(r.round));
+        const allowed=allOpen.filter(r=>!(unavailable[m.tag]||[]).includes(r.round));
         const scores=allowed.flatMap(r=>{const nearest=r.targets.slice().sort((a,b)=>Math.abs(targetTh(a)-m.th)-Math.abs(targetTh(b)-m.th));return nearest.slice(0,Math.max(1,Math.ceil(nearest.length/3))).map(t=>targetScore(rating,m,t));});
         const avg=scores.length?sum(scores)/scores.length:rating(m.tag,m.th,m.th).stars;
         const expected=Math.max(.5,Math.min(3,avg));
         const need=Math.max(0,minRounds-actual,Math.ceil(Math.max(0,REWARD_STARS-(p.stars||0)-expected*(p.pending||0))/expected));
         return [m.tag,actual+Math.min(ROUND_COUNT-actual,need)];
     }));
+    // Count other planned opportunities without treating them as actual attacks.
+    for(const r of held)for(const t of new Set(existingLineups[r.round]||[]))if(count.has(t))count.set(t,count.get(t)+1);
     // Give each still-eligible player the early opportunities first. Extra
     // predicted attempts for eight stars come only after the configured
     // minimum (and never outrank another player's first few opportunities).
@@ -306,7 +310,7 @@ export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3
         });
     });
     flow(g,start,sink);
-    const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?tags(r.actual):links.filter(x=>x.round===r.round&&!x.edge.cap).map(x=>x.tag)]));
+    const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?tags(r.actual):held.includes(r)?(existingLineups[r.round]||[]).slice():links.filter(x=>x.round===r.round&&!x.edge.cap).map(x=>x.tag)]));
     for(const r of open)for(const t of lineups[r.round])count.set(t,count.get(t)+1);
     // Repair the flow if combined substitutions exceed a round's budget.
     // The strongest reference remains a hard fallback; never remove a core player.

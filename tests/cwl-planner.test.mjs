@@ -212,3 +212,15 @@ test('swap indicator compares whole roster, defense margin and remaining reward 
  const protectedResult=assessCwlSwap({lineup:[a,b],out:a,incoming:c,round,teamSize:2,rating,protection:{core:['a'],benchmark:{stars:3.1,th:31},limits:{stars:1,th:4}}});
  assert.equal(protectedResult.grade,'risk');
 });
+
+test('single-day optimization preserves all other plans and prioritizes players with unmet reward opportunities',()=>{
+ const rr=rounds(2).slice(0,3);
+ rr[0]={...rr[0],fixed:true,actual:['p0','p1']};
+ const existing={1:['p0','p1'],2:['p0','p1'],3:['p0','p1']};
+ const result=build(4,2,{rounds:rr,minRounds:2,onlyRound:3,existingLineups:existing,progress:{p0:{stars:8},p1:{stars:8}},lineupLocks:{3:['p2']}});
+ assert.deepEqual(result.lineups[1],existing[1]);
+ assert.deepEqual(result.lineups[2],existing[2]);
+ assert.deepEqual(result.lineups[3],['p2','p3']);
+ assert.equal(result.counts.p0,2);
+ assert.equal(result.counts.p2,1);
+});
