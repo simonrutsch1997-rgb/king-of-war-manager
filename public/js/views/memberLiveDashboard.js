@@ -13,7 +13,7 @@ import {esc,num,countdown,thImg,warPhase} from '../util.js';
 import {kpi} from '../ui.js';
 import {recordedCombat} from '../clan-benchmark.js';
 import {chart,lineConfig,cssVar} from '../charts.js';
-import {time} from '../overview-management.js';
+import {time,notificationSources} from '../overview-management.js';
 import {fmtDay} from '../util.js';
 const profile=tag=>'#/members/'+encodeURIComponent(tag.replace(/^#/,''));
 const value=(n,d=0,suffix='')=>n==null?'—':num(n,d)+suffix;
@@ -40,10 +40,11 @@ export function taskHtml(t,{odds=null,member=null,insideWar=false,now=Date.now()
 }
 export function memberTasksHtml(member,now=Date.now(),{compact=false}={}){
     if(!member)return '';
-    const tasks=visibleMemberTasks(memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,seasons:store.cwl,raids:store.raids,games:store.games,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}),now);
+    const sources=notificationSources(store.dataAvailability,store.status);
+    const tasks=visibleMemberTasks(memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:store.wars,seasons:store.cwl,raids:store.raids,games:store.games,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,sources,now}),now);
     const open=openMemberTaskCount(tasks,now),upcoming=tasks.filter(t=>memberTaskStatus(t,now)==='upcoming').length,unknown=tasks.filter(t=>memberTaskStatus(t,now)==='unknown').length;
-    const incomplete=['wars','raids','games'].some(k=>store.dataAvailability[k]===false);
-    return `<section class="card member-live-card">${compact?'':`<div class="card-head"><div><p class="note">MEIN DASHBOARD</p><h2 class="card-title">Hallo, ${esc(member.name)}</h2><p class="card-sub">RH ${value(member.townHallLevel)} · ${leagueDisplay(member.leagueTier||member.league,'player',22)}</p></div><a class="btn" href="${profile(member.tag)}">Mein Profil</a></div>`}<div class="card-head"><h3 class="card-title">Meine Aufgaben</h3><div class="dashboard-task-badges"><span class="badge ${open?'warn':unknown?'draw':'win'}">${open} offen</span>${upcoming?`<span class="badge prep">${upcoming} geplant</span>`:''}${unknown?`<span class="badge draw">${unknown} ungeklärt</span>`:''}</div></div><div data-member-target-changes></div><div class="dashboard-personal-tasks">${tasks.length?tasks.map(t=>taskHtml(t,{odds:t.war?oddsFor(t.war):null,member,now})).join(''):'<p class="note">'+(incomplete?'Eventdaten teilweise nicht verfügbar.':'Aktuell keine offenen Aufgaben.')+'</p>'}</div>${incomplete?'<p class="note">Einige Eventdaten sind nicht verfügbar.</p>':''}</section>`;
+    const incomplete=['clan','wars','cwl','raids','games'].some(k=>!sources[k]);
+    return `<section class="card member-live-card">${compact?'':`<div class="card-head"><div><p class="note">MEIN DASHBOARD</p><h2 class="card-title">Hallo, ${esc(member.name)}</h2><p class="card-sub">TH ${value(member.townHallLevel)} · ${leagueDisplay(member.leagueTier||member.league,'player',22)}</p></div><a class="btn" href="${profile(member.tag)}">Mein Profil</a></div>`}<div class="card-head"><h3 class="card-title">Meine Aufgaben</h3><div class="dashboard-task-badges"><span class="badge ${open?'warn':unknown||incomplete?'draw':'win'}">${!open&&incomplete?'Offene Aufgaben unklar':open+' offen'}</span>${upcoming?`<span class="badge prep">${upcoming} geplant</span>`:''}${unknown?`<span class="badge draw">${unknown} ungeklärt</span>`:''}</div></div><div data-member-target-changes></div><div class="dashboard-personal-tasks">${tasks.length?tasks.map(t=>taskHtml(t,{odds:t.war?oddsFor(t.war):null,member,now})).join(''):'<p class="note">'+(incomplete?'Eventdaten teilweise nicht verfügbar.':'Aktuell keine offenen Aufgaben.')+'</p>'}</div>${incomplete?'<p class="note">Einige Eventdaten sind nicht verfügbar.</p>':''}</section>`;
 }
 export function memberPerformanceHtml(member,now=Date.now()){
     if(!member)return '';
@@ -114,6 +115,7 @@ export function mountMemberTargetChanges(root,member){
     let alive=true,records=[];
     const request=async options=>{
         const r=await fetch('api/my-target-changes',{credentials:'same-origin',cache:'no-store',...options});
+        if(r.status===409)throw Object.assign(Error('Zieländerung nicht mehr aktuell.'),{status:409});
         if(!r.ok)throw Error('Zieländerungen konnten nicht geladen oder bestätigt werden.');
         return r.json();
     };
@@ -128,7 +130,7 @@ export function mountMemberTargetChanges(root,member){
         try{
             await request({method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({key:c.key,revision:c.revision})});
             records=records.filter(r=>r!==c);draw();
-        }catch(error){b.disabled=false;box.querySelector('[role="alert"]')?.remove();box.insertAdjacentHTML('beforeend','<p class="note" role="alert">'+esc(error.message)+'</p>');}
+        }catch(error){if(!alive)return;if(error.status===409){try{records=(await request()).changes||[];draw();return;}catch{}}b.disabled=false;box.querySelector('[role="alert"]')?.remove();box.insertAdjacentHTML('beforeend','<p class="note" role="alert">'+esc(error.message)+'</p>');}
     });
     request().then(data=>{records=data.changes||[];draw();}).catch(()=>{if(alive)box.innerHTML='<p class="note">Zieländerungen momentan nicht verfügbar.</p>';});
     return ()=>{alive=false;};

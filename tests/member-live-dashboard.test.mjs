@@ -96,3 +96,10 @@ test('personal games distinguish partial points from confirmed remaining bonus a
  opts.games.seasons[0].players[0].value=5000;
  assert.equal(visibleMemberTasks(memberLiveTasks(opts),now).length,0);
 });
+
+test('failed event sources do not yield personal reminders or stale published targets',()=>{
+ const args={tag:'#P',clanTag:'#A',wars:[war],now};
+ assert.equal(memberLiveTasks(args).length,1);
+ assert.equal(memberLiveTasks({...args,sources:{wars:false}}).length,0);
+ assert.equal(memberLiveTasks({...args,sources:{clan:false}}).length,0);
+});

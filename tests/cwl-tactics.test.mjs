@@ -88,3 +88,14 @@ test('admin reminders appear for provisional releases only once enemy lineup is 
  assert.equal(cwlReviewReminders([season],releases,'#OUR',null,now).length,0);
  assert.equal(cwlReviewReminders([{...season,wars:[{...w,state:'inWar',opponent:{...w.opponent,tag:'#OTHER'}}]}],releases,'#OUR',null,now).length,1);
 });
+
+test('CWL plan reminders are unique per round and stop when all attacks are finished',async()=>{
+ const {cwlReviewReminders}=await import('../public/js/cwl-tactics.js');
+ const now=Date.parse('2026-12-11T12:00:00Z');
+ const w={ours:true,kind:'cwl',round:3,state:'inWar',startTime:'20261211T100000.000Z',endTime:'20261212T100000.000Z',teamSize:2,clan:{tag:'#OUR',attacks:0,members:players},opponent:{tag:'#C',members:bases}};
+ const season={season:'2026-12',state:'inWar',wars:[w,{...w,id:'duplicate'}]};
+ assert.equal(cwlReviewReminders([season],{},'#OUR',null,now).length,1);
+ const done={...w,clan:{...w.clan,attacks:2,members:players.map(m=>({...m,attacks:[{stars:2}]}))}};
+ assert.equal(cwlReviewReminders([{...season,wars:[done]}],{},'#OUR',null,now).length,0);
+ assert.equal(cwlReviewReminders([{...season,wars:[{...w,clan:{...w.clan,members:[players[0],players[0]]}}]}],{},'#OUR',null,now).length,0);
+});

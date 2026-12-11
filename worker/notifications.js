@@ -1,5 +1,5 @@
 import {checkCsrf,readJson} from './auth.js';
-import {notificationModes} from '../public/js/notification-policy.js';
+import {notificationModes,notificationDecisionReasons} from '../public/js/notification-policy.js';
 
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 export async function handleNotifications(req,env,user){
@@ -17,15 +17,20 @@ export async function handleNotifications(req,env,user){
     const reason=typeof b?.reason==='string'?b.reason.trim():'';
     if(!mode||typeof b.key!=='string'||!b.key.startsWith(b.type+':')||b.key.length<=b.type.length+1||b.key.length>300||
        typeof b.revision!=='string'||!b.revision||b.revision.length>16384||reason.length>1000||
-       (mode==='decision'&&!reason))return response({error:'Invalid acknowledgement'},400);
-    // A repeated request is idempotent. The actor and timestamp come from the
-    // authenticated session, never from the client. Keep the audit history.
+       (mode==='decision'&&!Object.values(notificationDecisionReasons).includes(reason))||
+       (mode==='acknowledge'&&reason)||
+       (b.expectedAckId!=null&&(!Number.isSafeInteger(b.expectedAckId)||b.expectedAckId<0)))return response({error:'Invalid acknowledgement'},400);
+    // Compare-and-set: another admin may have acknowledged a newer case
+    // while this dashboard was open. Never replace it with a stale revision.
+    const latest=await db.prepare('SELECT * FROM notification_acknowledgements WHERE key=? ORDER BY id DESC LIMIT 1').bind(b.key).first();
+    if(latest?.revision===b.revision)return response({record:latest});
+    const expected=b.expectedAckId??0;
+    if(expected!==(latest?.id??0))return response({error:'Notification changed'},409);
     await db.prepare(`INSERT INTO notification_acknowledgements(key,type,revision,reason,author_tag,author_name,created_at)
-        SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (
-            SELECT 1 FROM notification_acknowledgements WHERE id=(SELECT MAX(id) FROM notification_acknowledgements WHERE key=?) AND revision=?
-        )`).bind(b.key,b.type,b.revision,reason||null,user.tag||null,
-        user.tag==='shared-admin'?'Admin (gemeinsamer Zugang)':user.name||user.tag||'Admin',new Date().toISOString(),b.key,b.revision).run();
+        SELECT ?,?,?,?,?,?,? WHERE COALESCE((SELECT MAX(id) FROM notification_acknowledgements WHERE key=?),0)=?`).bind(b.key,b.type,b.revision,reason||null,user.tag||null,
+        user.tag==='shared-admin'?'Admin (gemeinsamer Zugang)':user.name||user.tag||'Admin',new Date().toISOString(),b.key,expected).run();
     const record=await db.prepare('SELECT * FROM notification_acknowledgements WHERE key=? ORDER BY id DESC LIMIT 1').bind(b.key).first();
+    if(record?.revision!==b.revision)return response({error:'Notification changed'},409);
     return response({record});
 }
 

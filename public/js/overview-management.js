@@ -67,14 +67,19 @@ export function managementAlerts(rows=[],{joinedAt={},records=[],history=[]}={})
         notification:managementNotification(row,joinedAt[row.tag],records,history),type:row.recommendation,tag:row.tag,count:1,names:[row.name],reasons:row.reasons||[],days:row.inactivity?.days,
         tone:['recruitKick','kickReview'].includes(row.recommendation)?'danger':'warning',href:'#/members/'+encodeURIComponent(row.tag.replace(/^#/,''))}));
 }
-export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag,rules=null,notificationRecords=[],monitorHistory=[],warPlans=null},now=Date.now()){
+// The HTTP request may succeed with a cached snapshot after a collector error.
+export function notificationSources(available={},status={}){
+    const steps=status?.lastCollect?.steps||{},healthy=k=>!String(steps[k]||'').startsWith('error');
+    return {clan:available.clan!==false&&healthy('clan'),wars:available.wars!==false&&healthy('currentWar'),cwl:available.cwl!==false&&healthy('cwl'),raids:available.raids!==false&&healthy('raids'),games:available.games!==false&&healthy('games'),history:available.history!==false};
+}
+export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag,rules=null,notificationRecords=[],monitorHistory=[],warPlans=null,sources={}},now=Date.now()){
     const alerts=[];
-    for(const w of activeOverviewWars(wars,now,clanTag)){
+    for(const w of activeOverviewWars(wars.filter(w=>sources[w.kind==='cwl'?'cwl':'wars']!==false),now,clanTag)){
         const end=time(w.endTime),live=w.state==='inWar'&&warPhase(w,now)==='inWar';
         const {remaining,players}=warAttackSlots(w,w.clan);
         if(live&&remaining>0&&end-now<=12*3600000&&!(w.kind==='cwl'&&w.clan.stars===w.teamSize*3&&(rules?.rules??rules)?.missedCwl?.enabled===false)){
             const names=players?.filter(m=>m.remaining>0).map(m=>m.name)??[];
-            alerts.push({type:'war',count:remaining,end,kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:end-now<6*3600000?'danger':'warning'});
+            alerts.push({type:'war',count:remaining,end,kind:w.kind,href:w.kind==='cwl'&&w.season&&w.round?'#/cwl/rounds/'+encodeURIComponent(w.season)+'/'+w.round:'#/wars/'+encodeURIComponent(w.id),names,tone:end-now<6*3600000?'danger':'warning'});
         }
         if(warPlans&&planApplies(w)&&warAttackSlots(w,w.clan,{preparation:!live}).players&&warAttackSlots(w,w.opponent,{preparation:!live}).players&&(!live||remaining>0)){
             const plan=effectivePlan(warPlans.plans?.[w.id],warPlans.defaults);
@@ -82,10 +87,10 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
                 alerts.push({type:'cwPlan',count:1,end,kind:w.kind,names:[w.opponent.name||w.opponent.tag],href:'#/wars/plan',tone:live?'danger':'warning'});
         }
     }
-    const management=managementAlerts(activity,{joinedAt,records:notificationRecords,history:monitorHistory});
+    const management=managementAlerts(sources.clan===false?[]:activity,{joinedAt,records:notificationRecords,history:monitorHistory});
     alerts.push(...management);
     const raid=raids.find(r=>r.state==='ongoing'&&time(r.startTime)<=now&&time(r.endTime)>now);
-    if(raid&&time(raid.endTime)-now<=DAY&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
+    if(sources.clan!==false&&sources.raids!==false&&raid&&time(raid.endTime)-now<=DAY&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
         const missing=(liveRaidMetrics(raid,members)?.players||[]).filter(m=>m.remaining>0);
         if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:time(raid.endTime)-now<6*3600000?'danger':'warning'});
     }
@@ -94,7 +99,7 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
     // raise urgent reminders based on partial points. Progress stays in the event card.
     const game=games.find(g=>!g.end&&time(g.start)<=now);
     const target=(rules?.rules??rules)?.games;
-    if(game&&target?.enabled&&Number.isFinite(target.value)&&target.value>0&&Array.isArray(game.players)&&now-time(game.start)>=2*DAY){
+    if(sources.clan!==false&&sources.games!==false&&game&&target?.enabled&&Number.isFinite(target.value)&&target.value>0&&Array.isArray(game.players)&&now-time(game.start)>=2*DAY){
         const byTag=new Map(game.players.map(p=>[p.tag,p]));
         // Conservative, non-urgent reminder only for observed zero progress
         // with a pre-event baseline and a recent (within 24h) valid reading.
@@ -102,7 +107,7 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
         if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'info'});
     }
     const handled=new Set((activity||[]).filter(r=>r.requiresAction||r.activeWarningCount>0).map(r=>r.tag));
-    const newcomers=members.filter(m=>!handled.has(m.tag)&&isNewMember(joinedAt[m.tag],now));
+    const newcomers=sources.clan===false||sources.history===false?[]:members.filter(m=>!handled.has(m.tag)&&isNewMember(joinedAt[m.tag],now));
     for(const m of newcomers)alerts.push({type:'new',count:1,names:[m.name],notification:notificationIdentity('new',m.tag,[joinedAt[m.tag].date]),href:'#/members/'+encodeURIComponent(m.tag.replace(/^#/,'')),tone:'info'});
     return alerts;
 }

@@ -32,9 +32,9 @@ export function managementNotification(row,joined,records=[],history=[]){
     if(!old)return identity;
     let prior;try{prior=JSON.parse(old.revision);}catch{return identity;}
     if(!prior||typeof prior!=='object')return identity;
-    const added=(current,previous)=>current.some(x=>!(previous||[]).includes(x));
+    const added=(current,previous)=>current.some(x=>!(Array.isArray(previous)?previous:[]).includes(x));
     let durable=[];try{durable=JSON.parse(old.recovered_groups||'[]');}catch{}
-    const recovered=durable.some(k=>evidence.groups[k]==='fail')||history.some(h=>{
+    const recovered=(Array.isArray(durable)?durable:[]).some(k=>evidence.groups[k]==='fail')||history.some(h=>{
         const r=h.rows?.find(r=>r.tag===row.tag),o=r?.observation;
         if(!o||Date.parse(o.at)<=Date.parse(old.created_at)||o.revision!==evidence.revision)return false;
         const groups=r.notificationGroups||o.groups||{};

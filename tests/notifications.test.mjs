@@ -32,7 +32,10 @@ test('notification lifecycle: persists precise revisions across admins, requires
     const rejected=await (await req({...kick,reason:notificationDecisionReasons.reject})).json();
     assert.equal(rejected.record.reason,'Vorschlag abgelehnt');
     assert.deepEqual(visibleNotifications([{notification:warning},{notification:kick}],(await (await req(null)).json()).records),[]);
-    assert.equal((await req(next)).status,200);
+    assert.equal((await req({...next,expectedAckId:result.record.id})).status,200);
+    assert.equal((await req({...watch,expectedAckId:result.record.id})).status,409);
+    assert.equal((await req(watch)).status,409);
+    assert.equal((await req({...warning,reason:'arbitrary reason'})).status,400);
     assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM notification_acknowledgements').get().n,4);
     assert.deepEqual(visibleNotifications([{notification:next}],(await (await req(null)).json()).records),[]);
     assert.match(previewSql('SELECT * FROM notification_acknowledgements'),/anonymous_v1_notification_acknowledgements/);

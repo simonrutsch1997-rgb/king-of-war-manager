@@ -2,6 +2,7 @@ import {parseCoc,warPhase} from './util.js';
 // One attack per player, independent of lineup selection. Shared CW marginal
 // star model; only the additional best score on a base counts.
 import {bestTargets,memberTh} from './cwl-planner.js';
+import {warAttackSlots} from './combat-statistics.js';
 import {expectedGain,combineStars} from './war-slots.js';
 export const CWL_STRATEGIES=['mirror','max','manual','free'];
 export const defaultCwlTactic=()=>({strategy:'mirror',binding:false,updateMode:'suggest',opponentTag:null,confirmed:false,targets:{},locks:[]});
@@ -131,14 +132,18 @@ export function cwlReleaseStatus(war,published,round=war?.round){
     return tactic?'provisional':lineup?.length?'lineup':'draft';
 }
 export function cwlReviewReminders(seasons=[],releases={},clanTag,suggestionFor=null,now=Date.now()){
-    return seasons.filter(s=>s.state!=='ended').flatMap(s=>{
+    const rows=seasons.filter(s=>s.state!=='ended').flatMap(s=>{
         const published=releases[String(s.season).slice(0,7)]?.published;
         return (s.wars||[]).filter(w=>w.ours&&w.clan?.tag===clanTag&&['preparation','inWar'].includes(w.state)&&Number.isFinite(+parseCoc(w.endTime))&&+parseCoc(w.endTime)>now&&w.teamSize>0&&w.clan?.members?.length===w.teamSize&&w.opponent?.members?.length===w.teamSize).flatMap(w=>{
             let status=cwlReleaseStatus(w,published);
             const live=w.state==='inWar'&&warPhase(w,now)==='inWar';
+            const slots=warAttackSlots({...w,kind:'cwl'},w.clan,{preparation:!live});
+            if(live&&slots.remaining===0)return [];
+            if(!slots.players||!warAttackSlots({...w,kind:'cwl'},w.opponent,{preparation:true}).players)return [];
             const suggestion=status==='confirmed'&&live?suggestionFor?.(w,published.tactics[w.round]):null;
             if(suggestion)status='optimization';
             return ['lineup-review','missing-tactics','tactics-review','optimization'].includes(status)?[{season:s.season,round:w.round,opponent:w.opponent.name||w.opponent.tag,live,status,...(suggestion?{changes:suggestion.changes}: {})}]:[];
         });
     }).sort((a,b)=>Number(b.live)-Number(a.live)||a.round-b.round);
+    const seen=new Set();return rows.filter(r=>{const key=String(r.season).slice(0,7)+'|'+r.round;if(seen.has(key))return false;seen.add(key);return true;});
 }

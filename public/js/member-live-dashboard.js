@@ -15,8 +15,11 @@ const DAY=86400000;
 export function personalMember(session,roster){
     return session&&session.role!=='guest'&&session.tag?.startsWith('#')?roster.find(m=>m.tag===session.tag)||null:null;
 }
-export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,plans={},cwlPublished={},plansState,now=Date.now()}){
+export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,plans={},cwlPublished={},plansState,sources={},now=Date.now()}){
     const tasks=[];
+    if(sources.clan===false)return tasks;
+    wars=wars.filter(w=>sources[w.kind==='cwl'?'cwl':'wars']!==false);
+    if(sources.cwl===false)seasons=[];
     for(const w of activeOverviewWars([...new Map([...seasons.flatMap(s=>s.wars||[]),...wars].map(w=>[w.id,w])).values()],now,clanTag)){
         if(w.clan?.tag!==clanTag)continue;
         const roster=w.clan.members,member=roster?.find(m=>m.tag===tag),phase=warPhase(w,now);
@@ -35,7 +38,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
             });
             targets=targetSlots.filter(x=>x.tag).map(x=>w.opponent.members.find(m=>m.tag===x.tag)).filter(Boolean);
         }
-        const release=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published:null;
+        const release=w.kind==='cwl'&&(plansState==null||plansState==='ok')?cwlPublished[String(w.season).slice(0,7)]?.published:null;
         const season=seasons.find(s=>s.season===w.season);
         const data=w.kind==='cwl'&&season?.group?resolveCwlRound({season:{...season,wars:[w,...season.wars.filter(x=>x.id!==w.id)]},clan:{tag:clanTag,memberList:roster||[]},round:w.round,published:release,now}):null;
         const tactic=data?data.tactic:release?.tactics?.[w.round],released=data?data.lineup:release?.lineups?.[w.round];
@@ -76,13 +79,13 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         }
     }
     const raid=overviewRaid(raids,now);
-    if(raid?.live){
+    if(sources.raids!==false&&raid?.live){
         const evidence=liveRaidMetrics(raid.raid,[{tag}])?.players[0];
         const used=evidence?.attacks??null,limit=evidence?.limit??null;
         tasks.push({type:'raid',minimum:evidence?.minimum===true,remaining:limit!=null&&used!=null&&used<=limit?limit-used:null,used,limit,end:time(raid.raid.endTime)});
     }
     const cg=overviewGames(games?.seasons,now);
-    if(cg?.live){
+    if(sources.games!==false&&cg?.live){
         const p=cg.season.players?.find(x=>x.tag===tag);
         const points=gameObservation(p,cg.season).points;
         const known=points!=null&&time(p?.startAt)<time(cg.season.start)&&time(p?.valueAt)>=time(cg.season.start)&&time(p?.valueAt)<=now;

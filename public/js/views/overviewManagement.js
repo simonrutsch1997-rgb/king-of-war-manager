@@ -15,7 +15,7 @@ import {store,members,canViewMemberValue,canViewMemberSettings,fetchRaidParticip
 import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels} from '../management-assessment.js';
 import {statuses} from '../activity-data.js';
-import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,inactivityAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
+import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,notificationSources,inactivityAlerts,clanFeed,statusKeys,time} from '../overview-management.js';
 import {esc,num,fmtDay,fmtSeason,countdown,icons} from '../util.js';
 import {chart,lineConfig,cssVar} from '../charts.js';
 
@@ -79,14 +79,15 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
     }
     function drawActions(){
         let odds=null;
-        const reviews=store.warPlansState!=='ok'?[]:cwlReviewReminders(store.cwl,store.warPlans.cwlPublished,tag,(w,published)=>{
+        const sources=notificationSources(store.dataAvailability,store.status);
+        const reviews=store.warPlansState!=='ok'||!sources.cwl?[]:cwlReviewReminders(store.cwl,store.warPlans.cwlPublished,tag,(w,published)=>{
             if(published.strategy==='free'||published.updateMode==='static')return null;
             odds??=cwlTacticalOdds([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],tag,{archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
             const current=new Set(roster.map(m=>m.tag)),departed=new Set(w.clan.members.filter(m=>current.size&&!current.has(m.tag)).map(m=>m.tag));
             return cwlDynamicSuggestion({players:w.clan.members,bases:w.opponent.members,odds,published,departed});
         },now);
-        const cwlReviews=reviews.map(r=>({...r,notification:r.status==='optimization'?notificationIdentity('optimization',r.season+'|'+r.round,{changes:r.changes.slice().sort((a,b)=>a.tag.localeCompare(b.tag))}):null})).filter(r=>!acknowledged(r.notification,notificationRecords));
-        const alerts=visibleNotifications(currentAlerts({wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity,clanTag:tag,rules:ruleSettings,notificationRecords,monitorHistory,warPlans:store.warPlansState==='ok'?store.warPlans:null},now),notificationRecords);
+        const cwlReviews=reviews.map(r=>({...r,notification:r.status==='optimization'?notificationIdentity('optimization',r.season+'|'+r.round,{changes:r.changes.slice().sort((a,b)=>a.tag.localeCompare(b.tag))}):null})).filter(r=>(notificationState!=='loading'||!r.notification)&&!acknowledged(r.notification,notificationRecords));
+        const alerts=visibleNotifications(currentAlerts({wars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt:activity?joinedAt:{},activity,clanTag:tag,rules:ruleSettings,notificationRecords,monitorHistory,warPlans:store.warPlansState==='ok'?store.warPlans:null,sources},now),notificationRecords).filter(a=>notificationState!=='loading'||!a.notification);
         notificationByKey=new Map([...alerts,...cwlReviews].filter(a=>a.notification).map(a=>[a.notification.key,a.notification]));
         const ackButton=identity=>{
             if(!identity||notificationState!=='ready')return '';
@@ -97,7 +98,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
             return `<button type="button" class="btn dashboard-ack-button dashboard-decision-button is-accept" aria-label="Zur Kenntnis nehmen" title="Zur Kenntnis nehmen" data-notification-key="${key}" ${disabled}>✓</button>`;
         };
         const managementTypes=['recruitKick','kickReview','warn','watch'];
-        const reasons={newIncident:'Neue Auffälligkeit',twoWarnings:'Zwei aktive Verwarnungen',recruitment:'Aufnahmekriterien nicht erfüllt',recruitRush:'Rush-Risiko',defense:'Defensivrisiko',inactivity:'Inaktivität','rule:games':'Clanspiele','rule:raids':'Überfallteilnahme','rule:raidAttacks':'Raid-Angriffsquote','rule:cw':'Kriegsteilnahme','rule:missed':'Nichtangriffe / Plan','rule:missedCwl':'CWL-Nichtangriff','rule:stars':'Ø Sterne','rule:donations':'Spendenverhältnis'};
+        const reasons={newIncident:'Neue Auffälligkeit',twoWarnings:'Zwei aktive Verwarnungen',recruitment:'Aufnahmekriterien nicht erfüllt',recruitRush:'Rush-Risiko',defense:'Defensivrisiko',inactivity:'Inaktivität','rule:games':'Clanspiele','rule:raids':'Überfallteilnahme','rule:raidAttacks':'Raid-Angriffsquote','rule:cw':'Kriegsteilnahme','rule:missed':'CW-Nichtangriffe / Plan','rule:missedCwl':'CWL-Nichtangriff','rule:stars':'Ø Sterne','rule:donations':'Spendenverhältnis'};
         const titles={cwPlan:()=> 'CW · Angriffsplan fehlt',war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),raid:a=>tr('{0} members with open raid attacks',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>'Neues Mitglied · '+a.names[0]};
         const iconsByType={cwPlan:'bell',recruitKick:'bell',kickReview:'bell',warn:'activity',watch:'activity',war:'wars',raid:'raids',games:'activity',new:'members'};
         const alertHtml=a=>{
@@ -106,17 +107,17 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
             const button=ackButton(a.notification);
             return `<div class="dashboard-action-entry"><a class="list-item overview-list-row dashboard-action-row" data-tone="${a.tone}" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${esc(title)}</div>${detail?`<div class="li-sub">${esc(detail)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>${button}</div>`;
         };
-        const proposed=recruitmentUpgradeNotice(recruitmentPolicy(store.clan,roster,store.history?.clanDaily||[],null,now));
+        const proposed=sources.clan?recruitmentUpgradeNotice(recruitmentPolicy(store.clan,roster,store.history?.clanDaily||[],null,now)):null;
         const recruitmentIdentity=proposed?notificationIdentity('recruitment',tag,proposed):null;
-        const recruiting=proposed&&!acknowledged(recruitmentIdentity,notificationRecords)?proposed:null;
+        const recruiting=notificationState!=='loading'&&proposed&&!acknowledged(recruitmentIdentity,notificationRecords)?proposed:null;
         if(recruiting)notificationByKey.set(recruitmentIdentity.key,recruitmentIdentity);
-        const recruitmentDetails=recruiting?[recruiting.th!=null?'RH '+recruiting.th:null,recruiting.league!=null?(recruiting.verifyLeague?'Mindestliga prüfen: ':'Mindestliga: ')+(recruiting.league===105000016?'Hexe 16':leagueAssets.get(recruiting.league)?.name||'—'):null].filter(Boolean).join(' · '):'';
+        const recruitmentDetails=recruiting?[recruiting.th!=null?'TH '+recruiting.th:null,recruiting.league!=null?(recruiting.verifyLeague?'Mindestliga prüfen: ':'Mindestliga: ')+(recruiting.league===105000016?'Hexe 16':leagueAssets.get(recruiting.league)?.name||'—'):null].filter(Boolean).join(' · '):'';
         const recruitmentRow=recruiting?`<div class="dashboard-action-entry"><button type="button" class="list-item overview-list-row dashboard-action-row overview-recruitment-alert" data-recruitment-jump>${icon('trend','info')}<div class="li-main"><div class="li-title">Eintrittsvoraussetzungen ${recruiting.verifyLeague&&recruiting.th==null?'prüfen':'anheben'}</div><div class="li-sub">${esc(recruitmentDetails)}</div></div></button>${ackButton(recruitmentIdentity)}</div>`:'';
         const reviewRows=cwlReviews.map(r=>`<div class="dashboard-action-entry"><a class="list-item overview-list-row dashboard-action-row" data-tone="${r.live?'danger':'warning'}" href="#/cwl/rounds/${encodeURIComponent(r.season)}/${r.round}">${icon('bell',r.live?'danger':'warning')}<div class="li-main"><div class="li-title">CWL · R${r.round}: ${r.status==='lineup-review'?'Aufstellung prüfen':r.status==='missing-tactics'?'Angriffsplan fehlt':r.status==='optimization'?'Angriffe optimieren':'Angriffsplan bestätigen'}</div><div class="li-sub">${esc(r.opponent)} · ${r.live?'Kampftag':'Vorbereitung'} · Gegnerdaten verfügbar</div></div></a>${ackButton(r.notification)}</div>`).join('');
         const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone)||(a.end??Infinity)-(b.end??Infinity));
         const management=alerts.filter(a=>managementTypes.includes(a.type)),operational=sorted.filter(a=>['war','raid','games'].includes(a.type)),organization=sorted.filter(a=>a.type==='new'||a.type==='cwPlan');
         const group=(label,html)=>html?'<h3 class="dashboard-subheading">'+label+'</h3>'+html:'';
-        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="action-overview-lead"><strong>${sorted.length+cwlReviews.length+Number(!!recruiting)}</strong><span class="note">Offene Fälle & Aufgaben</span></div><div class="list">${group('Mitgliedermanagement',management.map(alertHtml).join(''))}${group('Laufende Aufgaben',operational.map(alertHtml).join(''))}${group('Organisation & Planung',reviewRows+organization.map(alertHtml).join('')+recruitmentRow)}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+ (notificationState==='error'?empty('Benachrichtigungsstatus nicht verfügbar. Meldungen bleiben sichtbar.'): '')+(actionError?`<p role="alert" class="note">${esc(actionError)}</p>`:'')+empty('Recommendations are advisory. No automatic removal.');
+        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="action-overview-lead"><strong>${sorted.length+cwlReviews.length+Number(!!recruiting)}</strong><span class="note">Offene Fälle & Aufgaben</span></div><div class="list">${group('Mitgliedermanagement',management.map(alertHtml).join(''))}${group('Laufende Aufgaben',operational.map(alertHtml).join(''))}${group('Organisation & Planung',reviewRows+organization.map(alertHtml).join('')+recruitmentRow)}</div>`:rulesState==='ready'&&notificationState==='ready'&&Object.values(sources).every(Boolean)&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||notificationState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+ (notificationState==='error'?empty('Benachrichtigungsstatus nicht verfügbar. Meldungen bleiben sichtbar.'): '')+(actionError?`<p role="alert" class="note">${esc(actionError)}</p>`:'')+empty('Recommendations are advisory. No automatic removal.');
 
     }
     root.addEventListener('click',async event=>{
@@ -128,8 +129,8 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
             const reason=decision?notificationDecisionReasons[ack.dataset.notificationChoice]:'';
             if(decision&&!reason)return;
             pendingAck=true;actionError='';drawActions();
-            try{const record=await acknowledgeNotification(identity,reason);notificationRecords=[...notificationRecords.filter(r=>r.key!==record.key),record];}
-            catch(e){actionError=e.message;}finally{pendingAck=false;if(alive)drawActions();}
+            try{const record=await acknowledgeNotification(identity,reason,notificationRecords.find(r=>r.key===identity.key)?.id??0);notificationRecords=[...notificationRecords.filter(r=>r.key!==record.key),record];}
+            catch(e){actionError=e.message;if(e.status===409){try{notificationRecords=await readNotifications();}catch{notificationState='error';}}}finally{pendingAck=false;if(alive)drawActions();}
             return;
         }
         if(!event.target.closest('[data-recruitment-jump]'))return;

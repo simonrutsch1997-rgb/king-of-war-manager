@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,inactivityAlerts,clanFeed} from '../public/js/overview-management.js';
+import {summaryRates,weeklyPerformance,activitySummary,cgParticipation,currentAlerts,notificationSources,inactivityAlerts,clanFeed} from '../public/js/overview-management.js';
 import {overviewEvidence} from '../worker/overview.js';
 import {readFileSync} from 'node:fs';
 import {canViewMemberSettings} from '../public/js/store.js';
@@ -147,4 +147,16 @@ test('new member acknowledgements are per roster join, not the changing group co
     assert.notEqual(a[0].notification.key,a[1].notification.key);
     const later=currentAlerts({members,joinedAt:{...joinedAt,'#A':{date:'2026-12-09',beforeTracking:false}}},now);
     assert.notEqual(later[0].notification.revision,a[0].notification.revision);
+});
+
+test('admin reminders distinguish failed sources and link to the exact CWL round',()=>{
+ const live={...war,state:'inWar',startTime:'20261209T010000.000Z',endTime:'20261209T180000.000Z'};
+ const cwl={...live,id:'cwl',round:3,season:'2026-12',kind:'cwl',attacksPerMember:1,clan:{...live.clan,attacks:1}};
+ const sources=notificationSources({wars:true,cwl:true},{lastCollect:{steps:{currentWar:'error: timeout'}}});
+ assert.equal(sources.wars,false);assert.equal(sources.cwl,true);
+ const a=currentAlerts({wars:[live,cwl],clanTag:own,sources},now);
+ assert.equal(a.length,1);assert.equal(a[0].href,'#/cwl/rounds/2026-12/3');
+ assert.equal(currentAlerts({wars:[live,cwl],clanTag:own,sources:{wars:false,cwl:false}},now).length,0);
+ const row={tag:'a',name:'A',recommendation:'warn',requiresAction:true};
+ assert.equal(currentAlerts({members:[row],activity:[row],joinedAt:{a:{date:'2026-12-08',beforeTracking:false}},sources:{clan:false}},now).length,0);
 });

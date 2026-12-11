@@ -19,7 +19,7 @@ export function publishedTargetChanges(plans,tag){
         if(!p?.slots||p.frozen||!p.slots[tag])continue;
         const history=[...(p.revisions||[]),{at:p.updatedAt,slots:p.slots}];
         for(let i=0;i<2;i++){
-            const change=lastChange(history,h=>h.slots?.[tag]?.[i]?.target);
+            const change=lastChange(history,h=>h.slots?.[tag]?h.slots[tag][i]?.target??null:undefined);
             if(change)rows.push({...change,key:'cw:'+id+':'+(i+1),warId:id,slot:i+1,type:'CW'});
         }
     }
@@ -27,7 +27,7 @@ export function publishedTargetChanges(plans,tag){
         const published=p.published;
         for(const [round,lineup] of Object.entries(published?.lineups||{})){
             if(!lineup.includes(tag))continue;
-            const read=h=>h.lineups?.[round]?.includes(tag)?h.tactics?.[round]?.targets?.[tag]??null:undefined;
+            const read=h=>h.lineups?.[round]?.includes(tag)?(h.tactics?.[round]?.strategy==='free'?null:h.tactics?.[round]?.targets?.[tag]??null):undefined;
             const change=lastChange([...(p.history||[]),published],read);
             if(change)rows.push({...change,key:'cwl:'+season+':'+round,season,round:Number(round),slot:1,type:'CWL'});
         }
@@ -35,6 +35,16 @@ export function publishedTargetChanges(plans,tag){
     return rows.map(r=>({...r,revision:JSON.stringify([r.at,r.before,r.target])}));
 }
 export function relevantTargetChanges(changes,tasks){
-    return changes.filter(c=>tasks.some(t=>t.type===c.type&&t.selected===true&&t.remaining>0&&
-        (c.type==='CW'?t.id===c.warId&&t.limit-t.remaining<c.slot:t.round===c.round&&String(t.season??t.war?.season??'').slice(0,7)===String(c.season).slice(0,7))));
+    return changes.filter(c=>tasks.some(t=>{
+        if(t.type!==c.type||t.selected!==true||!(t.remaining>0)||t.planKnown===false)return false;
+        if(c.type==='CW'){
+            if(t.id!==c.warId||!Number.isFinite(t.limit)||t.limit-t.remaining>=c.slot)return false;
+            // A published target can cease to be legal before a second attack.
+            if(c.target&&t.own?.attacks?.some(a=>a.defenderTag===c.target))return false;
+            if(c.target&&Array.isArray(t.war?.opponent?.members)&&!t.war.opponent.members.some(m=>m.tag===c.target))return false;
+            return true;
+        }
+        return t.round===c.round&&String(t.season??t.war?.season??'').slice(0,7)===String(c.season).slice(0,7)&&
+            (!c.target||!Array.isArray(t.targets)||t.targets.some(m=>m.tag===c.target));
+    }));
 }

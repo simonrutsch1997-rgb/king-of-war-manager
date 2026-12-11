@@ -48,3 +48,18 @@ test('member acknowledgements are scoped to authenticated player and current rev
  assert.equal((await (await req('#Q')).json()).changes.length,1);
  sqlite.close();
 });
+
+test('free slots and withdrawal are changes but drafts, invalid targets and completed slots are not',()=>{
+ const h=(at,slots)=>({at,slots:{'#P':slots}});
+ const old=h(at,[{}, {target:'#B'}]),current=h(next,[{target:'#A'}, {target:'#B'}]);
+ const rows=publishedTargetChanges({plans:{w:{slots:current.slots,revisions:[old],updatedAt:next}}},'#P');
+ assert.equal(rows.length,1);assert.equal(rows[0].before,null);
+ const task={type:'CW',id:'w',selected:true,limit:2,remaining:2,planKnown:true,targets:[{tag:'#A'}],own:{attacks:[]}};
+ assert.equal(relevantTargetChanges(rows,[task]).length,1);
+ assert.equal(relevantTargetChanges(rows,[{...task,planKnown:false}]).length,0);
+ assert.equal(relevantTargetChanges(rows,[{...task,own:{attacks:[{defenderTag:'#A'}]}}]).length,0);
+ assert.equal(relevantTargetChanges(rows,[{...task,remaining:1}]).length,0);
+ const p=(at,strategy)=>({at,lineups:{4:['#P']},tactics:{4:{strategy,targets:{'#P':'#A'}}}});
+ const free=publishedTargetChanges({cwlPublished:{'2026-12':{history:[p(at,'mirror')],published:p(next,'free')}}},'#P');
+ assert.equal(free.length,1);assert.equal(free[0].target,null);
+});
