@@ -1,5 +1,6 @@
 // Synthetic preview only; never clear or reseed a populated database.
 import {ensurePreviewRoster,expandPreviewCwlRoster} from './preview-roster.js';
+import {leagueAssets} from '../public/js/league-assets.js';
 import statements from './preview-fixtures.json' with { type: 'json' };
 
 export function isDemoPreview(env) {
@@ -126,6 +127,22 @@ export async function ensurePreviewRegularWar(db,now=Date.now()){
     ]);
 }
 
+// Assign stable fictional tiers per player in the isolated demo history.
+async function ensurePreviewLeagues(db) {
+    if (await db.prepare("SELECT value FROM meta WHERE key='preview_rank_tiers_v1'").first()) return;
+    const {results} = await db.prepare('SELECT tag, MAX(town_hall) AS th FROM member_daily GROUP BY tag').all();
+    const updates = results.map(({tag, th}) => {
+        const variation = [...tag].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 9;
+        const id = 105000000 + Math.max(1, Math.min(36, (th - 8) * 2 + variation));
+        const {name, icon} = leagueAssets.get(id);
+        const tier = JSON.stringify({id, name, iconUrls: {small: icon}});
+        return db.prepare("UPDATE member_daily SET data=json_set(data,'$.leagueTier',json(?),'$.league',json(?)) WHERE tag=?").bind(tier, tier, tag);
+    });
+    updates.push(db.prepare("DELETE FROM meta WHERE key IN ('history_base','history_json')"));
+    updates.push(db.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES ('preview_rank_tiers_v1','true'),('data_version',?)").bind(JSON.stringify('demo-ranks-' + Date.now())));
+    await db.batch(updates);
+}
+
 const initialized=new WeakMap();
 export async function ensurePreviewDemo(env) {
     if (!isDemoPreview(env)||isSnapshotPreview(env)) return;
@@ -140,6 +157,7 @@ export async function ensurePreviewDemo(env) {
             await db.prepare("UPDATE cwl_groups SET data=json_set(data,'$.warLeague',json(?)) WHERE season='2026-10' AND json_extract(data,'$.warLeague.name') IS NULL").bind(JSON.stringify({name:'Champion League II'})).run();
             if(scenario==='cwl')await ensurePreviewCwl(db);
             await ensurePreviewRoster(db);
+            await ensurePreviewLeagues(db);
             if(scenario==='cwl')await expandPreviewCwlRoster(db);
             else await ensurePreviewRegularWar(db);
         })().catch(error => { initialized.delete(env.DB); throw error; });
