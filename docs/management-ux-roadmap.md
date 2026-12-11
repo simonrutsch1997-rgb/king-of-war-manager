@@ -69,3 +69,10 @@ Zuerst 8/M2 (Rollenpriorisierung), anschließend 9/M3, 10, 11/13/M4,
 - [ ] Hoch: Memberstruktur/Kaderübersicht überarbeiten, ohne wichtige Daten zu entfernen.
 - [ ] Hoch: Dashboard-Anordnung nach Aufgaben und Prioritäten getrennt für Admin, Member und Gast prüfen.
 - [ ] Hoch: Einheitliche UI/UX und Responsiveness abschließend prüfen.
+
+## Anschluss: einheitliche Event-UX (Reihenfolge vom 11.12.2026)
+- [ ] CW-Kriegsanalyse: Übersicht und fünf Berichte im taktischen Kartenstil; Funktions- und Mobilabnahme.
+- [ ] CWL: sämtliche Tabs sowie Planer, Saisonhistorie und Spielerauswertung im selben UI-Stil prüfen und überarbeiten.
+- [ ] Überfälle: sämtliche Tabs und Auswertungen auf dieselbe UI, Priorisierung und Responsiveness umstellen.
+- [ ] Clanspiele: sämtliche Tabs und Auswertungen auf dieselbe UI, Priorisierung und Responsiveness umstellen.
+- [ ] Gemeinsame visuelle Abnahme für Admin und Member vor Produktionsfreigabe.

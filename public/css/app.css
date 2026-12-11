@@ -2186,3 +2186,21 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-history-bars>div{display:grid;grid-template-columns:55px minmax(0,1fr) 48px;align-items:center;gap:8px;font-size:12px}
 .cw-history-bars b{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
+
+/* CW analysis: report entry cards and responsive, sortable evidence cards. */
+.cw-analysis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.cw-analysis-tile{display:grid;gap:12px;align-content:start;text-decoration:none;min-width:0;transition:border-color .15s}
+.cw-analysis-tile:hover{border-color:var(--accent)}
+.cw-analysis-tile-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cw-analysis-tile .card-title{font-size:18px;line-height:1.35}
+.cw-analysis-link{display:flex;justify-content:space-between;align-items:center;color:var(--accent);font-weight:600;border-top:1px solid var(--line);padding-top:10px;margin-top:auto}
+.cw-report-card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px}
+.cw-report-data-card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;min-width:0;display:grid;align-content:start;gap:10px}
+.cw-report-data-head{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.cw-report-data-grid,.cw-model-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cw-report-metric{display:grid;gap:4px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
+.cw-report-metric strong{font-size:14px;line-height:1.4;min-width:0;white-space:normal}
+.cw-report-metric .badge{white-space:normal}
+.cw-report-sort{margin-bottom:10px}
+.cw-report-body .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr))}
+@media(max-width:600px){.cw-model-compare{grid-template-columns:1fr}.cw-report-data-card{padding:10px}.cw-report-body .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
