@@ -6,7 +6,7 @@ import {dashboardWarDetailsHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,f
 import {clanHref} from '../scouting.js';
 import {mountTownHallSummary,townHallStats} from './townHallSummary.js';
 
-import {memberCwlHtml,bindCwlOpponentProfiles} from './memberCwl.js';
+import {memberCwlComparison,bindCwlOpponentProfiles} from './memberCwl.js';
 
 export function dashboardCwlRounds(season,tag,now=Date.now()){
     const wars=season.wars.filter(w=>w.clan?.tag===tag);
@@ -46,9 +46,16 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const roster=actual?.length?actual:estimated;const stats=townHallStats(roster||[]);
         const registered=seasonRoster(clan,season);
         const ownRoster=forecast?.dashboardLineups?.[selected]||registered.filter(m=>published?.lineups?.[selected]?.includes(m.tag)).map(m=>({...m,townHallLevel:m.th}));
-        const personalHtml=personal&&(!r.war||!['preparation','inWar'].includes(r.phase))?memberCwlHtml(season,clan,store.session,published,forecast??null,selected):'';
+        const realOwn=r.war?.clan?.members||[];
+        const planned=published?.lineups?.[selected];
+        const lineup=r.war&&r.phase!=='preparation'&&realOwn.length===size?realOwn.map(m=>m.tag):planned?.length?planned:realOwn.length?realOwn.map(m=>m.tag):null;
+        const rosterMap=new Map([...registered,...realOwn].map(m=>[m.tag,m]));
+        const tactic=published?.tactics?.[selected];
+        const selectedPersonal=personal&&lineup?.includes(personal.tag);
+        const match=selectedPersonal?memberCwlComparison({season,clan,war:r.war,opponent,lineup,roster:rosterMap,round:selected,tag:personal.tag,tactic:tactic?.opponentTag===opponent?.tag?tactic:null,withPersonal:true}).personal:'';
+        const personalHtml=personal?`<section class="card dashboard-round-personal"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge ${selectedPersonal?'win':'draw'}">${selectedPersonal?'Aufgestellt':lineup?.length?'Nicht aufgestellt':'Aufstellung offen'}</span></div>${match||'<p class="note">'+(selectedPersonal?'Kein festes Angriffsziel verfügbar.':lineup?.length?'Du bist in dieser Runde nicht eingeplant.':'Die Aufstellung ist noch nicht freigegeben.')+'</p>'}</section>`:'';
         const departed=store.session?.shared&&r.war?departedWarMembers(r.war,clan,now):null;
-        body.innerHTML=personalHtml+(r.war?warHero(r.war,{overview:true,combatDetail:true,title:'Runde '+selected,link:false}):futureCwlHero({round:selected,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+
+        body.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,title:'Runde '+selected,link:false}):futureCwlHero({round:selected,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
             (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster}},{projected:true}))+(departed?.size?'<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
             (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung':'Keine Aufstellung verfügbar')+(stats.average!=null?' · Ø RH '+num(stats.average,1)+' · '+stats.total+' Spieler':'')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card dashboard-opponent-roster"><div class="card-head"><h2 class="card-title">Gegnerkader</h2></div><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
         if(!r.war){const slot=body.querySelector('[data-cwl-hero-prob]');if(slot)slot.innerHTML=forecast?futureCwlProbabilityHtml(f):'Prognose wird berechnet …';const score=body.querySelector('[data-cwl-hero-score]');if(score&&f?.available)score.textContent=num(f.us.mean,1)+' – '+num(f.them.mean,1);}

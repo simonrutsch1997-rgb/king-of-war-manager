@@ -2,8 +2,8 @@ import { t as tr } from "../i18n.js";
 /**
  * War building blocks shared by Overview, Wars and War detail.
  */
-import { esc, assetUrl, parseCoc, warPhase, countdown, fmtDate, num, resultLabel, scoreResult, warResult, chance } from '../util.js';
-import { predictWar, prewarPrediction, predictionTimeline, yieldToPage } from '../predict.js';
+import { esc, assetUrl, parseCoc, warPhase, countdown, fmtDate, num, resultLabel, scoreResult, warResult, chance, thImg, starsHtml } from '../util.js';
+import { memberOdds, predictWar, prewarPrediction, predictionTimeline, yieldToPage } from '../predict.js';
 import { completeWar } from '../matchup-history.js';
 import { chart, cssVar } from '../charts.js';
 import { store } from '../store.js';
@@ -67,7 +67,21 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
 }
 
 export function dashboardWarDetailsHtml(war,{projected=false}={}){
-    return '<details class="card overview-context dashboard-war-details"><summary>'+ (projected?'Voraussichtliche Aufstellungen':'Kriegsdetails') +'</summary><div class="dashboard-war-rosters">'+[war.clan,war.opponent].map(side=>'<div><h3 class="card-title">'+esc(side.name)+'</h3>'+((side.members||[]).slice().sort((a,b)=>a.mapPosition-b.mapPosition).map((m,i)=>'<div class="dashboard-war-roster-row"><span>#'+(i+1)+'</span><strong>'+esc(m.name||m.tag)+'</strong><span>RH '+(m.townhallLevel??m.townHallLevel??'—')+'</span><span>'+(projected?'—':(m.attacks?.length??0)+' Angr.')+'</span></div>').join('')||'<p class="note">Keine Aufstellung verfügbar</p>')+'</div>').join('')+'</div></details>';
+    const sides=[war.clan,war.opponent],phase=projected?'future':warPhase(war);
+    const sorted=sides.map(side=>(side.members||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity)));
+    const stats=sorted.map(list=>attackStatistics(list.flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
+    let odds=null;if(!projected)try{odds=memberOdds(war);}catch{}
+    const th=m=>m?.townhallLevel??m?.townHallLevel??m?.th;
+    const metric=(label,values)=>`<div class="dashboard-detail-metric"><strong>${values[0]}</strong><span>${label}</span><strong>${values[1]}</strong></div>`;
+    const fmt=v=>v==null?'—':num(v,1);
+    const cell=(m,other,side,i)=>{
+        if(!m)return '<div class="note">Nicht erfasst</div>';
+        const lv=th(m),best=m.bestOpponentAttack;
+        const fit=odds&&Number.isFinite(lv)&&Number.isFinite(th(other))?odds(m.tag,lv,th(other),other.tag):null;
+        const ownStats=attackStatistics((m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})));
+        return `<div class="dashboard-detail-player"><div class="dashboard-detail-identity">${lv?'<img src="'+thImg(lv)+'" alt="">':''}<div><strong>${esc(m.name||m.tag)}</strong><small>RH ${lv??'—'} · #${i+1}</small></div></div><div class="dashboard-detail-player-metrics"><div><span class="note">Angriff</span><strong>${fit&&phase!=='ended'?num(fit.p3*100,0)+'% 3★':ownStats.used?fmt(ownStats.avgStars)+' ★':'—'}</strong></div><div><span class="note">Basis</span><strong>${best?starsHtml(best.stars)+' '+fmt(best.destructionPercentage)+'%':projected||phase==='preparation'||sorted[side].length!==war.teamSize?'—':'Offen'}</strong></div></div></div>`;
+    };
+    return `<details class="card overview-context dashboard-war-details"><summary>${projected?'Voraussichtliche Aufstellungen':'Kriegsdetails'}</summary><div class="dashboard-detail-head"><strong>${esc(sides[0].name)}</strong><span class="note">Kadervergleich</span><strong>${esc(sides[1].name)}</strong></div><div class="dashboard-detail-summary">${metric('Ø Rathaus',sorted.map(list=>fmt(townHallStats(list).average)))}${metric('Angriffe',stats.map(s=>projected?'—':s.used))}${metric('Ø Sterne',stats.map(s=>fmt(s.avgStars)))}${metric('Dreierquote',stats.map(s=>s.used?num(s.tripleRate*100,0)+'%':'—'))}</div><div class="dashboard-detail-matchups">${Array.from({length:Math.max(...sorted.map(l=>l.length))},(_,i)=>`<article class="dashboard-detail-matchup">${cell(sorted[0][i],sorted[1][i],0,i)}<span class="dashboard-matchup-position">#${i+1}</span>${cell(sorted[1][i],sorted[0][i],1,i)}</article>`).join('')}</div><p class="note">Vergleich nach Aufstellungsreihenfolge, keine verbindliche Zielzuweisung. Angriffschancen sind Prognosen; Basisstatus zeigt tatsächlich erlittene Angriffe.</p></details>`;
 }
 
 /** Future CWL matchup: same scoreboard layout, without invented live war data. */
@@ -88,7 +102,7 @@ export function futureCwlProbabilityHtml(r){
     if(!r?.available)return `<p class="note">${tr('Forecast unavailable')}</p>`;
     const outcome=[['win',r.pWin],['draw',r.pDraw],['loss',r.pLoss]].sort((a,b)=>b[1]-a[1])[0][0];
     const p={...r,outcome};
-    return `${probHead(p)}${probBar(p)}${probLegend(p)}<p class="prob-stats">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p><p class="note">${tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')}</p>`;
+    return `${probHead(p)}${probLegend(p)}<p class="prob-stats">${tr('80% expected star range')}: ${r.us.lo}–${r.us.hi} / ${r.them.lo}–${r.them.hi}</p><p class="note">${tr('Forecast assumes the strongest estimated eligible lineup; actual lineups and results take precedence.')}</p>`;
 }
 
 /**
@@ -160,14 +174,13 @@ const stars = (a, b) => `<b>${a}–${b}</b>`;
 function prewarLine(pre) {
     return `<div class="prewar">
             <div class="prob-head"><p class="prob-label">${tr("Before battle")}</p><p class="prob-stats">${resultLabel[pre.outcome]} ${chance(Math.max(pre.pWin, pre.pDraw, pre.pLoss))} · ${tr("projected")} ${stars(Math.round(pre.us.mean), Math.round(pre.them.mean))}</p></div>
-            ${probBar(pre, { thin: true })}
+
         </div>`;
 }
 
 export function predictionHtml(p, war, detailed, pre = null) {
     const phase = warPhase(war);
     return `${probHead(p)}
-        ${probBar(p)}
         ${probLegend(p)}
         <p class="prob-stats">${tr("Projected {0} stars", stars(Math.round(p.us.mean), Math.round(p.them.mean)))}</p>
         ${pre && phase === 'inWar' ? prewarLine(pre) : ''}
@@ -183,7 +196,6 @@ function reviewHtml(pre, war, detailed) {
         : ("<span class=\"badge warn\" title=\"" + tr("The result was not the most likely one before battle") + "\">" + tr("Upset") + "</span>");
     return `<p class="prob-label">${tr("Before battle")}</p>
         ${probHead(pre, badge)}
-        ${probBar(pre, { result })}
         ${probLegend(pre, result)}
         <p class="prob-stats">${tr("Projected {0} · Final {1}", stars(Math.round(pre.us.mean), Math.round(pre.them.mean)), stars(war.clan.stars, war.opponent.stars))}</p>
         ${detailed ? `<div data-timeline></div>${explainHtml(pre, war)}` : ''}`;

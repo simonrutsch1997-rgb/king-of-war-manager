@@ -51,3 +51,11 @@ test('sparse CWL positions match lineup rank rather than raw season position',()
  const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],now});
  assert.equal(t.position,1);assert.equal(t.targets[0].tag,'#D');assert.equal(t.suggested,true);
 });
+test('confirmed CWL mirror strategy with omitted explicit targets still displays provisional mirror',()=>{
+ const w={...war,kind:'cwl',season:'2026-12',round:1,attacksPerMember:1,clan:{...war.clan,attacks:0,members:[{tag:'#P',mapPosition:1},{tag:'#Q',mapPosition:2}]}};
+ const published={lineups:{1:['#P','#Q']},tactics:{1:{confirmed:true,opponentTag:'#B',strategy:'mirror',targets:{}}}};
+ const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],cwlPublished:{'2026-12':{published}},now});
+ assert.equal(t.targets[0].tag,'#D');assert.equal(t.suggested,true);
+ published.tactics[1].strategy='free';
+ assert.equal(memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],cwlPublished:{'2026-12':{published}},now})[0].targets.length,0);
+});

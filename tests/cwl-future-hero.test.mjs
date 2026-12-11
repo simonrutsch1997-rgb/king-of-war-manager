@@ -10,7 +10,7 @@ test('future CWL scoreboard uses the shared hero UI without fake live data',()=>
     assert.match(html,/#\/clans\/BBB\/2026-12/);
     assert.doesNotMatch(html,/data-countdown|#\/wars\/|0\/15/);
     const p=futureCwlProbabilityHtml({available:true,pWin:.7,pDraw:.05,pLoss:.25,us:{lo:25,hi:40},them:{lo:20,hi:36}});
-    assert.match(p,/prob-bar/);assert.match(p,/70%/);assert.match(p,/25–40/);
+    assert.doesNotMatch(p,/prob-bar/);assert.match(p,/70%/);assert.match(p,/25–40/);
     assert.doesNotMatch(futureCwlProbabilityHtml(null),/prob-bar/);
 });
 

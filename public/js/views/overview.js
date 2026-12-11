@@ -10,6 +10,9 @@ import {mountOverviewPerformance} from './overviewPerformance.js';
 import {departedWarMembers} from '../war-availability.js';
 import {mountMemberClanDevelopment} from './memberClanDevelopment.js';
 import {personalMember} from '../member-live-dashboard.js';
+import {openLiveOpponent} from './liveOpponent.js';
+import {memberOdds} from '../predict.js';
+import {targetDifficulty} from './warPlanCard.js';
 import {memberTasksHtml,memberPerformanceHtml} from './memberLiveDashboard.js';
 import {leagueDisplay} from '../league-display.js';
 import { t as tr } from "../i18n.js";
@@ -39,7 +42,7 @@ export function render(root) {
     const history = warHistory();
     // Battle day first (during CWL the next round's preparation overlaps it).
     const now=Date.now();
-    const active=activeOverviewWars(store.wars,now);
+    const active=activeOverviewWars([...new Map([...store.cwl.flatMap(s=>s.wars||[]),...store.wars].filter(w=>w.clan?.tag===c.tag).map(w=>[w.id,w])).values()],now);
     const raidInfo=overviewRaid(store.raids,now),gamesInfo=overviewGames(store.games?.seasons,now);
     const management=store.session?.shared===true;
     const personal=personalMember(store.session,members());
@@ -160,7 +163,7 @@ export function render(root) {
     cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark'),reference=>{const el=root.querySelector('[data-recruitment-body]');if(el)el.innerHTML=recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[],reference);}));
     if(!management&&!personal)cleanups.push(mountMemberClanDevelopment(root.querySelector('#memberClanDevelopment'),{clan:c,history:store.history,wars:store.wars,now}));
     mountOverviewPerformance(root.querySelector('#overviewPerformance'),{wars:store.wars,archiveWars:store.archiveWars,log:store.history?.warlog,tag:c.tag,now});
-    if(personal){root.querySelectorAll('[data-dashboard-task-war]').forEach(button=>button.addEventListener('click',()=>{const round=button.dataset.dashboardTaskRound;const nav=round&&root.querySelector('[data-dashboard-round="'+round+'"]');if(nav){nav.click();root.querySelector('[data-dashboard-round-body]')?.scrollIntoView({block:'start',behavior:'smooth'});}else{const target=[...root.querySelectorAll('[data-overview-war]')].find(e=>e.dataset.overviewWar===button.dataset.dashboardTaskWar);target?.scrollIntoView({block:'start',behavior:'smooth'});}}));}
+    if(personal){root.querySelectorAll('[data-dashboard-enemy]').forEach(button=>button.addEventListener('click',()=>{const war=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])].find(w=>w.id===button.dataset.dashboardEnemyWar);const enemy=war?.opponent?.members?.find(m=>m.tag===button.dataset.dashboardEnemy);const own=war?.clan?.members?.find(m=>m.tag===personal.tag);if(enemy){let odds=null;try{odds=memberOdds(war);}catch{}openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null);}}));root.querySelectorAll('[data-dashboard-task-war]').forEach(button=>button.addEventListener('click',()=>{const round=button.dataset.dashboardTaskRound;const nav=round&&root.querySelector('[data-dashboard-round="'+round+'"]');if(nav){nav.click();root.querySelector('[data-dashboard-round-body]')?.scrollIntoView({block:'start',behavior:'smooth'});}else{const target=[...root.querySelectorAll('[data-overview-war]')].find(e=>e.dataset.overviewWar===button.dataset.dashboardTaskWar);target?.scrollIntoView({block:'start',behavior:'smooth'});}}));}
     if(liveSeason)cleanups.push(mountDashboardCwlRounds(root.querySelector('#dashboardCwlRounds'),liveSeason,c,personal,now));
     if(management){const season=store.cwl.find(s=>s.state!=='ended'&&s.group?.state!=='ended')?.season||new Date(now).toISOString().slice(0,7);let alive=true;fetch('api/cwl-plans/'+encodeURIComponent(season),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(doc=>{if(!alive||!doc?.plan)return;const target=root.querySelector('#overviewOwnTH');if(!target?.isConnected)return;cleanups[0]();cleanups[0]=mountTownHallSummary(target,{clan:c,roster:members(),href:'#/members/composition',dashboard:true,warOptions:dashboardRosterOptions(c,store.wars,store.cwl,store.warPlans.cwlPublished,doc.plan,season)});}).catch(()=>{});cleanups.push(()=>{alive=false;});}
     fillPredictions(root);
@@ -184,7 +187,7 @@ function eventGamesCard(info){
     const sub=!info?tr(store.dataAvailability?.games===false?'Data unavailable':'No Clan Games tracked yet'): (info.live?tr('Live'):info.partial?'Historischer Zwischenstand · unvollständig':tr('Last completed Clan Games'))+' · '+fmtSeason(info.season.season);
     const reached=info?.points==null?null:TIERS.filter(t=>info.points>=t).length;
     const target=TIERS.at(-1), progress=info?.points==null?null:Math.min(100,100*info.points/target);
-    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Clan Games')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/games">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Clan points'),(info.partial&&info.points!=null?'≥ ':'')+num(info.points))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Reward tiers'),reached==null||info.partial?'—':reached+' / '+TIERS.length)}</div>${progress==null||info.partial?'':`<div class="bar-track" role="progressbar" aria-label="${esc(tr('Clan points'))}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${progress}%"></div></div><p class="note">${tr('{0} points to top tier',num(Math.max(0,target-info.points)))}</p>`}`:''}</section>`;
+    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Clan Games')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/games">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Clan points'),(info.partial&&info.points!=null?'≥ ':'')+num(info.points))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Reward tiers'),reached==null||info.partial?'—':reached+' / '+TIERS.length)}</div>${progress==null||info.partial?'':`<div class="bar-track" role="progressbar" aria-label="${esc(tr('Clan points'))}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${progress}%"></div></div><div class="dashboard-games-tiers">${TIERS.map((threshold,i)=>`<div class="${info.points>=threshold?'reached':''}"><span>Stufe ${i+1}</span><strong>${num(threshold)}</strong></div>`).join('')}</div><p class="note">${tr('{0} points to top tier',num(Math.max(0,target-info.points)))}</p>`}`:''}</section>`;
 }
 
 function overviewResult(e){
@@ -224,7 +227,11 @@ export function leagueDistribution(roster){
     const display=l=>l?leagueDisplay(l,'player',28):'—';
     const medianLeague=median?{id:median,name:leagueAssets.get(median)?.name}:null;
     const metrics=`<div class="league-kpi-grid"><div><span class="note">Rangspieler</span><strong>${known}<small> / ${total}</small></strong></div><div><span class="note">Mittlere Liga</span><strong>${display(medianLeague)}</strong></div><div><span class="note">Höchste Liga</span><strong>${display(peak)}</strong></div></div>`;
-    return '<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">Ligaverteilung</h2><p class="card-sub">Rangstruktur des Kaders · Anzahl und Anteil</p></div><a class="btn" href="#/members/composition">Details</a></div>'+metrics+'<div class="league-distribution-chart">'+rows.map(({l,n})=>`<div class="league-chart-row"><div class="dashboard-league-name">${l?leagueIconHtml(l,'player',28):''}<span>${label(l)}</span></div><div class="league-chart-track"><i style="width:${100*n/max}%"></i></div><strong>${n}</strong><span class="note">${num(total?100*n/total:0,1)}%</span></div>`).join('')+'</div><p class="note">Mittlere Liga: Median der bekannten Rangspieler. Balken relativ zur größten Ligagruppe; Prozentwerte bezogen auf den gesamten Kader.</p></section>';
+    const low=levels.at(-1),high=levels[0];
+    const axis=low?Array.from({length:high-low+1},(_,i)=>{const id=low+i;return {l:{id,name:leagueAssets.get(id)?.name},n:ranked.find(r=>r.l.id===id)?.n||0};}):[];
+    const other=rows.filter(r=>!ranked.includes(r));
+    return '<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">Ligaverteilung</h2><p class="card-sub">Rangstruktur des Kaders · Anzahl und Anteil</p></div><a class="btn" href="#/members/composition">Details</a></div>'+metrics+'<div class="league-histogram" style="--league-columns:'+Math.max(1,axis.length)+'">'+axis.map(({l,n})=>`<div class="league-histogram-column" title="${label(l)} · ${n} Spieler · ${num(total?100*n/total:0,1)}%"><strong>${n}</strong><div class="league-histogram-track"><i style="height:${100*n/max}%"></i></div>${leagueIconHtml(l,'player',28)}<small>${l.id-105000000}</small></div>`).join('')+'</div><div class="league-unranked">'+other.map(({l,n})=>`<span>${label(l)} <strong>${n}</strong></span>`).join('')+'</div><p class="note">Ligen nach Rang, einschließlich unbesetzter Stufen. Median aus bekannten Rangspielern.</p></section>';
+
 }
 
 function seasonSummary(season,tag){

@@ -1,3 +1,4 @@
+import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {gameObservation,raidPlayerEvidence,GAME_BONUS_POINTS} from './event-evidence.js';
@@ -10,9 +11,9 @@ const DAY=86400000;
 export function personalMember(session,roster){
     return session&&session.role!=='guest'&&session.tag?.startsWith('#')?roster.find(m=>m.tag===session.tag)||null:null;
 }
-export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwlPublished={},plansState,now=Date.now()}){
+export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,plans={},cwlPublished={},plansState,now=Date.now()}){
     const tasks=[];
-    for(const w of activeOverviewWars(wars,now)){
+    for(const w of activeOverviewWars([...new Map([...seasons.flatMap(s=>s.wars||[]),...wars].map(w=>[w.id,w])).values()],now)){
         if(w.clan?.tag!==clanTag)continue;
         const roster=w.clan.members,member=roster?.find(m=>m.tag===tag),phase=warPhase(w,now);
         const slots=warAttackSlots(w,w.clan,{preparation:phase==='preparation'});
@@ -28,18 +29,22 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwl
         const provisional=lineupProvisional&&tactic?.opponentTag===w.opponent?.tag;
         const selected=lineupProvisional?released.includes(tag):member?true:complete?false:null;
         const ownOrder=(roster||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity));
-        const enemyOrder=(w.opponent?.members||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity));
+        const season=seasons.find(s=>s.season===w.season);
+        const groupOpponent=season?.group?.clans?.find(c=>c.tag===w.opponent?.tag);
+        const estimatedEnemy=w.kind==='cwl'&&phase==='preparation'&&w.opponent?.members?.length!==w.teamSize&&groupOpponent?forecastOpponent(groupOpponent,season.wars,w.teamSize,w.round).sort((a,b)=>b.th-a.th).map((m,i)=>({...m,townhallLevel:memberTh(m),mapPosition:i+1})):[];
+        const enemyOrder=(estimatedEnemy.length===w.teamSize?estimatedEnemy:w.opponent?.members||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity));
         const index=lineupProvisional?released.indexOf(tag):ownOrder.findIndex(m=>m.tag===tag);
         const position=index>=0?index+1:null;
         const done=known&&limit===used;
         const target=(matching||provisional)&&released?.includes(tag)&&tactic?.strategy!=='free'?enemyOrder.find(e=>e.tag===tactic?.targets?.[tag]):null;
         const canSuggest=selected===true&&!done&&(w.kind==='cwl'||!plan&&(used===0||used===null&&!member?.attacks?.length))&&enemyOrder.length===w.teamSize;
-        const mirror=canSuggest&&!(matching||provisional)&&position!=null?enemyOrder[index]:null;
+        const explicitFree=(matching||provisional)&&tactic?.strategy==='free';
+        const mirror=canSuggest&&!explicitFree&&(!(matching||provisional)||tactic?.strategy==='mirror')&&position!=null?enemyOrder[index]:null;
         // A sparse official map position may refer to the full season roster; use the actual lineup order.
         if(target&&!done)targets.push(target);
         else if(mirror)targets.push(mirror);
         const actualTargets=(member?.attacks||[]).map(a=>enemyOrder.find(e=>e.tag===a.defenderTag)).filter(Boolean);
-        tasks.push({suggested:!!mirror||lineupProvisional,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected,position,own:member||null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,actualTargets,planKnown:!!plan||!!matching||!!provisional});
+        tasks.push({suggested:!!mirror||lineupProvisional||!!estimatedEnemy.length,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected,position,own:member||season?.group?.clans?.find(c=>c.tag===clanTag)?.members?.find(m=>m.tag===tag)||null,war:w,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,actualTargets,planKnown:!!plan||!!matching||!!provisional});
 
     }
     const raid=overviewRaid(raids,now);
