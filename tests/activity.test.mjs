@@ -352,3 +352,22 @@ test('strict CWL no-attack rule is configurable, independent of plan and grace, 
  const legacy=defaultRules();delete legacy.rules.missedCwl;
  assert.deepEqual(validateRules(legacy).rules.missedCwl,{enabled:true,value:0});
 });
+
+test('donation ratio is opt-in and legacy clan rules migrate without changing assessments',()=>{
+ const legacy=defaultRules();delete legacy.rules.donations;
+ assert.deepEqual(validateRules(legacy).rules.donations,{enabled:false,value:50});
+ assert.equal(defaultRules({demo:true}).rules.donations.enabled,false);
+ const bad=defaultRules();bad.rules.donations.value=1001;assert.equal(validateRules(bad),null);
+});
+test('donation rule uses observed eligible periods, honors grace, and does not penalize gaps',()=>{
+ const f=fixture(),settings=defaultRules();settings.rules.donations={enabled:true,value:50};
+ const series=(don,rec)=>Array.from({length:31},(_,i)=>[date(30-i),i*don,i*rec]);
+ f.donations={players:{A:series(5,10),B:series(1,10),C:series(0,10),D:series(0,0)}};
+ let rows=byTag(activityRows(f,settings,NOW));
+ assert.equal(rows.A.assessments[0].status,'pass');assert.equal(rows.A.assessments[0].value,50);
+ assert.equal(rows.B.status,'violation');assert.equal(rows.B.assessments[0].value,10);
+ assert.equal(rows.C.status,'grace');assert.equal(rows.D.assessments[0].status,'pass');
+ assert.equal(rows.D.assessments[0].value,null);
+ f.donations.players.B.splice(15,1);rows=byTag(activityRows(f,settings,NOW));
+ assert.equal(rows.B.status,'unknown');
+});

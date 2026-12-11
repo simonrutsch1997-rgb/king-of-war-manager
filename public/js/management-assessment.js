@@ -38,7 +38,7 @@ export function assessmentRows(data,rules,{settings,profiles={},evidence,donatio
     const roster=new Map(data.members.map(m=>[m.tag,m]));
     const recruitment=recruitmentAssessments(data,recruitmentReference,now);
     const date=new Date(now).toISOString().slice(0,10);
-    return activityRows(data,rules,now).map(r=>{
+    return activityRows({...data,donations},rules,now).map(r=>{
         const a=activityAssessment(r.tag,evidence?.[r.tag],{...data,wars:data.activityWars||data.wars},now);
         const row={...r,recruitment:recruitment.get(r.tag)||null,...donationMetrics(donations,r,addDays(date,-rules.periodDays)),inactivity:a.activity,days:a.daysWithoutEvidence,lastEvidence:a.lastEvidence,
             value:context?memberValue(roster.get(r.tag),profiles[r.tag],context):null,

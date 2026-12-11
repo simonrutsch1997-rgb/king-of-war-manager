@@ -27,6 +27,25 @@ const result = (rule, status, value = null, limit = null) => ({ rule, status, va
  * applies to known join dates, and excludes events starting during the grace
  * period even after it expires. For members present before tracking, the
  * first observed date is a lower bound, not an actual join date. */
+/** Complete consecutive daily observations only; never penalize a missing interval.
+ * A zero received total means there was no donation obligation. */
+export function donationRuleAssessment(records,from,to,target){
+    if(!Number.isFinite(from)||!Number.isFinite(to))return result('donations','unknown',null,target);
+    const first=new Date(Math.ceil(from/DAY)*DAY).toISOString().slice(0,10),last=new Date(to).toISOString().slice(0,10);
+    const days=Math.round((Date.parse(last)-Date.parse(first))/DAY);
+    if(days<7)return result('donations','unknown',null,target);
+    const byDate=new Map((records||[]).map(r=>[r[0],r]));
+    let given=0,received=0;
+    for(let i=1;i<=days;i++){
+        const a=byDate.get(new Date(Date.parse(first)+(i-1)*DAY).toISOString().slice(0,10)),b=byDate.get(new Date(Date.parse(first)+i*DAY).toISOString().slice(0,10));
+        if(!a||!b||![a[1],a[2],b[1],b[2]].every(v=>finite(v)&&v>=0))return result('donations','unknown',null,target);
+        // Same conservative counter-reset semantics as the donation dashboard.
+        given+=b[1]>=a[1]?b[1]-a[1]:b[1];received+=b[2]>=a[2]?b[2]-a[2]:b[2];
+    }
+    const value=received>0?100*given/received:null;
+    return {...result('donations',received===0||value>=target?'pass':'fail',value,target),donated:given,received,days};
+}
+
 export function activityRows(data, settings, now = Date.now()) {
     const rules = validateRules(settings) ?? defaultRules();
     const available = data.available ?? {};
@@ -146,6 +165,7 @@ export function activityRows(data, settings, now = Date.now()) {
             let assessment = result(key,'unknown');
             if (key === 'missedCwl' && has('wars')) assessment = result(key,cwlMissed>target?'fail':cwlCommitments.length&&cwlCommitments.every(a=>knownParticipation({...a,usageAvailable:a.available}))?'pass':'unknown',cwlCommitments.length?cwlMissed:null,target);
             else if (inGrace) assessment = result(key,'grace');
+            else if (key === 'donations') assessment=donationRuleAssessment(data.donations?.players?.[tag],eligibleFrom,Math.min(now,latestRoster),target);
             else if (key === 'games' && gameEligible)
                 assessment = result(key,currentPoints >= target ? 'pass' : 'fail',currentPoints,target);
             // Completed weekends after known membership/grace are direct

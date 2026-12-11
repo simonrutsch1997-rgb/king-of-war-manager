@@ -1,12 +1,12 @@
 import { t as tr } from '../i18n.js';
-import { store, canViewMemberSettings } from '../store.js';
+import { store, canViewMemberSettings, fetchDonations } from '../store.js';
 import { esc, num, fmtDate, thImg, roleNames } from '../util.js';
 import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { RULE_SPECS, PERIODS, validateRules } from '../activity-rules.js';
 import { readRules, currentActivityRows, statuses } from '../activity-data.js';
 import { memberNav,memberSettingsNav } from './member-nav.js';
-import {recruitmentPolicyHtml} from './recruitmentPolicy.js';
+import {recruitmentDashboardHtml} from './recruitmentPolicy.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
@@ -14,11 +14,12 @@ const labels = {
     cw: () => tr("CW + CWL appearances per 30 days"),
     missed: () => tr("Maximum wars with missed attacks in period"),
     missedCwl: () => 'Maximal verpasste CWL-Angriffe im Zeitraum (auch in der Schonfrist)',
-    stars: () => tr("Minimum average stars per attack")
+    stars: () => tr("Minimum average stars per attack"),
+    donations: () => 'Spendenverhältnis (%)'
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
 const reason = ({rule,status,value,limit}) => status === 'fail'
-    ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : rule === 'raids' ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
+    ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : ['raids','donations'].includes(rule) ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
     : status === 'unknown' ? tr("{0}: insufficient data",labels[rule]()) : '';
 const statusText = r => tr(statuses[r.status][1]);
 const statusCell = r => {
@@ -46,12 +47,12 @@ export function render(root, { tab = 'activity', status } = {}) {
     if(!canViewMemberSettings()){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}
     if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
     if(tab==='recruitment'){
-        root.innerHTML=`<div class="page-head"><h1 class="page-title">Aufnahmekriterien</h1></div><div class="stack">${memberNav('recruitment')}${memberSettingsNav('recruitment')}<div id="recruitmentPolicyContent">${store.clan?recruitmentPolicyHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[]):noDataMessage()}</div></div>`;
+        root.innerHTML=`<div class="page-head"><h1 class="page-title">Aufnahmekriterien</h1></div><div class="stack">${memberNav('recruitment')}${memberSettingsNav('recruitment')}<div id="recruitmentPolicyContent">${store.clan?recruitmentDashboardHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[]):noDataMessage()}</div></div>`;
         if(!store.clan)return;
         let alive=true;
         const content=root.querySelector('#recruitmentPolicyContent');
         fetch('api/clan-benchmark',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
-            if(alive&&content&&canViewMemberSettings())content.innerHTML=recruitmentPolicyHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[],data?.reference||null);
+            if(alive&&content&&canViewMemberSettings())content.innerHTML=recruitmentDashboardHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[],data?.reference||null);
         }).catch(()=>{});
         return ()=>{alive=false;};
     }
@@ -59,7 +60,7 @@ export function render(root, { tab = 'activity', status } = {}) {
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}
         ${selectedTab==='rules'?memberSettingsNav('rules'):''}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">
-        <div><h1 class="page-title">${tr("Members")}</h1><p class="page-sub">${tr("Member activity and shared clan rules")}</p></div>
+        <div><h1 class="page-title">${selectedTab==='rules'?'Clanregeln':tr("Members")}</h1><p class="page-sub">${selectedTab==='rules'?'Gemeinsame Bewertungsgrenzen':tr("Member activity and shared clan rules")}</p></div>
         ${selectedTab === 'activity' ? exportButtons() : ''}
     </div>
     <div class="stack">
@@ -70,12 +71,12 @@ export function render(root, { tab = 'activity', status } = {}) {
     let alive = true;
     const content = root.querySelector('#activityContent');
     let documentData = null;
-    let rows = [];
+    let rows = [], donationHistory=null;
     let columns = [];
     let loading = false;
     let saving = false;
     const enabled = () => Object.values(documentData?.settings?.rules || {}).filter(r=>r.enabled).length;
-    const buildRows = () => currentActivityRows(documentData.settings);
+    const buildRows = () => currentActivityRows(documentData.settings,donationHistory);
     const latestSeason = () => store.dataAvailability.games !== false ? store.games?.seasons?.[0] : null;
     const show = () => {
         if (!alive || !documentData) return;
@@ -132,7 +133,7 @@ export function render(root, { tab = 'activity', status } = {}) {
     }
     function showRules() {
         const {settings,canEdit,updatedAt}=documentData;
-        content.innerHTML = `<section class="card">
+        content.innerHTML = `<div class="kpis matrix-kpis">${kpi("Aktive Regeln",enabled()+" / "+Object.keys(RULE_SPECS).length)}${kpi("Zeitraum",settings.periodDays+" Tage")}${kpi("Schonfrist",settings.graceDays+" Tage")}${kpi("Spendenregel",settings.rules.donations.enabled?settings.rules.donations.value+"%":"Inaktiv")}</div><section class="card">
             <div class="card-head"><div><h2 class="card-title">${tr("Clan rules")}</h2><p class="card-sub">${tr("Shared settings for the clan")}</p></div>
             <span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?"Editable":"Read only")}</span></div>
             <p class="note">${tr("Each rule can be enabled separately. Settings are saved centrally and apply to everyone who uses this dashboard.")}</p>
@@ -143,11 +144,11 @@ export function render(root, { tab = 'activity', status } = {}) {
                     <label class="field"><span>${tr("Evaluation period")}</span><select class="select" name="period">${PERIODS.map(p=>`<option value="${p}" ${p===settings.periodDays?'selected':''}>${tr("{0} days",p)}</option>`).join('')}</select></label>
                     <label class="field"><span>${tr("Grace period for new members (days)")}</span><input class="input input-num" type="number" min="0" max="90" step="1" name="grace" required value="${settings.graceDays}"></label>
                 </div>
-                <div class="activity-rule-list">${Object.entries(RULE_SPECS).map(([key,spec])=>{
-                    const rule=settings.rules[key];
-                    return `<div class="activity-rule-row"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><span>${esc(labels[key]())}</span></label>
-                    <input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}></div>`;
-                }).join('')}</div>
+                <div class="rule-settings-grid">${[['Krieg & Kampf',['cw','missed','missedCwl','stars']],['Clanaktivität',['games','raids','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
+                    const spec=RULE_SPECS[key],rule=settings.rules[key];
+                    const short={cw:'Kriegsteilnahme',missed:'Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',games:'Clanspiele',raids:'Raid-Teilnahme',donations:'Spendenverhältnis'}[key];
+                    return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='donations'?'Gespendet / erhalten · 100 % = 1:1. Nur vollständige Tagesmessungen nach Schonfrist; keine erhaltenen Truppen = erfüllt.':esc(labels[key]())}</p></div>`;
+                }).join('')}</section>`).join('')}</div>
             </fieldset>
             <div class="row activity-rule-actions">
             <button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr("Save changes")}</button>
@@ -185,7 +186,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                 if (!res.ok) {message.textContent=tr(data.error||"Could not save clan rules.");return;}
                 documentData=data;
                 rows=buildRows();
-                message.textContent=tr("Clan rules saved for everyone.");
+                showRules();content.querySelector("#activityRuleMessage").textContent=tr("Clan rules saved for everyone.");
             } catch {if(alive)message.textContent=tr("Could not save clan rules.");}
             finally {saving=false;if(alive)button.disabled=false;}
         });
@@ -194,7 +195,7 @@ export function render(root, { tab = 'activity', status } = {}) {
         if (loading || saving) return;
         loading=true;
         content.innerHTML=`<p class="note">${tr("Loading clan rules…")}</p>`;
-        try { const data=await readRules();if(alive){documentData=data;show();} }
+        try { const data=await readRules();if(selectedTab!=='rules'&&data.settings.rules.donations.enabled)donationHistory=await fetchDonations(new Date(Date.now()-(data.settings.periodDays+1)*86400000).toISOString().slice(0,10)).catch(()=>null);if(alive){documentData=data;show();} }
         catch {if(alive){content.innerHTML=`<section class="card"><p class="note">${tr("Could not load clan rules.")}</p><button class="btn" id="activityRetry">${tr("Retry")}</button></section>`;content.querySelector('#activityRetry').addEventListener('click',load);}}
         finally {loading=false;}
     }

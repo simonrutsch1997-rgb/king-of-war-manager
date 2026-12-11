@@ -16,13 +16,14 @@ export async function readRules() {
     const res = await fetch('api/clan-rules',{cache:'no-store',credentials:'same-origin'});
     if (!res.ok) throw new Error('Could not load clan rules');
     const data = await res.json();
-    if (!validateRules(data.settings) || !Number.isSafeInteger(data.revision)) throw new Error('Invalid rules response');
-    return data;
+    const settings=validateRules(data.settings);
+    if (!settings || !Number.isSafeInteger(data.revision)) throw new Error('Invalid rules response');
+    return {...data,settings};
 }
 
-export function currentActivityRows(settings) {
+export function currentActivityRows(settings,donations) {
     return activityRows({
-        clan:store.clan, archiveWars:store.archiveWars,warPlans:store.warPlans, members: members(), wars: store.wars, raids: store.raids, games: store.games,
+        donations,clan:store.clan, archiveWars:store.archiveWars,warPlans:store.warPlans, members: members(), wars: store.wars, raids: store.raids, games: store.games,
         history: store.history, memberDates: store.memberDates, available: store.dataAvailability
     }, settings);
 }
