@@ -27,3 +27,13 @@ test('overview shows real zero, unknown dash, and sample size',()=>{
     assert.match(townHallSummaryHtml({...args,usage:{rate:0,count:3}}),/Ø Angriffsquote[\s\S]*0,0 %[\s\S]*3 CW/);
     assert.match(townHallSummaryHtml(args),/Ø Angriffsquote[\s\S]*—/);
 });
+
+test('war history uses the shared attack usage including stored log-only wars',async()=>{
+ const {historyOverview}=await import('../public/js/views/wars.js');
+ const endTime='20261201T120000.000Z';
+ const log=[{endTime,teamSize:15,result:'win',clan:{tag:'#A',attacks:27},opponent:{tag:'#B'}}];
+ const rows=attackUsageRows([],log,'#A');
+ const html=historyOverview([{endTime,opponent:{tag:'#B'},phase:'ended',result:'win',teamSize:15}],rows);
+ assert.match(html,/90[,.]0%/);
+ assert.match(html,/1 \/ 1 Kriege mit bestätigter Angriffsanzahl/);
+});
