@@ -72,9 +72,14 @@ try{
       assert.equal(await rounds.count(),7);
       await page.locator('[data-dashboard-round="2"]').click();
       assert.equal(await page.locator('[data-dashboard-round="2"]').getAttribute('aria-pressed'),'true');
-      assert.equal(await page.locator('[data-dashboard-round-body] .war-hero').count(),1);
-      const enemy=page.locator('[data-dashboard-round-body] .dashboard-opponent-roster');
+      assert.equal(await page.locator('[data-dashboard-round-body] .dashboard-round-panel.is-active .war-hero').count(),1);
+      const enemy=page.locator('[data-dashboard-round-body] .dashboard-round-panel.is-active .dashboard-opponent-roster');
       assert.ok(await enemy.count()<=1);
+      const positions=await page.locator('[data-dashboard-round-body]').evaluate(body=>{
+       const nav=body.previousElementSibling,measure=()=>body.getBoundingClientRect().height;
+       return [...nav.querySelectorAll('[data-dashboard-round]')].map(button=>{button.click();return measure();});
+      });
+      assert.ok(Math.max(...positions)-Math.min(...positions)<1,'CWL round switching must keep identical height');
      }
      if(role==='admin'&&width===1440){
       const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));

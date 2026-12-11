@@ -2883,3 +2883,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .action-overview-lead{display:flex;align-items:baseline;gap:8px;margin:12px 0}
 .action-overview-lead strong{font-size:30px;font-variant-numeric:tabular-nums;color:var(--warn)}
 @media(max-width:600px){.recruit-compare-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* All seven CWL rounds share one intrinsic-size grid cell; switching changes
+   visibility only. Hidden panels are inert and do not capture pointer events. */
+.dashboard-round-panels{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;min-width:0}
+.dashboard-round-panels>.dashboard-round-panel{grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none}
+.dashboard-round-panels>.dashboard-round-panel.is-active{visibility:visible;pointer-events:auto}
