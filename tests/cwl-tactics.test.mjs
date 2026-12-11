@@ -50,3 +50,16 @@ test('preparation lineup changes are accepted but remain unconfirmed until the g
     assert.deepEqual(plan.lineups[4],lineup);
     assert.equal(plan.tactics[4].confirmed,false);
 });
+test('dynamic improvement compares the published plan, preserves fixed and completed attacks and rejects static mode',async()=>{
+ const {cwlDynamicSuggestion}=await import('../public/js/cwl-tactics.js');
+ const players=[{tag:'a',th:16,mapPosition:1},{tag:'b',th:16,mapPosition:2},{tag:'c',th:16,mapPosition:3},{tag:'d',th:16,mapPosition:4,attacks:[{defenderTag:'z',stars:3}]}];
+ const bases=['x','y','w','z'].map((tag,i)=>({tag,th:16,mapPosition:i+1}));
+ const best={a:'y',b:'x',c:'w',d:'z'};
+ const odds=(tag,th,t,target)=>({distribution:best[tag]===target?[0,0,0,1]:[1,0,0,0],usage:1});
+ const published={strategy:'mirror',binding:true,confirmed:true,opponentTag:'#E',updateMode:'suggest',targets:{a:'x',b:'y',c:'w',d:'z'},locks:['c']};
+ const proposal=cwlDynamicSuggestion({players,bases,odds,published});
+ assert.equal(proposal.after-proposal.before,6);assert.deepEqual(proposal.changes.map(c=>c.tag),['a','b']);
+ assert.equal(proposal.plan.targets.c,'w');assert.equal(proposal.plan.targets.d,'z');
+ assert.equal(cwlDynamicSuggestion({players,bases,odds,published:{...published,updateMode:'static'}}),null);
+ assert.equal(cwlDynamicSuggestion({players,bases,odds,published:proposal.plan}),null);
+});

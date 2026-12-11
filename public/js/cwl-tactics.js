@@ -3,7 +3,7 @@
 import {bestTargets,memberTh} from './cwl-planner.js';
 import {expectedGain,combineStars} from './war-slots.js';
 export const CWL_STRATEGIES=['mirror','max','manual','free'];
-export const defaultCwlTactic=()=>({strategy:'mirror',binding:false,opponentTag:null,confirmed:false,targets:{},locks:[]});
+export const defaultCwlTactic=()=>({strategy:'mirror',binding:false,updateMode:'suggest',opponentTag:null,confirmed:false,targets:{},locks:[]});
 const point=n=>[0,1,2,3].map(i=>Number(i===n));
 const valid=p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite);
 export function cwlTacticPlan({players,bases,odds,settings={},opponentTag,confirmed=false,departed=new Set()}){
@@ -58,6 +58,17 @@ export function cwlProjectedStars(players,bases,targets,odds){
     const board=new Map(bases.map(b=>[b.tag,point(Math.max(b.bestOpponentAttack?.stars||0,...players.flatMap(p=>(p.attacks||[]).filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0))))]));
     for(const p of players){if(p.attacks?.length)continue;const b=bases.find(b=>b.tag===targets[p.tag]);if(!b)continue;const o=odds(p.tag,memberTh(p),memberTh(b),b.tag),d=valid(o?.distribution)?o.distribution.map((v,i)=>v*(o.usage??1)+(i===0?1-(o.usage??1):0)):null;if(valid(d))board.set(b.tag,combineStars(board.get(b.tag),d));}
     return [...board.values()].reduce((s,d)=>s+d.reduce((n,p,i)=>n+p*i,0),0);
+}
+
+// Compare the published targets against the same board and attendance odds.
+export function cwlDynamicSuggestion({players,bases,odds,published,departed=new Set(),threshold=.15}){
+    if(!published?.confirmed||published.strategy==='free'||published.updateMode==='static')return null;
+    const available=players.filter(p=>!departed.has(p.tag)||p.attacks?.length);
+    const candidate=cwlTacticPlan({players,bases,odds,settings:{...published,strategy:'max'},opponentTag:published.opponentTag,confirmed:true,departed});
+    const before=cwlProjectedStars(available,bases,published.targets,odds),after=cwlProjectedStars(available,bases,candidate.targets,odds);
+    const changes=available.filter(p=>!p.attacks?.length&&!(published.locks||[]).includes(p.tag)&&(published.targets[p.tag]||null)!==(candidate.targets[p.tag]||null)).map(p=>({tag:p.tag,from:published.targets[p.tag]||null,to:candidate.targets[p.tag]||null}));
+    if(!changes.length||after-before<threshold)return null;
+    return {before,after,changes,plan:{...candidate,updateMode:published.updateMode||'suggest'}};
 }
 
 /** Only a confirmed, published target in force over the entire observed attack
