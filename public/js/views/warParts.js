@@ -311,11 +311,12 @@ export function startCountdowns(root) {
 }
 
 /** One line of war history (links to detail when we tracked the war). */
-export function warRow(e) {
+export function warRow(e,{visual=false}={}) {
     const date = fmtDate(parseCoc(e.endTime));
     // War-log CWL entries are whole-season totals, not single wars.
     const opp = e.opponent?.name ? esc(e.opponent.name) : (e.kind === 'cwl' ? tr("CWL season total") : tr("Unknown"));
     const status = e.phase === 'preparation' || e.phase === 'inWar' ? phaseBadge(e.phase) : resultBadge(e.result) || (e.phase === 'unconfirmed' ? ("<span class=\"badge warn\">" + tr("Unconfirmed") + "</span>") : '');
+    const scoreBars=visual&&Number.isFinite(e.teamSize)&&e.teamSize>0?`<div class="cw-history-bars"><div><span>Wir</span><div class="scout-bar-track"><i class="scout-own" style="width:${Number.isFinite(e.clanStars)?Math.min(100,100*e.clanStars/(e.teamSize*3)):0}%"></i></div><b>${e.clanStars??'—'} ★</b></div><div><span>Gegner</span><div class="scout-bar-track"><i class="scout-enemy" style="width:${Number.isFinite(e.oppStars)?Math.min(100,100*e.oppStars/(e.teamSize*3)):0}%"></i></div><b>${e.oppStars??'—'} ★</b></div><p class="note">Zerstörung: ${Number.isFinite(e.clanDest)?num(e.clanDest,1)+'%':'—'} : ${Number.isFinite(e.oppDest)?num(e.oppDest,1)+'%':'—'} · ${e.id?'Kriegsdetails':'Öffentliches Kriegslog'}</p></div>`:'';
     const inner = `
         <img class="th-sm" src="${esc(assetUrl(e.opponent?.badgeUrls?.small))}" alt="" ${e.opponent?.badgeUrls?.small ? '' : 'style="visibility:hidden"'}>
         <div class="li-main">
@@ -325,11 +326,11 @@ export function warRow(e) {
         <div class="result-col">
             <p class="war-score">${e.clanStars ?? '—'} – ${e.oppStars ?? '—'}</p>
             <div style="margin-top:2px">${status}</div>
-        </div>`;
-    if (e.id) return `<a class="war-row" href="#/wars/${encodeURIComponent(e.id)}">${inner}</a>`;
+        </div>${scoreBars}`;
+    if (e.id) return `<a class="war-row${visual?' cw-history-card':''}" href="#/wars/${encodeURIComponent(e.id)}">${inner}</a>`;
     // A CWL season total opens that season's rounds when they were tracked.
     const season = e.kind === 'cwl' ? `${e.endTime.slice(0, 4)}-${e.endTime.slice(4, 6)}` : null;
     if (season && store.cwl.some(s => s.season === season)) return `<a class="war-row" href="#/cwl/${season}">${inner}</a>`;
-    if (e.opponent?.tag && e.opponent?.name) return `<a class="war-row scout-clan-link" href="${clanHref(e.opponent.tag)}">${inner}</a>`;
-    return `<div class="war-row">${inner}</div>`;
+    if (e.opponent?.tag && e.opponent?.name) return `<a class="war-row scout-clan-link${visual?' cw-history-card':''}" href="${clanHref(e.opponent.tag)}">${inner}</a>`;
+    return `<div class="war-row${visual?' cw-history-card':''}">${inner}</div>`;
 }

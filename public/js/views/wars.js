@@ -1,3 +1,4 @@
+import {warAttackSlots} from '../combat-statistics.js';
 import {render as renderWar} from './war.js';
 import {warTasks} from '../operational.js';
 import {taskCard} from './operational.js';
@@ -10,12 +11,12 @@ import { t as tr } from "../i18n.js";
  * CWL wars live on the CWL tab only.
  */
 import { store, members } from '../store.js';
-import { esc } from '../util.js';
-import { seg, bindToggle, kpi, noDataMessage, mountPagedList, mountMultiSelect } from '../ui.js';
+import { esc, num, parseCoc, fmtDate, assetUrl } from '../util.js';
+import { seg, bindToggle, select, bindSelect, kpi, noDataMessage, mountPagedList, mountMultiSelect } from '../ui.js';
 import { warHistory, record } from '../stats.js';
 import { warHero, warRow, fillPredictions, startCountdowns, predictionRecord, recordAccuracy } from './warParts.js';
 
-const state = { result: 'all', members: [], match: 'any' };
+const state = { result: 'all', members: [], match: 'any', period:'all' };
 
 /** Current members plus anyone who appears in a tracked war line-up. */
 function memberOptions() {
@@ -28,6 +29,18 @@ function memberOptions() {
     return [...all.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
+export function historyOverview(entries){
+    const completed=entries.filter(e=>e.phase==='ended'&&e.result),r=record(completed);
+    const known=completed.map(e=>{if(!e.war||e.war.state!=='warEnded')return null;const slots=warAttackSlots(e.war,e.war.clan);return slots.remaining===null?null:{used:e.war.clan.attacks,total:e.war.teamSize*slots.limit};}).filter(Boolean);
+    const used=known.reduce((n,x)=>n+x.used,0),total=known.reduce((n,x)=>n+x.total,0);
+    const destruction=completed.filter(e=>Number.isFinite(e.clanDest)&&e.clanDest>=0&&e.clanDest<=100);
+    const latest=completed.slice(0,20).reverse();
+    const tile=(label,value,sub)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${value}</strong><small class="note">${sub}</small></div>`;
+    return `<section class="card"><h2 class="card-title">Kampfentwicklung</h2><p class="card-sub">Ausgewählter Zeitraum · reguläre Clankriege</p><div class="scout-kpis">${tile('Siegquote',r.total?num(100*r.win/r.total,1)+'%':'—',r.win+' / '+r.total+' Kriege')}${tile('Angriffsquote',total?num(100*used/total,1)+'%':'—',known.length+' Kriege mit bestätigter Angriffsanzahl')}${tile('Ø Zerstörung',destruction.length?num(destruction.reduce((n,e)=>n+e.clanDest,0)/destruction.length,1)+'%':'—',destruction.length+' Kriege mit Daten')}${tile('Kriege',r.total,r.win+' Siege · '+r.draw+' Remis · '+r.loss+' Niederlagen')}</div>
+    ${r.total?`<div class="scout-rush-bar">${[['win','scout-good'],['draw','scout-warn'],['loss','scout-bad']].map(([key,cls])=>`<i class="${cls}" style="width:${100*r[key]/r.total}%"></i>`).join('')}</div><div class="scout-legend"><span><i class="scout-good"></i>Siege ${r.win}</span><span><i class="scout-warn"></i>Unentschieden ${r.draw}</span><span><i class="scout-bad"></i>Niederlagen ${r.loss}</span></div>`:''}
+    <h3 class="card-title">Letzte Kriegsergebnisse</h3>${latest.length?`<div class="scout-result-chart" role="img" aria-label="Chronologische Kriegsergebnisse"><div class="scout-result-axis"><span>Sieg</span><span>Unentschieden</span><span>Niederlage</span></div><div class="scout-result-plot">${latest.map((e,i)=>`<div class="scout-result-column"><i class="scout-result-${e.result==='draw'?'tie':e.result==='loss'?'lose':'win'}" title="${esc(fmtDate(parseCoc(e.endTime))+' · '+(e.opponent?.name||'')+' · '+(e.result==='win'?'Sieg':e.result==='loss'?'Niederlage':'Unentschieden'))}"></i><small>${i+1}</small></div>`).join('')}</div></div><p class="note">Letzte ${latest.length} bestätigte Kriege · ältester links · neuester rechts</p>`:'<p class="note">Keine bestätigten Ergebnisse.</p>'}
+    </section>`;
+}
 export function render(root, {tab = 'current'} = {}) {
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Wars")}</h1>${noDataMessage()}`; return; }
     const history = warHistory().filter(e => e.kind !== 'cwl');
@@ -54,14 +67,9 @@ export function render(root, {tab = 'current'} = {}) {
         </div>
         ${warNav(tab)}
         <div class="stack cw-layout">
-            <div class="kpis five-md">
-                ${kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—', tr("{0} wars", rec.total))}
-                ${kpi(tr("Wins"), rec.win)}
-                ${kpi(tr("Losses"), rec.loss)}
-                ${kpi(tr("Draws"), rec.draw)}
-                ${store.session?.shared===true && store.wars.some(w => w.kind !== 'cwl' && w.state === 'warEnded')
-                    ? `<div id="trackRecord" aria-live="polite">${kpi(tr("Predictions"), '…', tr("Checking past wars…"))}</div>` : ''}
-            </div>
+            <div class="controls cw-history-period">${select('period','Zeitraum',[{value:'all',label:'Gesamter Zeitraum'},{value:'30',label:'Letzte 30 Tage'},{value:'90',label:'Letzte 90 Tage'},{value:'180',label:'Letzte 180 Tage'}],state.period)}</div>
+            <div id="historyOverview"></div>
+            ${store.session?.shared===true&&store.wars.some(w=>w.kind!=='cwl'&&w.state==='warEnded')?`<details class="card scout-more"><summary>Prognosegenauigkeit</summary><div id="trackRecord" aria-live="polite">${kpi(tr('Predictions'),'…',tr('Checking past wars…'))}</div></details>`:''}
             <section class="card" aria-labelledby="hist-h">
                 <div class="card-head"><div><h2 class="card-title" id="hist-h">${tr("War history")}</h2>
                 <p class="card-sub">${tr("Regular wars. Tracked wars open a full breakdown; older wars come from the war log. CWL is on the")} <a class="player-link" href="#/cwl">${tr("CWL tab")}</a>.</p></div></div>
@@ -70,17 +78,19 @@ export function render(root, {tab = 'current'} = {}) {
 
                 </div>
                 <div class="controls" style="margin-bottom:12px">
-                    <div id="memberFilter" style="flex:1;min-width:240px"></div>
+                    <div id="memberFilter" style="flex:1;min-width:0"></div>
                     <div id="matchMode"></div>
                 </div>
-                <div id="warList"></div>
+                <p class="note" id="warListCount"></p><div id="warList"></div>
             </section>
         </div>`;
 
     const warList = mountPagedList(root.querySelector('#warList'), { className: 'list', pageSize: 10, noun: 'wars', emptyHtml: ("<p class=\"empty\">" + tr("No wars match these filters.") + "</p>") });
     const draw = () => {
 
-        const list = past
+        const period=past.filter(e=>state.period==='all'||+parseCoc(e.endTime)>=Date.now()-Number(state.period)*86400000);
+        root.querySelector('#historyOverview').innerHTML=historyOverview(period);
+        const list = period
             .filter(e => state.result === 'all' || e.result === state.result)
 
             // Only tracked wars have line-ups, so a member filter shows tracked wars only.
@@ -89,9 +99,11 @@ export function render(root, {tab = 'current'} = {}) {
                 const lineup = new Set((e.war?.clan.members || []).map(m => m.tag));
                 return state.match === 'all' ? state.members.every(t => lineup.has(t)) : state.members.some(t => lineup.has(t));
             });
-        warList.setItems(list.map(warRow));
+        root.querySelector('#warListCount').textContent=list.length+' Kriege in der Auswahl';
+        warList.setItems(list.map(e=>warRow(e,{visual:true})));
     };
 
+    bindSelect(root,'period',v=>{state.period=v;draw();});
     bindToggle(root, 'result', v => { state.result = v; draw(); });
     // "Any of / All of" only matters once two or more members are picked.
     const drawMatch = () => {

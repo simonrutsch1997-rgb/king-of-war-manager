@@ -2173,3 +2173,16 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-target-option>div{min-width:0;display:grid;gap:5px;overflow-wrap:anywhere}
 .cw-target-option>strong{text-align:right;font-size:13px}
 @media(max-width:600px){.cw-combat-grid,.cw-attack-charts{grid-template-columns:1fr}.cw-combat-card{padding:10px}.cw-matchup-grid{gap:8px}.cw-matchup-side+.cw-matchup-side{padding-left:8px}.cw-matchup-title{font-size:10px}.cw-hero-progress{grid-template-columns:1fr}.cw-combat-head .th-img{width:35px;height:35px}.cw-attack-target .th-sm{flex:none}.cw-matchup-player strong{font-size:13px}}
+
+/* CW editor and history: clear workflow and compact comparisons. */
+.cw-editor-step{border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;gap:12px;min-width:0}
+.cw-strategy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cw-strategy-choice{display:grid;gap:6px;align-content:start;text-align:left;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.cw-strategy-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cw-editor-save{position:sticky;bottom:0;z-index:3;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;box-shadow:0 -4px 12px #0001}
+.cw-history-period{margin-bottom:0}.cw-history-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:8px 0;gap:10px}
+.cw-history-card:last-child{border-bottom:1px solid var(--line)}
+.cw-history-bars{grid-column:1/-1;display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.cw-history-bars>div{display:grid;grid-template-columns:55px minmax(0,1fr) 48px;align-items:center;gap:8px;font-size:12px}
+.cw-history-bars b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
