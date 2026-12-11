@@ -28,7 +28,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
     const rounds=dashboardCwlRounds(season,clan.tag,now),size=rounds.find(r=>r.war?.teamSize)?.war.teamSize||null;
     let selected=initialDashboardRound(rounds),cleanups=[],worker,alive=true,forecast=season.state==='ended'?{}:undefined;
     const published=store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published;
-    root.innerHTML='<section class="card overview-round-selector"><h2 class="card-title">CWL · Rundenübersicht</h2><div data-dashboard-round-nav></div></section><div class="dashboard-round-panels" data-dashboard-round-body></div>';
+    root.innerHTML='<section class="card overview-round-selector"><h2 class="card-title">CWL · Rundenübersicht</h2><p class="card-sub">Spieltag auswählen · Kader, Matchup und Prognose</p><div data-dashboard-round-nav></div></section><div class="dashboard-round-panels" data-dashboard-round-body></div>';
     const nav=root.querySelector('[data-dashboard-round-nav]'),body=root.querySelector('[data-dashboard-round-body]');
     const opponentFor=r=>r.opponent|| (forecast?.rounds?.find(x=>x.round===r.round)?.opponents?.length===1?season.group.clans.find(c=>c.tag===forecast.rounds.find(x=>x.round===r.round).opponents[0].tag):null);
     const drawNav=()=>{nav.innerHTML='<div class="seg submenu cwl-round-tabs overview-round-tabs" role="group" aria-label="CWL-Rundenauswahl">'+rounds.map(r=>{

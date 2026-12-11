@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {leagueDistribution} from '../public/js/views/overview.js';
+import {comparisonTile} from '../public/js/views/overviewComparison.js';
+test('league chart retains unoccupied ranks between actual league tiers',()=>{
+ const html=leagueDistribution([{leagueTier:{id:105000014,name:'Valkyrie 14'}},{leagueTier:{id:105000016,name:'Witch 16'}}]);
+ assert.equal((html.match(/class="league-histogram-column"/g)||[]).length,3);
+ assert.match(html,/height:0%/);
+ assert.match(html,/Häufigste Liga/);
+});
+test('period tile shows current and previous values and both observations',()=>{
+ const html=comparisonTile({label:'CW',href:'#/wars',current:'95%',previous:'90%',delta:5,coverage:'10 Kriege',previousCoverage:'8 Kriege'});
+ assert.match(html,/Aktuell/);assert.match(html,/Vorher/);assert.match(html,/95%/);assert.match(html,/90%/);assert.match(html,/10 Kriege/);assert.match(html,/8 Kriege/);
+});

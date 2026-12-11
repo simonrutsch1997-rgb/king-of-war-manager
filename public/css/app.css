@@ -2889,3 +2889,49 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-round-panels{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;min-width:0}
 .dashboard-round-panels>.dashboard-round-panel{grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none}
 .dashboard-round-panels>.dashboard-round-panel.is-active{visibility:visible;pointer-events:auto}
+
+/* Dashboard component system: scoped, consistent spacing and semantic emphasis. */
+.dashboard-hero-identity{width:100%;display:flex;align-items:center;gap:16px;min-width:0}
+.dashboard-hero-copy{flex:1;min-width:0}
+.dashboard-header-league{display:grid;justify-items:end;gap:6px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
+.dashboard-header-league .league-display{font-size:15px;white-space:normal}
+.dashboard-clan-kpi-section{display:grid;gap:10px}
+.dashboard-clan-kpi-section .dashboard-kpis{margin:0}
+.dashboard-clan-kpi-section .kpi{border-color:var(--line);border-radius:8px}
+.overview-dashboard .dashboard-roster .th-summary-level{padding:10px 6px;border-radius:8px;background:var(--surface-2);min-width:0}
+.overview-dashboard .dashboard-roster .th-summary-level .note{font-size:11px}
+.overview-dashboard .overview-management-card .overview-list-row{border-radius:8px;padding:10px;border-bottom:1px solid var(--line);min-width:0}
+.overview-dashboard .overview-list-row .li-sub{white-space:normal;overflow-wrap:anywhere}
+.activity-status-list a:hover{background:var(--surface-2)}
+.activity-participation-grid .overview-stat strong{font-size:23px}
+.dashboard-personal-task{border:1px solid var(--line);border-radius:9px}
+.dashboard-war-metric-label{text-align:center;font-size:12px;color:var(--muted);font-weight:600}
+.overview-round-selector .card-sub{margin:0 0 12px}
+.dashboard-detail-attacks{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
+.dashboard-detail-attacks>span{display:flex;align-items:center;gap:4px;padding:4px 6px;background:var(--surface-2);border-radius:5px}
+.dashboard-comparison-pair{display:grid;grid-template-columns:1fr;gap:7px;min-width:0}
+.dashboard-comparison-pair>div{display:grid;gap:3px;min-width:0}
+.dashboard-comparison-prior{font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.dashboard-performance-kpis .kpi,.dashboard-personal-performance .kpi{border-radius:8px;min-width:0}
+.dashboard-personal-performance .dashboard-personal-metrics{gap:8px}
+.dashboard-recent-results .overview-result{border-top:3px solid var(--line)}
+.dashboard-recent-results .dashboard-result-win{border-top-color:var(--good)}
+.dashboard-recent-results .dashboard-result-loss{border-top-color:var(--bad)}
+.dashboard-recent-results .dashboard-result-draw{border-top-color:var(--warn)}
+.dashboard-recent-results .overview-result-score small{font-size:12px;color:var(--muted)}
+.dashboard-membership-alert{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.dashboard-membership-alert>div{display:grid;gap:5px;background:var(--surface-2);padding:10px;border-radius:8px}
+.dashboard-membership-alert strong{font-size:19px}
+.league-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dashboard-event-progress{display:flex;justify-content:space-between;align-items:end;gap:8px;margin:10px 0 6px}
+.dashboard-event-progress strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.overview-dashboard .benchmark-metric{min-width:0;border-radius:8px}
+.recruit-rh{display:inline-flex;align-items:center;gap:6px}.recruit-rh img{width:30px;height:30px;object-fit:contain}
+.dashboard-feed-timeline .overview-list-row{position:relative;padding-left:8px}
+.dashboard-feed-timeline .overview-list-icon{flex:none}
+.dashboard-feed-date{white-space:nowrap;font-variant-numeric:tabular-nums}
+.dashboard-clan-information .dl>div{border-bottom:1px solid var(--line);padding:8px 0}
+.dashboard-clan-information .dl>div:last-child{border-bottom:0}
+.dashboard-clan-information .dl dd{min-width:0;overflow-wrap:anywhere}
+@media(min-width:1000px){.overview-dashboard .dashboard-comparison-pair{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:end}}
+@media(max-width:600px){.dashboard-header-league{padding-left:8px}.dashboard-header-league .league-display{font-size:12px}.dashboard-hero-identity{gap:8px}.league-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

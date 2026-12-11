@@ -75,7 +75,7 @@ export function render(root) {
     };
     root.innerHTML = `
         <header class="page-head dashboard-hero">
-            <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span><span class="dashboard-hero-league">${leagueDisplay(c.warLeague,'cwl',24)}</span></div></div></div>
+            <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span></div></div><div class="dashboard-header-league dashboard-hero-league"><span class="note">Kriegsliga</span>${leagueDisplay(c.warLeague,'cwl',40)}</div></div>
         </header>
         <div class="stack overview-dashboard">
             ${stale.length||!store.status?.lastSuccess||now-Date.parse(store.status.lastSuccess)>24*3600000?'<p class="note down">Datenquellen eingeschränkt · gespeicherte Werte können veraltet sein.</p>':''}
@@ -83,12 +83,12 @@ export function render(root) {
             ${management||!personal?blocks.roster:''}
             ${personal&&!management?priority.filter(key=>['wars','liveEvents'].includes(key)).map(key=>blocks[key]).join(''):''}
             ${personal&&!management?memberPerformanceHtml(personal,now):''}
-            <div class="kpis dashboard-kpis${showScore?'':' dashboard-kpis-three'}">
+            <section class="dashboard-clan-kpi-section"><h2 class="card-title">Clan-KPIs</h2><div class="kpis dashboard-kpis${showScore?'':' dashboard-kpis-three'}">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md && md.since!==c.snapshotDate ? signed(md.delta)+' · seit '+fmtDay(md.since) : '', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '').replace('</div>', '<div class="overview-meter" aria-hidden="true"><i style="width:'+Math.min(100,members().length*2)+'%"></i></div></div>')}
                 ${kpi('CW-Angriffsquote',rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',rates.cw.count+' CW · 30 T.').replace('</div>',rateVisual(rates.cw.rate,oldRate)+'</div>')}
                 ${showScore?`<a class="kpi" id="overviewScore" href="#/members/value"><p class="kpi-label">${'Score'}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></a>`:''}
                 ${kpi(tr("CW win rate"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.total?form.total+' CW · 30 T.':tr('No data')).replace('</div>',rateVisual(form.winRate,oldForm.winRate)+'</div>')}
-            </div>
+            </div></section>
 
             ${priority.filter(key=>!['roster','benchmark','pastEvents',...(personal&&!management?['wars','liveEvents']:[])].includes(key)).map(key=>blocks[key]).join('')}
             ${personal&&!management?blocks.roster:''}
@@ -103,7 +103,7 @@ export function render(root) {
                 ${membershipAlert?`<section class="card" aria-labelledby="members-h">
                     <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day") + " · 90 " + tr("Days")}</p></div>
                     <a class="btn" href="#/members/history">${tr("Details")}</a></div>
-                    <div class="chart-box overview-member-chart"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
+                    <div class="dashboard-membership-alert"><div><span class="note">Aktueller Kader</span><strong>${members().length} / 50</strong></div><div><span class="note">Handlungsbedarf</span><strong class="down">${members().length<35?'Unter 35':'Abwanderung'}</strong></div></div><div class="chart-box overview-member-chart"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
                 </section>`:''}
             </div>
 
@@ -124,7 +124,7 @@ export function render(root) {
                     </dl>
                 </section>
                 <section class="card" aria-labelledby="req-h">
-                    <h2 class="card-title" id="req-h" style="margin-bottom:12px">${tr("Clan details")}</h2>
+                    <h2 class="card-title" id="req-h">Liga & Aufnahme</h2>
                     <dl class="dl">
                         <div><dt>${tr("War league")}</dt><dd>${leagueDisplay(c.warLeague,"cwl")}</dd></div>
                         <div><dt>${tr("Capital league")}</dt><dd>${leagueDisplay(c.capitalLeague,"capital")}</dd></div>
@@ -181,20 +181,20 @@ export function showMembershipTrend(count,daily=[],events=[],now=Date.now()){
 function eventRaidCard(info){
     const r=info?.raid;
     const sub=!info?tr(store.dataAvailability?.raids===false?'Data unavailable':'No raid weekends recorded yet'):info.live?tr('Ends in')+' <span data-countdown="'+time(r.endTime)+'">'+countdown(time(r.endTime))+'</span>':tr('Last completed weekend')+' · '+fmtDay(new Date(time(r.startTime)));
-    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Raid Weekends')}</h2><p class="card-sub">${sub}</p>${store.clan?.capitalLeague?`<p class="card-sub league-context">${leagueDisplay(store.clan.capitalLeague,'capital',24)} · ${num(store.clan.clanCapitalPoints)} ${tr('Capital trophies')}</p>`:''}</div><a class="btn" href="#/raids">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Capital gold'),num(r.capitalTotalLoot))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Attacks'),num(r.totalAttacks))}${info.live?kpi(tr('Unused raid attacks'),num(info.remaining),tr('Recorded raid participants only')):''}</div>`:''}</section>`;
+    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Raid Weekends')}</h2><p class="card-sub">${sub}</p>${store.clan?.capitalLeague?`<p class="card-sub league-context">${leagueDisplay(store.clan.capitalLeague,'capital',24)} · ${num(store.clan.clanCapitalPoints)} ${tr('Capital trophies')}</p>`:''}</div><a class="btn" href="#/raids">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Capital gold'),num(r.capitalTotalLoot))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Attacks'),num(r.totalAttacks))}${info.live?kpi(tr('Unused raid attacks'),num(info.remaining),tr('Recorded raid participants only')):''}</div><div class="dashboard-event-progress"><span class="note">Teilnehmer · aktueller Kader als Vergleich</span><strong>${num(info.participants)} / ${members().length}</strong></div>${info.participants!=null&&members().length>0?`<div class="overview-meter"><i style="width:${Math.min(100,100*info.participants/members().length)}%"></i></div>`:''}`:''}</section>`;
 }
 function eventGamesCard(info){
     const sub=!info?tr(store.dataAvailability?.games===false?'Data unavailable':'No Clan Games tracked yet'): (info.live?tr('Live'):info.partial?'Historischer Zwischenstand · unvollständig':tr('Last completed Clan Games'))+' · '+fmtSeason(info.season.season);
     const reached=info?.points==null?null:TIERS.filter(t=>info.points>=t).length;
     const target=TIERS.at(-1), progress=info?.points==null?null:Math.min(100,100*info.points/target);
-    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Clan Games')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/games">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Clan points'),(info.partial&&info.points!=null?'≥ ':'')+num(info.points))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Reward tiers'),reached==null||info.partial?'—':reached+' / '+TIERS.length)}</div>${progress==null||info.partial?'':`<div class="bar-track" role="progressbar" aria-label="${esc(tr('Clan points'))}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${progress}%"></div></div><div class="dashboard-games-tiers">${TIERS.map((threshold,i)=>`<div class="${info.points>=threshold?'reached':''}"><span>Stufe ${i+1}</span><strong>${num(threshold)}</strong></div>`).join('')}</div><p class="note">${tr('{0} points to top tier',num(Math.max(0,target-info.points)))}</p>`}`:''}</section>`;
+    return `<section class="card overview-event-card"><div class="card-head"><div><h2 class="card-title">${tr('Clan Games')}</h2><p class="card-sub">${sub}</p></div><a class="btn" href="#/games">${tr('Details')}</a></div>${info?`<div class="overview-event-metrics">${kpi(tr('Clan points'),(info.partial&&info.points!=null?'≥ ':'')+num(info.points))}${kpi(tr('Participants'),num(info.participants))}${kpi(tr('Reward tiers'),reached==null||info.partial?'—':reached+' / '+TIERS.length)}</div>${progress==null||info.partial?'':`<div class="bar-track" role="progressbar" aria-label="${esc(tr('Clan points'))}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${progress}%"></div></div><div class="dashboard-games-tiers" aria-label="Belohnungsstufen">${TIERS.map((threshold,i)=>`<div class="${info.points>=threshold?'reached':''}"><span>Stufe ${i+1}</span><strong>${num(threshold)}</strong></div>`).join('')}</div><p class="note">${tr('{0} points to top tier',num(Math.max(0,target-info.points)))}</p>`}`:''}</section>`;
 }
 
 function overviewResult(e){
     const href=e.id?'#/wars/'+encodeURIComponent(e.id):'#/wars/history';
     const date=Number.isFinite(time(e.endTime))?fmtDay(new Date(time(e.endTime))):'—';
     const result=e.result?resultBadge(e.result):'<span class="badge warn">'+tr('Unconfirmed')+'</span>';
-    return `<a class="overview-result" href="${href}"><span class="overview-result-icon">${e.opponent?.badgeUrls?.small?`<img src="${esc(assetUrl(e.opponent.badgeUrls.small))}" alt="">`:'—'}</span><span class="overview-result-name"><strong>${esc(e.opponent?.name||tr('Unknown'))}</strong><small>${e.kind==='cwl'?'CWL'+(e.round?' R'+e.round:''):'CW'} · ${date} · ${num(e.teamSize)} vs ${num(e.teamSize)}</small></span><strong class="overview-result-score">${num(e.clanStars)} <span>:</span> ${num(e.oppStars)}</strong><span class="overview-result-status">${result}</span></a>`;
+    return `<a class="overview-result dashboard-result-${e.result||'unknown'}" href="${href}"><span class="overview-result-icon">${e.opponent?.badgeUrls?.small?`<img src="${esc(assetUrl(e.opponent.badgeUrls.small))}" alt="">`:'—'}</span><span class="overview-result-name"><strong>${esc(e.opponent?.name||tr('Unknown'))}</strong><small>${e.kind==='cwl'?'CWL'+(e.round?' R'+e.round:''):'CW'} · ${date} · ${num(e.teamSize)} vs ${num(e.teamSize)}</small></span><strong class="overview-result-score">${num(e.clanStars)} <span>:</span> ${num(e.oppStars)} <small>★</small></strong><span class="overview-result-status">${result}</span></a>`;
 }
 
 export function dashboardRosterOptions(clan,wars,seasons,published={},draft=null,draftSeason=null){
@@ -226,7 +226,8 @@ export function leagueDistribution(roster){
     const label=l=>esc(l?leagueName(l.name||leagueAssets.get(l.id)?.name||'—'):'Unbekannt');
     const display=l=>l?leagueDisplay(l,'player',28):'—';
     const medianLeague=median?{id:median,name:leagueAssets.get(median)?.name}:null;
-    const metrics=`<div class="league-kpi-grid"><div><span class="note">Rangspieler</span><strong>${known}<small> / ${total}</small></strong></div><div><span class="note">Mittlere Liga</span><strong>${display(medianLeague)}</strong></div><div><span class="note">Höchste Liga</span><strong>${display(peak)}</strong></div></div>`;
+    const mode=ranked.slice().sort((a,b)=>b.n-a.n||leagueRank(b.l)-leagueRank(a.l))[0];
+    const metrics=`<div class="league-kpi-grid"><div><span class="note">Rangspieler</span><strong>${known}<small> / ${total}</small></strong></div><div><span class="note">Mittlere Liga</span><strong>${display(medianLeague)}</strong></div><div><span class="note">Höchste Liga</span><strong>${display(peak)}</strong></div><div><span class="note">Häufigste Liga</span><strong>${display(mode?.l)}</strong><small class="note">${mode?mode.n+' Spieler':'—'}</small></div></div>`;
     const low=levels.at(-1),high=levels[0];
     const axis=low?Array.from({length:high-low+1},(_,i)=>{const id=low+i;return {l:{id,name:leagueAssets.get(id)?.name},n:ranked.find(r=>r.l.id===id)?.n||0};}):[];
     const other=rows.filter(r=>!ranked.includes(r));
