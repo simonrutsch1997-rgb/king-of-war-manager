@@ -2249,8 +2249,13 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-overview-layout .cwl-overview-forecast .prob-legend { margin-top:0; }
 .cwl-round-action { grid-column:1 / -1; display:flex; justify-content:flex-end; }
 .cwl-future-match { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:var(--radius-sm); }
-.operational-person-identity { display:flex; align-items:center; gap:8px; min-width:0; }
-.operational-person-identity img { width:32px; height:32px; object-fit:contain; flex:none; }
-.operational-person-identity strong,.operational-person-identity small { display:block; overflow-wrap:anywhere; }
-.operational-person { padding:10px; }
-@media(max-width:600px){ #cwlBody .cwl-overview-layout {gap:16px} .cwl-round-action .btn{width:100%;text-align:center} .operational-person b{max-width:45%;white-space:normal;text-align:right} }
+/* Keep the name on its own line and reserve a second line for metadata. */
+.operational-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
+.operational-person {display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;row-gap:4px;padding:12px;align-items:center;min-height:66px}
+.operational-person.no-th {grid-template-columns:minmax(0,1fr)}
+.operational-person-th {grid-row:1 / 3;width:36px;height:36px;object-fit:contain}
+.operational-person .operational-person-name {display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;font-weight:650;line-height:1.35}
+.operational-person .operational-person-meta {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;white-space:nowrap;overflow-wrap:normal;line-height:1.35}
+.operational-person-meta .note {white-space:nowrap;overflow-wrap:normal;margin:0;font-size:12px}
+.operational-person-meta b {white-space:nowrap;max-width:none;font-size:12px;text-align:right}
+@media(max-width:600px){ #cwlBody .cwl-overview-layout {gap:16px} .cwl-round-action .btn{width:100%;text-align:center} }
