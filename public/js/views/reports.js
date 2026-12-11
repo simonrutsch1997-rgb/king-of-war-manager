@@ -64,43 +64,58 @@ const capitalTiers=[{name:'Unranked',min:0},
 ];
 const capitalTierFor=points=>Number.isFinite(points)?capitalTiers.findLast(tier=>points>=tier.min):null;
 
-function mountCapitalHistory(body) {
-    const daily=(store.history?.clanDaily||[]).filter(d=>Number.isFinite(d.capital_points)||d.capital_league).map(d=>({...d,capital_league:capitalTierFor(d.capital_points)?.name??d.capital_league}));
+function mountCapitalHistory(body, raids) {
+    const week=7*86400000;
+    const samples=(store.history?.clanDaily||[]).filter(d=>Number.isFinite(d.capital_points)).map(d=>{
+        const stamp=d.capital_observed_at;
+        // Imported snapshots can have a write timestamp later than their historical date.
+        const observed=stamp?.slice(0,10)===d.date?Date.parse(stamp):Date.parse(d.date);
+        return {observed,points:d.capital_points};
+    }).sort((a,b)=>a.observed-b.observed);
+    const ends=[...new Set(raids.filter(r=>r.state==='ended'&&r.endTime).map(r=>+parseCoc(r.endTime)).filter(Number.isFinite))].sort((a,b)=>a-b);
+    const weekends=ends.map((end,i)=>{
+        const until=Math.min(end+week,ends[i+1]??Infinity);
+        const sample=samples.find(s=>s.observed>=end&&s.observed<until);
+        return {date:new Date(end).toISOString().slice(0,10),capital_points:sample?.points,
+            capital_league:capitalTierFor(sample?.points)?.name};
+    });
     const section=document.createElement('section');
     section.className='card raid-history-panel';
     body.append(section);
-    if(!daily.length){
-        section.innerHTML='<h2 class="card-title">Clanstadt-Entwicklung</h2><p class="note">'+(store.dataAvailability.history===false?'Clanhistorie konnte nicht geladen werden.':'Keine gespeicherten Clanstadt-Tagesstände.')+'</p>';
+    if(!weekends.length){
+        section.innerHTML='<h2 class="card-title">Clanstadt-Entwicklung</h2><p class="note">'+(store.dataAvailability.history===false?'Clanhistorie konnte nicht geladen werden.':'Noch kein abgeschlossenes Überfallwochenende erfasst.')+'</p>';
         return;
     }
-    const byDate=new Map(daily.map(d=>[d.date,d]));
+    const byDate=new Map(weekends.map(d=>[d.date,d]));
     const dates=[];
-    for(let date=daily[0].date;date<=daily.at(-1).date;date=addDays(date,1))dates.push(date);
-    const scored=daily.filter(d=>Number.isFinite(d.capital_points));
+    for(let date=weekends[0].date;date<=weekends.at(-1).date;date=addDays(date,7))dates.push(date);
+    const scored=weekends.filter(d=>Number.isFinite(d.capital_points));
     const last=scored.at(-1),delta=scored.length>1?last.capital_points-scored[0].capital_points:null;
     const changes=[];
     let before=null;
-    for(const d of daily){
+    for(const d of scored){
         const rank=d.capital_league==='Unranked'?0:capitalLeagueRank(d.capital_league);
         if(rank==null)continue;
-        if(before&&before.rank!==rank)changes.push({date:d.date,from:before.name,to:d.capital_league,up:rank>before.rank,adjacent:addDays(before.date,1)===d.date});
+        if(before&&before.rank!==rank)changes.push({date:d.date,from:before.name,to:d.capital_league,up:rank>before.rank,adjacent:addDays(before.date,7)===d.date});
         before={rank,name:d.capital_league,date:d.date};
     }
     const low=capitalTierFor(scored.reduce((n,d)=>Math.min(n,d.capital_points),Infinity));
     const high=capitalTierFor(scored.reduce((n,d)=>Math.max(n,d.capital_points),-Infinity));
     const current=capitalTierFor(last?.capital_points);
-    const relevant=low&&high?capitalTiers.slice(Math.max(0,capitalTiers.indexOf(low)-1),capitalTiers.indexOf(high)+2):[];
-    const tierItem=tier=>{
-        const next=capitalTiers[capitalTiers.indexOf(tier)+1];
-        const range=next?num(tier.min)+'–'+num(next.min-1):'ab '+num(tier.min);
-        return '<span class="capital-tier-item'+(tier===current?' is-current':'')+'">'+leagueDisplay({name:tier.name},'capital',24)+'<small>'+range+' 🏆</small>'+(tier===current?'<small>Letzter Stand</small>':'')+'</span>';
-    };
-    const legend=relevant.length?'<div class="capital-tier-key" aria-label="Ligagrenzen im Diagrammbereich">'+relevant.map(tierItem).join('')+'</div><details><summary>Alle Ligagrenzen</summary><div class="capital-tier-key">'+capitalTiers.map(tierItem).join('')+'</div></details>':'';
+    const next=current&&capitalTiers[capitalTiers.indexOf(current)+1];
+    const families=capitalTiers.slice(1,-1).filter((_,i)=>i%3===0);
+    const rows=families.map((first,i)=>{
+        const tiers=capitalTiers.slice(1+i*3,4+i*3);
+        const icon=leagueIconUrl({name:(tiers.includes(current)?current:first).name},'capital');
+        return '<tr><th scope="row"><img alt="" width="20" height="20" src="'+esc(icon)+'"> '+esc(leagueName(first.name).replace(/ III$/,''))+'</th>'+
+            tiers.map(t=>'<td'+(t===current?' class="is-current"':'')+'>'+num(t.min)+'</td>').join('')+'</tr>';
+    }).join('');
+    const legend='<details class="capital-limits"><summary>Ligagrenzen</summary><table><caption>Trophäen ab Ligastufe</caption><thead><tr><th>Liga</th><th>III</th><th>II</th><th>I</th></tr></thead><tbody>'+rows+'</tbody></table><p class="note">Ohne Liga unter '+num(capitalTiers[1].min)+' · '+leagueDisplay({name:capitalTiers.at(-1).name},'capital',20)+' ab '+num(capitalTiers.at(-1).min)+'</p></details>';
     section.innerHTML='<div class="raid-week-heading"><div><h2 class="card-title">Clanstadt-Entwicklung</h2><span class="note">'+fmtDate(dates[0])+' – '+fmtDate(dates.at(-1))+'</span></div></div>'+
         '<div class="raid-week-kpis">'+kpi('Trophäen',num(last?.capital_points),last?fmtDate(last.date):'')+
         kpi('Veränderung',delta==null?'—':(delta>0?'+':'')+num(delta),'Erster bis letzter Messwert')+
         kpi('Höchststand',scored.length?num(scored.reduce((n,d)=>Math.max(n,d.capital_points),0)):'—')+
-        kpi('Letzte erfasste Liga',before?leagueDisplay({name:before.name},'capital',24):'—',before?fmtDate(before.date):'')+'</div>'+
+        kpi('Liga',current?leagueDisplay({name:current.name},'capital',24):'—',next?num(next.min-last.capital_points)+' bis '+leagueName(next.name):current?'Höchste Liga':'')+'</div>'+
         '<div class="chart-box"><canvas aria-label="Clanstadt-Verlauf"></canvas></div><p class="note" data-capital-note></p>'+legend+
         (changes.length?'<details><summary>Ligawechsel · '+changes.length+'</summary>'+changes.slice().reverse().map(c=>'<div class="raid-week-heading"><strong>'+fmtDate(c.date)+' · '+(c.adjacent?(c.up?'Aufstieg':'Abstieg'):'Änderung seit letztem Ligastand')+'</strong><span>'+leagueDisplay({name:c.from},'capital',20)+' → '+leagueDisplay({name:c.to},'capital',20)+'</span></div>').join('')+'</details>':'');
     const canvas=section.querySelector('canvas');
@@ -117,8 +132,8 @@ function mountCapitalHistory(body) {
     if(lastRanked&&markers.at(-1)?.index!==lastRanked.index)markers.push(lastRanked);
     canvas.parentElement.hidden=!scored.length;
     section.querySelector('[data-capital-note]').textContent=scored.length
-        ?(markers.length?'Tägliche Trophäen · Wappen zeigen den ersten und letzten belegten Ligastand sowie Ligawechsel.':'Tägliche Trophäen · Keine zugehörige Liga erfasst.')
-        :'Keine Trophäenstände erfasst.';
+        ?'Stand je abgeschlossenem Wochenende'+(weekends.at(-1).capital_points==null?' · Letzter Abschluss wartet auf Trophäenstand.':'.')
+        :'Für die abgeschlossenen Wochenenden liegt noch kein Trophäenstand vor.';
     if(!scored.length)return;
     const config=lineConfig(dates.map(fmtDay),values,{label:'Clanstadt-Trophäen',yFormat:numValue=>num(numValue),tooltipTitle:items=>fmtDate(dates[items[0].dataIndex])});
     Object.assign(config.data.datasets[0],{tension:0,spanGaps:false,pointRadius:dates.length>45?1:3,pointHitRadius:10});
@@ -766,7 +781,7 @@ const REPORTS = [
             }));
             const matrix = [...players.values()];
             const updateHistory=mountRaidHistory(body,raids,s);
-            mountCapitalHistory(body);
+            mountCapitalHistory(body,raids);
             const wkCols = [
                 { key: 'date', label: tr("Weekend"), value: r => r.startTime, render: r => `<a class="player-link" href="#/raids/${encodeURIComponent(r.startTime)}">${fmtDate(parseCoc(r.startTime))}</a>`, exportValue: r => cocDay(r.startTime) },
                 { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalTotalLoot, render: r => num(r.capitalTotalLoot) },
