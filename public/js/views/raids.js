@@ -88,12 +88,17 @@ export function playerRows(raid) {
 
 const logRows = raidLogRows;
 
-function districtDetails(district) {
-    const attacks = district.attacks;
-    const hits = Array.isArray(attacks) && attacks.length ? '<ol>'+attacks.map(hit=>
-        '<li>'+esc(hit.attacker?.name || hit.attacker?.tag || 'Unbekannt')+' · '+num(hit.stars)+' ★ · '+num(hit.destructionPercent)+' %</li>'
-    ).join('')+'</ol>' : '<p class="note">'+(district.attackCount===0?'Keine Angriffe.':'Einzelangriffe nicht erfasst.')+'</p>';
-    return '<details><summary>'+esc(district.name || 'Bezirk')+' · '+num(district.destructionPercent)+' % · '+num(district.attackCount)+' Angriffe</summary>'+hits+'</details>';
+function districtDetails(district,raid,defense) {
+    const attacks=district.attacks;
+    const hits=Array.isArray(attacks)&&attacks.length ? '<ul class="raid-hit-list">'+attacks.map(hit=>{
+        const player=hit.attacker||{};
+        const th=player.townHallLevel??player.townhallLevel??(!defense?raid.rosterTownHalls?.[player.tag]:null);
+        const icon=Number.isInteger(th)&&th>0?`<img class="th-sm" src="${thImg(th)}" alt="RH ${th}">`:icons.user;
+        const name=esc(player.name||player.tag||'Unbekannt');
+        const identity=!defense&&raid.rosterTownHalls?.[player.tag]?`<a class="player-link" href="#/members/${encodeURIComponent(player.tag.slice(1))}">${name}</a>`:name;
+        return `<li><span class="raid-hit-id">${icon}<strong>${identity}</strong></span><span>${num(hit.stars)} ★</span><span>${num(hit.destructionPercent)} %</span></li>`;
+    }).join('')+'</ul>' : '<p class="note">'+(district.attackCount===0?'Keine Angriffe.':'Einzelangriffe nicht erfasst.')+'</p>';
+    return `<details class="raid-district"><summary><strong>${esc(district.name||'Bezirk')}</strong><span>${num(district.attackCount)} Angr.</span><b>${num(district.destructionPercent)} %</b></summary>${hits}</details>`;
 }
 
 export function raidCombatCards(raid, defense) {
@@ -109,11 +114,13 @@ export function raidCombatCards(raid, defense) {
     const cards = rows.map((r,i)=>{
         const districts = log[i].districts;
         const ratio = r.districts>0 && r.destroyed!=null ? Math.min(100,100*r.destroyed/r.districts) : null;
-        return '<article class="card"><div class="card-head"><div class="cell-player">'+
-            (r.badge?'<img alt="" src="'+esc(assetUrl(r.badge))+'">':'')+'<div><h3 class="card-title">'+esc(r.clan)+'</h3><span class="note">Clan-Level '+num(r.level)+'</span></div></div></div>'+
-            '<div class="kpis">'+kpi('Angriffe',num(r.attacks))+kpi(districtLabel,fraction(r.destroyed,r.districts))+'</div>'+
-            '<div class="overview-meter" aria-hidden="true">'+(ratio==null?'':'<i style="width:'+ratio+'%;background:var(--series-1)"></i>')+'</div>'+
-            '<details><summary>Bezirksdetails</summary>'+(Array.isArray(districts)&&districts.length?districts.map(districtDetails).join(''):'<p class="note">Keine Bezirksdetails erfasst.</p>')+'</details></article>';
+        const badge=r.badge?`<img src="${esc(assetUrl(r.badge))}" alt="">`:icons.shield;
+        return `<article class="card raid-encounter">
+            <header><span class="raid-encounter-badge">${badge}</span><div><h3 class="card-title">${esc(r.clan)}</h3><span class="note">Clan-Level ${num(r.level)}</span></div></header>
+            <div class="raid-encounter-numbers"><div><span class="note">Angriffe</span><strong>${num(r.attacks)}</strong></div><div><span class="note">${districtLabel}</span><strong>${fraction(r.destroyed,r.districts)}</strong></div></div>
+            <div class="overview-meter" aria-hidden="true">${ratio==null?'':`<i style="width:${ratio}%"></i>`}</div>
+            ${Array.isArray(districts)&&districts.length?`<details class="raid-encounter-details"><summary>Bezirke ansehen</summary>${districts.map(d=>districtDetails(d,raid,defense)).join('')}</details>`:'<div class="raid-encounter-details note">Keine Bezirksdetails erfasst.</div>'}
+        </article>`;
     }).join('');
     return {metrics, cards:cards || '<p class="card">'+(known?(defense?'Keine Überfälle auf unsere Hauptstadt.':'Keine eigenen Überfälle.'):(defense?'Verteidigungsprotokoll fehlt.':'Angriffsprotokoll fehlt.'))+'</p>'};
 }
@@ -166,9 +173,11 @@ export function render(root, { start, tab='current' }) {
     const sorted=[...players].sort((a,b)=>hall(b)-hall(a)||(a.name||a.tag).localeCompare(b.name||b.tag));
     const participants=`<section class="card raid-week-roster"><details open><summary><strong>${live?'Kader und Teilnehmer':'Erfasste Spieler'}</strong> <span class="badge">${num(players.length)}</span></summary>
         <div class="raid-participants">${sorted.map(p=>raidMemberCard(p,raid,p.outside?'Extern':statusNames[p.raidStatus]||'')).join('')}</div></details></section>`;
-    const heading=`<div class="page-head"><div><h1 class="page-title">${tr("Raid Weekends")}</h1>${combat?`<p class="page-sub">${label(raid)}${updated?' · '+updated:''}</p>${league}`:`<div class="page-sub">${league}</div>`}</div>${controls}</div>`;
-    root.innerHTML=heading+nav+(combat?`<div class="stack">${seg('tab',tr("Raid view"),[{value:'attacks',label:tr("Our raids")},{value:'defenses',label:tr("Defenses")}],state.tab,{submenu:true})}
-        <div class="kpis" data-raid-combat-kpis></div><section class="cw-analysis-grid" id="raidEncounters" aria-label="Gefechte"></section></div>`:
+    const heading=`<div class="page-head"><div><h1 class="page-title">${combat?'Angriffe &amp; Verteidigung':tr("Raid Weekends")}</h1><div class="page-sub">${league}</div></div>${controls}</div>`;
+    root.innerHTML=heading+nav+(combat?`<div class="stack raid-week-layout"><section class="card raid-combat-summary">
+        <div class="raid-week-heading"><div><h2 class="card-title">${period}</h2><span class="note">${updated}</span></div><span class="badge ${live?'prep':''}">${phase}</span></div>
+        ${seg('tab','Perspektive',[{value:'attacks',label:'Angriff'},{value:'defenses',label:'Verteidigung'}],state.tab,{submenu:true})}
+        <div class="raid-week-kpis" data-raid-combat-kpis></div></section><section class="raid-encounters" id="raidEncounters" aria-label="Gefechte"></section></div>`:
         `<div class="stack raid-week-layout"><section class="card raid-week-overview"><div class="raid-week-heading"><div><h2 class="card-title">${period}</h2><span class="note">${updated}</span></div><span class="badge ${live?'prep':''}">${phase}</span></div>
         ${metrics}${progress}</section>${myStatus}${participants}</div>`);
 
