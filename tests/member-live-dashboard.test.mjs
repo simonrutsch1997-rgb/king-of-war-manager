@@ -46,3 +46,8 @@ test('unplanned CW first attack may show a mirror only as a provisional suggesti
  const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],now});
  assert.equal(t.suggested,true);assert.equal(t.targets[0].tag,'#D');assert.equal(t.planKnown,false);
 });
+test('sparse CWL positions match lineup rank rather than raw season position',()=>{
+ const w={...war,kind:'cwl',attacksPerMember:1,clan:{...war.clan,attacks:0,members:[{tag:'#Q',mapPosition:12},{tag:'#P',mapPosition:5}]},opponent:{...war.opponent,members:[{tag:'#E',mapPosition:19},{tag:'#D',mapPosition:3}]}};
+ const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],now});
+ assert.equal(t.position,1);assert.equal(t.targets[0].tag,'#D');assert.equal(t.suggested,true);
+});

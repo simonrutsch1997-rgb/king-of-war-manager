@@ -2,10 +2,10 @@ import {departedWarMembers} from '../war-availability.js';
 import {store} from '../store.js';
 import {assetUrl,esc,warPhase,warResult,num} from '../util.js';
 import {forecastOpponent,memberTh} from '../cwl-planner.js';
-import {warHero,futureCwlHero,futureCwlProbabilityHtml,fillPredictions} from './warParts.js';
+import {dashboardWarDetailsHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,fillPredictions} from './warParts.js';
 import {clanHref} from '../scouting.js';
 import {mountTownHallSummary,townHallStats} from './townHallSummary.js';
-import {memberTargetsHtml,mountMemberTargets} from './memberLiveDashboard.js';
+
 import {memberCwlHtml,bindCwlOpponentProfiles} from './memberCwl.js';
 
 export function dashboardCwlRounds(season,tag,now=Date.now()){
@@ -44,14 +44,14 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const actual=r.war?.teamSize&&r.war?.opponent?.members?.length===r.war.teamSize?r.war.opponent.members:null;
         const estimated=!actual?.length&&opponent&&size?forecastOpponent(opponent,season.wars,size,selected).map(m=>({...m,townHallLevel:memberTh(m)})):[];
         const roster=actual?.length?actual:estimated;const stats=townHallStats(roster||[]);
-        const personalHtml=personal?(r.war&&['preparation','inWar'].includes(r.phase)?memberTargetsHtml(personal,now,r.war.id):memberCwlHtml(season,clan,store.session,published,forecast??null,selected)):'';
+        const personalHtml=personal&&(!r.war||!['preparation','inWar'].includes(r.phase))?memberCwlHtml(season,clan,store.session,published,forecast??null,selected):'';
         const departed=store.session?.shared&&r.war?departedWarMembers(r.war,clan,now):null;
-        body.innerHTML=personalHtml+(r.war?warHero(r.war,{overview:true,combatDetail:true,title:'Runde '+selected}):futureCwlHero({round:selected,clan,opponent,teamSize:size,season:season.season}))+
-            (departed?.size?'<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
+        body.innerHTML=personalHtml+(r.war?warHero(r.war,{overview:true,combatDetail:true,title:'Runde '+selected,link:false}):futureCwlHero({round:selected,clan,opponent,teamSize:size,season:season.season}))+
+            (r.war?dashboardWarDetailsHtml(r.war):'')+(departed?.size?'<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
             (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung':'Keine Aufstellung verfügbar')+(stats.average!=null?' · Ø RH '+num(stats.average,1)+' · '+stats.total+' Spieler':'')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card"><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
         if(!r.war){const slot=body.querySelector('[data-cwl-hero-prob]');if(slot)slot.innerHTML=forecast?futureCwlProbabilityHtml(f):'Prognose wird berechnet …';const score=body.querySelector('[data-cwl-hero-score]');if(score&&f?.available)score.textContent=num(f.us.mean,1)+' – '+num(f.them.mean,1);}
         if(opponent&&roster?.length)cleanup=mountTownHallSummary(body.querySelector('[data-round-enemy]'),{clan:opponent,roster,href:clanHref(opponent.tag,r.war?.id||season.season),dashboard:true});
-        mountMemberTargets(body);fillPredictions(body);
+        fillPredictions(body);
     };
     bindCwlOpponentProfiles(body,season);
     nav.addEventListener('click',e=>{const b=e.target.closest('[data-dashboard-round]');if(!b)return;selected=Number(b.dataset.dashboardRound);drawNav();draw();nav.querySelector('[data-dashboard-round="'+selected+'"]')?.focus();});

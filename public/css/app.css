@@ -2734,3 +2734,24 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .overview-dashboard .dashboard-comparison-tile{grid-column:span 3}
 .overview-dashboard .dashboard-comparison-tile:nth-child(n+5){grid-column:span 4}
 @media(max-width:850px){.overview-dashboard .dashboard-comparison-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-dashboard .dashboard-comparison-tile,.overview-dashboard .dashboard-comparison-tile:nth-child(n+5){grid-column:span 1}.overview-dashboard .dashboard-comparison-tile:first-child:nth-last-child(odd){grid-column:1/-1}}
+
+/* Personal dashboard: one actionable tile per live event, not per war section. */
+.dashboard-personal-tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px}
+.dashboard-personal-task{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
+.dashboard-task-head,.dashboard-task-position,.dashboard-task-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dashboard-task-head strong{min-width:0;overflow-wrap:anywhere}
+.dashboard-task-head .badge{white-space:normal}
+.dashboard-task-position strong{font-size:23px;font-variant-numeric:tabular-nums}
+.dashboard-task-targets{display:grid;gap:8px}
+.dashboard-task-opponent{display:flex;align-items:center;gap:10px;min-width:0}
+.dashboard-task-opponent img{width:42px;height:42px;object-fit:contain;flex:none}
+.dashboard-task-opponent div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.dashboard-task-opponent small{color:var(--muted)}
+.dashboard-task-footer{margin-top:auto;padding-top:8px;border-top:1px solid var(--border)}
+.dashboard-personal-performance{min-width:0;background:var(--surface-2);padding:12px;border-radius:8px}
+.dashboard-personal-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.dashboard-personal-metrics .kpi{min-width:0;background:transparent;overflow-wrap:anywhere}
+[data-dashboard-round-body],[data-overview-war]{scroll-margin-top:85px}
+.dashboard-war-rosters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px;margin-top:12px}
+.dashboard-war-roster-row{display:grid;grid-template-columns:30px minmax(0,1fr) 48px 58px;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+.dashboard-war-roster-row strong{overflow-wrap:anywhere;min-width:0}

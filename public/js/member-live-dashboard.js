@@ -24,13 +24,23 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwl
         const release=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published:null;
         const tactic=release?.tactics?.[w.round],released=release?.lineups?.[w.round];
         const matching=cwlReleaseConfirmed(w,release);
-        const provisional=phase==='preparation'&&tactic?.opponentTag===w.opponent?.tag&&released?.length===w.teamSize&&!matching;
-        const target=(matching||provisional)&&released?.includes(tag)&&tactic.strategy!=='free'?w.opponent.members?.find(e=>e.tag===tactic.targets?.[tag]):null;
-        const mirror=!matching&&!provisional&&(w.kind==='cwl'||!plan&&used===0)&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
-            ?w.opponent.members.find(e=>e.mapPosition===member.mapPosition):null;
-        if(target&&(provisional||member&&known&&limit>used))targets.push(target);
+        const lineupProvisional=phase==='preparation'&&released?.length===w.teamSize&&!matching;
+        const provisional=lineupProvisional&&tactic?.opponentTag===w.opponent?.tag;
+        const selected=lineupProvisional?released.includes(tag):member?true:complete?false:null;
+        const ownOrder=(roster||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity));
+        const enemyOrder=(w.opponent?.members||[]).slice().sort((a,b)=>(a.mapPosition??Infinity)-(b.mapPosition??Infinity));
+        const index=lineupProvisional?released.indexOf(tag):ownOrder.findIndex(m=>m.tag===tag);
+        const position=index>=0?index+1:null;
+        const done=known&&limit===used;
+        const target=(matching||provisional)&&released?.includes(tag)&&tactic?.strategy!=='free'?enemyOrder.find(e=>e.tag===tactic?.targets?.[tag]):null;
+        const canSuggest=selected===true&&!done&&(w.kind==='cwl'||!plan&&(used===0||used===null&&!member?.attacks?.length))&&enemyOrder.length===w.teamSize;
+        const mirror=canSuggest&&!(matching||provisional)&&position!=null?enemyOrder[index]:null;
+        // A sparse official map position may refer to the full season roster; use the actual lineup order.
+        if(target&&!done)targets.push(target);
         else if(mirror)targets.push(mirror);
-        tasks.push({suggested:!!mirror||provisional,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected:provisional?released.includes(tag):member?true:complete?false:null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,planKnown:!!plan||!!matching||!!provisional});
+        const actualTargets=(member?.attacks||[]).map(a=>enemyOrder.find(e=>e.tag===a.defenderTag)).filter(Boolean);
+        tasks.push({suggested:!!mirror||lineupProvisional,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected,position,own:member||null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,actualTargets,planKnown:!!plan||!!matching||!!provisional});
+
     }
     const raid=overviewRaid(raids,now);
     if(raid?.live){

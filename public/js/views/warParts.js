@@ -66,6 +66,10 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
     </section>`;
 }
 
+export function dashboardWarDetailsHtml(war){
+    return '<details class="card overview-context dashboard-war-details"><summary>Kriegsdetails</summary><div class="dashboard-war-rosters">'+[war.clan,war.opponent].map(side=>'<div><h3 class="card-title">'+esc(side.name)+'</h3>'+((side.members||[]).slice().sort((a,b)=>a.mapPosition-b.mapPosition).map((m,i)=>'<div class="dashboard-war-roster-row"><span>#'+(i+1)+'</span><strong>'+esc(m.name||m.tag)+'</strong><span>RH '+(m.townhallLevel??m.townHallLevel??'—')+'</span><span>'+(m.attacks?.length??0)+' Angr.</span></div>').join('')||'<p class="note">Keine Aufstellung verfügbar</p>')+'</div>').join('')+'</div></details>';
+}
+
 /** Future CWL matchup: same scoreboard layout, without invented live war data. */
 export function futureCwlHero({round,clan,opponent,teamSize,season}){
     return `<section class="card war-hero cwl-future-hero" aria-label="${esc(tr('Round {0}',round))} · ${esc(tr('CWL forecast'))}">
