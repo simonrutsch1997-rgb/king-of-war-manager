@@ -31,3 +31,11 @@ test('confirmed round publishes both parts atomically, unrelated rounds remain u
  assert.deepEqual(result.lineups[3],old);assert.deepEqual(result.tactics[3],t);
  assert.throws(()=>releaseCwlRound(plan,prior,{round:4,kind:'round'},{},at),/confirmed/);
 });
+test('preparation allows provisional tactics for published planned lineup; live rejects provisional',()=>{
+ const provisional={...t,confirmed:false};
+ const draft={...plan,tactics:{...plan.tactics,4:provisional}};
+ const w={state:'preparation',opponent:{tag:'#E',members:players}};
+ const r=releaseCwlRound(draft,prior,{round:4,kind:'round'},{4:w},at);
+ assert.deepEqual(r.lineups[4],next);assert.equal(r.tactics[4].confirmed,false);
+ assert.throws(()=>releaseCwlRound(draft,r,{round:4,kind:'round'},{4:{...w,state:'inWar'}},at),/confirmed/);
+});

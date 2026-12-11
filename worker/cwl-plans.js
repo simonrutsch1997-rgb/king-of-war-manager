@@ -84,7 +84,7 @@ export function releaseCwlRound(plan,prior,release,roundWars,at){
     }else{
         const t=plan.tactics[r];
         if(release.kind==='tactics'&&!same)fail('Release the current lineup before releasing attack targets.');
-        if(!t?.confirmed||!w||!['preparation','inWar'].includes(w.state))fail('Attack targets require confirmed game lineups.');
+        if(!t||!w||!['preparation','inWar'].includes(w.state)||(!t.confirmed&&(w.state!=='preparation'||w.opponent?.members?.length!==plan.teamSize||t.opponentTag!==w.opponent.tag)))fail('Attack targets require known opponent lineup (and confirmed own lineup on battle day).');
         if(release.kind==='round'){result.lineups[r]=next.slice();if(!same)status.lineupAt=at;}
         result.tactics[r]=t;status.tacticsAt=at;
     }

@@ -23,12 +23,13 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwl
         const release=w.kind==='cwl'?cwlPublished[String(w.season).slice(0,7)]?.published:null;
         const tactic=release?.tactics?.[w.round],released=release?.lineups?.[w.round];
         const matching=tactic?.opponentTag===w.opponent?.tag&&tactic?.confirmed&&released?.length===roster?.length&&roster?.every(p=>released.includes(p.tag));
-        const target=matching&&tactic.strategy!=='free'?w.opponent.members?.find(e=>e.tag===tactic.targets?.[tag]):null;
-        const mirror=!matching&&w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
+        const provisional=phase==='preparation'&&tactic?.opponentTag===w.opponent?.tag&&released?.length===w.teamSize&&!matching;
+        const target=(matching||provisional)&&released?.includes(tag)&&tactic.strategy!=='free'?w.opponent.members?.find(e=>e.tag===tactic.targets?.[tag]):null;
+        const mirror=!matching&&!provisional&&w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
             ?w.opponent.members.find(e=>e.mapPosition===member.mapPosition):null;
-        if(target&&member&&known&&limit>used)targets.push(target);
+        if(target&&(provisional||member&&known&&limit>used))targets.push(target);
         else if(mirror)targets.push(mirror);
-        tasks.push({suggested:!!mirror,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected:member?true:complete?false:null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,planKnown:!!plan||!!matching});
+        tasks.push({suggested:!!mirror||provisional,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,opponent:w.opponent?.name,round:w.round,selected:provisional?released.includes(tag):member?true:complete?false:null,remaining:known?limit-used:null,limit:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,planKnown:!!plan||!!matching||!!provisional});
     }
     const raid=overviewRaid(raids,now);
     if(raid?.live){
