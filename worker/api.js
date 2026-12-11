@@ -135,7 +135,7 @@ export async function getCwl(db, scenario=null, clanTag=null) {
 /* ---------------- History (derived once per collection) ---------------- */
 
 const HISTORY_BASE = 'history_base_v2';   // events/joinedAt folded through the last closed day, plus that day's roster
-const HISTORY_JSON = 'history_json_v4';   // the full /api/history response
+const HISTORY_JSON = 'history_json_v5';   // the full /api/history response
 const HISTORY_MAX = 1_900_000;         // D1 rows are limited to 2 MB
 
 /** Folds one day's roster into `state` (joins, departures, join dates). */
@@ -199,7 +199,12 @@ export async function rebuildHistory(db, { store = true } = {}) {
         CASE WHEN COUNT(m.tag)=c.member_count AND COUNT(CASE WHEN m.town_hall>0 THEN 1 END)=c.member_count THEN AVG(m.town_hall) END AS avg_th
         FROM clan_daily c LEFT JOIN member_daily m ON m.date=c.date GROUP BY c.date ORDER BY c.date`).all()).results;
     const warlog = (await db.prepare('SELECT data FROM warlog ORDER BY end_time').all()).results;
-    const head = JSON.stringify({ clanDaily, events: out.events, joinedAt: out.joinedAt, trackingSince: out.trackingSince || null });
+    const knownHalls=(await db.prepare(`SELECT tag,date,town_hall FROM (
+        SELECT tag,date,town_hall,ROW_NUMBER() OVER (PARTITION BY tag ORDER BY date DESC) AS position
+        FROM member_daily WHERE town_hall>0
+    ) WHERE position=1`).all()).results;
+    const lastTownHalls=Object.fromEntries(knownHalls.map(r=>[r.tag,{date:r.date,level:r.town_hall}]));
+    const head = JSON.stringify({ clanDaily, lastTownHalls, events: out.events, joinedAt: out.joinedAt, trackingSince: out.trackingSince || null });
     const text = `${head.slice(0, -1)},"warlog":[${warlog.map(r => r.data).join(',')}]}`;
     if (store) {
         if (text.length <= HISTORY_MAX) {
