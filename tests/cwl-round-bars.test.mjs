@@ -16,3 +16,9 @@ test('round details distinguish recorded war and future planning route',async()=
   assert.equal(cwlRoundHref('2026-12-01',5),'#/cwl/2026-12-01/round-5');
   assert.equal(cwlRoundHref('2026-12-01',1,{id:'cwl_123'}),'#/wars/cwl_123');
 });
+test('future comparison reuses live matchup cards with two directional odds, no false battle status',async()=>{
+  const {futureMatchupCards}=await import('../public/js/views/cwl.js');
+  const html=futureMatchupCards({rows:[{position:1,ours:{tag:'#A',name:'Own',th:18},enemy:{tag:'#B',name:'Rival',th:17}}]},{'#A|#B':{mu:2.7,p3:.75},'#B|#A':{mu:1.9,p3:.2}});
+  assert.match(html,/cw-matchup-card/);assert.match(html,/Aufstellungsplatz #1/);assert.match(html,/75% 3★/);assert.match(html,/20% 3★/);assert.match(html,/Vergleichsangriff/);
+  assert.doesNotMatch(html,/Nicht angegriffen|data-enemy-profile/);
+});

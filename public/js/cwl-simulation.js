@@ -3,7 +3,7 @@
  * simulated once per league run and contributes its stars and win bonus to
  * both sides. Reuses the CW predictor's attack, TH, destruction and pace model. */
 import {makeSide,paceScenarios} from './predict.js';
-import {PRIOR_SKILL,neutralAttackStars} from './matchup-model.js';
+import {PRIOR_SKILL,neutralAttackStars,estimateMatchup} from './matchup-model.js';
 import {completeWar,forecastAttackHistory,matchupEvidence,destructionEvidence,learnedUsage} from './matchup-history.js';
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {parseCoc,scoreResult} from './util.js';
@@ -123,7 +123,7 @@ function result(acc){return acc.n?{us:{...stat(acc.s),dest:sum(acc.d)/acc.n},the
 
 /** Real final wars are always exact; future rounds need real registered
  * player rosters and a complete own planned lineup. No fabricated league. */
-export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200}){
+export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200,detailPairs=[]}){
     const clans=season?.group?.clans||[];
     if(!clans.some(c=>c.tag===ownTag)||clans.length<2)return {reason:'No opponent group known yet.'};
     const roundCount=season.group.rounds?.length||clans.length-1,tags=clans.map(c=>c.tag);
@@ -196,5 +196,17 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
     }
     const rounds=perRound.map((a,i)=>({round:i+1,...result(a),available:a.n===sims}));
     const standings=complete?[...standing].map(([tag,p])=>({tag,name:clansByTag.get(tag).name,rank:stat(p.ranks),stars:stat(p.stars),wins:stat(p.wins),rankProbabilities:tags.map((_,i)=>p.ranks.filter(n=>n===i+1).length/sims),pFirst:p.ranks.filter(n=>n===1).length/sims,pTop3:p.ranks.filter(n=>n<=3).length/sims,progress:p.progress.map(stat)})).sort((a,b)=>a.rank.mean-b.rank.mean):[];
-    return {rounds,standings,complete,observedMatches,possibleMatches:tags.length*roundCount/2,sims,scheduleScenarios:new Set(schedules.map(s=>s.map(rd=>rd.map(([a,b])=>pair(a,b)).sort().join(',')).join(';'))).size,liveAttacks:history.attacks.length,form:Object.fromEntries(forms)};
+    // Conditional attack odds use the same three clan-form scenarios and
+    // individual matchup evidence as the season simulation, excluding absence.
+    const matchupOdds={};
+    for(const {ours,enemy,enemyClan} of detailPairs){
+        for(const [attacker,target,clan] of [[ours,enemy,ownTag],[enemy,ours,enemyClan]]){
+            const form=forms.get(clan);
+            if(!form||!safeTh(attacker)||!safeTh(target))continue;
+            const estimates=[-1,0,1].map(offset=>estimateMatchup(history,context,clan,attacker.tag,th(attacker),th(target),clamp(form.skill+offset*form.spread,.3,3),target.tag));
+            const weighted=key=>.25*estimates[0][key]+.5*estimates[1][key]+.25*estimates[2][key];
+            matchupOdds[attacker.tag+'|'+target.tag]={mu:weighted('mu'),p3:weighted('p3')};
+        }
+    }
+    return {rounds,standings,complete,matchupOdds,observedMatches,possibleMatches:tags.length*roundCount/2,sims,scheduleScenarios:new Set(schedules.map(s=>s.map(rd=>rd.map(([a,b])=>pair(a,b)).sort().join(',')).join(';'))).size,liveAttacks:history.attacks.length,form:Object.fromEntries(forms)};
 }

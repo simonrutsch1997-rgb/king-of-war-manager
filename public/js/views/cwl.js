@@ -1,4 +1,4 @@
-import {roundComparison,lineupPlayerHtml} from './cwlLineups.js';
+import {matchupRow} from './war.js';
 import {roundSimulationHtml} from './cwlSimulation.js';
 import {mountMemberCwl} from './memberCwl.js';
 import {confirmedCwlHistory,confirmedCwlSeason} from '../cwl-confirmed-history.js';
@@ -38,19 +38,25 @@ export function cwlRoundResultBar(war){
 export function cwlRoundHref(season,round,war){
     return war?'#/wars/'+encodeURIComponent(war.id):'#/cwl/'+encodeURIComponent(season)+'/round-'+round;
 }
+export function futureMatchupCards(comparison,matchupOdds={}){
+    if(!comparison?.rows?.length)return '<p class="note">Keine belastbaren Aufstellungsdaten verfügbar.</p>';
+    const normalize=(m,position)=>m?{...m,townhallLevel:m.th??m.townhallLevel??m.townHallLevel,mapPosition:position}:null;
+    const odds=(tag,th,targetTh,target)=>matchupOdds[tag+'|'+target];
+    return comparison.rows.map(r=>matchupRow(normalize(r.ours,r.position),normalize(r.enemy,r.position),odds,{phase:'preparation',position:r.position,estimated:true})).join('');
+}
 function renderFutureRound(root,season,round){
     const base='#/cwl/'+encodeURIComponent(season.season),ownTag=store.clan.tag;
     const match=season.group.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(ownTag));
     const opponent=season.group.clans.find(c=>c.tag===(match?.clanTag===ownTag?match?.opponentTag:match?.clanTag));
-    root.innerHTML=`<a class="back-link" href="${base}">← ${tr('Standings & rounds')}</a><div class="page-head"><div><h1 class="page-title">${tr('Round {0}',round)} · ${esc(opponent?.name||tr('Opponent not yet known'))}</h1><p class="page-sub">${fmtSeason(season.season)} · ${tr('Not started')}</p></div></div><div class="stack cwl-overview-layout">${cwlNav('standings',season.season)}<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Geschätzte Aufstellungen – noch keine bestätigten Angriffe oder Ergebnisse.</p></div>${opponent?`<a class="btn" href="${clanHref(opponent.tag,season.season)}">${tr('Open clan profile')}</a>`:''}</div><div id="futureRoundForecast" class="stack"><p class="note">${tr('Calculating CWL simulation…')}</p></div></section><section class="card"><div class="card-head"><div><h2 class="card-title">Voraussichtlicher Basisvergleich</h2><p class="card-sub">Vergleich nach Rathausstufe, keine verbindliche Aufstellung.</p></div></div><div id="futureRoundLineup" class="stack"><p class="note">${tr('Loading…')}</p></div></section></div>`;
+    root.innerHTML=`<a class="back-link" href="${base}">← ${tr('Standings & rounds')}</a><div class="page-head"><div><h1 class="page-title">${tr('Round {0}',round)} · ${esc(opponent?.name||tr('Opponent not yet known'))}</h1><p class="page-sub">${fmtSeason(season.season)} · ${tr('Not started')}</p></div></div><div class="stack cwl-overview-layout">${cwlNav('standings',season.season)}<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Geschätzte Aufstellungen – noch keine bestätigten Angriffe oder Ergebnisse.</p></div>${opponent?`<a class="btn" href="${clanHref(opponent.tag,season.season)}">${tr('Open clan profile')}</a>`:''}</div><div id="futureRoundForecast" class="stack"><p class="note">${tr('Calculating CWL simulation…')}</p></div></section><section class="card"><div class="card-head"><div><h2 class="card-title">Voraussichtlicher Basisvergleich</h2><p class="card-sub">Voraussichtliche Aufstellungsplätze und beidseitige Angriffschancen. Keine verbindliche Aufstellung oder Zuweisung.</p></div></div><div id="futureRoundLineup" class="stack"><p class="note">${tr('Loading…')}</p></div></section></div>`;
     let worker;
     const show=result=>{
         root.querySelector('#futureRoundForecast').innerHTML=result?roundSimulationHtml(result,round,season.group.clans):`<p class="note">${tr('Forecast unavailable')}</p>`;
         const detail=result?.detail;
         const target=root.querySelector('#futureRoundLineup');
         if(!detail){target.innerHTML='<p class="note">Keine belastbaren Aufstellungsdaten verfügbar.</p>';return;}
-        const comparison=roundComparison(detail.round,detail.planned,detail.teamSize,opponent?.tag);
-        target.innerHTML=comparison.rows.map(r=>`<div class="cwl-future-match"><span class="badge">#${r.position}</span>${lineupPlayerHtml(r.ours,{own:true})}${lineupPlayerHtml(r.enemy)}</div>`).join('');
+        target.innerHTML=futureMatchupCards(detail.comparison,result.matchupOdds);
+
     };
     try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{show(data.result);worker.terminate();};worker.onerror=()=>{show(null);worker.terminate();};worker.postMessage({overview:true,detailRound:round,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{show(null);}
     return ()=>worker?.terminate();

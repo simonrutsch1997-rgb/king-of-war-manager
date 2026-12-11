@@ -1,3 +1,4 @@
+import {roundComparison} from './views/cwlLineups.js';
 import {seasonRoster,seasonRounds,makeCwlRating,competitiveBaseline} from './cwl-planner.js';
 import {simulateCwl} from './cwl-simulation.js';
 
@@ -11,7 +12,11 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     const {rating}=makeCwlRating(historyWars,ownTag,cutoff,roster,archiveWars,{matchupProfiles});
     const rounds=seasonRounds(season,ownTag,teamSize,roster);
     const lineups=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?r.actual:competitiveBaseline(roster,r,teamSize,rating).baseline]));
-    const result=simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars,archiveWars,matchupProfiles,now,sims});
-    if(detailRound){const round=rounds.find(r=>r.round===detailRound);if(round)result.detail={round,planned:roster.filter(m=>lineups[detailRound]?.includes(m.tag)),teamSize};}
+    const round=rounds.find(r=>r.round===detailRound);
+    const detail=round?{round,planned:roster.filter(m=>lineups[detailRound]?.includes(m.tag)),teamSize}:null;
+    const comparison=detail?roundComparison(round,detail.planned,teamSize):null;
+    const detailPairs=comparison?.rows.filter(r=>r.ours&&r.enemy).map(r=>({ours:r.ours,enemy:r.enemy,enemyClan:comparison.opponent?.tag}))||[];
+    const result=simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars,archiveWars,matchupProfiles,now,sims,detailPairs});
+    if(detail)result.detail={...detail,comparison};
     return result;
 }
