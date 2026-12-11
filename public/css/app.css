@@ -2259,3 +2259,70 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .operational-person-meta .note {white-space:nowrap;overflow-wrap:normal;margin:0;font-size:12px}
 .operational-person-meta b {white-space:nowrap;max-width:none;font-size:12px;text-align:right}
 @media(max-width:600px){ #cwlBody .cwl-overview-layout {gap:16px} .cwl-round-action .btn{width:100%;text-align:center} }
+
+/* CWL planner: visual hierarchy, compact cards, shared responsive table paging. */
+.cwl-planner-layout {gap:20px}
+.cwl-planner-layout > .card {display:grid;gap:14px;min-width:0}
+.cwl-planner-layout > .card > .card-head {margin:0}
+.cwl-planner-overview .kpis {grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.cwl-planner-settings {display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.cwl-planner-settings .field {flex:1 1 190px;min-width:0}
+.cwl-planner-settings .btn {min-height:44px}
+.cwl-roster-actions {margin:0}
+.cwl-mobile-label {display:none}
+.cwl-availability-days {display:grid;grid-template-columns:repeat(7,minmax(28px,1fr));gap:4px;min-width:0}
+.cwl-availability-day {display:grid;justify-items:center;gap:3px;padding:4px;border:1px solid var(--line);border-radius:var(--radius-sm);font-size:11px;cursor:pointer}
+.cwl-availability-day.is-fixed {opacity:.65;cursor:default}
+.cwl-availability-day input {margin:0;accent-color:var(--accent-solid)}
+.cwl-round-panel {gap:14px}
+.cwl-round-prognosis {padding:12px;background:var(--surface-2);border-radius:var(--radius-sm)}
+.cwl-round-prognosis .cwl-simulation-round {margin:0}
+.cwl-planner-match-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.cwl-planner-match {display:grid;gap:12px;min-width:0}
+.cwl-planner-match-side {min-width:0}
+.cwl-planner-match-side + .cwl-planner-match-side {border-left:1px solid var(--line);padding-left:12px}
+.cwl-planner-match .cwl-lineup-player .min-w-0 {max-width:none;min-width:0}
+.cwl-planner-match-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.cwl-planner-match-metrics > div {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.cwl-planner-match .field,.cwl-planner-match .select {width:100%;min-width:0;max-width:100%}
+.cwl-reward-progress details {border-top:1px solid var(--line);padding-top:12px}
+.cwl-reward-progress summary {cursor:pointer;font-weight:600}
+.cwl-reward-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+.cwl-reward-card {display:grid;gap:8px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;min-width:0}
+.cwl-reward-card .row strong {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwl-reward-card .row-wrap {justify-content:space-between;font-size:12px}
+@media(max-width:759px){
+ .cwl-planner-layout {gap:16px}
+ .cwl-planner-settings .btn {flex:1 1 120px}
+ .cwl-planner-scroll {overflow:visible}
+ .cwl-planner-table {display:block;min-width:0!important;width:100%!important;table-layout:auto!important}
+ .cwl-planner-table colgroup,.cwl-planner-table thead {display:none}
+ .cwl-planner-table tbody {display:grid;gap:10px}
+ .cwl-planner-table tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0}
+ .cwl-planner-table tbody tr.cwl-selected {border-color:var(--accent-solid)}
+ .cwl-planner-table tbody td {display:block;position:static!important;padding:0;border:0;min-width:0;white-space:normal!important;overflow-wrap:anywhere;background:transparent!important}
+ .cwl-planner-table tbody td:nth-child(1) {grid-column:1;grid-row:1;align-self:center}
+ .cwl-planner-table tbody td:nth-child(2) {grid-column:2;grid-row:1}
+ .cwl-planner-table tbody td:nth-child(9),.cwl-planner-table tbody td:nth-child(10) {grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}
+ .cwl-mobile-label {display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+ .cwl-availability-day {min-height:42px}
+ .cwl-planner-match-side + .cwl-planner-match-side {padding-left:8px}
+}
+/* Roster cards on every viewport: no horizontal scrolling, no duplicate controls. */
+.cwl-planner-layout .cwl-planner-scroll {overflow:visible}
+.cwl-planner-layout .cwl-planner-table {display:block;min-width:0!important;width:100%!important;table-layout:auto!important}
+.cwl-planner-layout .cwl-planner-table colgroup,.cwl-planner-layout .cwl-planner-table thead {display:none}
+.cwl-planner-layout .cwl-planner-table tbody {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.cwl-planner-layout .cwl-planner-table tbody tr {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;align-content:start}
+.cwl-planner-layout .cwl-planner-table tbody tr.cwl-selected {border-color:var(--accent-solid)}
+.cwl-planner-layout .cwl-planner-table tbody td {display:block;position:static!important;padding:0;border:0;min-width:0;white-space:normal!important;overflow-wrap:anywhere;background:transparent!important;grid-column:span 2}
+.cwl-planner-layout .cwl-planner-table tbody td:nth-child(1){grid-column:1;grid-row:1;align-self:center}
+.cwl-planner-layout .cwl-planner-table tbody td:nth-child(2){grid-column:2/-1;grid-row:1}
+.cwl-planner-layout .cwl-planner-table tbody td:nth-child(9),.cwl-planner-layout .cwl-planner-table tbody td:nth-child(10){grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}
+.cwl-planner-layout .cwl-mobile-label {display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+.cwl-planner-layout .cwl-planner-table .cell-player {min-width:0;white-space:normal}
+.cwl-planner-layout .cwl-planner-table .cell-player span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cwl-planner-layout .cwl-availability-days {grid-template-columns:repeat(7,minmax(0,1fr))}
+.cwl-planner-layout .cwl-availability-day {padding:4px 1px}
+.cwl-planner-layout .cwl-round-tabs button {display:grid;justify-items:center;gap:3px;min-height:48px;min-width:0}
+.cwl-planner-layout .cwl-round-tabs button small {font-size:10px;font-weight:400;white-space:normal;overflow-wrap:anywhere}

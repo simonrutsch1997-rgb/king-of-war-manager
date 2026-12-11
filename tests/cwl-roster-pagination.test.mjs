@@ -50,3 +50,13 @@ test('planner preserves shared table host and full-kader selection behavior',()=
     assert.match(source,/draft\.selected=roster\.map\(m=>m\.tag\)/);
     assert.match(source,/draft\.selected=\[\];draft\.unavailable=\{\}/);
 });
+
+test('CWL planner presents roster before round planning and retains all seven availability controls',()=>{
+    const source=readFileSync(new URL('../public/js/views/cwlPlanner.js',import.meta.url),'utf8');
+    const template=source.slice(source.indexOf('content.innerHTML=`<section class="card cwl-planner-overview"'));
+    assert.ok(template.indexOf('id="cwlRosterTable"')<template.indexOf('id="cwlRoundSimulation"'));
+    assert.ok(template.indexOf('cwl-reward-progress')<template.indexOf('id="cwlLeagueSimulation"'));
+    assert.match(source,/cwl-availability-days.*rr\.map\(r=>/);
+    assert.match(source,/data-availability=.*data-round=/);
+    assert.match(source,/cwl-planner-match-grid/);
+});
