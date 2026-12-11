@@ -55,7 +55,7 @@ test('canonical CWL scorecard starts with score and end with R1–R7', () => {
     const report=readFileSync(new URL('../public/js/views/reports.js',import.meta.url),'utf8');
     assert.doesNotMatch(report,/mountScorecard\(body, season, \{ summaryFirst: true \}\)/);
     const cwl=readFileSync(new URL('../public/js/views/cwl.js',import.meta.url),'utf8');
-    assert.match(cwl,/mountScorecard\(body, season, \{ summaryFirst: true \}\)/);
+    assert.match(cwl,/mountScorecard\(body, season, \{ summaryFirst: true, bonusRoot:/);
 });
 
 test('management is now inside members and old bookmarks still work',()=>{

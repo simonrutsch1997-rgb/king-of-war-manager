@@ -148,10 +148,10 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
     let exporters, forecastWorker, forecast;
 
     if (tab === 'scorecard') {
-        body.innerHTML = `<section class="card" aria-labelledby="sc-h"><div class="card-head"><div><h2 class="card-title" id="sc-h">${tr("Member scorecard")}</h2>
+        body.innerHTML = `<div class="stack"><div id="cwlBonusDashboard" class="stack"></div><section class="card" aria-labelledby="sc-h"><div class="card-head"><div><h2 class="card-title" id="sc-h">${tr("Member scorecard")}</h2>
             <p class="card-sub">${tr("Every attack per round, scored with the rules below. Sort any column; export to Excel to keep tweaking the scoring.")}</p></div></div>
-            <div class="stack">${scorecardHtml()}</div></section>`;
-        exporters = mountScorecard(body, season, { summaryFirst: true });
+            <div class="stack">${scorecardHtml()}</div></section></div>`;
+        exporters = mountScorecard(body, season, { summaryFirst: true, bonusRoot: body.querySelector("#cwlBonusDashboard"), clanTag: ourTag, admin: !!store.session?.shared });
     } else {
         const completed=ourWars.filter(w=>warPhase(w)==='ended');
         const played=ourWars.filter(w=>['ended','inWar'].includes(warPhase(w)));

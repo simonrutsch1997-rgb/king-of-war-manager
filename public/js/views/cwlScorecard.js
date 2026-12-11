@@ -5,6 +5,7 @@ import { t as tr } from "../i18n.js";
  * scoring live: weights sit on a "Scoring" sheet and every score is a formula.
  */
 import { esc, thImg, starsHtml, fmtSeason, prefs } from '../util.js';
+import { mountBonusDashboard } from './cwlBonus.js';
 import { mountTable } from '../ui.js';
 import { cwlAttackRows, cwlSummary, defaultWeights, weightLabels, scoreRow } from '../stats.js';
 import { exportExcel, exportPdf, XLSX_FIRST_ROW } from '../export.js';
@@ -58,7 +59,7 @@ export function scorecardHtml() {
 }
 
 /** Wires the scorecard for `season` inside `root`. */
-export function mountScorecard(root, season, { summaryFirst = false } = {}) {
+export function mountScorecard(root, season, { summaryFirst = false, bonusRoot = null, clanTag = null, admin = false } = {}) {
     let weights = { ...defaultWeights, ...prefs.get('cwlWeights', defaultWeights) };
     const rounds = Math.max(...season.wars.filter(w => w.ours).map(w => w.round), 0);
 
@@ -94,6 +95,7 @@ export function mountScorecard(root, season, { summaryFirst = false } = {}) {
 
     const tableEl = root.querySelector('#cwlScoreTable');
     let table = null;
+    const updateBonus = bonusRoot ? mountBonusDashboard(bonusRoot, season, clanTag, admin) : null;
     const compute = () => {
         const rows = cwlAttackRows(season, weights);
         const summary = cwlSummary(rows).map((p, i) => ({ ...p, rank: i + 1 }));
@@ -102,6 +104,7 @@ export function mountScorecard(root, season, { summaryFirst = false } = {}) {
     };
     const draw = () => {
         const { summary } = compute();
+        updateBonus?.(summary);
         if (!summary.length) { tableEl.innerHTML = ("<p class=\"empty\">" + tr("No attacks yet this season.") + "</p>"); return; }
         if (!table) table = mountTable(tableEl, { columns: columns(), rows: summary, sort: { key: 'score', dir: 'desc' }, caption: tr("CWL scorecard"), limit: 15, noun: 'members' });
         else table.setRows(summary);

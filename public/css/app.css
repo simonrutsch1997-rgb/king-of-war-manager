@@ -2454,3 +2454,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-progression-clan > img {width:24px;height:24px;object-fit:contain;flex:none}
 .cwl-progression-clan > span {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cwl-progression-clan > b {white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px}
+.cwl-bonus-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cwl-bonus-kpis>*{min-width:0;overflow-wrap:anywhere}
+.cwl-bonus-track{height:4px;min-width:65px;background:var(--line);border-radius:8px;margin-top:5px;overflow:hidden}
+.cwl-bonus-track i{display:block;height:100%;background:var(--accent);border-radius:8px}
+@media(max-width:650px){.cwl-bonus-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
