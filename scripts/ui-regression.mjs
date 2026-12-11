@@ -149,6 +149,15 @@ try{
     if(route==='cwl'||route.startsWith('cwl/rounds/')){
      await page.locator('.dashboard-unified-war').first().waitFor({timeout:20000});
     }
+    if(route.startsWith('cwl/rounds/')&&role==='admin'){
+     await page.locator('[data-focus-round="4"]').waitFor({timeout:20000});
+     await page.locator('[data-focus-round="4"]').click();
+     const rotation=page.locator('.war-shared-planner-grid .cwl-rotation-value').first();
+     if(await rotation.count()){
+      const geometry=await rotation.evaluate(e=>{const a=e.querySelector('.note').getBoundingClientRect(),b=e.querySelector('.badge').getBoundingClientRect(),card=e.closest('.dashboard-detail-matchup');return {horizontal:b.left>=a.right,aligned:Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<2,overflow:card.scrollWidth-card.clientWidth};});
+      assert.ok(geometry.horizontal&&geometry.aligned&&geometry.overflow<=3,'Planner rotation badge stays beside label: '+JSON.stringify(geometry));
+     }
+    }
     if(route==='cwl'&&role==='member'){
      await page.locator('.member-cwl-round').first().waitFor({timeout:20000});
      await page.locator('.member-cwl-round details summary').first().click();

@@ -2271,8 +2271,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-planner-match-side {min-width:0}
 .cwl-planner-match-side + .cwl-planner-match-side {border-left:1px solid var(--line);padding-left:12px}
 .cwl-planner-match .cwl-lineup-player .min-w-0 {max-width:none;min-width:0}
-.cwl-planner-match-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);padding-top:10px}
-.cwl-planner-match-metrics > div {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.cwl-planner-match-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;border-top:1px solid var(--line);padding-top:10px}
+.cwl-planner-match-metrics > div {display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;overflow-wrap:anywhere;min-height:24px}
 .cwl-planner-match .field,.cwl-planner-match .select {width:100%;min-width:0;max-width:100%}
 .cwl-reward-progress details {border-top:1px solid var(--line);padding-top:12px}
 .cwl-reward-progress summary {cursor:pointer;font-weight:600}
@@ -2408,9 +2408,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-status {justify-content:flex-start;gap:6px}
 
 /* Rotation is a metric, not an extra row in the player identity. */
-.cwl-round-panel .cwl-rotation-value {display:flex;align-items:center;min-height:24px}
-.cwl-round-panel .cwl-rotation-value .badge {max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.cwl-round-panel .cwl-mirror-reference {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.cwl-round-panel .cwl-rotation-value .badge {max-width:100%;white-space:nowrap;font-weight:600}
+.cwl-round-panel .cwl-mirror-reference {min-width:0;overflow-wrap:anywhere;margin:0}
 
 .cwl-planner-overview[hidden] {display:none!important}
 .cwl-season-forecast {gap:16px;min-width:0}
@@ -3464,3 +3463,12 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-decision-button.is-accept:hover{border-color:var(--good)}
 .dashboard-decision-button.is-reject:hover{border-color:var(--bad)}
 @media(max-width:560px){.dashboard-decision-actions{margin-left:auto;margin-bottom:6px}}
+
+/* Planner-only spacing: consistent gutters, one clear division per section. */
+.war-shared-planner-grid>.dashboard-detail-matchup{padding:14px;gap:12px}
+.war-shared-planner-grid .dashboard-detail-identity>div{min-width:0;overflow-wrap:anywhere}
+.war-shared-planner-grid .war-matchup-extra{display:grid;gap:10px;padding-top:10px;align-content:start}
+.war-shared-planner-grid .war-matchup-extra>.note{margin:0}
+.war-shared-planner-grid .cwl-plan-lock{min-height:24px;margin:0}
+@media(max-width:600px){.war-shared-planner-grid>.dashboard-detail-matchup{padding:10px;gap:8px}}
+@media(max-width:440px){.cwl-round-panel .cwl-planner-match-metrics{grid-template-columns:minmax(0,1fr)}}
