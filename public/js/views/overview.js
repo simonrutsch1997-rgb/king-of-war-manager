@@ -47,6 +47,7 @@ export function render(root) {
     const form = record(cwRecent);
     const rates=summaryRates(store.wars,store.history?.warlog,c.tag,[],now);
     const md = membershipDelta(30);
+    const membershipAlert=management&&showMembershipTrend(members().length,store.history?.clanDaily||[],store.history?.events||[],now);
     const oldCw=history.filter(e=>e.kind==='regular'&&e.result&&e.phase==='ended'&&time(e.endTime)>now-60*86400000&&time(e.endTime)<=now-30*86400000);
     const oldForm=record(oldCw),oldUsage=rates.cwRows.filter(r=>time(r.endTime)>now-60*86400000&&time(r.endTime)<=now-30*86400000);
     const oldRate=oldUsage.length?oldUsage.reduce((n,r)=>n+r.rate,0)/oldUsage.length:null;
@@ -90,24 +91,24 @@ export function render(root) {
             ${personal&&!management?blocks.roster:''}
             <div id="overviewPerformance"></div>
             ${!personal&&!management?'<div id="memberClanDevelopment"></div>':''}
-            <div class="overview-results-grid dashboard-history-grid">
+            <div class="overview-results-grid dashboard-history-grid ${membershipAlert?'':'dashboard-results-single'}">
                 <section class="card" aria-labelledby="recent-h">
                     <div class="card-head"><div><h2 class="card-title" id="recent-h">${tr("Recent results")}</h2><p class="card-sub">${tr("Results include the clan's public war log.")}</p></div>
                     <a class="btn" href="#/wars/history">${tr("All wars")}</a></div>
                     <div class="overview-result-list dashboard-recent-results">${history.filter(e => (e.kind==='regular'||e.id) && (e.phase === 'ended' || e.phase === 'unconfirmed')&&time(e.endTime)<=now).slice(0, 4).map(overviewResult).join('') || ("<p class=\"empty\">" + tr("No wars recorded yet.") + "</p>")}</div>
                 </section>
-                <section class="card" aria-labelledby="members-h">
+                ${membershipAlert?`<section class="card" aria-labelledby="members-h">
                     <div class="card-head"><div><h2 class="card-title" id="members-h">${tr("Membership")}</h2><p class="card-sub">${tr("Members per day") + " · 90 " + tr("Days")}</p></div>
                     <a class="btn" href="#/members/history">${tr("Details")}</a></div>
                     <div class="chart-box overview-member-chart"><canvas id="ovMembers" aria-label="${tr("Member count over time")}"></canvas></div>
-                </section>
+                </section>`:''}
             </div>
 
             ${priority.filter(key=>['pastEvents'].includes(key)).map(key=>blocks[key]).join('')}
              ${leagueDistribution(members())}
-            <details class="card overview-context"><summary class="card-title">Clanbenchmark</summary>${blocks.benchmark}</details>
-            ${management?'<details class="card overview-context" id="overviewRecruitment"><summary class="card-title">Rekrutierung · '+Math.max(0,50-members().length)+' freie Plätze</summary><div data-recruitment-body>'+recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[])+'</div></details>':''}
-            <details class="card overview-context"><summary>${tr("Clan details")}</summary><div class="grid-3">
+            ${blocks.benchmark}
+            ${management?'<section id="overviewRecruitment"><div data-recruitment-body>'+recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[])+'</div></section>':''}
+            <section class="dashboard-clan-information"><h2 class="card-title">${tr("Clan details")}</h2><div class="grid-3">
                 <section class="card span-2" aria-labelledby="about-h">
                     <h2 class="card-title" id="about-h" style="margin-bottom:10px">${tr("About {0}", esc(c.name))}</h2>
                     <p class="desc">${esc(c.description || '')}</p>
@@ -130,17 +131,17 @@ export function render(root) {
                         <div><dt>${tr("Required trophies")}</dt><dd>${num(c.requiredTrophies)}</dd></div>
                     </dl>
                 </section>
-            </div></details>
+            </div></section>
         </div>`;
 
     const rosterHistory=rosterHistoryData(store.history?.clanDaily||[],store.history?.events||[],90);
     const daily=rosterHistory.days.map((date,i)=>({date,member_count:rosterHistory.counts[i]}));
-    if (daily.filter(d=>d.member_count!=null).length > 1) {
+    if (membershipAlert && daily.filter(d=>d.member_count!=null).length > 1) {
         const cfg=lineConfig(daily.map(d => fmtDay(d.date)),daily.map(d=>d.member_count),{label:tr("Members"),color:cssVar('--series-1'),yMin:0,yMax:50});
         const dataset=cfg.data.datasets[0];dataset.borderWidth=3;dataset.pointRadius=ctx=>ctx.dataIndex===daily.length-1?5:daily.length>40?0:3;dataset.spanGaps=false;
         dataset.backgroundColor=ctx=>{const {chart}=ctx,area=chart.chartArea,color=cssVar('--series-1');if(!area)return color+'22';const g=chart.ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,color+'55');g.addColorStop(1,color+'04');return g;};
         chart(root.querySelector('#ovMembers'),cfg);
-    } else {
+    } else if(membershipAlert) {
         root.querySelector('#ovMembers').parentElement.innerHTML = ("<p class=\"empty\">" + tr("The chart fills in as daily snapshots are collected.") + "</p>");
     }
 
@@ -167,6 +168,13 @@ export function render(root) {
     return ()=>cleanups.forEach(fn=>fn());
 }
 
+// Five departures in seven days or a net loss of five from a verified recent snapshot.
+export function showMembershipTrend(count,daily=[],events=[],now=Date.now()){
+    if(count<35)return true;
+    const week=now-7*86400000;
+    const recent=daily.filter(d=>time(d.date)>=week&&time(d.date)<=now&&Number.isInteger(d.member_count));
+    return recent.some(d=>d.member_count-count>=5)||events.filter(e=>e.type==='leave'&&time(e.date||e.at)>=week&&time(e.date||e.at)<=now).length>=5;
+}
 function eventRaidCard(info){
     const r=info?.raid;
     const sub=!info?tr(store.dataAvailability?.raids===false?'Data unavailable':'No raid weekends recorded yet'):info.live?tr('Ends in')+' <span data-countdown="'+time(r.endTime)+'">'+countdown(time(r.endTime))+'</span>':tr('Last completed weekend')+' · '+fmtDay(new Date(time(r.startTime)));
