@@ -3239,3 +3239,53 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-lineup-fit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px}
 .member-lineup-fit>span{display:grid;gap:3px;min-width:0}
 .member-lineup-fit>span:last-child{text-align:right}
+
+/* Unified compact war dashboard. CWL uses the same shared tracks in every round. */
+.dashboard-season-compact{text-align:left}
+.dashboard-season-compact .card-title{margin:0}
+.dashboard-season-compact .card-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dashboard-season-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 0 14px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.dashboard-season-kpis>div{display:grid;gap:4px;min-width:0}
+.dashboard-season-kpis strong{font-size:22px;font-variant-numeric:tabular-nums}
+.dashboard-season-compact .overview-round-tabs{width:100%;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dashboard-season-compact .overview-round-tabs button{min-height:64px;padding:5px 3px}
+#dashboardCwlRounds .dashboard-round-personal{padding:10px 12px;min-height:0}
+#dashboardCwlRounds .dashboard-round-personal .member-cwl-personal{padding:0;border:0;background:transparent;gap:5px}
+.member-cwl-personal .member-cwl-match-players>div,.dashboard-target-matchup:not(.is-preview) .dashboard-task-own,.dashboard-target-matchup:not(.is-preview) .dashboard-task-opponent{border:0;background:transparent;padding:4px}
+.member-cwl-personal .member-cwl-match-players>div+div{padding:4px;border-left:1px solid var(--line)}
+.member-cwl-personal .member-cwl-player .th-sm{width:34px;height:34px}
+.matchup-comparison{display:grid;gap:4px;padding-block:4px;border-top:1px solid var(--line)}
+.matchup-compare-line{display:grid;grid-template-columns:1fr minmax(72px,1fr) 1fr;gap:6px;align-items:center;text-align:center}
+.matchup-compare-line strong:first-child{text-align:left}.matchup-compare-line strong:last-child{text-align:right}
+.matchup-result-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--surface-2);border-radius:7px;padding:8px}
+.matchup-result-strip>div{display:grid;gap:3px;min-width:0}
+.matchup-result-strip strong{font-size:14px;overflow-wrap:anywhere}
+.matchup-result-strip .note,.matchup-evidence{font-size:10px}
+.dashboard-detail-matchup,.dashboard-detail-head{grid-template-columns:minmax(0,1fr) minmax(74px,.8fr) minmax(0,1fr);gap:8px}
+.dashboard-detail-matchup{padding:7px;align-items:center}
+.dashboard-detail-matchup[data-own-matchup]{border-color:#c5a65b}
+.dashboard-detail-player:last-child{text-align:right}
+.dashboard-detail-player:last-child .dashboard-detail-identity{flex-direction:row-reverse}
+.dashboard-detail-identity{min-height:34px}
+.dashboard-detail-identity img{width:32px;height:32px;object-fit:contain;flex:none}
+.dashboard-lineup-center{display:grid;gap:3px;text-align:center;align-content:center;min-width:0}
+.dashboard-lineup-center strong{font-size:14px;font-variant-numeric:tabular-nums}
+.dashboard-lineup-center .overview-meter{height:5px}
+.dashboard-lineup-center.good strong{color:var(--good)}.dashboard-lineup-center.critical strong{color:var(--bad)}.dashboard-lineup-center.fair strong{color:var(--warn)}
+.dashboard-lineup-center.good .overview-meter i{background:var(--good)}.dashboard-lineup-center.fair .overview-meter i{background:var(--warn)}.dashboard-lineup-center.critical .overview-meter i{background:var(--bad)}
+@media(max-width:500px){.dashboard-season-kpis strong{font-size:17px}.dashboard-season-compact .overview-round-tabs small{font-size:8px;overflow-wrap:anywhere}.dashboard-season-compact .overview-round-tabs button{min-height:64px}.matchup-result-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-detail-identity{flex-wrap:wrap}.dashboard-detail-player:last-child .dashboard-detail-identity{justify-content:flex-end}.dashboard-detail-matchup,.dashboard-detail-head{grid-template-columns:minmax(0,1fr) minmax(62px,.7fr) minmax(0,1fr)}}
+.dashboard-opponent-roster .overview-th-summary{padding:0;border:0;background:transparent;box-shadow:none}
+.dashboard-opponent-roster .th-summary-clan{display:none}
+.dashboard-opponent-roster .th-summary-head{justify-content:flex-end;margin-bottom:8px}
+.dashboard-opponent-roster .th-summary-levels{min-height:84px}
+.dashboard-opponent-roster .th-summary-level{padding:5px 3px}
+.dashboard-unified-war .prob{padding-top:8px;margin-top:8px}
+.dashboard-unified-war .prob .prob-bar{height:12px}
+.dashboard-unified-war .cw-hero-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dashboard-unified-war .cw-hero-progress>div{display:flex;flex-direction:column;gap:6px}
+.dashboard-unified-war .cw-hero-progress .scout-bar-track{order:-1;height:12px;margin:0}
+#dashboardCwlRounds .dashboard-round-personal.no-match{justify-content:start}
+#dashboardCwlRounds .dashboard-round-personal .card-head{margin-bottom:4px}
+#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:none}
+#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head{display:flex;justify-content:flex-end;min-height:0}
+#dashboardCwlRounds .dashboard-round-personal .member-cwl-match-head>strong{display:none}

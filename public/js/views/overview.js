@@ -73,7 +73,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?seasonSummary(liveSeason,c.tag)+'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${dashboardWarDetailsHtml(w)}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}${regularWars.length?'</div>':''}`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,roundDashboard:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${dashboardWarDetailsHtml(w)}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · ${esc(w.opponent.name)}</h2><p class="card-sub">Spielaufstellung</p></div><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Clanprofil</a></div><div id="overviewEnemyTH${i}"></div></section></div>`).join('')}${regularWars.length?'</div>':''}`:''
 
     };
     root.innerHTML = `
@@ -144,7 +144,7 @@ export function render(root) {
         usage:recentCWUsage(store.wars,store.history?.warlog||[],c.tag),
         warOptions:dashboardRosterOptions(c,store.wars,store.cwl,store.warPlans.cwlPublished)
     })];
-    regularWars.forEach((w,i)=>{if(w.opponent?.tag)cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{clan:w.opponent,roster:[],href:clanHref(w.opponent.tag,w.id),remote:true,usage:recentCWUsage(store.wars,store.history?.warlog||[],w.opponent.tag),warOptions:w.opponent.members?.length?[warOption(w,'opponent',i)]:[]}));});
+    regularWars.forEach((w,i)=>{if(w.opponent?.tag)cleanups.push(mountTownHallSummary(root.querySelector('#overviewEnemyTH'+i),{clan:w.opponent,roster:w.opponent.members||[],href:clanHref(w.opponent.tag,w.id),dashboard:true}));});
     if(management)cleanups.push(mountOverviewManagement(root.querySelector('#overviewManagement'),history,{historyRoot:root.querySelector('#overviewManagementHistory'),feedRoot:root.querySelector('#dashboardClanFeed'),onScore:(value,state,comparison)=>{const card=root.querySelector('#overviewScore');if(!card)return;card.querySelector('.kpi-value').textContent=value?num(value.score,1)+' / 100':'—';card.querySelector('.kpi-sub').textContent=value?(comparison?signed(Math.round(comparison.delta*10)/10)+' Pkt. · seit '+fmtDay(comparison.date):value.count+'/'+members().length+' bewertet'):tr(state==='loading'?'Loading…':'Data unavailable');}}));
     cleanups.push(mountClanBenchmark(root.querySelector('#clanBenchmark'),reference=>{const el=root.querySelector('[data-recruitment-body]');if(el)el.innerHTML=recruitmentPolicyHtml(c,members(),store.history?.clanDaily||[],reference);}));
     if(!management&&!personal)cleanups.push(mountMemberClanDevelopment(root.querySelector('#memberClanDevelopment'),{clan:c,history:store.history,wars:store.wars,now}));
@@ -226,11 +226,6 @@ export function leagueDistribution(roster){
 
 }
 
-function seasonSummary(season,tag){
-    const standings=cwlStandings(season),pos=standings.findIndex(r=>r.tag===tag),ours=season.wars.filter(w=>w.clan?.tag===tag||w.opponent?.tag===tag);
-    const completed=ours.filter(w=>warPhase(w)==='ended'),wins=completed.filter(w=>{const a=w.clan.tag===tag?w.clan:w.opponent,b=w.clan.tag===tag?w.opponent:w.clan;return a.stars>b.stars||a.stars===b.stars&&a.destructionPercentage>b.destructionPercentage;}).length;
-    return `<section class="card dashboard-season"><div class="card-head"><h2 class="card-title">CWL · ${fmtSeason(season.season)}</h2><a class="btn" href="#/cwl/${encodeURIComponent(season.season)}">Tabelle</a></div><div class="kpis">${kpi('Live-Platz',pos<0?'—':(pos+1)+' / '+standings.length)}${kpi('Runden',completed.length+' / 7')}${kpi('Siege',wins)}</div></section>`;
-}
 
 function rateVisual(rate,previous){
     if(rate==null)return '';
