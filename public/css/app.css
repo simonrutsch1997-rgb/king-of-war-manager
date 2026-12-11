@@ -2506,3 +2506,47 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cw-history-bar .cw-trend-win{background:var(--good)}
 .cw-history-bar .cw-trend-stars{background:var(--accent-solid)}
 .cw-history-bar .cw-trend-usage{background:var(--warn)}
+
+/* Roster KPI layout: compact labels and fixed alert/identity slots. */
+.member-view-tabs {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.member-view-tabs button {min-width:0;border:0;border-radius:var(--radius-sm);padding:10px 6px;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+.member-view-tabs button[aria-pressed=true] {background:var(--surface-2);color:var(--text);box-shadow:inset 0 -2px var(--accent)}
+.member-kpi-card {gap:10px;grid-template-rows:auto 1fr;align-content:stretch;container-type:inline-size}
+.member-kpi-card .member-card-head {min-height:84px;align-items:center}
+.member-kpi-card .member-identity .li-main {min-width:0}
+.member-kpi-card .member-identity .li-title {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member-kpi-card .member-identity .member-new-badge {color:var(--info);border-color:var(--info);vertical-align:middle}
+.member-kpi-card .member-card-metrics {grid-template-rows:auto auto 1fr auto;gap:10px}
+.member-alert-strip {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:34px;padding:7px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--activity-status-color,var(--muted));font-size:12px;min-width:0}
+.member-alert-strip strong,.member-alert-strip span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member-alert-strip span {font-size:11px;color:var(--muted)}
+.member-kpi-card.member-alert-kick,.member-kpi-card.member-alert-violation {border:2px solid var(--bad);box-shadow:inset 3px 0 var(--bad)}
+.member-kpi-card.member-alert-inactive {border:2px solid var(--warn);box-shadow:inset 3px 0 var(--warn)}
+.member-alert-kick .member-alert-strip,.member-alert-violation .member-alert-strip {background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.member-alert-inactive .member-alert-strip {background:var(--surface-2);border-color:var(--warn);color:var(--warn)}
+.member-alert-strip.is-alert strong {font-weight:750}
+.member-kpi-card .member-core-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+.member-kpi {display:grid;gap:5px;min-width:0;padding:10px;border-radius:var(--radius-sm);background:var(--surface-2)}
+.member-kpi span,.member-kpi-hero span,.member-section-label {font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member-kpi strong {font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.member-kpi strong small {font-size:11px;color:var(--muted);font-weight:400}
+.member-core-kpis .member-kpi strong {font-size:26px}
+.member-kpi-bar {height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.member-kpi-bar i {display:block;height:100%;border-radius:inherit}
+.member-kpi-section {display:grid;gap:8px;align-content:start;min-width:0}
+.member-section-label {font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.member-kpi-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.member-kpi-hero {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:10px;border-radius:var(--radius-sm);background:var(--surface-2)}
+.member-kpi-hero strong {grid-row:span 2;font-size:26px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.member-kpi-hero small {font-size:11px;color:var(--muted)}
+.member-progress {display:grid;grid-template-columns:72px minmax(0,1fr) 40px;align-items:center;gap:8px;font-size:12px;min-width:0}
+.member-progress strong {text-align:right;font-variant-numeric:tabular-nums}
+.member-tool-status {font-size:11px;color:var(--muted);text-align:right;min-height:14px}
+@container (min-width: 290px) {.member-kpi-section .member-kpi-row:has(> :nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}}
+.member-name-row {display:flex;align-items:center;gap:5px;min-width:0}
+.member-name-row .li-title {flex:1;min-width:0}
+.member-name-row .member-new-badge {flex:none}
+.member-status-button.win {border-top:2px solid var(--good)}
+.member-status-button.warn {border-top:2px solid var(--warn)}
+.member-status-button.loss {border-top:2px solid var(--bad)}
+.member-status-button.prep {border-top:2px solid var(--info)}

@@ -46,17 +46,25 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
     const newBadge = showOffense ? newMemberBadge(joined,now) : '';
     const league = m.leagueTier || m.league;
     const statusLabel = status ? tr(statuses[status][1]) : null;
+    const kick=showValue&&['recruitKick','kickReview'].includes(assessment?.recommendation);
+    const inactive=showValue&&activity?.state==='flagged';
+    const prominent=showValue&&(kick||inactive||status==='violation');
+    const statusShort={active:'Aktiv',review:'Auffällig',violation:'Regelverstoß',unknown:'Unklar',grace:'Schonfrist',unrated:'Unbewertet'};
+    const alert=kick?(assessment.recommendation==='recruitKick'?'Kick empfohlen':'Kick prüfen'):status==='violation'?'Regelverstoß':inactive?'Aktivität fehlt · '+activity.days+' T.':assessment?.recommendation==='warn'?'Verwarnung':assessment?.recommendation==='watch'?'Beobachten':assessment?.recommendation==='absence'?'Abwesend':null;
+    const alertDetail=[statusLabel,showValue&&assessment?.recommendation?tr(recommendationLabels[assessment.recommendation]):null,inactive?'Keine beobachtete Aktivität seit '+activity.days+' Tagen (kein Login-Zeitpunkt)':null].filter(Boolean).join(' · ');
+    const modern=!!mode&&showValue;
+    const rushValue=profile?.th===m.townHallLevel?profile?.score:null;
     const categoryLabels = {heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets',...(mode?{equipment:'Hero equipment'}:{})};
     const categories = profile?.th===m.townHallLevel ? profile?.categories : null;
     const valueTitle = tr('Clan value')+(value?.provisional?' · '+tr('Provisional rating'):'');
-    return `<a class="member-card${showValue&&assessment?.recommendation==='recruitKick'?' member-recruit-reject':''}${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
+    return `<a class="member-card${modern?' member-kpi-card':''}${modern&&prominent?(kick?' member-alert-kick':status==='violation'?' member-alert-violation':' member-alert-inactive'):''}${showValue&&assessment?.recommendation==='recruitKick'?' member-recruit-reject':''}${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
         <div class="member-card-head">
             <div class="member-identity">
                 <img class="th-img" src="${thImg(m.townHallLevel)}" alt="${tr("Town Hall {0}", m.townHallLevel)}">
                 <div class="li-main">
-                    <p class="li-title" title="${esc(m.name)}">${esc(m.name)}</p>
+                    ${modern?`<div class="member-name-row"><p class="li-title" title="${esc(m.name)}">${esc(m.name)}</p>${newBadge}</div>`:`<p class="li-title" title="${esc(m.name)}">${esc(m.name)}</p>`}
                     ${statusLabel ? `<span class="sr-only">${esc(tr("Status"))}: ${esc(statusLabel)}</span>` : ''}
-                    ${newBadge? `<p class="li-sub member-role-line"><span>${roleNames[m.role] || ''}</span>${newBadge}</p>` : `<p class="li-sub">${roleNames[m.role] || ''}</p>`}
+                    ${newBadge&&!modern? `<p class="li-sub member-role-line"><span>${roleNames[m.role] || ''}</span>${newBadge}</p>` : `<p class="li-sub">${roleNames[m.role] || ''}</p>`}
                     <p class="li-sub">TH${m.townHallLevel} · XP ${m.expLevel}</p>
                 </div>
             </div>
@@ -67,7 +75,14 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             </div>
         </div>
         ${showOffense ? `<div class="member-card-metrics">
-            <div class="member-card-badges">
+            ${modern?`<div class="member-alert-strip ${prominent?'is-alert':''}" title="${esc(alertDetail)}"><strong>${esc(alert||statusShort[status]||'Status offen')}</strong><span>${inactive&&(kick||status==='violation')?esc(activity.days+' T. ohne Aktivität'):alert&&statusShort[status]&&alert!==statusShort[status]?esc(statusShort[status]):''}</span></div>
+            <div class="member-card-badges member-core-kpis">
+              <div class="member-kpi" title="${esc(valueTitle)}"><span>Score</span><strong>${value?.score==null?'—':num(value.score,0)+'<small>/100</small>'}${value?.provisional?' ~':''}</strong>${kpiBar(value?.score,'var(--accent)')}</div>
+              <div class="member-kpi" title="${esc('Offensivfortschritt · Referenz RH ' +(profile?.target??'—')+(profile?.stale?' · Veraltet':'')+' · hoher Wert = besser')}"><span>Rush</span><strong style="color:${offenseScoreColor(rushValue)}">${scoreText(rushValue)}</strong>${kpiBar(rushValue,offenseScoreColor(rushValue))}</div>
+            </div>
+            ${performanceMetrics(mode,performance,assessment,profile,showValue,categories)}
+            ${showSignins?`<div class="member-tool-status" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">Tool · ${signedIn===true?'Aktiv':signedIn===false?'Offen':'—'}</div>`:''}
+            `:`<div class="member-card-badges">
                 ${showValue ? `<span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>` : ''}
                 ${rushBadge(profile,m.townHallLevel)}
                 ${showValue?activityBadge(activity):''}
@@ -76,20 +91,21 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             </div>
             ${showValue&&assessment?.recruitment?`<div class="recruitment-summary"><strong>${tr(assessment.recruitment.status==='reject'?'Remove new recruit':assessment.recruitment.status==='unknown'?'Recruitment evidence incomplete':assessment.recruitment.status==='review'?'Review recruitment fit':'Recruitment fit')}</strong><span>${assessment.recruitment.status==='reject'?tr('Below clan, growth and promotion targets'):tr('Recruitment assessment')}</span></div>`:''}
             ${mode && mode!=='development'?performanceMetrics(mode,performance,assessment,profile,showValue):''}
-            ${(!mode||mode==='development')? `<div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>` : ''}
+            ${(!mode||mode==='development')? `<div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>` : ''}`}
         </div>` : ''}
     </a>`;
 }
 
 const display=(n,d=0,suffix='')=>Number.isFinite(n)?num(n,d)+suffix:'—';
 const pct=n=>Number.isFinite(n)?display(n*100,0,'%'):'—';
-function performanceMetrics(mode,p,r,profile,admin){
-    const metrics=mode==='combat'?
-        [['Expected stars vs same TH',display(p?.combat,2)],['Expected stars including usage',display(p?.matchupSamples?p.expected:null,2)],['Prognostizierte Zuverlässigkeit',pct(p?.reliability)],['Matchup samples',display(p?.matchupSamples)],['Angriffe · Historie',display(p?.attacks)],['Ø Sterne · Historie',display(p?.avgStars,2)],['Destruction',display(p?.destruction,0,'%')],['Triple rate',pct(p?.triples)],['Form trend',display(p?.trend,2,' ★')]]:
-        mode==='activity'&&admin?
-        [['CW',display(r?.cw)],['CWL',display(r?.cwl)],['Attacks',display(r?.attackCount)],['Wars with missed attacks',display(r?.missedEvents)],['Missed attacks',display(r?.missed)],['Bewertete Planverstöße',display(r?.penalizedPlanWars)],['Raid participation',display(r?.raidRate,0,'%')],['Clan Games',display(r?.currentPoints)+(r?.gamesPartial?' ~':'')],['Lifetime points',display(r?.lifetimePoints)],['Prognostizierte Zuverlässigkeit',pct(p?.reliability)]]:
-        [['Expected stars vs same TH',display(p?.combat,2)],['Prognostizierte Zuverlässigkeit',pct(p?.reliability)],['Offense',display(profile?.score,0,'%')],['Angriffe · Historie',display(p?.attacks)],['Ø Sterne · Historie',display(p?.avgStars,2)],['Form trend',display(p?.trend,2,' ★')]];
-    return `<div class="member-performance-metrics">${metrics.map(([label,value])=>`<div><span>${tr(label)}</span><strong>${value}</strong></div>`).join('')}</div>`;
+const kpiBar=(n,color='var(--good)')=>`<div class="member-kpi-bar" aria-hidden="true"><i style="width:${Number.isFinite(n)?Math.max(0,Math.min(100,n)):0}%;background:${color}"></i></div>`;
+const metric=(label,value,detail)=>`<div class="member-kpi" title="${esc(detail||label)}"><span>${esc(label)}</span><strong>${value}</strong></div>`;
+function performanceMetrics(mode,p,r,profile,admin,categories){
+    const row=(items)=>`<div class="member-kpi-row">${items.map(a=>metric(...a)).join('')}</div>`;
+    if(mode==='development')return `<div class="member-kpi-section"><span class="member-section-label">Ausbau</span>${[['heroes','Helden'],['troops','Truppen'],['spells','Zauber'],['pets','Begleiter'],['equipment','Equipment']].map(([key,label])=>{const n=categories?.[key]?.score;return `<div class="member-progress"><span>${label}</span>${kpiBar(n,offenseScoreColor(n))}<strong>${scoreText(n)}</strong></div>`;}).join('')}</div>`;
+    if(mode==='combat')return `<div class="member-kpi-section"><span class="member-section-label">Leistung</span><div class="member-kpi-hero"><span>Ø Sterne</span><strong>${display(p?.avgStars,2,' ★')}</strong><small>${display(p?.attacks)} Angriffe</small></div>${row([['3-Sterne',pct(p?.triples),'Dreisternequote'],['Zerstörung',display(p?.destruction,0,'%'),'Ø Zerstörung']])}${kpiBar(Number.isFinite(p?.triples)?p.triples*100:null)}</div>`;
+    if(mode==='activity'&&admin)return `<div class="member-kpi-section"><span class="member-section-label">Aktivität</span><div class="member-kpi-hero"><span title="Bestätigte historische Angriffe aller verfügbaren Clans">Angriffsquote</span><strong>${pct(p?.observedUsage)}</strong><small>${p?.observedAvailable?display(p.observedUsed)+' / '+display(p.observedAvailable):'—'} · Historie</small></div>${kpiBar(Number.isFinite(p?.observedUsage)?p.observedUsage*100:null)}${row([['Nichtangriffe',display(r?.missed)],['Planverstöße',display(r?.penalizedPlanWars)],['Raids',display(r?.raidRate,0,'%'),'Raid-Teilnahme'],['Clanspiele',display(r?.currentPoints)+(r?.gamesPartial?' ~':'')]])}</div>`;
+    return `<div class="member-kpi-section"><span class="member-section-label">Prognose</span>${row([['Kampfstärke',display(p?.combat,2,' ★'),'Erwartete Sterne gegen gleiches Rathaus bei ausgeführtem Angriff'],['Zuverlässigkeit',pct(p?.reliability),'Prognostizierte Angriffszuverlässigkeit']])}<span class="member-section-label">Leistung</span>${row([['Ø Sterne',display(p?.avgStars,2,' ★'),'Historischer Sternedurchschnitt'],['3-Sterne',pct(p?.triples),'Historische Dreisternequote']])}</div>`;
 }
 // A separate public renderer never consumes management assessments or thresholds.
 export function sportingCard(m,performance=null,mode='overall'){
@@ -155,8 +171,8 @@ export function render(root,params={}) {
         <div class="stack">
             ${memberNav(params.matrix?'matrix':'roster')}
             <div id="memberSummary"></div>
+            ${params.matrix?'':`<div class="member-view-tabs" role="group" aria-label="Ansicht">${[['overall','Übersicht'],['combat','Kampf'],...(showValue?[['activity','Aktivität'],['development','Ausbau']]:[])].map(([mode,label])=>`<button type="button" data-member-mode="${mode}" aria-pressed="${state.mode===mode}">${label}</button>`).join('')}</div>`}
             <div class="controls">
-                ${params.matrix?'':select('mode',tr('View'),[{value:'overall',label:tr('Overall')},{value:'combat',label:tr('Combat')},...(showValue?[{value:'activity',label:tr('Activity')}]:[]),...(showValue?[{value:'development',label:tr('Development')}]:[])],state.mode)}
 
                 <label class="field">${tr('Search players')}<input class="input" id="memberSearch" type="search" value="${esc(state.search)}" placeholder="${tr('Name')} / Tag"></label>
                 ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label)}))],state.recommendation):''}
@@ -177,11 +193,11 @@ export function render(root,params={}) {
     const performance=performanceProfiles([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],store.clan.tag,cutoff,members(),store.archiveWars,{matchupProfiles:store.matchupProfiles});
     const summary=root.querySelector('#memberSummary');
     summary.addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(!b)return;state.status=b.dataset.status;draw();});
-    if(!params.matrix)bindSelect(root,'mode',v=>{state.mode=v;draw();});
+    if(!params.matrix)root.querySelector('.member-view-tabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-member-mode]');if(!b)return;state.mode=b.dataset.memberMode;root.querySelectorAll('[data-member-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.memberMode===state.mode)));draw();});
     const draw = () => {
 
         const all = roster();
-        summary.innerHTML=showValue&&state.date===latest?`<div class="member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span>${tr(label)}</span><strong>${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
+        summary.innerHTML=showValue&&state.date===latest?`<div class="member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span>${esc(({all:'Mitglieder',active:'Aktiv',review:'Auffällig',violation:'Verstöße',unknown:'Unklar',grace:'Schonfrist',unrated:'Unbewertet'})[k]||tr(label))}</span><strong>${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
 
         const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
         const current=state.date===latest, values=current&&showValue?new Map([...assessments].map(([tag,r])=>[tag,r.value])):new Map();

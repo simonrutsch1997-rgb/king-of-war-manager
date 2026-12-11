@@ -27,7 +27,7 @@ test('roster card border classes match current management evaluations and disapp
     assert.match(root.innerHTML,/href="#\/members" aria-current="page"/);
     assert.doesNotMatch(root.innerHTML,/blacklist/i);
     await new Promise(resolve=>setImmediate(resolve));
-    for (const row of rows) assert.match(grid.innerHTML,new RegExp('member-card activity-status-'+row.status+'[^>]*href="#/members/'+row.tag.slice(1)+'"'));
+    for (const row of rows) assert.match(grid.innerHTML,new RegExp('member-card[^"]* activity-status-'+row.status+'[^>]*href="#/members/'+row.tag.slice(1)+'"'));
     await handlers['[data-select="date"]']({target:{value:store.memberDates[1]}});
     assert.doesNotMatch(grid.innerHTML,/activity-status-/);
     await handlers['[data-select="date"]']({target:{value:store.memberDates[0]}});

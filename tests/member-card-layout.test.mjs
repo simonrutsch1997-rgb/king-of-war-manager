@@ -69,3 +69,15 @@ test('sporting cards expose only recorded combat metrics, not predicted reliabil
     assert.equal((html.match(/<div><span>/g)||[]).length,4);
     assert.doesNotMatch(html,/1\.999|Rush|Score|activity-status|member-signin|recruitment/);
 });
+
+test('KPI roster cards retain new players and prioritize confirmed management alerts',()=>{
+    const joined={date:'2026-12-10',beforeTracking:false},now=Date.parse('2026-12-11');
+    const render=(status,activity,assessment,mode='overall')=>card(m,status,profile,true,{score:86},joined,now,true,true,true,activity,assessment,mode,{combat:2.5,reliability:.9,avgStars:2.4,triples:.6,observedUsage:.5,observedUsed:1,observedAvailable:2});
+    const kick=render('violation',{state:'flagged',days:9},{recommendation:'recruitKick'});
+    assert.match(kick,/member-alert-kick/);assert.match(kick,/Kick empfohlen/);assert.match(kick,/member-new-badge/);
+    assert.match(render('violation',null,null),/member-alert-violation/);
+    assert.match(render('review',{state:'flagged',days:8},null),/member-alert-inactive/);
+    assert.doesNotMatch(kick,/Prognostizierte Zuverlässigkeit<\/span>/);
+    assert.match(render('active',null,null,'activity'),/50%/);
+    assert.match(render('active',null,null,'development'),/member-progress/);
+});
