@@ -3338,3 +3338,20 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-participant-id strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .raid-participant small { color:var(--muted); font-size:12px; }
 .raid-participant-result { text-align:right; font-variant-numeric:tabular-nums; }
+
+.raid-week-layout { gap:16px; }
+.raid-week-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.raid-week-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0; }
+.raid-week-kpis .kpi { min-width:0; padding:12px 14px; background:var(--surface-2); }
+.raid-week-kpis .kpi-value { font-size:clamp(20px,2vw,28px); font-variant-numeric:tabular-nums; }
+.raid-week-participation,.raid-week-roster .raid-participants { border-top:1px solid var(--line); padding-top:12px; }
+.raid-week-participation .prob-bar { margin:12px 0 8px; height:8px; }
+.raid-week-own { display:grid; grid-template-columns:minmax(0,1fr) repeat(2,minmax(7rem,auto)); align-items:center; gap:16px; }
+.raid-week-own .member-identity { min-height:0; margin-top:8px; }
+.raid-week-own .raid-week-value { padding-inline-start:16px; border-inline-start:1px solid var(--line); }
+.raid-week-roster summary { cursor:pointer; }
+@media(max-width:600px){
+    .raid-week-kpis,.raid-week-own { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .raid-week-own > div:first-child { grid-column:1/-1; }
+    .raid-week-own .raid-week-value { padding-inline-start:0; border:0; }
+}
