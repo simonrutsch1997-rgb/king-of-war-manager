@@ -2627,3 +2627,18 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
  .player-profile-sections [data-profile-section="combat"] > .player-dashboard-card .chart-box.sm,
  .player-profile-sections [data-profile-section="activity"] > .player-dashboard-card .chart-box.sm {height:220px}
 }
+
+/* Same header → centred submenu → content rhythm as CWL. */
+.player-profile-layout > #playerProfileNav {align-self:center;margin-bottom:0}
+@media(min-width:900px){#playerProfileNav > button {flex:none}}
+.profile-overview-grid {align-items:stretch}
+.profile-overview-grid > .card {min-width:0;height:100%}
+.profile-overview-grid .player-dashboard-card .chart-box.sm {height:230px}
+.profile-overview-grid .card-head {align-items:center}
+.profile-summary-metric {display:grid;gap:6px;min-width:0}
+.profile-summary-metric > div:first-child,.profile-summary-rows > div {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.profile-summary-metric > div:first-child > span,.profile-summary-rows b {white-space:nowrap;font-variant-numeric:tabular-nums}
+.profile-summary-rows > div {padding:10px 0;border-bottom:1px solid var(--line)}
+.profile-summary-rows > div:last-child {border-bottom:0}
+.profile-overview-grid .ps-bar {height:8px}
+.page-head.player-profile-head {padding:0}

@@ -59,7 +59,7 @@ export function render(root, { tag }) {
 
         root.innerHTML = `
             <a class="back-link" href="#/members">${icons.back}${tr("Members")}</a>
-            <div class="page-head player-profile-head card">
+            <div class="page-head player-profile-head">
                 <div class="player-profile-identity">
                     <div class="player-profile-townhall"><img id="playerTownHall" src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}"></div>
                     <div class="player-profile-copy"><h1 class="page-title" id="playerName">${esc(name)}</h1>
@@ -69,7 +69,7 @@ export function render(root, { tag }) {
                 ${showValue&&(current||last)?'<button class="btn btn-primary" id="playerNoteJump" type="button" aria-controls="playerNoteForm" aria-expanded="false">Notiz erstellen</button>':''}
                 ${exportButtons()}
             </div>
-            <nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
+            <div class="stack player-profile-layout"><nav class="seg submenu member-subnav" id="playerProfileNav" aria-label="${tr('Player')}">${[['overview','Overview'],['combat','Combat'],...(showValue||store.session?.tag===tag?[['activity','Activity']]:[]),['development','Ausbau'],['history','History'],...(showValue?[['management','Bewertung']]:[])].map(([id,label])=>`<button type="button" data-profile-tab="${id}" aria-pressed="${id==='overview'}">${tr(label)}</button>`).join('')}</nav>
             <div class="stack player-profile-sections">
                 ${showValue&&(current||last)?`<section class="card player-notes-card" data-profile-section="overview" id="playerNotes"><div class="card-head"><div><h2 class="card-title">Interne Notizen</h2><p class="card-sub">Nur für Admins sichtbar</p></div></div><form class="stack" id="playerNoteForm" hidden><label class="field"><span>Neue Notiz</span><textarea class="input" name="text" maxlength="1000" required placeholder="Notiz zum Spieler…"></textarea></label><div class="row-wrap"><button class="btn btn-primary" type="submit">Notiz speichern</button><button class="btn" type="button" id="playerNoteCancel">Abbrechen</button></div></form><p class="note" id="playerNoteMessage" role="status" hidden></p><div id="playerNoteList"><p class="note">Laden…</p></div></section>`:''}
                 ${current&&showValue?`<section class="card" id="playerManagementAssessment" data-profile-section="management" hidden><p class="note">${tr("Loading…")}</p></section>`:""}
@@ -91,7 +91,7 @@ export function render(root, { tag }) {
                 ${raids.length ? `<section class="card" data-profile-section="activity" hidden aria-labelledby="raid-h"><div class="card-head"><div><h2 class="card-title" id="raid-h">${tr("Raid Weekends")}</h2></div></div><div id="plRaids"></div></section>` : ''}
 
                 ${current&&isPrimaryAdmin()?`<details class="card" data-profile-section="management" hidden><summary class="card-title">${tr("Administrator role")}</summary><div id="playerAdminRole"><p class="note">${tr("Loading…")}</p></div></details>`:""}
-            </div>`;
+            </div></div>`;
 
         let reference,leagueContext,warClans=[],village=null,accountProfile=null;
         const league=current?.leagueTier||(last?.league_id?{id:last.league_id,name:last.league_name,iconUrls:{small:last.league_icon}}:null);
@@ -129,14 +129,14 @@ export function render(root, { tag }) {
         const dashboardRoot=root.querySelector('#playerDashboard');
         const rank=root.querySelector('#playerLeagueRank');rank.removeAttribute('data-profile-section');dashboardRoot.querySelector('#profileDashboardKpis').append(rank);
         const sections=root.querySelector('.player-profile-sections');sections.prepend(dashboardRoot);
-        const quick=root.querySelector('#playerQuickAssessment'),notes=root.querySelector('#playerNotes');if(quick)dashboardRoot.after(quick);if(notes)(quick||dashboardRoot).after(notes);
+        const quick=root.querySelector('#playerQuickAssessment'),notes=root.querySelector('#playerNotes');if(quick){quick.removeAttribute('data-profile-section');dashboardRoot.querySelector('#pd-overview-grid').append(quick);}if(notes)dashboardRoot.after(notes);
         const activateTab=id=>{
             for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);
             for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
             dashboard.update({tab:id});
         };
         root.querySelector('#playerProfileNav').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
-        dashboard.update({openHistory:()=>activateTab('history'),openCombat:()=>activateTab('combat')});
+        dashboard.update({openHistory:()=>activateTab('history'),openCombat:()=>activateTab('combat'),openTab:activateTab});
         activateTab('overview');
         const noteForm=root.querySelector('#playerNoteForm');
         if(noteForm){
@@ -169,7 +169,7 @@ export function render(root, { tag }) {
             root.querySelector('#plRecommendation').innerHTML='<span class="badge '+recommendationTones[row.recommendation]+'">'+tr(recommendationLabels[row.recommendation])+'</span>';
             dashboard.update({activity:assessment,value:row.value,cgTarget:result.doc.settings.rules.games.enabled?result.doc.settings.rules.games.value:null});
 
-            root.querySelector('#playerQuickAssessment').innerHTML=`<h2 class="card-title">${tr('Management assessment')}</h2><p><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span> · ${tr('Rule violations')}: ${row.failures}</p><button type="button" class="btn">${tr('Management')}</button>`;
+            root.querySelector('#playerQuickAssessment').innerHTML=`<div class="card-head"><h2 class="card-title">Management</h2><button type="button" class="btn">Details</button></div><p><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span></p><div class="profile-summary-rows"><div><span>Regelverstöße</span><b class="${row.failures?'down':''}">${row.failures}</b></div><div><span>Verwarnungen</span><b>${result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—'}</b></div><div><span>Spendenverhältnis</span><b>${row.donated==null||row.received==null?'—':row.received===0?(row.donated>0?num(row.donated)+' : 0':'—'):num(row.donated/row.received,1)+' : 1'}</b></div></div><p class="note">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p>`;
             root.querySelector('#playerQuickAssessment button').addEventListener('click',()=>activateTab('management'));
             root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi('Score',row.value?.score==null?'—':num(row.value.score,1)+'/100',row.value?tr('Data coverage: {0}%',num(row.value.coverage,0)):'—')}<div><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span><p class="note">${tr('Warnings')}: ${result.monitor?row.notes.filter(n=>n.kind==='warning').length:'—'}</p></div></div>${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi('Eigene Prognose',num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi('Wachstumsziel',num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} Vergleichsangriffe · ${row.recruitment.peerCount} Vergleichsspieler${row.recruitment.promotionEstimated?' · ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt':''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
 

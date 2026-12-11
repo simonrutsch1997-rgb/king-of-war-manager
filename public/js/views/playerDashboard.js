@@ -3,8 +3,9 @@ import {t as tr} from '../i18n.js';
 import {esc,num,pct,fmtDay,fmtDate,fmtMonth} from '../util.js';
 import {select,bindSelect,kpi} from '../ui.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
+import {categoryLabels,offenseScoreColor} from '../scouting.js';
 import {activityPanelHtml} from '../member-activity.js';
-import {profileDashboard,dateMs,monthlyAttackUsage} from '../player-dashboard.js';
+import {profileDashboard,dateMs,monthlyAttackUsage,monthlyPerformance} from '../player-dashboard.js';
 
 const labelDate=s=>fmtDay(new Date(dateMs(s)));
 const dateTitle=s=>fmtDate(new Date(dateMs(s)));
@@ -46,6 +47,11 @@ export function mountPlayerDashboard(root,data){
             <div data-profile-section="overview combat activity">${select('profileScope',tr('Clan'),scopeOptions,filters.scope)}</div>
         </div>
         <div class="kpis" id="profileDashboardKpis" data-profile-section="overview"><div id="profileCoreKpis" style="display:contents"></div></div>
+        <div class="grid-2 profile-overview-grid" id="pd-overview-grid" data-profile-section="overview">
+            ${panel('pd-overview-stars','Leistungsentwicklung','Ø Sterne pro Monat · erfasste Angriffe')}
+            ${showValue||data.ownProfile?'<section class="card ps-card" id="pd-overview-activity"></section>':''}
+            <section class="card ps-card" id="pd-overview-development"></section>
+        </div>
         <div class="kpis profile-kpis-three" data-profile-section="combat" hidden id="pd-combat-kpis"></div>
         <div data-profile-section="combat" hidden>
             ${panel('pd-stars','Stars over time','Average stars per completed war; known attacks only.')}
@@ -72,7 +78,7 @@ export function mountPlayerDashboard(root,data){
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}
         </div>
         ${showValue?'<div data-profile-section="management" hidden><a class="btn" href="#/members/value">Score-Rangliste</a></div>':''}
-        <p id="pd-archive-note" class="note" data-profile-section="combat activity development"></p>`;
+        <p id="pd-archive-note" class="note" data-profile-section="overview combat activity development"></p>`;
     const el=id=>root.querySelector('#'+id);
     const set=(id,config,has,summary)=>{
         const c=el(id);if(!c)return;
@@ -90,14 +96,21 @@ export function mountPlayerDashboard(root,data){
         if(showValue)el('pd-prediction').innerHTML=`<h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Modellbasierte Prognose · historische Vergleichsangriffe</p><div class="kpis profile-kpis-three">${kpi(tr('Expected stars vs same TH'),metric(model?.combat,' ★',2))}${kpi('Prognostizierte Zuverlässigkeit',metric(model?.reliability==null?null:model.reliability*100,'%',0))}${kpi(tr('Expected stars including usage'),metric(model?.matchupSamples?model.expected:null,' ★',2),tr('Matchup samples')+': '+(model?.matchupSamples??0))}</div>`;
         const text=(s)=>`<span class="note">${esc(s)}</span>`;
         el('profileCoreKpis').innerHTML=[
+            ...(showValue?[kpi('Score',data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[]),
             kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),tr('{0} attacks',d.attacks.length)+delta(d.avgStars,previous?.avgStars,' ★')),
-            kpi(tr('Attack usage'),share(d.used,d.available),d.available?`${d.used}/${d.available} · ${tr('{0} missed',d.available-d.used)}`:tr('No data')),
-            ...(showValue?[kpi('Score',data.value?.score==null?'—':num(data.value.score,1)+'/100',data.value?tr('Data coverage: {0}%',num(data.value.coverage,0)):tr('No data'))]:[])
+            kpi(tr('Attack usage'),share(d.used,d.available),d.available?`${d.used}/${d.available} · ${tr('{0} missed',d.available-d.used)}`:tr('No data'))
         ].join('');
         el('pd-combat-kpis').innerHTML=kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length))+kpi(tr('Avg destruction'),metric(d.avgDestruction,'%',1))+kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),delta(d.avgStars,previous?.avgStars,' ★'));
         const usage=kind=>{const rows=d.known.filter(r=>r.kind===kind);return [rows.reduce((n,r)=>n+r.used,0),rows.reduce((n,r)=>n+(r.usageAvailable??r.available),0)];};
         const cg=d.cg.filter(r=>r.points!=null);
-        el('pd-activity-kpis').innerHTML='<h2 class="card-title">Teilnahme</h2>'+[['CW',...usage('CW')],['CWL',...usage('CWL')],['Raids',d.raided,d.raidEligible],['Clanspiele',cg.filter(r=>r.points>0).length,cg.length]].map(([label,n,total])=>`<div class="ps-category"><span>${label}</span><progress max="100" value="${total?100*n/total:0}"></progress><b>${total?share(n,total)+' · '+n+'/'+total:'—'}</b></div>`).join('');
+        const participation=[['CW',...usage('CW')],['CWL',...usage('CWL')],['Raids',d.raided,d.raidEligible],['Clanspiele',cg.filter(r=>r.points>0).length,cg.length]];
+        const rows=participation.map(([label,n,total])=>`<div class="profile-summary-metric"><div><b>${label}</b><span>${total?share(n,total)+' · '+n+'/'+total:'—'}</span></div><div class="ps-bar" role="img" aria-label="${total?share(n,total):'Keine Daten'}"><i style="width:${total?100*n/total:0}%;background:var(--good)"></i></div></div>`).join('');
+        el('pd-activity-kpis').innerHTML='<h2 class="card-title">Teilnahme</h2>'+rows;
+        if(el('pd-overview-activity'))el('pd-overview-activity').innerHTML='<div class="card-head"><h2 class="card-title">Aktivität</h2><button class="btn" type="button" data-overview-tab="activity">Details</button></div><p class="note">Raids &amp; Clanspiele: eigener Clan</p>'+rows;
+        const prof=data.profile;
+        el('pd-overview-development').innerHTML='<div class="card-head"><h2 class="card-title">Ausbaustand</h2><button class="btn" type="button" data-overview-tab="development">Details</button></div><p class="note">'+(prof?.target?tr('Reference: previous TH {0}',prof.target):tr('No data'))+'</p>'+Object.entries(categoryLabels).map(([key,label])=>{const n=prof?.categories?.[key]?.score;return `<div class="profile-summary-metric"><div><b>${tr(key==='equipment'?'Equipment':key==='troops'?'Troops':label)}</b><span>${metric(n,'%',0)}</span></div><div class="ps-bar" role="img" aria-label="${metric(n,'%',0)}"><i style="width:${Number.isFinite(n)?Math.min(100,Math.max(0,n)):0}%;background:${offenseScoreColor(n)}"></i></div></div>`;}).join('');
+        const monthly=monthlyPerformance(d.attacks,d.peerByWar);
+        set('pd-overview-stars',line(monthly.map(r=>fmtMonth(r.month)),monthly.map(r=>r.stars),{label:tr('Avg stars'),yMax:3,second:{label:'Clan · gleiches RH (Ø je Krieg)',color:p.b,data:monthly.map(r=>r.peer)}}),monthly.some(r=>r.stars!=null),text(tr('{0} attacks',d.attacks.length))+' <button class="btn" type="button" data-overview-tab="combat">Details</button>');
         if(data.showActivity)el('pd-activity').innerHTML=activityPanelHtml(data.activity);
         const groups=new Map();
         for(const a of d.attacks){const k=[a.date,a.clan,a.enemy].join('|');const g=groups.get(k)||{date:a.date,clan:a.clan,enemy:a.enemy,attacks:[]};g.attacks.push(a);groups.set(k,g);}
@@ -139,7 +152,7 @@ export function mountPlayerDashboard(root,data){
         }
         el('pd-archive-note').textContent=tr('Only recorded values are shown; unknown data is not zero. War dates are end dates. External archive coverage may be incomplete.')+(data.archive===undefined?' · '+tr('Loading player archive…'):data.archive===null?' · '+tr('Archive unavailable. Please try again later.'):'');
     };
-    root.addEventListener?.('click',e=>{if(e.target.closest('[data-matchup-details]')){data.openCombat?.();const target=document.getElementById('playerCombatDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
+    root.addEventListener?.('click',e=>{const link=e.target.closest('[data-overview-tab]');if(link){data.openTab?.(link.dataset.overviewTab);return;}if(e.target.closest('[data-matchup-details]')){data.openCombat?.();const target=document.getElementById('playerCombatDetails');if(target){target.open=true;const details=document.getElementById('plMatchups')?.closest('details');if(details)details.open=true;document.getElementById('plMatchups')?.scrollIntoView({block:'start'});}}});
     for(const [name,key] of [['profileRange','days'],['profileKind','kind'],['profileScope','scope']])bindSelect(root,name,v=>{filters[key]=v;draw();});
     draw();
     return {update:patch=>{Object.assign(data,patch);draw();}};

@@ -102,3 +102,24 @@ export function monthlyAttackUsage(known){
     }
     return result;
 }
+
+// Actual attack-weighted monthly stars; peer series averages each shared war once.
+export function monthlyPerformance(attacks,peerByWar=new Map()){
+    const groups=new Map();
+    for(const a of attacks){
+        const date=day(a.date);if(!date||!validCombatAttack(a))continue;
+        const month=date.slice(0,7),r=groups.get(month)||{month,stars:0,n:0,peers:new Map()};
+        r.stars+=a.stars;r.n++;
+        const key=[dateMs(a.date),a.clan,a.enemy].join('|'),peer=peerByWar.get(key);
+        if(Number.isFinite(peer))r.peers.set(key,peer);
+        groups.set(month,r);
+    }
+    const keys=[...groups.keys()].sort();if(!keys.length)return [];
+    const result=[],cursor=new Date(keys[0]+'-01T00:00:00Z');
+    while(cursor.toISOString().slice(0,7)<=keys.at(-1)){
+        const month=cursor.toISOString().slice(0,7),r=groups.get(month);
+        result.push({month,stars:r?r.stars/r.n:null,peer:r?.peers.size?[...r.peers.values()].reduce((a,b)=>a+b,0)/r.peers.size:null});
+        cursor.setUTCMonth(cursor.getUTCMonth()+1);
+    }
+    return result;
+}

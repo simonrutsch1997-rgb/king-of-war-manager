@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {profileDashboard,monthlyAttackUsage} from '../public/js/player-dashboard.js';
+import {profileDashboard,monthlyAttackUsage,monthlyPerformance} from '../public/js/player-dashboard.js';
 const now=Date.parse('2026-12-09T12:00:00Z'), own='#OWN', tag='#A';
 const attack=(stars=3,other={})=>({stars,destruction:stars===3?100:75,th:17,target:17,defender:'#B',order:1,...other});
 const archiveWar=(date,kind='CW',clan=own,overrides={})=>({date,clan,enemy:'#ENEMY',kind,used:1,available:kind==='CWL'?1:2,attacks:[attack()],defenses:[],...overrides});
@@ -57,4 +57,12 @@ test('global archive and player archive merge without duplicated attacks',()=>{
  const row=archiveWar('2026-12-01T00:00:00Z','CW',own,{tag});
  const result=profileDashboard({...base,archiveWars:[row],archive:{appearances:[row]}},{now});
  assert.equal(result.attacks.length,1);assert.equal(result.available,2);assert.equal(result.attacks[0].enemy,'#ENEMY');
+});
+
+test('overview monthly performance weights observed attacks, deduplicates peer wars and leaves missing months empty',()=>{
+ const a={...attack(),date:'2026-09-10T00:00:00Z',clan:own,enemy:'#ENEMY'};
+ const b={...attack(1),date:'2026-11-02T00:00:00Z',clan:own,enemy:'#ENEMY'};
+ const peers=new Map([[ [Date.parse(a.date),own,a.enemy].join('|'),2.5]]);
+ const result=monthlyPerformance([a,{...a,stars:2,destruction:80},b],peers);
+ assert.deepEqual(result,[{month:'2026-09',stars:2.5,peer:2.5},{month:'2026-10',stars:null,peer:null},{month:'2026-11',stars:1,peer:null}]);
 });

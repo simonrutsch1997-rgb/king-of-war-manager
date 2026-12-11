@@ -26,3 +26,13 @@ test('private profile notes remain visible independently of the collapsed editor
     assert.match(profile,/jump\.addEventListener\('click',\(\)=>\{activateTab\('overview'\);setEditor\(true\)/);
     assert.match(profile,/cancel\.addEventListener\('click',\(\)=>\{noteForm\.reset\(\);setEditor\(false\)/);
 });
+
+test('profile overview shows monthly performance, activity, development and management within the shared layout',()=>{
+ const dashboard=readFileSync(new URL('../public/js/views/playerDashboard.js',import.meta.url),'utf8');
+ const profile=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
+ assert.match(dashboard,/id="pd-overview-grid" data-profile-section="overview"/);
+ for(const id of ['pd-overview-stars','pd-overview-activity','pd-overview-development'])assert.ok(dashboard.includes(id));
+ assert.match(profile,/class="stack player-profile-layout"><nav class="seg submenu member-subnav"/);
+ assert.match(profile,/querySelector\('#pd-overview-grid'\)\.append\(quick\)/);
+ assert.match(profile,/Spendenverhältnis/);
+});
