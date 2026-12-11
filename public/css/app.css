@@ -3046,3 +3046,19 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .league-chart-legend i{width:9px;height:9px;border-radius:2px;background:var(--warn)}
 .league-chart-legend .league-mode-key{background:var(--good)}
 .dashboard-league-card .league-unranked{border-top:1px solid var(--line);padding-top:10px}
+
+/* Same baseline for attack usage and win probability, regardless of the
+   amount of explanatory text below them. The shared section tracks stay intact. */
+#dashboardCwlRounds .dashboard-round-phase-slot{justify-content:flex-start}
+#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:0}
+#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress>div{display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
+#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .scout-bar-track{order:-1;height:12px;flex:none;margin:0;border-radius:999px}
+#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row{align-items:flex-start}
+#dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row strong{white-space:nowrap;flex:none}
+#dashboardCwlRounds .dashboard-round-phase-slot>.prob{display:flex;flex-direction:column;gap:6px}
+#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-bar{order:-1;height:12px;flex:none;margin:0}
+#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-head,#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-legend,#dashboardCwlRounds .dashboard-round-phase-slot>.prob>.prob-stats{margin:0}
+@media(max-width:600px){
+ #dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress{gap:8px}
+ #dashboardCwlRounds .dashboard-round-phase-slot>.cw-hero-progress .row{display:flex;flex-wrap:wrap;gap:3px}
+}

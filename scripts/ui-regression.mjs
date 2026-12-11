@@ -84,6 +84,12 @@ try{
        return [...nav.querySelectorAll('[data-dashboard-round]')].map(button=>{button.click();return measure();});
       });
       for(const [i,value] of positions[0].entries())assert.ok(positions.every(p=>Math.abs(p[i]-value)<1),'CWL round switching must align section edge '+i);
+      const bars=await page.locator('[data-dashboard-round-body]').evaluate(body=>{
+       const top=body.getBoundingClientRect().top;
+       return [...body.querySelectorAll('.dashboard-round-phase-slot > .cw-hero-progress .scout-bar-track,.dashboard-round-phase-slot > .prob > .prob-bar')].map(e=>{const r=e.getBoundingClientRect();return [r.top-top,r.height];});
+      });
+      if(bars.length)assert.ok(bars.every(([y,h])=>Math.abs(y-bars[0][0])<1&&Math.abs(h-bars[0][1])<1),'CWL attack and probability bars share the same baseline and height');
+
      }
      if(role==='admin'&&width===1440){
       const heights=await page.locator('.overview-management-grid>.card').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
