@@ -1,0 +1,7 @@
+import {esc,num} from '../util.js';
+/** Current observation first; prior observation and provenance remain available without duplicating headings. */
+export function comparisonTile({label,href,current,previous,delta,coverage,previousCoverage,unit='',digits=1,reverse=false,changed=false,rate=null}){
+    const signed=delta==null?'':(delta>0?'+':'')+num(delta,digits)+unit;
+    const positive=delta!=null&&(reverse?delta<0:delta>0),negative=delta!=null&&(reverse?delta>0:delta<0);
+    return `<a class="dashboard-comparison-tile" href="${esc(href)}" title="${esc(coverage+' · Vorperiode: '+previousCoverage)}"><span class="dashboard-comparison-label">${esc(label)}</span><strong class="dashboard-comparison-value">${current}</strong><div class="dashboard-comparison-footer"><span class="note">Vorher ${previous}</span><span class="badge ${positive?'win':negative?'loss':'draw'}">${changed?'Geänderte Gewichtung':delta==null?'—':signed}</span></div>${rate==null?'':`<div class="overview-meter"><i style="width:${Math.max(0,Math.min(100,rate))}%"></i></div>`}<span class="note dashboard-comparison-coverage">${esc(coverage)}</span></a>`;
+}

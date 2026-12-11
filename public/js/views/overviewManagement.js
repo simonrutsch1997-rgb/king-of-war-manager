@@ -1,3 +1,4 @@
+import {comparisonTile} from './overviewComparison.js';
 import {cwlTacticalOdds} from '../cwl-simulation.js';
 import {cwlReviewReminders,cwlDynamicSuggestion} from '../cwl-tactics.js';
 import {recruitmentPolicy,recruitmentUpgradeNotice} from '../recruitment-policy.js';
@@ -35,7 +36,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     </div>`;
     let period=30,gameHistory=[],scoreHistory=[],scoreHistoryState='loading',liveScore=null;
     const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===30}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
-        ${card('Performance trend','Weekly averages','ovTrend')}
+
         ${card('Clan feed','Latest recorded events · last 30 days','ovFeed','#/members/history','Details')}
     </div>`;
     if(historyRoot)historyRoot.innerHTML=historyHtml;else root.insertAdjacentHTML('beforeend',historyHtml);
@@ -49,24 +50,23 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const format=(row,type)=>row.value==null?'—':type==='pct'?pct(row.value):type==='text'?leagueDisplay({name:row.value},'cwl',30):(row.partial?'≥ ':'')+num(row.value,type==='decimal'?1:0);
         const dateRange=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
         const coverage=(row,key)=>key==='league'&&row.season?fmtSeason(row.season)+' · '+tr('Confirmed season result'):key==='score'?(row.date?(row.live?tr('Current reading')+' · ':'')+esc(row.date)+' · '+row.rated+'/'+row.total+' · '+tr('{0}% coverage',num(row.coverage,0)):tr(scoreHistoryState==='loading'?'Loading…':scoreHistoryState==='error'?'Data unavailable':'No historical snapshots')):key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
-        el('ovComparison').innerHTML=`<div class="development-window"><span>${tr('Current period')}: <strong>${dateRange(current)}</strong> · ${current.snapshots}/${period} ${tr('Days')}</span><span>${tr('Previous period')}: <strong>${dateRange(previous)}</strong> · ${previous.snapshots}/${period} ${tr('Days')}</span></div><div class="development-metrics">${fields.map(([key,label,href,type])=>{
+        el('ovComparison').innerHTML=`<div class="development-window"><span>${tr('Current period')}: <strong>${dateRange(current)}</strong> · ${current.snapshots}/${period} ${tr('Days')}</span><span>${tr('Previous period')}: <strong>${dateRange(previous)}</strong> · ${previous.snapshots}/${period} ${tr('Days')}</span></div><div class="dashboard-comparison-grid">${fields.map(([key,label,href,type])=>{
             const a=current[key],b=previous[key],differentRevision=key==='score'&&a.value!=null&&b.value!=null&&(a.revision==null||b.revision==null||a.revision!==b.revision),delta=!differentRevision&&!a.partial&&!b.partial&&typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
-            return `<a class="development-metric" href="${href}"><span class="development-label">${tr(label)}</span><div class="development-values"><div><span class="note">${tr('Current period')}</span><strong>${format(a,type)}</strong><small>${coverage(a,key)}</small></div><div><span class="note">${tr('Previous period')}</span><strong>${format(b,type)}</strong><small>${coverage(b,key)}</small></div></div><span class="development-delta">${differentRevision?tr('Score settings changed'):delta==null?'—':(delta>0?'+':'')+num(delta,type==='number'?0:1)+(type==='pct'?' pp':'')}</span></a>`;
-        }).join('')}</div><p class="note">${tr('Missing records are excluded, not counted as zero.')} ${tr('Partial roster changes are shown as recorded minimums; net growth and comparisons require complete daily snapshots. Score uses the current assessment when available and the last recorded snapshot for previous periods; changes to score settings prevent a direct delta. Rush shows the share below 85% offense completion among rated members.')}</p>`;
+            return comparisonTile({label:tr(label),href,current:format(a,type),previous:format(b,type),delta,coverage:coverage(a,key),previousCoverage:coverage(b,key),unit:type==='pct'?' PP':'',digits:type==='number'?0:1,reverse:key==='rush',changed:differentRevision,rate:type==='pct'&&a.value!=null?a.value*100:key==='score'?a.value:null});
+        }).join('')}</div><p class="note">${tr('Missing records are excluded, not counted as zero.')}}</p>`;
     }
     const section=el('ovComparison').closest('section');
     section.querySelectorAll('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{period=Number(btn.dataset.period);section.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));drawComparison();drawTrend();}));
     function drawActivity(){
         const a=activitySummary(activity),rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
-        const status=a?.total?`<div class="overview-status-track" role="img" aria-label="${esc(statusKeys.map(k=>tr(k==='active'?'Rules met':statuses[k][1])+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<span style="width:${100*a.counts[k]/a.total}%;background:var(--${colors[k]})"></span>`).join('')}</div>
-            <div class="overview-status-legend">${statusKeys.map(k=>`<a href="${statusLink(k)}"><i style="background:var(--${colors[k]})"></i><span>${tr(k==='active'?'Rules met':statuses[k][1])}</span><strong>${a.counts[k]}</strong></a>`).join('')}</div>`:
-            empty(rulesState==='loading'?'Loading…':rulesState==='error'?'Clan rules unavailable':'No data');
+        let offset=0;
+        const status=a?.total?`<div class="dashboard-activity-layout"><div class="dashboard-activity-donut" role="img" aria-label="${esc(statusKeys.map(k=>tr(k==='active'?'Rules met':statuses[k][1])+': '+a.counts[k]).join(', '))}" style="background:conic-gradient(${statusKeys.filter(k=>a.counts[k]).map(k=>{const start=offset;offset+=100*a.counts[k]/a.total;return 'var(--'+colors[k]+') '+start+'% '+offset+'%';}).join(',')})"><div><strong>${a.total}</strong><span>Mitglieder</span></div></div><div class="dashboard-status-grid">${statusKeys.map(k=>`<a href="${statusLink(k)}" class="dashboard-status-tile" style="--status-color:var(--${colors[k]})"><span>${tr(k==='active'?'Rules met':statuses[k][1])}</span><strong>${a.counts[k]}</strong></a>`).join('')}</div></div>`:empty(rulesState==='loading'?'Loading…':rulesState==='error'?'Clan rules unavailable':'No data');
         const raidNote=raidState==='loading'?tr('Loading…'):raidState==='error'?tr('Data unavailable'):tr('{0} recorded weekends · 30 days',rates.raid.count);
         const cgNote=cgState==='loading'?tr('Loading…'):cgState==='error'?tr('Data unavailable'):cg?.known?tr('{0}/{1} members verified · latest CG',cg.known,cg.total):tr('No verified CG roster');
         el('ovActivity').innerHTML=status+`<div class="overview-mini-grid">
             ${tile(tr('CWL attack usage'),pct(rates.cwl.rate),tr('{0} recorded wars · 30 days',rates.cwl.count),'#/cwl/scorecard',rates.cwl.rate)}
-            ${tile(tr('Avg raid participation'),pct(rates.raid.rate),raidNote,'#/raids/history',rates.raid.rate)}
-            ${tile(tr('CG participation (recorded members)'),pct(cg?.rate),cgNote,'#/games',cg?.rate)}
+            ${tile('Überfälle',pct(rates.raid.rate),raidNote,'#/raids/history',rates.raid.rate)}
+            ${tile('Clanspiele',pct(cg?.rate),cgNote,'#/games',cg?.rate)}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
     function drawActions(){
@@ -104,7 +104,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const recent=(rows,key)=>rows.filter(r=>time(r[key])>=cutoff);
         const rows=weeklyPerformance(recent(rates.cwRows,'endTime'),recent(rates.raidRows,'startTime'),now,Math.ceil(period/7)+1,recent(rates.cwlRows,'endTime')).filter(r=>time(r.date)+7*86400000>cutoff);
         const hasData=rows.some(r=>r.cw!=null||r.cwl!=null||r.raid!=null);
-        const wrap=el('ovTrend');
+        const wrap=el('ovTrend');if(!wrap)return;
         if(!wrap.querySelector('canvas')){
             wrap.innerHTML=`<div class="chart-box overview-trend-chart"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${tr('Raid participation')}</span><span><i style="background:var(--series-3)"></i>${tr('CWL attack usage')}</span></div><p class="note" id="ovTrendNote"></p>`;
         }

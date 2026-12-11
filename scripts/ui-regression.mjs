@@ -69,7 +69,10 @@ try{
     if(route==='cwl'&&role==='member'){
      await page.locator('.member-cwl-round').first().waitFor({timeout:20000});
      await page.locator('.member-cwl-round details summary').first().click();
-     assert.equal(await page.locator('.member-cwl-round').count(),7);
+     assert.equal(await page.locator('[data-overview-round]').count(),7);
+     assert.equal(await page.locator('.member-cwl-round').count(),1);
+     await page.locator('[data-overview-round="7"]').click();
+     assert.match(await page.locator('.member-cwl-round').innerText(),/Runde 7/);
     }
     const result=await page.evaluate(()=>{
      const main=document.querySelector('main');

@@ -5,7 +5,7 @@ import {memberOdds} from '../predict.js';
 import {store} from '../store.js';
 import {memberLiveTasks,memberCombatPeriods} from '../member-live-dashboard.js';
 import {leagueDisplay} from '../league-display.js';
-import {esc,num,countdown} from '../util.js';
+import {esc,num,countdown,thImg,warPhase} from '../util.js';
 import {kpi} from '../ui.js';
 const profile=tag=>'#/members/'+encodeURIComponent(tag.replace(/^#/,''));
 const value=(n,d=0,suffix='')=>n==null?'—':num(n,d)+suffix;
@@ -32,14 +32,16 @@ export function memberPerformanceHtml(member,now=Date.now()){
 }
 
 export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
-    const cards=tasks.filter(t=>t.targets?.length||store.warPlans.plans[t.id]?.slots&&t.remaining>0).map(t=>{
+    const cards=tasks.filter(t=>['CW','CWL'].includes(t.type)).map(t=>{
         const war=wars.find(w=>w.id===t.id),own=war?.clan?.members?.find(m=>m.tag===tag);
-        if(!own)return '';
-        const saved=store.warPlans.plans[war.id];const html=saved?.slots?personalSlotsHtml(war,own,effectivePlan(saved),oddsFor(war)):targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
-        return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}${t.suggested?' · Voraussichtlicher Gegner (keine verbindliche Zuweisung)':t.type==='CWL'?(t.cwlBinding?' · Bestätigter Gegner · verbindlich':' · Bestätigter Gegner · Empfehlung'):''}</p>${html}</div>`:'';
+        if(!own&&t.selected===true)return '<div class="member-own-position"><strong>'+esc(t.type)+' · '+esc(t.opponent||'Gegner')+'</strong><span class="badge prep">Vorläufig eingeplant</span></div>';
+        if(!own)return '<div class="member-own-position"><strong>'+esc(t.type)+' · '+esc(t.opponent||'Gegner')+'</strong><span class="badge">'+(t.selected===false?'Nicht aufgestellt':'Aufstellung noch nicht bestätigt')+'</span></div>';
+        const saved=store.warPlans.plans[war.id];const html=t.planKnown&&saved?.slots&&!saved.frozen?personalSlotsHtml(war,own,effectivePlan(saved),oddsFor(war)):targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
+        return `<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}${t.suggested?' · Voraussichtlicher Gegner (keine verbindliche Zuweisung)':t.type==='CWL'&&t.targets?.length?(t.cwlBinding?' · Bestätigter Gegner · verbindlich':' · Bestätigter Gegner · Empfehlung'):''}</p>${'<div class="member-own-position"><div class="row"><img class="th-sm" src="'+thImg(own.townhallLevel)+'" alt=""><div><span class="note">Meine Aufstellung</span><strong>#'+esc(own.mapPosition??'—')+' · '+esc(own.name)+'</strong></div></div><span class="badge '+(t.phase==='preparation'?'prep':'win')+'">'+(t.phase==='preparation'?'Vorläufig':'Bestätigt')+'</span></div>'}${html||'<p class="note">'+(t.remaining===0?'Alle Angriffe erledigt':t.planKnown?'Freie Zielwahl / kein festes Ziel':'Noch kein bestätigtes Angriffsziel')+'</p>'}</div>`;
     }).filter(Boolean);
     return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';
 }
+export function personalWarHtml(war,member,now=Date.now()){if(!member||!['preparation','inWar'].includes(warPhase(war,now)))return '';return memberTargetsHtml(member,now,war.id);}
 const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};
 export function memberTargetsHtml(member,now=Date.now(),warId=null){
     if(!member)return '';

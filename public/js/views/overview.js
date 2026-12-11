@@ -61,7 +61,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?seasonSummary(liveSeason,c.tag):''}<div class="overview-war-grid">${active.map((w,i)=>`<div class="stack overview-war-group">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true})}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}${personal?memberTargetsHtml(personal,now,w.id):''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?seasonSummary(liveSeason,c.tag):''}<div class="overview-war-grid">${active.map((w,i)=>`<div class="stack overview-war-group">${personal?memberTargetsHtml(personal,now,w.id):''}${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true})}${management&&departedWarMembers(w,c,now).size?`<section class="card"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">${w.clan.members.filter(m=>departedWarMembers(w,c,now).has(m.tag)).map(m=>esc(m.name)).join(", ")} · Offene Angriffe bleiben verpflichtend; Prognose und Planung berücksichtigen das Ausfallrisiko.</p></section>`:''}<details class="card overview-context"><summary>${tr('Opponent roster')} · ${esc(w.opponent.name)}</summary><a class="btn" href="${esc(clanHref(w.opponent.tag,w.id))}">Gegnerclan-Profil</a><div id="overviewEnemyTH${i}"></div></details></div>`).join('')}</div>`:''
 
     };
     root.innerHTML = `
@@ -130,8 +130,10 @@ export function render(root) {
     const rosterHistory=rosterHistoryData(store.history?.clanDaily||[],store.history?.events||[],90);
     const daily=rosterHistory.days.map((date,i)=>({date,member_count:rosterHistory.counts[i]}));
     if (daily.filter(d=>d.member_count!=null).length > 1) {
-        chart(root.querySelector('#ovMembers'), lineConfig(daily.map(d => fmtDay(d.date)), daily.map(d => d.member_count),
-            { label: tr("Members"), color: cssVar('--series-1'), yMin:0, yMax:50 }));
+        const cfg=lineConfig(daily.map(d => fmtDay(d.date)),daily.map(d=>d.member_count),{label:tr("Members"),color:cssVar('--series-1'),yMin:0,yMax:50});
+        const dataset=cfg.data.datasets[0];dataset.borderWidth=3;dataset.pointRadius=ctx=>ctx.dataIndex===daily.length-1?5:daily.length>40?0:3;dataset.spanGaps=false;
+        dataset.backgroundColor=ctx=>{const {chart}=ctx,area=chart.chartArea,color=cssVar('--series-1');if(!area)return color+'22';const g=chart.ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,color+'55');g.addColorStop(1,color+'04');return g;};
+        chart(root.querySelector('#ovMembers'),cfg);
     } else {
         root.querySelector('#ovMembers').parentElement.innerHTML = ("<p class=\"empty\">" + tr("The chart fills in as daily snapshots are collected.") + "</p>");
     }

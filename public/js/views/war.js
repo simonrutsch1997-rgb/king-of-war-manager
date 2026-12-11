@@ -1,3 +1,5 @@
+import {personalMember} from '../member-live-dashboard.js';
+import {personalWarHtml,mountMemberTargets} from './memberLiveDashboard.js';
 import {cwlPlanOutput} from './cwlPlanOutput.js';
 import {attackStatistics,warAttackSlots} from '../combat-statistics.js';
 import { t as tr, locale } from "../i18n.js";
@@ -92,6 +94,7 @@ export function render(root, { id, current=false }) {
         </div>
         ${current?warNav('current'):''}
         <div class="stack cw-layout">
+            ${personalWarHtml(war,personalMember(store.session,store.clan?.memberList||[]))}
             ${warHero(war, { link: false, review: true, combatDetail:true })}
             <section class="card" aria-labelledby="roster-h">
                 <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
@@ -184,5 +187,6 @@ export function render(root, { id, current=false }) {
 
     fillPredictions(root, { detailed: store.session?.shared===true });
     document.title = tr("{0} · Clan Stats", title);
+    mountMemberTargets(root);
     return startCountdowns(root);
 }

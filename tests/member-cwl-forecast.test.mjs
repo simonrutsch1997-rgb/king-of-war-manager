@@ -54,3 +54,11 @@ test('future round without opponent publishes mirror position or free strategy w
  published.tactics[7].strategy='free';
  assert.match(memberCwlHtml(season,clan,{tag:'#P2'},published,null),/Freie Zielwahl/);
 });
+
+test('selected round shows exactly one personal lineup, including a player-admin',()=>{
+ const clan={tag:'#AAA'},session={tag:'#PYP',role:'leader',shared:true};
+ const season={state:'inWar',group:{clans:[clan]},wars:[]};
+ const html=memberCwlHtml(season,clan,session,{lineups:{2:['#PYP'],3:['#PYP']}},null,2);
+ assert.match(html,/Runde 2/);assert.match(html,/Meine Aufstellung/);assert.doesNotMatch(html,/Runde 3/);
+ assert.equal((html.match(/class="card member-cwl-round"/g)||[]).length,1);
+});

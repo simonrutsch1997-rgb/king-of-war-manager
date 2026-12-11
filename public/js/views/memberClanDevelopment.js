@@ -1,3 +1,4 @@
+import {comparisonTile} from './overviewComparison.js';
 import {developmentDaily,developmentPeriods} from '../clan-development.js';
 import {summaryRates,cgParticipation,time} from '../overview-management.js';
 import {recordedCwlHistory} from '../cwl-confirmed-history.js';
@@ -24,9 +25,9 @@ export function memberClanDevelopmentHtml({current,previous},days){
     const format=(row,type)=>row.value==null?'—':type==='league'?leagueDisplay({name:row.value},'cwl',30):type==='pct'?num(row.value*100,1)+'%':num(row.value,type==='decimal'?1:0);
     const coverage=row=>row.season?fmtSeason(row.season)+' · '+tr('Confirmed season result'):row.date?esc(row.date)+' · '+row.count+'/'+days+' '+tr('Days'):tr('{0} recorded events',row.count);
     const range=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
-    return `<div class="development-window"><span>${tr('Current period')}: <strong>${range(current)}</strong></span><span>${tr('Previous period')}: <strong>${range(previous)}</strong></span></div><div class="development-metrics">${fields.map(([key,label,href,type])=>{
+    return `<div class="development-window"><span>${tr('Current period')}: <strong>${range(current)}</strong></span><span>${tr('Previous period')}: <strong>${range(previous)}</strong></span></div><div class="dashboard-comparison-grid">${fields.map(([key,label,href,type])=>{
         const a=current[key],b=previous[key],delta=typeof a.value==='number'&&typeof b.value==='number'?(a.value-b.value)*(type==='pct'?100:1):null;
-        return `<a class="development-metric" href="${href}"><span class="development-label">${tr(label)}</span><div class="development-values"><div><span class="note">${tr('Current period')}</span><strong>${format(a,type)}</strong><small>${coverage(a)}</small></div><div><span class="note">${tr('Previous period')}</span><strong>${format(b,type)}</strong><small>${coverage(b)}</small></div></div><span class="development-delta">${delta==null?'—':(delta>0?'+':'')+num(delta,type==='number'?0:1)+(type==='pct'?' pp':'')}</span></a>`;
+        return comparisonTile({label:tr(label),href,current:format(a,type),previous:format(b,type),delta,coverage:coverage(a),previousCoverage:coverage(b),unit:type==='pct'?' PP':'',digits:type==='number'?0:1,rate:type==='pct'&&a.value!=null?a.value*100:null});
     }).join('')}</div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
 }
 export function mountMemberClanDevelopment(root,data){

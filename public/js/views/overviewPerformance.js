@@ -29,8 +29,8 @@ export function mountOverviewPerformance(root,data){
         const {rows,periods}=overviewPerformanceSeries({...data,days,metric}),suffix=metric==='stars'?' ★':' %';
         root.querySelector('[data-values]').innerHTML=Object.entries(periods).map(([k,p])=>{const delta=p.current==null||p.previous==null?null:p.current-p.previous;return `<div class="kpi"><p class="kpi-label">${k.toUpperCase()}</p><p class="kpi-value">${p.current==null?'—':num(p.current,metric==='stars'?2:1)+suffix}</p><p class="kpi-sub ${delta>0?'up':delta<0?'down':''}">${delta==null?'Kein Vergleich':(delta>0?'+':'')+num(delta,metric==='stars'?2:1)+(metric==='stars'?' ★':' PP')}</p></div>`;}).join('');
         const cfg=lineConfig(rows.map(r=>fmtDay(r.date)),rows.map(r=>r.cw),{label:'CW',yMin:0,yMax:metric==='stars'?3:100,yFormat:v=>v+suffix});
-        const a=cfg.data.datasets[0],color=cssVar('--series-3');a.fill=false;a.spanGaps=false;
-        cfg.data.datasets.push({...a,label:'CWL',data:rows.map(r=>r.cwl),borderColor:color,pointBackgroundColor:color,backgroundColor:color+'22'});
+        const a=cfg.data.datasets[0],color=cssVar('--series-3');a.fill='origin';a.spanGaps=false;a.borderWidth=3;a.pointRadius=4;a.pointHoverRadius=6;a.tension=0.25;a.backgroundColor=ctx=>{const {chart}=ctx;const area=chart.chartArea;if(!area)return cssVar('--series-1')+'22';const g=chart.ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,cssVar('--series-1')+'42');g.addColorStop(1,cssVar('--series-1')+'03');return g;};
+        cfg.data.datasets.push({...a,label:'CWL',data:rows.map(r=>r.cwl),borderColor:color,pointBackgroundColor:color,backgroundColor:ctx=>{const {chart}=ctx,area=chart.chartArea;if(!area)return color+'22';const g=chart.ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,color+'40');g.addColorStop(1,color+'03');return g;}});
         chart(root.querySelector('canvas'),cfg);
     }
     root.querySelector('[data-period]').addEventListener('change',e=>{days=Number(e.target.value);draw();});

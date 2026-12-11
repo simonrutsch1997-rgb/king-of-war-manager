@@ -26,7 +26,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwl
         const matching=cwlReleaseConfirmed(w,release);
         const provisional=phase==='preparation'&&tactic?.opponentTag===w.opponent?.tag&&released?.length===w.teamSize&&!matching;
         const target=(matching||provisional)&&released?.includes(tag)&&tactic.strategy!=='free'?w.opponent.members?.find(e=>e.tag===tactic.targets?.[tag]):null;
-        const mirror=!matching&&!provisional&&w.kind==='cwl'&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
+        const mirror=!matching&&!provisional&&(w.kind==='cwl'||!plan&&used===0)&&member&&complete&&known&&limit>used&&w.opponent?.members?.length===w.teamSize
             ?w.opponent.members.find(e=>e.mapPosition===member.mapPosition):null;
         if(target&&(provisional||member&&known&&limit>used))targets.push(target);
         else if(mirror)targets.push(mirror);

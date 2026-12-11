@@ -40,3 +40,9 @@ test('a repeated assigned target remains visible in the second attack slot',()=>
  const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[war],plans:{w:p},plansState:'ok',now});
  assert.equal(t.remaining,1);assert.equal(t.targets[0].tag,'#D');
 });
+
+test('unplanned CW first attack may show a mirror only as a provisional suggestion',()=>{
+ const w={...war,clan:{...war.clan,attacks:0,members:[{tag:'#P',mapPosition:1},{tag:'#Q',mapPosition:2}]}};
+ const [t]=memberLiveTasks({tag:'#P',clanTag:'#A',wars:[w],now});
+ assert.equal(t.suggested,true);assert.equal(t.targets[0].tag,'#D');assert.equal(t.planKnown,false);
+});
