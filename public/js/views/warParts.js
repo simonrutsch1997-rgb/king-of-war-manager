@@ -118,7 +118,7 @@ const CHECK = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" strok
 const outcomes = [['win', 'pWin', 'w', tr("Win"), '--chart-good'], ['draw', 'pDraw', 'd', tr("Draw"), '--chart-neutral'], ['loss', 'pLoss', 'l', tr("Loss"), '--chart-bad']];
 
 /** Win/draw/loss bar; `result` outlines the segment that actually happened. */
-function probBar(p, { thin = false, result = null } = {}) {
+export function probBar(p, { thin = false, result = null } = {}) {
     const label = outcomes.map(([k, f, , name]) => `${name} ${chance(p[f], p.decided)}`).join(', ') + (result ? tr("; result: {0}", resultLabel[result].toLowerCase()) : '');
     return `<div class="prob-bar${thin ? ' thin' : ''}" role="img" aria-label="${label}">
             ${outcomes.map(([k, f, cls]) => p[f] > 0.005 ? `<span class="${cls}${k === result ? ' hit' : ''}" style="width:${p[f] * 100}%"></span>` : '').join('')}
@@ -126,7 +126,7 @@ function probBar(p, { thin = false, result = null } = {}) {
 }
 
 /** Legend under a bar; the actual result gets a check mark. */
-function probLegend(p, result = null) {
+export function probLegend(p, result = null) {
     return `<div class="prob-legend" aria-hidden="true">
             ${outcomes.map(([k, f, , name, color]) => `<span class="${k === result ? 'hit' : ''}"><i style="background:var(${color})"></i>${name} <b>${chance(p[f], p.decided)}</b>${k === result ? CHECK : ''}</span>`).join('')}
         </div>`;
@@ -205,7 +205,7 @@ export function explainHtml(p, war) {
                 </table></div>
                 <p class="note"><b>${tr("Us:")}</b> ${esc(i.ourSource)}.${i.ourAttacksTracked ? ' '+tr("Individual forecast uses {0} recorded attacks and their TH matchups.",num(i.ourAttacksTracked)) : ''}</p>
                 <p class="note"><b>${tr("Opponent:")}</b> ${esc(i.theirSource)}.</p>
-                <p class="note">${tr("The prediction does not use Rush percentages, defense levels or a guaranteed attack plan. It remains an estimate, especially when attacker history is sparse.")}</p>
+                <p class="note">${tr("Rush and upgrade evidence can adjust the matchup distribution when sufficiently many dated local observations exist. Opponent offensive progress is only a proxy, not a measured defense level. The forecast does not assume a binding attack plan.")}</p>
                 ${cal ? `<p class="note"><b>${tr("Learning from past predictions:")}</b> ${cal.wars
                     ? tr("Calibration from {0}: our model strength is adjusted by {1}.",tr('{0} wars',cal.wars),signedSkill(cal.us))+' '+(cal.themWars
                         ? tr("Opponent model: adjustment of {0} based on {1} with the same data source ({2}).",signedSkill(cal.them),tr('{0} wars',cal.themWars),kindText)
@@ -277,7 +277,7 @@ export async function predictionRecord(wars, { limit = 10, cancelled = () => fal
     for (const war of list) {
         await yieldToPage();
         if (cancelled()) return null;
-        const pre = prewarPrediction(war, store.wars);
+        const pre = prewarPrediction(war, store.wars,{model:'learned'});
         if (pre) {
             const legacy=compare?prewarPrediction(war,store.wars,{model:'legacy'}):null;
             out.push({ war, pre, legacy, result: warResult(war) });

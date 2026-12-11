@@ -21,3 +21,15 @@ test('report clan identity uses valid stored badges, links, and safe fallback',(
  assert.doesNotMatch(reportClanCell({name:'Clan',badgeUrls:{small:'https://example.com/wrong.png'}}),/<img/);
  assert.match(reportClanCell(null,null,'CWL'),/CWL/);
 });
+
+import {recordAccuracy,probBar,probLegend} from '../public/js/views/warParts.js';
+test('prediction report rates most likely outcomes independently of score and renders actual result marker',()=>{
+ const pre={pWin:.6,pDraw:.1,pLoss:.3,outcome:'win'};
+ const result=recordAccuracy([{pre,result:'loss'},{pre,result:'win'}]);
+ assert.equal(result.hits,1);
+ assert.ok(Math.abs(result.given-.45)<1e-10);
+ assert.ok(Math.abs(result.brier-.56)<1e-10);
+ assert.match(probBar(pre,{result:'loss'}),/class="l hit"/);
+ assert.match(probLegend(pre,'loss'),/class="hit"/);
+ assert.equal(recordAccuracy([]).brier,null);
+});

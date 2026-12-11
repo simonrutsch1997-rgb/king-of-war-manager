@@ -2212,3 +2212,8 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-report-identity>a,.cw-report-identity>span:not(.cw-report-icon-placeholder){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cw-report-data-head .cell-player>a{max-width:100%;min-width:0}
 .cw-report-metric .cw-report-identity>img{width:24px;height:24px}
+.cw-forecast-prob{display:grid;gap:6px;margin-top:10px;font-weight:400}
+.cw-forecast-prob .prob-legend{flex-wrap:wrap;gap:6px}
+.cw-report-wide{grid-column:1/-1}
+.cw-forecast-method .cw-report-metric{align-content:start}
+@media(max-width:600px){.cw-forecast-method{grid-template-columns:1fr}}

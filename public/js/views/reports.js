@@ -18,7 +18,7 @@ import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { playerRows,drawParticipation } from './raids.js';
 import { planApplies, effectivePlan, classifyWar, planSummary, VERDICTS, warRuleDescription } from '../warPlan.js';
 import { loadWarPlans } from '../store.js';
-import { predictionRecord, recordAccuracy, resultBadge } from './warParts.js';
+import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
 import { playerRows as gamesRows, isLive, TIERS as GAMES_TIERS, BONUS_POINTS, MAX_POINTS } from './games.js';
 
@@ -47,7 +47,7 @@ export function reportDataCard(row,columns){
     const heading=visible.find(c=>['name','attacker','opp','opponent'].includes(c.key))||visible[0];
     const value=c=>c.render?c.render(row):esc(String(c.value(row)??'—'));
     const details=visible.filter(c=>c!==heading);
-    const primary=details.filter(c=>['date','usage','rate','triple','avg','stars','result','violations','verdict','right','proj','actual','missed','used'].includes(c.key));
+    const primary=details.filter(c=>['date','usage','rate','triple','avg','stars','result','violations','verdict','right','proj','actual','starError','missed','used'].includes(c.key));
     const extra=details.filter(c=>!primary.includes(c));
     const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
     return `<article class="cw-report-data-card"><div class="cw-report-data-head">${heading?value(heading):''}</div><div class="cw-report-data-grid">${(primary.length?primary:extra).map(metric).join('')}</div>${primary.length&&extra.length?`<details class="scout-more"><summary>Weitere Kennzahlen</summary><div class="cw-report-data-grid">${extra.map(metric).join('')}</div></details>`:''}</article>`;
@@ -260,15 +260,24 @@ const REPORTS = [
             s.limit ??= '10';
             s.kind ??= 'regular';
             body.innerHTML = `<div class="controls">${chips('limit', tr("Wars"), [{ value: '10', label: tr("Last 10") }, { value: '25', label: tr("Last 25") }, { value: 'all', label: tr("All tracked") }], s.limit)} ${chips('kind',tr("Wars"),warKinds,s.kind)}</div>
-                <div class="kpis" id="prKpis"></div>
-                <section class="card"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div></section>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">Unser aktuelles Prognosemodell</h2><p class="card-sub">Rückrechnung vor Kampfbeginn · keine gespeicherten damaligen Prognosen</p></div><span class="badge gold">Matchup-Modell</span></div>
+                    <div class="cw-report-data-grid cw-forecast-method">
+                        <div class="cw-report-metric"><strong>1 · Matchups</strong><span class="note">Rathausstufen, individuelle Stern- und Zerstörungsleistung gegen vergleichbare Ziele; Clanwerte als Rückfall bei wenig Daten.</span></div>
+                        <div class="cw-report-metric"><strong>2 · Ausbau &amp; Teilnahme</strong><span class="note">Rush-Korrektur aus ausreichend datierten lokalen Messungen; erwartete Angriffsquote und Kriegsformat.</span></div>
+                        <div class="cw-report-metric"><strong>3 · Simulation</strong><span class="note">2.000 simulierte Verläufe, bestes Ergebnis jeder Basis zählt; bei Sterngleichheit entscheidet Zerstörung.</span></div>
+                        <div class="cw-report-metric"><strong>4 · Kalibrierung</strong><span class="note">Bis zu 20 frühere vollständig erfasste Kriege korrigieren die Ausgangsstärke; nach Kampfbeginn fließen tatsächliche Angriffe ein.</span></div>
+                    </div>
+                    <details class="scout-more"><summary>Wie wird die Prognose bewertet?</summary><div class="stack"><p class="note">Richtig vorhergesagt bedeutet: Das wahrscheinlichste Einzelergebnis (Sieg, Unentschieden oder Niederlage) stimmt mit dem tatsächlichen Ergebnis überein. Das ist keine Garantie. Ein Sieg mit 60 % Wahrscheinlichkeit kann auch ausbleiben.</p><p class="note">Der Brier-Score bewertet alle drei Wahrscheinlichkeiten: 0 ist perfekt, 0,67 entspricht je einem Drittel. Der mittlere absolute Sternfehler zählt die Abweichung der erwarteten Sterne beider Clans, ohne dass sich Über- und Unterschätzungen aufheben.</p><p class="note">Die Rückrechnung verwendet datierte historische Informationen vor Kriegsbeginn, soweit verfügbar, und die rekonstruierte Aufstellung. Später erfasste historische Daten können inzwischen ergänzt worden sein. Das ist keine unveränderliche damalige Prognose.</p></div></details>
+                </section>
+                <div class="kpis" id="prKpis" aria-live="polite"></div>
+                <section class="card"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div><p class="note">Das Referenzmodell verwendet die bisherige Grundsimulation ohne individuelle gelernte Matchup- und Rush-Korrektur. Es ist kein archivierter früherer Softwarestand.</p></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Pre-war prediction vs result")}</h2>
-                    <p class="card-sub">${tr("The model learns from these: each war's misses correct the next prediction. Bold is the call it made; stars are the projected score.")}</p></div></div>
+                    <p class="card-sub">${"Aktuelles Modell gegen tatsächliches Ergebnis – Farbmarkierung und Haken kennzeichnen das eingetretene Ergebnis."}</p></div></div>
                     <div id="prTable" aria-live="polite"><p class="note">${tr("Checking past predictions…")}</p></div></section>`;
             const call = { win: tr("Win"), draw: tr("Draw"), loss: tr("Loss") };
             const columns = [
                 { key: 'date', label: tr("Date"), value: r => r.war.endTime, render: r => fmtDate(parseCoc(r.war.endTime)), exportValue: r => cocDay(r.war.endTime) },
-                { key: 'opp', label: tr("Opponent"), value: r => r.war.opponent.name, render: r => reportClanCell(r.war.opponent,r.war.id) },
+                { key: 'opp', label: tr("Opponent"), value: r => r.war.opponent.name, render: r => `${reportClanCell(r.war.opponent,r.war.id)}<div class="cw-forecast-prob">${probBar(r.pre,{result:r.result})}${probLegend(r.pre,r.result)}</div>` },
                 { key: 'oldWin', label: tr("Previous model: win"), num: true, value: r => r.legacy?.pWin, render:r=>pctCell(r.legacy?.pWin), exportValue:r=>r.legacy?+(r.legacy.pWin*100).toFixed(1):null },
                 { key: 'win', label: tr("Win"), num: true, value: r => r.pre.pWin, render: r => r.pre.outcome === 'win' ? `<b>${pctCell(r.pre.pWin)}</b>` : pctCell(r.pre.pWin), exportValue: r => +(r.pre.pWin * 100).toFixed(1) },
                 { key: 'draw', label: tr("Draw"), num: true, value: r => r.pre.pDraw, render: r => r.pre.outcome === 'draw' ? `<b>${pctCell(r.pre.pDraw)}</b>` : pctCell(r.pre.pDraw), exportValue: r => +(r.pre.pDraw * 100).toFixed(1) },
@@ -276,16 +285,21 @@ const REPORTS = [
                 { key: 'proj', label: tr("Projected"), num: true, value: r => r.pre.us.mean - r.pre.them.mean, render: r => `${Math.round(r.pre.us.mean)}–${Math.round(r.pre.them.mean)}`, exportValue: r => `${Math.round(r.pre.us.mean)}-${Math.round(r.pre.them.mean)}` },
                 { key: 'actual', label: tr("Actual"), num: true, value: r => r.war.clan.stars - r.war.opponent.stars, render: r => `${r.war.clan.stars}–${r.war.opponent.stars}`, exportValue: r => `${r.war.clan.stars}-${r.war.opponent.stars}` },
                 { key: 'result', label: tr("Result"), value: r => r.result, render: r => resultBadge(r.result), exportValue: r => call[r.result] },
-                { key: 'right', label: tr("Called it"), value: r => r.pre.outcome === r.result ? 1 : 0, render: r => r.pre.outcome === r.result ? ("<span class=\"up\">" + tr("Yes") + "</span>") : `<span class="down">${tr("No")}</span> <span class="muted">(said ${call[r.pre.outcome].toLowerCase()})</span>`, exportValue: r => r.pre.outcome === r.result ? tr("Yes") : tr("No (said {0})", call[r.pre.outcome]) }
+                { key: 'right', label: tr("Called it"), value: r => r.pre.outcome === r.result ? 1 : 0, render: r => `<span class="badge ${r.pre.outcome===r.result?'win':'loss'}">${r.pre.outcome===r.result?'Richtig':'Falsch'}</span><div class="note">Prognose: ${call[r.pre.outcome]} · ${pctCell(Math.max(r.pre.pWin,r.pre.pDraw,r.pre.pLoss),1)}</div>`, exportValue: r => r.pre.outcome === r.result ? tr("Yes") : tr("No (said {0})", call[r.pre.outcome]) },
+                {key:'starError',label:'Ø Sternabweichung',num:true,value:r=>(Math.abs(r.pre.us.mean-r.war.clan.stars)+Math.abs(r.pre.them.mean-r.war.opponent.stars))/2,render:r=>fix((Math.abs(r.pre.us.mean-r.war.clan.stars)+Math.abs(r.pre.them.mean-r.war.opponent.stars))/2,1)},
+                {key:'coverage',label:'Individuelle Matchup-Daten (wir / Gegner)',value:r=>r.pre.inputs.ourMatchupPlayers,render:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`,exportValue:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`},
+                {key:'reference',label:'Referenzmodell · Prognose',value:r=>r.legacy?call[r.legacy.outcome]:'—',render:r=>r.legacy?`${call[r.legacy.outcome]} · ${Math.round(r.legacy.us.mean)}–${Math.round(r.legacy.them.mean)} ★`:'—',exportValue:r=>r.legacy?`${call[r.legacy.outcome]} · ${Math.round(r.legacy.us.mean)}–${Math.round(r.legacy.them.mean)}`:'—'},
+                {key:'interval',label:'80 % Sternintervall (wir / Gegner)',value:r=>r.pre.us.hi-r.pre.us.lo,render:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`,exportValue:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`}
             ];
             let table = null, rows = [], run = 0;
             const draw = () => {
                 const id = ++run;
                 const box = body.querySelector('#prTable');
-                if (!table) box.innerHTML = ("<p class=\"note\">" + tr("Checking past predictions…") + "</p>");
+                table=null;rows=[];box.innerHTML = ("<p class=\"note\">" + tr("Checking past predictions…") + "</p>");
+                body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';
                 const limit = s.limit === 'all' ? Infinity : Number(s.limit);
                 predictionRecord(store.wars.filter(w => s.kind==='all'||(s.kind==='cwl' ? w.kind==='cwl' : w.kind!=='cwl')), { limit, compare:true, cancelled: () => id !== run || !box.isConnected }).then(list => {
-                    if (!list || id !== run) return;
+                    if (!list || id !== run || !box.isConnected) return;
                     rows = list;
                     const a = recordAccuracy(rows);
                     const paired=rows.filter(r=>r.legacy), latest=recordAccuracy(paired), old=recordAccuracy(paired.map(r=>({...r,pre:r.legacy})));
@@ -298,15 +312,16 @@ const REPORTS = [
                     ];
                     body.querySelector('#prComparison').innerHTML=paired.length?`<p class="note">${tr("{0} wars",paired.length)} · ${tr("Retrospective comparison, not saved historical forecasts")}</p><div class="cw-model-compare">${metrics.map(([label,old,current])=>`<div class="cw-report-data-card"><strong>${label}</strong><div class="cw-report-data-grid"><div class="cw-report-metric"><span class="note">${tr("Previous model")}</span><strong>${old}</strong></div><div class="cw-report-metric"><span class="note">${tr("New model")}</span><strong>${current}</strong></div></div></div>`).join('')}</div>${paired.length<20?'<p class="note">'+tr("Small comparison sample")+'</p>':''}`:'<p class="note">'+tr("No finished tracked wars yet.")+'</p>';
                     body.querySelector('#prKpis').innerHTML = [
-                        kpi(tr("Called it"), a.n ? `${a.hits}/${a.n}` : '—', a.n ? tr("{0}% of wars", Math.round(a.hits / a.n * 100)) : 'no finished wars'),
+                        kpi(tr("Called it"), a.n ? `${a.hits}/${a.n}` : '—', a.n ? tr("{0}% of wars", Math.round(a.hits / a.n * 100)) : 'Keine vollständig erfassten Kriege'),
                         kpi(tr("Chance given to the result"), a.given == null ? '—' : pctCell(a.given), 'Durchschnitt · höher ist besser'),
                         kpi(tr("Brier score"), a.brier == null ? '—' : a.brier.toFixed(2), '0 ist optimal · 0,67 entspricht Raten'),
-                        kpi(tr("Misses"), a.n - a.hits, a.n ? 'Kriege mit falscher Ergebnisprognose' : '')
+                        kpi(tr("Misses"), a.n ? a.n - a.hits : '—', a.n ? 'Kriege mit falscher Ergebnisprognose' : ''),
+                        kpi('Ø Sternabweichung',fix(error(rows,'pre'),2),'Pro Clan · niedriger ist besser')
                     ].join('');
                     if (!rows.length) { box.innerHTML = ("<p class=\"empty\">" + tr("No finished tracked wars yet.") + "</p>"); table = null; return; }
                     if (!table) { box.innerHTML = ''; table = mountWarReportCards(box, { columns, rows, sort: { key: 'date', dir: 'desc' }, caption: tr("Pre-war prediction vs result"), noun: 'wars' }); }
                     else table.setRows(rows);
-                });
+                }).catch(error=>{if(id===run&&box.isConnected){console.error(error);table=null;rows=[];box.innerHTML='<p class="note">Prognoseauswertung konnte nicht berechnet werden.</p>';body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';}});
             };
             bindToggle(body, 'limit', v => { s.limit = v; draw(); });
             bindToggle(body, 'kind', v => { s.kind = v; draw(); });
