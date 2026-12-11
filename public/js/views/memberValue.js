@@ -7,7 +7,7 @@ import {valueLabels} from '../member-value-data.js';
 import {mountTable,noDataMessage,kpi} from '../ui.js';
 import {readManagementAssessment} from '../management-data.js';
 
-const metricNotes={historical:'Historical data',mixed:'Historical and tracked data',model:'Model estimate', 'war-inactivity':'No war participation for 21 days','raid-no-data':'No raid data for 14 days','cg-inactivity':'No CG participation for 30 days','missing-after-grace':'No data after 30 days'};
+const metricNotes={historical:'Historical data',mixed:'Historical and tracked data',model:'Model estimate', 'war-inactivity':'No war participation for 21 days','raid-no-data':'No raid data for 14 days','raid-inactivity':'14 Tage ohne bestätigte Überfallteilnahme','cg-inactivity':'No CG participation for 30 days','missing-after-grace':'No data after 30 days'};
 const metricNote=m=>m===null?'Missing data':metricNotes[m.reason]||metricNotes[m.source]||(m.estimated?'Provisional rating':null);
 export const scoreText=v=>v?.score==null?'—':num(v.score,0)+'/100';
 export function valueDetailsHtml(v){

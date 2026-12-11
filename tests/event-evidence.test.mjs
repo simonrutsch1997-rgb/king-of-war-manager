@@ -91,3 +91,14 @@ test('reward tiers are event-specific and reject malformed thresholds',async()=>
  assert.equal(validGameTiers([3000,3000]),false);
  assert.equal(validGameTiers(['3000']),false);
 });
+
+test('completed Clan Games require a start-day roster and final counter for individual scoring',async()=>{
+ const {completedGameObservation,gameTotals}=await import('../public/js/event-evidence.js');
+ const season={start:'2026-11-22',end:'2026-11-28',rosterTags:['A'],players:[{tag:'A',startValue:80,value:80,startAt:'2026-11-21',valueAt:'2026-11-29'}]};
+ assert.equal(completedGameObservation(season,'A').points,0);
+ assert.equal(completedGameObservation({...season,end:null},'A'),null);
+ assert.equal(completedGameObservation({...season,rosterTags:null},'A'),null);
+ assert.equal(completedGameObservation({...season,rosterTags:[]},'A'),null);
+ assert.equal(completedGameObservation({...season,players:[{...season.players[0],valueAt:'2026-11-26'}]},'A'),null);
+ assert.equal(gameTotals({players:[]}).points,null);
+});

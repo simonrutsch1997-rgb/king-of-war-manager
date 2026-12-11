@@ -35,7 +35,7 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members,donations},now).map(r=>({
         tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush
     }));
-    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0})).run();
+    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0,modelRevision:2})).run();
     // Retain the existing one-year archive; the longest comparison needs 360 days.
     await db.prepare("DELETE FROM activity_monitor_daily WHERE date<date(?,'-365 days')").bind(date).run();
 }
@@ -58,7 +58,7 @@ export async function handleActivityMonitor(req,env,user){
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.score') END) AS score,
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.coverage') END) AS coverage,
                 COUNT(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN 1 END) AS rated,
-                COUNT(r.value) AS total, json_extract(d.data,'$.valueRevision') AS revision
+                COUNT(r.value) AS total, json_extract(d.data,'$.valueRevision') AS revision, COALESCE(json_extract(d.data,'$.modelRevision'),1) AS modelRevision
                 FROM activity_monitor_daily d JOIN json_each(d.data,'$.rows') r
                 WHERE d.date>=date('now','-359 days') AND json_extract(d.data,'$.scoreComparable')=1 GROUP BY d.date ORDER BY d.date`).all()
         ]);

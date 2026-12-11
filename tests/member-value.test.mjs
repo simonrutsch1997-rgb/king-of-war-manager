@@ -15,7 +15,7 @@ const fixture={
         {tag:'#A',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:2,available:2,attacks:[{th:17,target:17,stars:3,destruction:100,order:1,defender:'#X1'},{th:17,target:17,stars:3,destruction:100,order:2,defender:'#X2'}]},
         {tag:'#B',clan:own,enemy:'#X',date:iso(3),kind:'CW',used:0,available:2,attacks:[]}
     ],
-    raids:[{state:'ended',startTime:coc(8),endTime:coc(5),totalAttacks:6,members:[{tag:'#A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}],
+    raids:[{state:'ended',rosterTags:['#A','#B'],startTime:coc(8),endTime:coc(5),totalAttacks:6,members:[{tag:'#A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}],
     games:{seasons:[{start:iso(17),end:iso(10),players:[{tag:'#A',startAt:iso(18),valueAt:iso(9),startValue:10000,value:14000},{tag:'#B',startAt:iso(18),valueAt:iso(9),startValue:0,value:1000}]}]}
 };
 test('weight validation requires exactly 100 and permits excluding a criterion',()=>{
@@ -62,9 +62,9 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     const f={...fixture,archiveWars:[],raids:[],games:{seasons:[]}};
     const metric=(days,key)=>memberValue(members[0],null,valueContext({...f,history:{...f.history,joinedAt:{'#A':{date:iso(days)}}}},defaultValueSettings(),now)).details.find(d=>d.key===key).metric;
     assert.equal(metric(13,'raids'),null);
-    assert.equal(metric(14,'raids').value,0);
+    assert.equal(metric(14,'raids'),null);
     assert.equal(metric(29,'games'),null);
-    assert.equal(metric(30,'games').value,0);
+    assert.equal(metric(30,'games'),null);
     assert.equal(metric(30,'combat').value,0);
 });
 
@@ -96,4 +96,14 @@ test('incomplete archive cannot establish attack reliability',()=>{
  const f={...fixture,archiveWars:[{...fixture.archiveWars[0],attacks:fixture.archiveWars[0].attacks.slice(0,1)}],history:{...fixture.history,joinedAt:{'#A':{date:iso(2)}}}};
  const score=memberValue(members[0],null,valueContext(f,defaultValueSettings(),now));
  assert.equal(score.details.find(d=>d.key==='reliability').metric,null);
+});
+
+test('two confirmed missed weekends force zero, missing roster and ongoing event do not',()=>{
+ const make=(d,rosterTags=['#A','#B'])=>({state:'ended',startTime:coc(d+3),endTime:coc(d),rosterTags,totalAttacks:0,members:[]});
+ const metric=raids=>memberValue(members[0],null,valueContext({...fixture,raids},defaultValueSettings(),now)).details.find(d=>d.key==='raids').metric;
+ const prior={...fixture.raids[0],startTime:coc(22),endTime:coc(19)};
+ assert.equal(metric([prior,make(10),make(3)]).reason,'raid-inactivity');
+ assert.ok(metric([prior,make(10),make(3,null)]).value>0);
+ assert.ok(metric([prior,make(10),{...make(3),state:'ongoing'}]).value>0);
+ assert.equal(metric([make(3,null)]),null);
 });

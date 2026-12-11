@@ -50,7 +50,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const matchups=[...byGap].sort((a,b)=>a[0]-b[0]).map(([gap,a])=>({gap,n:a.length,stars:average(a,'stars'),destruction:average(a,'destruction')}));
     const rosterDays=new Set(daily.map(d=>d.date)), snapshotDays=new Set(memberDates);
     const raidRows=raids.filter(r=>r.state==='ended'&&inRange(r.endTime)).flatMap(r=>{
-        const d=day(r.startTime), eligible=rosterDays.has(d)&&snapshotDays.has(d);
+        const d=day(r.startTime), eligible=Object.hasOwn(r,'rosterTags')?Array.isArray(r.rosterTags)&&r.rosterTags.includes(tag):rosterDays.has(d)&&snapshotDays.has(d);
         const evidence=raidPlayerEvidence(r,tag,eligible);
         return evidence?[{date:r.startTime,...evidence}]:[];
     }).filter(r=>r.eligible||r.participated).sort((a,b)=>dateMs(a.date)-dateMs(b.date));

@@ -1,4 +1,4 @@
-import {raidPlayerEvidence,gameObservation,confirmedRaidMembers} from './event-evidence.js';
+import {historicalRaidEvidence,completedGameObservation} from './event-evidence.js';
 import {parseCoc} from './util.js';
 import {forecastAttackHistory,completeWar,matchupEvidence,defenseRisk} from './matchup-history.js';
 import {attackDistribution,expectedFromDistribution} from './matchup-model.js';
@@ -111,19 +111,14 @@ function memberMetrics(m,profile,c){
     const historicalNeed=Math.ceil(settings.cwTarget*settings.periodDays/30);
     const historicalParticipation=history.length?{value:clamp(history.length/historicalNeed),used:history.length,available:historicalNeed}:null;
     const participation=blendMetric(ownParticipation,historicalParticipation,ownParticipation?opportunities.length:0);
-    const raidRows=has('raids')&&Number.isFinite(eligibleFrom)?(data.raids||[]).filter(r=>r.state==='ended'&&time(r.startTime)>=eligibleFrom&&time(r.endTime)<=now&&confirmedRaidMembers(r.members,r.totalAttacks)):[];
-    const raidRates=raidRows.flatMap(r=>{
-        const e=raidPlayerEvidence(r,m.tag,true);
-        if(!e)return [];
-        if(!e.participated)return [0];
-        return e.available!==null?[e.used/e.available]:[];
-    });
-    const raids=raidRates.length?{value:mean(raidRates),n:raidRates.length}:null;
+    const raidRows=has('raids')&&Number.isFinite(eligibleFrom)?(data.raids||[]).filter(r=>r.state==='ended'&&time(r.startTime)>=eligibleFrom&&time(r.endTime)<=now):[];
+    const raidEvidence=raidRows.map(r=>({raid:r,e:historicalRaidEvidence(r,m.tag)}));
+    const raidRates=raidEvidence.flatMap(({e})=>e?.rate!=null?[e]:[]);
+    const raids=raidRates.length?{value:raidRates.reduce((n,e)=>n+e.used,0)/raidRates.reduce((n,e)=>n+e.available,0),n:raidRates.length}:null;
     const gameRows=has('games')&&Number.isFinite(eligibleFrom)?(data.games?.seasons||[]).flatMap(s=>{
         if(!s.end||time(s.start)<eligibleFrom||time(s.end)>now||!Number.isFinite(time(s.end)))return [];
-        const p=s.players?.find(x=>x.tag===m.tag);
-        const observation=gameObservation(p,s);
-        return observation.complete?[clamp(observation.points/settings.cgTarget)]:[];
+        const observation=completedGameObservation(s,m.tag);
+        return observation?[clamp(observation.points/settings.cgTarget)]:[];
     }):[];
     const games=gameRows.length?{value:mean(gameRows),n:gameRows.length}:null;
     const metrics={combat:combat(m,profile,c,exact?joinedAt:-Infinity),reliability:reliable,participation,raids,games};
@@ -135,13 +130,14 @@ function memberMetrics(m,profile,c){
     if(observed&&has('wars')&&now-lastWar>=21*DAY&&complete.some(w=>time(w.endTime)>lastWar)){
         for(const key of ['combat','reliability','participation'])metrics[key]=zero('war-inactivity');
     }
-    const lastRaid=Math.max(since,...raidRows.filter(r=>{const e=raidPlayerEvidence(r,m.tag,true);return e&&(!e.participated||e.available!==null);}).map(r=>time(r.endTime)));
-    if(observed&&has('raids')&&now-lastRaid>=14*DAY)metrics.raids=zero('raid-no-data');
-    const lastGame=Math.max(since,...(data.games?.seasons||[]).filter(s=>time(s.end)<=now&&s.players?.some(p=>p.tag===m.tag&&p.value>p.startValue)).map(s=>time(s.end)));
-    if(observed&&has('games')&&now-lastGame>=30*DAY)metrics.games=zero('cg-inactivity');
+    // Two consecutive, confirmed eligible missed weekends after 14 days of membership.
+    // Unknown snapshots never count as absences and a more recent participation resets inactivity.
+    const recentRaids=raidEvidence.filter(({raid})=>time(raid.endTime)>=now-14*DAY).sort((a,b)=>time(b.raid.endTime)-time(a.raid.endTime));
+    const latest=recentRaids.slice(0,2);
+    if(observed&&has('raids')&&now-since>=14*DAY&&!recentRaids.some(({e})=>e?.participated)&&latest.length===2&&latest.every(({e})=>e?.participated===false)&&Math.abs(time(latest[0].raid.endTime)-time(latest[1].raid.endTime))>=6*DAY)metrics.raids=zero('raid-inactivity');
     if(observed&&now-since>=30*DAY)for(const key of VALUE_KEYS){
         const source=key==='raids'?'raids':key==='games'?'games':'wars';
-        if(has(source)&&(!metrics[key]||(key==='combat'&&metrics[key].source==='model')))metrics[key]=zero('missing-after-grace');
+        if(!['raids','games'].includes(key)&&has(source)&&(!metrics[key]||(key==='combat'&&metrics[key].source==='model')))metrics[key]=zero('missing-after-grace');
     }
     return metrics;
 }

@@ -46,6 +46,9 @@ async function activeSeason(db, t) {
     const s = await db.prepare('SELECT season, started_at, last_change_at FROM clan_games_seasons WHERE ended_at IS NULL ORDER BY season DESC LIMIT 1').first();
     if (!s) return null;
     if (t - Date.parse(s.last_change_at) < QUIET_END) return s;
+    // A collector outage alone cannot establish that the event ended.
+    const observation=await db.prepare('SELECT MAX(value_at) AS latest FROM clan_games WHERE season=?').bind(s.season).first();
+    if(!(Date.parse(observation?.latest)-Date.parse(s.last_change_at)>=QUIET_END))return s;
     await db.prepare('UPDATE clan_games_seasons SET ended_at = last_change_at WHERE season = ?').bind(s.season).run();
     await setMeta(db,'games_version',iso(t));
     return null;
@@ -88,7 +91,14 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
         }
         if (!profiles.length) return manual ? {updated:0, failed, gamesMissing:0} : `${failed} failed`;
         const at = iso(t);
-        const rose = read.some(({ p, value }) => validGamesCounter(prev.get(p.tag)?.value) && value > prev.get(p.tag).value);
+        const recentReading=tag=>{
+            const before=prev.get(tag);
+            return before&&t-Date.parse(before.value_at)<=QUIET_END?before:null;
+        };
+        const rose = read.some(({p,value})=>{
+            const before=recentReading(p.tag);
+            return validGamesCounter(before?.value)&&value>before.value;
+        });
         const stmts = profiles.flatMap(p=>[profileStatement(db,p,at),historyStatement(db,p,at)]);
         stmts.push(...await playerActivityStatements(db,profiles,at));
 
@@ -110,7 +120,7 @@ export async function refreshGames(env, now = new Date(), { tags = null } = {}) 
                 .bind(p.tag, p.name ?? null, p.townHallLevel ?? null, value, at));
             if (!season) continue;
             // Baseline: the reading from before the season (a member read during it already has a row).
-            const baseline = gamesBaseline(prev.get(p.tag),value,at);
+            const baseline = gamesBaseline(recentReading(p.tag),value,at);
             stmts.push(db.prepare(`INSERT INTO clan_games (season, tag, name, town_hall, start_value, start_at, value, value_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (season, tag) DO UPDATE SET name = excluded.name, town_hall = excluded.town_hall,
@@ -138,7 +148,7 @@ const SEASONS_SHOWN = 12;
  * { tag, name, townHall, startValue, startAt, value, valueAt, inClan }.
  */
 export async function getClanGames(db, now = new Date()) {
-    const seasons = (await db.prepare('SELECT season, started_at, last_change_at, ended_at FROM clan_games_seasons ORDER BY season DESC LIMIT ?')
+    const seasons = (await db.prepare('SELECT s.season,s.started_at,s.last_change_at,s.ended_at,c.member_count,         (SELECT group_concat(m.tag) FROM member_daily m WHERE m.date=c.date) AS roster_tags         FROM clan_games_seasons s LEFT JOIN clan_daily c ON c.date=substr(s.started_at,1,10)         ORDER BY s.season DESC LIMIT ?')
         .bind(SEASONS_SHOWN).all()).results;
     // Lifetime Games Champion counters are available even between seasons.
     const readings = (await db.prepare(`SELECT g.tag,g.value,g.value_at FROM games_players g
@@ -150,8 +160,8 @@ export async function getClanGames(db, now = new Date()) {
     const inClan = new Set((await db.prepare('SELECT tag FROM member_daily WHERE date = (SELECT MAX(date) FROM member_daily)').all())
         .results.map(r => r.tag));
     // A season gone quiet is over even before the next refresh marks it ended.
-    const endOf = (s) => s.ended_at ?? (now.getTime() - Date.parse(s.last_change_at) >= QUIET_END ? s.last_change_at : null);
-    const bySeason = new Map(seasons.map(s => [s.season, { season: s.season, start: s.started_at, end: endOf(s), lastChange: s.last_change_at, players: [] }]));
+    const endOf = (s) => s.ended_at ?? null;
+    const bySeason = new Map(seasons.map(s => [s.season, { season: s.season, start: s.started_at, end: endOf(s), lastChange: s.last_change_at, rosterTags:s.roster_tags&&s.roster_tags.split(',').length===s.member_count?s.roster_tags.split(','):null, players: [] }]));
     for(const [key,season] of bySeason){try{const tiers=await getMeta(db,'games_reward_tiers:'+key);if(validGameTiers(tiers))season.rewardTiers=tiers;}catch{}}
     for (const r of results) {
         bySeason.get(r.season)?.players.push({

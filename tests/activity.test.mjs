@@ -26,7 +26,7 @@ function fixture() {
     }));
     wars.push({kind:'cwl',state:'warEnded',startTime:at(5),endTime:at(4),attacksPerMember:1,clan:{members:[{tag:'A',attacks:[{stars:3}]}]}});
     wars.push({kind:'regular',state:'inWar',startTime:at(0.1),endTime:at(-1),clan:{members:[{tag:'B'}]}});
-    const raids=[22,15,8,1].map(d=>({state:'ended',startTime:at(d+3),endTime:at(d),totalAttacks:6,members:[{tag:'A',attacks:6}]}));
+    const raids=[22,15,8,1].map(d=>({state:'ended',rosterTags:['A','B','C','D'],startTime:at(d+3),endTime:at(d),totalAttacks:6,members:[{tag:'A',attacks:6}]}));
     const games = {seasons:[{start:at(14),end:at(8),players:[
         {tag:'A',value:14000,startValue:10000,startAt:at(15),valueAt:at(7)},
         {tag:'B',value:10000,startValue:10000,startAt:at(15),valueAt:at(7)},
@@ -137,7 +137,7 @@ test('new members after grace can breach raid participation even when stars and 
     const data=fixture(), settings=defaultRules();
     data.history.joinedAt.C={date:date(10),beforeTracking:false};
     data.wars=[];
-    data.raids=[{state:'ended',startTime:at(2.5),endTime:at(0.5),totalAttacks:6,members:[{tag:'A',attacks:6}]}];
+    data.raids=[{state:'ended',rosterTags:['A','B','C','D'],startTime:at(2.5),endTime:at(0.5),totalAttacks:6,members:[{tag:'A',attacks:6}]}];
     settings.rules.raids={enabled:true,value:100};
     settings.rules.cw.enabled=true;
     settings.rules.stars.enabled=true;

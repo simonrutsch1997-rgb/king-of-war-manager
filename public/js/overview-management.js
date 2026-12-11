@@ -17,7 +17,7 @@ export const statusKeys=['active','review','violation','grace','unknown','unrate
 export function summaryRates(wars,log,tag,raidRows,now=Date.now()){
     const all=attackUsageRows(wars,log,tag).filter(r=>time(r.endTime)<=now);
     const cw=all.filter(r=>r.kind==='regular'),cwl=all.filter(r=>r.kind==='cwl');
-    const recent=cw.filter(r=>time(r.endTime)>=now-30*DAY), raids=(raidRows||[]).filter(r=>time(r.startTime)<=now&&knownRate(r.participationRate));
+    const recent=cw.filter(r=>time(r.endTime)>=now-30*DAY), raids=(raidRows||[]).filter(r=>time(r.endTime||r.startTime)<=now&&(knownRate(r.participationRate)||knownRate(r.cohortAttackUsage)));
     const recentRaids=raids.filter(r=>time(r.startTime)>=now-30*DAY);
     return {cw:averageAttackUsage(recent),cwl:averageAttackUsage(cwl.filter(r=>time(r.endTime)>=now-30*DAY)),raid:{rate:mean(recentRaids.map(r=>r.participationRate)),count:recentRaids.length},cwRows:cw,cwlRows:cwl,raidRows:raids};
 }

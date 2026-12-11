@@ -247,6 +247,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
     let version = meta.data_version || meta.last_success || 'none';
     if(isSnapshotPreview(env)) version += '|snapshot-v1';
     if(env.PREVIEW_ANONYMOUS==='1'&&isDemoPreview(env)) version += '|anonymous-v1';
+    if (['raids','raid-participation','clan-games'].includes(path)) version += '|event-cohort-v2';
     if (path === 'cwl') version += '|historical-league-v2';
     // Preview scenario data must never reuse a pre-scenario edge cache entry.
     if (isDemoPreview(env) && ['wars','cwl'].includes(path)) version += '|preview-scenario-v3-'+previewScenario(env)+(previewScenario(env)==='snapshot-cwl'?'|'+new Date().toISOString().slice(0,10):'');

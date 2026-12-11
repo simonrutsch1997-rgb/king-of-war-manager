@@ -1,4 +1,4 @@
-import {confirmedRaidMembers} from '../event-evidence.js';
+import {confirmedRaidMembers,gameTotals,gameRewardTiers} from '../event-evidence.js';
 import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav,raidPlayerStats} from './event-nav.js';
@@ -22,7 +22,7 @@ import { planApplies, auditWarPlan, VERDICTS, warRuleDescription } from '../warP
 import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
-import { playerRows as gamesRows, isLive, TIERS as GAMES_TIERS, BONUS_POINTS, MAX_POINTS } from './games.js';
+import { playerRows as gamesRows, isLive, BONUS_POINTS, MAX_POINTS } from './games.js';
 
 const pctCell = (v, digits = 0) => v == null ? '—' : `${(v * 100).toFixed(digits)}%`;
 const fix = (v, d = 2) => v == null ? '—' : num(v, d);
@@ -534,17 +534,18 @@ const REPORTS = [
             const showHistory=s.eventTab!=='players',showPlayers=s.eventTab!=='history';
             const summary = seasons.map(x => {
                 const rows = gamesRows(x);
-                const total = rows.reduce((a, r) => a + r.points, 0);
-                const scored = rows.filter(r => r.points > 0);
-                return { season: x.season, live: isLive(x), start: x.start, end: x.end, total, players: rows.length, participants: scored.length,
-                    bonus: rows.filter(r => r.points >= BONUS_POINTS).length, maxed: rows.filter(r => r.points >= MAX_POINTS).length,
-                    avg: scored.length ? total / scored.length : null, tiers: GAMES_TIERS.filter(t => total >= t).length };
+                const {points:total,participants,bonus,maxed}=gameTotals(x);
+                const {tiers,confirmed}=gameRewardTiers(x);
+                return {season:x.season,live:isLive(x),start:x.start,end:x.end,total,players:rows.length,participants,bonus,maxed,
+                    avg:participants?total/participants:null,tiers:total==null?null:tiers.filter(t=>total>=t).length,
+                    tierCount:tiers.length,topTier:tiers.at(-1),confirmed};
+
             });
             const players = new Map();
             seasons.forEach((x, i) => gamesRows(x).forEach(r => {
                 const p = players.get(r.tag) || { tag: r.tag, name: r.name, th: r.townHall, points: Array(seasons.length).fill(null), total: 0, played: 0, bonus: 0, eligible:0, eligiblePlayed:0, completed:0 };
-                p.points[i] = r.points; p.total += r.points; p.played += r.points > 0 ? 1 : 0; p.bonus += r.points >= BONUS_POINTS ? 1 : 0;
-                if(!isLive(x)&&!r.late){p.eligible++;if(r.points>0)p.eligiblePlayed++;if(r.points>=MAX_POINTS)p.completed++;}
+                p.points[i] = r.points; if(r.points!=null)p.total += r.points; p.played += r.points > 0 ? 1 : 0; p.bonus += r.points >= BONUS_POINTS ? 1 : 0;
+                if(!isLive(x)&&r.participated!==null&&x.rosterTags?.includes(r.tag)){p.eligible++;if(r.points>0)p.eligiblePlayed++;if(r.points>=MAX_POINTS)p.completed++;}
                 p.th = r.townHall || p.th;
                 players.set(r.tag, p);
             }));
@@ -558,12 +559,12 @@ const REPORTS = [
                     ${chips('current', tr("Members"), [{ value: 'current', label: tr("Current members") }, { value: 'everyone', label: tr("Include former") }], s.current)}
                 </div>
                 <div class="kpis">
-                    ${kpi(tr("Latest"), num(latest.total), tr("{0} · {1} of {2} tiers", label(latest), latest.tiers, GAMES_TIERS.length))}
+                    ${kpi(tr("Latest"), num(latest.total), tr("{0} · {1} of {2} tiers", label(latest), latest.tiers??'—', latest.tierCount))}
                     ${kpi(tr("Best"), num(best.total), fmtSeason(best.season))}
-                    ${kpi(tr("Avg participants"), num(summary.reduce((a, x) => a + x.participants, 0) / summary.length), tr("over {0} Clan Games", summary.length))}
-                    ${kpi(tr("Bonus earned"), num(summary.reduce((a, x) => a + x.bonus, 0)), `times players reached ${num(BONUS_POINTS)}`)}
+                    ${kpi(tr("Avg participants"), num(summary.some(x=>x.participants!=null)?summary.reduce((a,x)=>a+(x.participants??0),0)/summary.filter(x=>x.participants!=null).length:null), tr("over {0} Clan Games", summary.length))}
+                    ${kpi(tr("Bonus earned"), num(summary.every(x=>x.bonus!=null)?summary.reduce((a,x)=>a+x.bonus,0):null), `times players reached ${num(BONUS_POINTS)}`)}
                 </div>
-                ${showHistory?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Clan points per Clan Games")}</h2><p class="card-sub">${tr("Gold line: top reward tier ({0})", num(GAMES_TIERS.at(-1)))}</p></div></div>
+                ${showHistory?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Clan points per Clan Games")}</h2><p class="card-sub">${'Oberste Stufe je Event · unbestätigte Grenzen sind Richtwerte'}</p></div></div>
                     <div class="chart-box sm"><canvas id="cgChart" aria-label="${tr("Clan points per Clan Games")}"></canvas></div></section>
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("Clan Games")}</h2></div><div id="cgSeasons"></div></section>`:''}
                 ${showPlayers?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Points by player")}</h2><p class="card-sub">${tr("{0}+ points earn the bonus reward (bold); — means not in the clan for those games", num(BONUS_POINTS))}</p></div></div><div id="cgMatrix"></div><p class="note">${tr("Clan Games rate uses completed games with a pre-start reading.")}</p></section>`:''}`;
@@ -571,7 +572,7 @@ const REPORTS = [
             if(showHistory)chart(body.querySelector('#cgChart'), {
                 type: 'bar',
                 data: { labels: summary.map(x => fmtSeason(x.season)), datasets: [
-                    { type: 'line', label: tr("Top tier"), data: summary.map(() => GAMES_TIERS.at(-1)), borderColor: cssVar('--accent-solid'), borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 },
+                    { type: 'line', label: tr("Top tier"), data: summary.map(x => x.topTier), borderColor: cssVar('--accent-solid'), borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 },
                     { label: tr("Clan points"), data: summary.map(x => x.total), backgroundColor: cssVar('--series-1'), borderRadius: 4, maxBarThickness: 40 }] },
                 options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: v => v >= 1000 ? `${Math.round(v / 1000)}k` : v } } } }
             });
@@ -579,7 +580,7 @@ const REPORTS = [
             const ssCols = [
                 { key: 'season', label: tr("Clan Games"), value: r => r.season, render: r => `<a class="player-link" href="#/games/${encodeURIComponent(r.season)}">${esc(fmtSeason(r.season))}</a>${r.live ? ' <span class="badge live">Live</span>' : ''}`, exportValue: r => `${r.season}${r.live ? ' (live)' : ''}` },
                 { key: 'total', label: tr("Clan points"), num: true, value: r => r.total, render: r => `<b>${num(r.total)}</b>` },
-                { key: 'tiers', label: tr("Tiers"), num: true, value: r => r.tiers, render: r => `${r.tiers}/${GAMES_TIERS.length}` },
+                { key: 'tiers', label: tr("Tiers"), num: true, value: r => r.tiers, render: r => `${r.tiers??'—'}/${r.tierCount}${r.confirmed?'':' (Richtwert)'}` },
                 { key: 'participants', label: tr("Participants"), num: true, value: r => r.participants, render: r => `${r.participants}/${r.players}` },
                 { key: 'players', label: tr("Players read"), num: true, value: r => r.players, hidden: true },
                 { key: 'bonus', label: tr("Bonus earned"), num: true, value: r => r.bonus },

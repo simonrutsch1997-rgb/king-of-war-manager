@@ -17,7 +17,7 @@ test('roster card border classes match current management evaluations and disapp
     Object.assign(store, {clan:{memberList:roster}, memberDates:Array.from({length:31},(_,i)=>ago(i).slice(0,10)),
         dataAvailability:{},history:{trackingSince:ago(60).slice(0,10),joinedAt:{'#A':{date:ago(60).slice(0,10),beforeTracking:true},'#B':{date:ago(60).slice(0,10),beforeTracking:true},'#C':{date:ago(1).slice(0,10),beforeTracking:false}}},
         wars:[{kind:'regular',state:'warEnded',startTime:ago(10),endTime:ago(9),attacksPerMember:2,teamSize:2,clan:{attacks:2,members:[{tag:'#A',attacks:[{stars:3,destructionPercentage:100},{stars:3,destructionPercentage:100}]},{tag:'#B',attacks:[]}]}}],
-        raids:[{state:'ended',startTime:ago(7),endTime:ago(4),totalAttacks:6,members:[{tag:'#A',attacks:6}]}],games:{seasons:[{start:ago(14),end:ago(8),players:[{tag:'#A',value:4000,startValue:0,startAt:ago(15),valueAt:ago(7)},{tag:'#B',value:0,startValue:0,startAt:ago(15),valueAt:ago(7)}]}]}});
+        raids:[{state:'ended',rosterTags:['#A','#B'],startTime:ago(7),endTime:ago(4),totalAttacks:6,members:[{tag:'#A',attacks:6}]}],games:{seasons:[{start:ago(14),end:ago(8),players:[{tag:'#A',value:4000,startValue:0,startAt:ago(15),valueAt:ago(7)},{tag:'#B',value:0,startValue:0,startAt:ago(15),valueAt:ago(7)}]}]}});
     const rows = currentActivityRows(settings);
     assert.deepEqual(rows.map(r=>r.status),['active','violation','grace']);
     globalThis.fetch = async path => path === 'api/clan-rules' ? Response.json({settings,revision:1}) : Response.json({members:roster});

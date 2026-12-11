@@ -75,7 +75,7 @@ test('score archive returns daily clan averages, rated roster and settings revis
     const day=new Date().toISOString().slice(0,10);
     sqlite.prepare('INSERT INTO activity_monitor_daily(date,data) VALUES(?,?)').run(day,JSON.stringify({scoreComparable:true,valueRevision:3,rows:[{tag:'#A',score:80,coverage:90},{tag:'#B',score:0,coverage:50},{tag:'#C',score:null,coverage:0}]}));
     const result=await (await handleActivityMonitor(new Request('https://example.test/api/activity-monitor'),{DB:db},{shared:true})).json();
-    assert.deepEqual(result.scoreHistory,[{date:day,score:40,coverage:70,rated:2,total:3,revision:3}]);
+    assert.deepEqual(result.scoreHistory,[{date:day,score:40,coverage:70,rated:2,total:3,revision:3,modelRevision:1}]);
     sqlite.close();
 });
 

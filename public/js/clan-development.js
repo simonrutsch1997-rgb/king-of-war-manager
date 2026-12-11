@@ -49,12 +49,12 @@ export function developmentPeriods({days=30,now=Date.now(),cw=[],cwl=[],raids=[]
         const rushLast=snapshots.filter(r=>r.rush_known>0).at(-1);
         const cgRows=games.filter(r=>within(time(r.end))&&r.participation?.known>0);
         const cg={value:mean(cgRows.map(r=>r.participation.rate)),count:cgRows.length,known:cgRows.reduce((n,r)=>n+r.participation.known,0),total:cgRows.reduce((n,r)=>n+r.participation.total,0)};
-        return {start,finish,snapshots:snapshots.length,cw:rate(cw,'endTime','rate'),cwl:rate(cwl,'endTime','rate'),raid:rate(raids,'startTime','participationRate'),cg,
+        return {start,finish,snapshots:snapshots.length,cw:rate(cw,'endTime','rate'),cwl:rate(cwl,'endTime','rate'),raid:rate(raids,'endTime','cohortAttackUsage'),cg,
             members:snapshot('member_count'),th:snapshot('avg_th'),league,
             joins:{value:complete||isCurrent&&snapshots.length>1?changes.filter(r=>r.type==='join').length:null,count:snapshots.length,partial:!complete},
             leaves:{value:complete||isCurrent&&snapshots.length>1?changes.filter(r=>r.type==='leave').length:null,count:snapshots.length,partial:!complete},
             growth:{value:complete&&finite(first?.member_count)&&finite(last?.member_count)?last.member_count-first.member_count:null,count:snapshots.length},
-            score:{value:scoreLast?.score??null,count:scoreRows.length,date:scoreLast?.date,rated:scoreLast?.rated,total:scoreLast?.total,coverage:scoreLast?.coverage,revision:scoreLast?.revision,live:scoreLast?.live===true},rush:{value:rushLast?rushLast.rush_count/rushLast.rush_known:null,count:rushLast?.rush_known||0,total:rushLast?.member_count||0,date:rushLast?.date}};
+            score:{value:scoreLast?.score??null,count:scoreRows.length,date:scoreLast?.date,rated:scoreLast?.rated,total:scoreLast?.total,coverage:scoreLast?.coverage,revision:scoreLast?.revision,modelRevision:scoreLast?.modelRevision??1,live:scoreLast?.live===true},rush:{value:rushLast?rushLast.rush_count/rushLast.rush_known:null,count:rushLast?.rush_known||0,total:rushLast?.member_count||0,date:rushLast?.date}};
     };
     return {current:window(end-days*DAY,end,true),previous:window(end-2*days*DAY,end-days*DAY)};
 }

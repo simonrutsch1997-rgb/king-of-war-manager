@@ -10,6 +10,7 @@ import {recruitmentDashboardHtml} from './recruitmentPolicy.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
+    raidAttacks: () => "Raid-Angriffsquote (%)",
     raids: () => tr("Raid weekend participation (%)"),
     cw: () => tr("CW + CWL appearances per 30 days"),
     missed: () => tr("Maximum wars with missed attacks in period"),
@@ -19,7 +20,7 @@ const labels = {
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
 const reason = ({rule,status,value,limit}) => status === 'fail'
-    ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : ['raids','donations'].includes(rule) ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
+    ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : ['raids','raidAttacks','donations'].includes(rule) ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
     : status === 'unknown' ? tr("{0}: insufficient data",labels[rule]()) : '';
 const statusText = r => tr(statuses[r.status][1]);
 const statusCell = r => {
@@ -144,9 +145,9 @@ export function render(root, { tab = 'activity', status } = {}) {
                     <label class="field"><span>${tr("Evaluation period")}</span><select class="select" name="period">${PERIODS.map(p=>`<option value="${p}" ${p===settings.periodDays?'selected':''}>${tr("{0} days",p)}</option>`).join('')}</select></label>
                     <label class="field"><span>${tr("Grace period for new members (days)")}</span><input class="input input-num" type="number" min="0" max="90" step="1" name="grace" required value="${settings.graceDays}"></label>
                 </div>
-                <div class="rule-settings-grid">${[['Krieg & Kampf',['cw','missed','missedCwl','stars']],['Clanaktivität',['games','raids','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
+                <div class="rule-settings-grid">${[['Krieg & Kampf',['cw','missed','missedCwl','stars']],['Clanaktivität',['games','raids','raidAttacks','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
                     const spec=RULE_SPECS[key],rule=settings.rules[key];
-                    const short={cw:'Kriegsteilnahme',missed:'Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',games:'Clanspiele',raids:'Raid-Teilnahme',donations:'Spendenverhältnis'}[key];
+                    const short={cw:'Kriegsteilnahme',missed:'Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',games:'Clanspiele',raids:'Raid-Teilnahme',raidAttacks:'Raid-Angriffsquote',donations:'Spendenverhältnis'}[key];
                     return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='donations'?'Gespendet / erhalten · 100 % = 1:1. Nur vollständige Tagesmessungen nach Schonfrist; keine erhaltenen Truppen = erfüllt.':esc(labels[key]())}</p></div>`;
                 }).join('')}</section>`).join('')}</div>
             <section class="rule-settings-group"><h3 class="card-title">Rush-Prüfung · Empfehlungen</h3><div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" name="rushEnabled" ${settings.rushReview.enabled?'checked':''}><strong>Rush-Risiko prüfen</strong></label><div class="rule-setting-value"><small>Offensive · Min.</small><input type="number" class="input input-num" name="rushMin" min="0" max="100" step="1" value="${settings.rushReview.offenseMin}" required>%</div><p class="note">Neue Mitglieder unter der Grenze oder mit mehrfach extrem auffälliger Verteidigung werden zur Kick-Prüfung markiert. Kein Regelverstoß, kein automatischer Kick.</p></div></section>

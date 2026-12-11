@@ -1,8 +1,8 @@
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,parseCoc} from '../util.js';
-const labels={games:'Clan Games',raids:'Raid weekends',cw:'CW + CWL participation',missed:'Wars with missed attacks',missedCwl:'Verpasste CWL-Angriffe',stars:'Avg stars',donations:'Spendenverhältnis'};
+const labels={games:'Clan Games',raids:'Raid weekends',raidAttacks:'Raid-Angriffsquote',cw:'CW + CWL participation',missed:'Wars with missed attacks',missedCwl:'Verpasste CWL-Angriffe',stars:'Avg stars',donations:'Spendenverhältnis'};
 const status={pass:['win','Rule met'],fail:['loss','Rule not met'],unknown:['draw','Insufficient data'],grace:['prep','Grace period']};
-function value(rule,n){return Number.isFinite(n)?num(n,rule==='stars'?2:['raids','donations'].includes(rule)?1:0)+(['raids','donations'].includes(rule)?'%':''):'—';}
+function value(rule,n){return Number.isFinite(n)?num(n,rule==='stars'?2:['raids','raidAttacks','donations'].includes(rule)?1:0)+(['raids','raidAttacks','donations'].includes(rule)?'%':''):'—';}
 export function ruleDetailsHtml(row,settings){
     const rules=[...(row.assessments||[])].sort((a,b)=>Number(b.status==='fail')-Number(a.status==='fail'));
     return `<div class="management-rule-list"><div class="management-rule-row management-rule-header"><span>${tr('Clan rules')}</span><span>${tr('Actual value')}</span><span>${tr('Target value')}</span><span>${tr('Status')}</span></div>${rules.map(a=>{

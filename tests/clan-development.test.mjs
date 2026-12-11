@@ -69,3 +69,8 @@ test('confirmed CWL outcomes fill prior league without inventing daily roster hi
     assert.equal(developmentPeriods({now,days:180,leagueHistory}).previous.league.value,null);
     assert.equal(developmentPeriods({now,days:30,leagueHistory:confirmedCwlHistory('#2PYQ8LUV0')}).previous.league.value,null);
 });
+
+test('raid comparison uses completed cohort attack usage rather than participation or start date',()=>{
+ const r=developmentPeriods({now,days:30,raids:[{startTime:'2026-11-09',endTime:'2026-11-12',participationRate:1,cohortAttackUsage:.25},{startTime:'2026-11-01',endTime:'2026-11-04',participationRate:1,cohortAttackUsage:.5}]});
+ assert.equal(r.current.raid.value,.25);assert.equal(r.previous.raid.value,.5);
+});

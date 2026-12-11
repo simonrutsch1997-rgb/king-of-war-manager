@@ -24,3 +24,9 @@ test('verified zero participation is different from missing data',()=>{
     const r=row([]);
     assert.equal(r.participationRate,0); assert.equal(r.participants,0); assert.equal(r.attackUsage,null);
 });
+
+test('cohort attack usage counts unstarted members and excludes outsiders',()=>{
+ const r=row([member('#A',6),member('#D',6)]);
+ assert.equal(r.cohortUsed,6);assert.equal(r.cohortAvailable,16);assert.equal(r.cohortAttackUsage,6/16);
+ assert.equal(row([]).cohortAttackUsage,0);
+});

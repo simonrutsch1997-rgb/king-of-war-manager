@@ -13,7 +13,7 @@ import {ruleDetailsHtml,managementNotesHtml} from './managementDetails.js';
 import {activityPanelHtml} from '../member-activity.js';
 import {isNewMember} from '../member-new.js';
 
-const labels={games:'Clanspiele',raids:'Raid-Teilnahme',cw:'Kriegsteilnahme',missed:'Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',donations:'Spendenverhältnis'};
+const labels={games:'Clanspiele',raids:'Raid-Teilnahme',raidAttacks:'Raid-Angriffsquote',cw:'Kriegsteilnahme',missed:'Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',donations:'Spendenverhältnis'};
 const recLabels={recruitKick:'Kick prüfen · Aufnahme',kickReview:'Kick prüfen',warn:'Verwarnen',watch:'Beobachten',absence:'Abwesend',unknown:'Keine Empfehlung',none:'Keine Aktion'};
 const fmt=(n,d=0)=>Number.isFinite(n)?num(n,d):'—';
 const badge=(tone,label)=>`<span class="badge ${tone}">${esc(label)}</span>`;

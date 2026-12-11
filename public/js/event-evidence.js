@@ -18,6 +18,15 @@ export function gameObservation(p,season){
     return {points,complete,participated:points>0?true:complete?false:null};
 }
 
+// Completed player assessments require membership on the recorded event start day.
+export function completedGameObservation(season,tag){
+    if(!season?.end)return null;
+    if(Object.hasOwn(season,'rosterTags')&&!season.rosterTags?.includes(tag))return null;
+    const player=season.players?.find(p=>p.tag===tag);
+    const evidence=gameObservation(player,season);
+    return evidence.complete?evidence:null;
+}
+
 // Participant-only allowance: zero-attack rows do not establish participation.
 export function raidTotals(raid){
     const rows=confirmedRaidMembers(raid.members,raid.totalAttacks);
@@ -52,6 +61,14 @@ export function liveRaidMetrics(raid,roster){
         minimum:players.some(m=>m.minimum)};
 }
 
+// A zero for a completed event requires a recorded eligible roster.
+export function historicalRaidEvidence(raid,tag){
+    if(raid.state!=='ended'||!Array.isArray(raid.rosterTags)||!raid.rosterTags.includes(tag))return null;
+    const rows=confirmedRaidMembers(raid.members,raid.totalAttacks);
+    if(!rows)return null;
+    const row=rows.find(m=>m.tag===tag),used=row?.attacks??0,available=raidAttackLimit(row)??(used===0?5:null);
+    return {participated:used>0,used,available,rate:available!==null?used/available:null};
+}
 export function raidLogRows(log,key){
     if(!Array.isArray(log))return [];
     return log.map((c,i)=>{
@@ -90,7 +107,7 @@ export function gameTotals(season){
     if(!Array.isArray(rows))return {points:null,participants:null,bonus:null,maxed:null,known:0,recorded:0};
     const observations=rows.map(p=>gameObservation(p,season));
     const known=observations.filter(p=>p.points!==null);
-    const allKnown=known.length===rows.length;
+    const allKnown=known.length>0&&known.length===rows.length;
     return {points:allKnown?known.reduce((n,p)=>n+p.points,0):null,
         participants:allKnown?known.filter(p=>p.points>0).length:null,
         bonus:allKnown?known.filter(p=>p.points>=GAME_BONUS_POINTS).length:null,
