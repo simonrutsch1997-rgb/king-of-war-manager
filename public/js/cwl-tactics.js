@@ -105,3 +105,15 @@ export function cwlPublishedDecision(war,tag,attack,history=[]){
 }
 
 export const cwlPublishedVerdict=(...args)=>cwlPublishedDecision(...args)?.verdict??null;
+
+// A release is only confirmed against the real, complete game lineup.
+export function cwlReleaseConfirmed(war,published){
+    const t=published?.tactics?.[war?.round],lineup=published?.lineups?.[war?.round];
+    return !!(t?.confirmed&&war?.opponent?.tag===t.opponentTag&&war.teamSize>0&&war.opponent.members?.length===war.teamSize&&war.clan?.members?.length===war.teamSize&&lineup?.length===war.teamSize&&war.clan.members.every(p=>lineup.includes(p.tag)));
+}
+export function cwlReviewReminders(seasons=[],releases={},clanTag){
+    return seasons.filter(s=>s.state!=='ended').flatMap(s=>{
+        const published=releases[String(s.season).slice(0,7)]?.published;
+        return (s.wars||[]).filter(w=>w.ours&&w.clan?.tag===clanTag&&['preparation','inWar'].includes(w.state)&&w.teamSize>0&&w.opponent?.members?.length===w.teamSize&&published?.tactics?.[w.round]&&!cwlReleaseConfirmed(w,published)).map(w=>({season:s.season,round:w.round,opponent:w.opponent.name||w.opponent.tag,live:w.state==='inWar'}));
+    }).sort((a,b)=>Number(b.live)-Number(a.live)||a.round-b.round);
+}

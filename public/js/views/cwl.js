@@ -72,8 +72,8 @@ function ordinal(n) {
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-export function render(root, { season: seasonParam, tab = 'standings' }) {
-    if(['planner','rounds','forecast'].includes(seasonParam)){if(store.session?.shared!==true){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}return renderPlanner(root,tab==='standings'?undefined:tab,seasonParam==='planner'?'roster':seasonParam);}
+export function render(root, { season: seasonParam, tab = 'standings', round: focusRound }) {
+    if(['planner','rounds','forecast'].includes(seasonParam)){if(store.session?.shared!==true){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}return renderPlanner(root,tab==='standings'?undefined:tab,seasonParam==='planner'?'roster':seasonParam,Number(focusRound));}
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("CWL")}</h1>${noDataMessage()}`; return; }
     const seasons = store.cwl;
     if (seasonParam==='scorecard') { seasonParam=undefined; tab='scorecard'; }

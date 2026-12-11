@@ -64,7 +64,7 @@ export function preservePlannerViewport(content, update){
     if(window.scrollX!==x||Math.abs(window.scrollY-targetY)>0.5)window.scrollTo({left:x,top:targetY,behavior:'instant'});
 }
 
-export function renderPlanner(root,seasonParam,initialTab='roster'){
+export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=null){
     if(!store.clan){root.innerHTML=noDataMessage();return;}
     const existing=store.cwl.map(s=>s.season);
     const seasons=[...new Set([...existing,...[nextSeason(),today()].filter(m=>!existing.some(s=>s.slice(0,7)===m))])].sort().reverse();
@@ -78,7 +78,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster'){
     let simulationHistory=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
     let summaryUsage=cwlUsageIndex(simulationHistory,season);
     let {rating,profile}=makeCwlRating(simulationHistory,identity,before,plannerDisplayRoster(store.clan,league),store.archiveWars,{clanForm:true,matchupProfiles:store.matchupProfiles});
-    let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=league?.wars?.find(w=>w.ours&&w.state==='inWar')?.round||league?.wars?.find(w=>w.ours&&w.state==='preparation')?.round||1,solution=null,refreshing=false;
+    let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=(rounds.includes(initialRound)?initialRound:null)||league?.wars?.find(w=>w.ours&&w.state==='inWar')?.round||league?.wars?.find(w=>w.ours&&w.state==='preparation')?.round||1,solution=null,refreshing=false;
     let simWorker=null,simKey='',simResult=null,archiveRevision=0;
     const opponentChoice={};
     let rosterTable=null,activePlannerTab=initialTab,tacticalContext=null,effectiveTactics={},dynamicSuggestion=null;

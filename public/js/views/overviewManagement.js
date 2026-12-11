@@ -1,3 +1,4 @@
+import {cwlReviewReminders} from '../cwl-tactics.js';
 import {recruitmentPolicy,recruitmentUpgradeNotice} from '../recruitment-policy.js';
 import {leagueAssets} from '../league-assets.js';
 import {confirmedCwlHistory} from '../cwl-confirmed-history.js';
@@ -68,6 +69,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
     function drawActions(){
+        const cwlReviews=cwlReviewReminders(store.cwl,store.warPlans.cwlPublished,tag);
         const alerts=currentAlerts({wars:store.wars,raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity:null,clanTag:tag},now);
         for(const rec of ['recruitKick','kickReview','warn','watch']){
             const rows=(activity||[]).filter(r=>r.recommendation===rec);
@@ -80,8 +82,9 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const recruiting=recruitmentUpgradeNotice(recruitmentPolicy(store.clan,roster,store.history?.clanDaily||[],null,now));
         const recruitmentDetails=recruiting?[recruiting.th!=null?'RH '+recruiting.th:null,recruiting.league!=null?(recruiting.verifyLeague?'Mindestliga prüfen: ':'Mindestliga: ')+(recruiting.league===105000016?'Hexe 16':leagueAssets.get(recruiting.league)?.name||'—'):null].filter(Boolean).join(' · '):'';
         const recruitmentRow=recruiting?`<button type="button" class="list-item overview-list-row overview-recruitment-alert" data-recruitment-jump>${icon('trend','info')}<div class="li-main"><div class="li-title">Eintrittsvoraussetzungen ${recruiting.verifyLeague&&recruiting.th==null?'prüfen':'anheben'}</div><div class="li-sub">${esc(recruitmentDetails)}</div></div></button>`:'';
+        const reviewRows=cwlReviews.map(r=>`<a class="list-item overview-list-row" href="#/cwl/rounds/${encodeURIComponent(r.season)}/${r.round}">${icon('bell',r.live?'danger':'warning')}<div class="li-main"><div class="li-title">CWL · R${r.round}: Angriffsplan bestätigen</div><div class="li-sub">${esc(r.opponent)} · ${r.live?'Kampftag':'Vorbereitung'} · Gegnerdaten verfügbar</div></div></a>`).join('');
         const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone));
-        el('ovActions').innerHTML=(sorted.length||recruiting?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}${recruitmentRow}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
+        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="list">${reviewRows}${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}${recruitmentRow}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
     }
     root.addEventListener('click',event=>{
         if(!event.target.closest('[data-recruitment-jump]'))return;

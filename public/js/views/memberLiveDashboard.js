@@ -36,7 +36,7 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
         const war=wars.find(w=>w.id===t.id),own=war?.clan?.members?.find(m=>m.tag===tag);
         if(!own)return '';
         const saved=store.warPlans.plans[war.id];const html=saved?.slots?personalSlotsHtml(war,own,effectivePlan(saved),oddsFor(war)):targetSummaryHtml(war,own,t.targets.map(m=>m.tag),oddsFor(war));
-        return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}${t.suggested?' · Spiegelgegner (Vorschlag, keine feste Zuweisung)':t.type==='CWL'?(t.cwlBinding?' · Verbindlich freigegeben':' · Freigegebene Empfehlung'):''}</p>${html}</div>`:'';
+        return html?`<div data-target-war="${esc(war.id)}"><p class="note">${esc(t.type)} · ${esc(t.opponent||'Gegner')}${t.suggested?' · Voraussichtlicher Gegner (keine verbindliche Zuweisung)':t.type==='CWL'?(t.cwlBinding?' · Bestätigter Gegner · verbindlich':' · Bestätigter Gegner · Empfehlung'):''}</p>${html}</div>`:'';
     }).filter(Boolean);
     return cards.length?'<section class="card stack member-dashboard-targets"><h2 class="card-title">Meine Angriffsziele</h2>'+cards.join('')+'</section>':'';
 }
