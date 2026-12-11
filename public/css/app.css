@@ -2646,3 +2646,32 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .village-import-editor > summary::-webkit-details-marker {display:none}
 .village-import-editor[open] > summary {margin-bottom:12px}
 .village-import-editor textarea {width:100%;min-height:120px;resize:vertical}
+
+/* Main overview: same compact dashboard surfaces and visual metrics as CW/CWL. */
+.overview-dashboard{gap:20px}
+.dashboard-kpis .kpi{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0;min-height:110px}
+.dashboard-kpis .kpi-value{font-size:clamp(23px,3vw,34px);font-variant-numeric:tabular-nums;line-height:1.15}
+.dashboard-kpis .kpi-label{font-size:13px;font-weight:600}
+.dashboard-kpis .kpi-sub{font-size:12px;line-height:1.25}
+.dashboard-kpi-visual{display:flex;gap:8px;align-items:center;font-size:11px;white-space:nowrap;margin-top:3px}
+.dashboard-kpi-visual .overview-meter{flex:1}
+.dashboard-roster-select{max-width:100%;min-width:160px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit}
+.overview-dashboard .overview-war-group{padding:0;border:0;background:transparent;gap:10px}
+.overview-dashboard .war-hero{height:auto;min-width:0}
+.dashboard-war-comparison{display:grid;gap:5px;padding:10px 12px;background:var(--surface-2);border-radius:8px}
+.dashboard-war-metric{display:grid;grid-template-columns:1fr minmax(0,1.3fr) 1fr;gap:6px;align-items:center;text-align:center;min-height:26px}
+.dashboard-war-metric strong{font-variant-numeric:tabular-nums;font-size:13px}
+.dashboard-season .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-history-grid{grid-template-columns:minmax(0,1fr)}
+.dashboard-recent-results{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dashboard-recent-results .overview-result{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:12px;background:var(--surface-2);border:0;border-radius:8px;min-width:0}
+.dashboard-recent-results .overview-result-name{width:100%}
+.dashboard-recent-results .overview-result-score{font-size:20px;font-variant-numeric:tabular-nums}
+.dashboard-recent-results .overview-result-icon img{width:38px;height:38px}
+.overview-dashboard .development-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.overview-dashboard .development-metric{min-width:0}
+.overview-dashboard details.overview-context>summary{cursor:pointer;padding:4px 0}
+.overview-dashboard details.overview-context[open]>summary{margin-bottom:12px}
+@media(max-width:650px){.dashboard-recent-results{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-kpis .kpi{min-height:100px}.overview-dashboard{gap:14px}}
+.dashboard-performance-tabs{margin:12px 0}
+.dashboard-performance-kpis{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}

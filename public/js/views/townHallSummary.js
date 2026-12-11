@@ -32,7 +32,7 @@ export function townHallSummaryHtml({clan, href, options, selected, status='', r
             <div class="th-summary-metrics"><div class="th-summary-avg"><span class="card-sub">${tr('Avg Town Hall')}</span><strong>${stats.average==null?'—':num(stats.average,1)}</strong></div>
             ${dashboard?'':`<div class="th-summary-avg" title="${esc(tr('Average usage across up to 30 completed CW with known attack totals.'))}"><span class="card-sub">${'Ø Angriffsquote · letzte 30 CW'}</span><strong>${usage?.rate==null?'—':num(usage.rate*100,1)+' %'}</strong><span class="card-sub">${usage?.count?tr('{0} CW',usage.count):tr('No data')}</span></div>`}</div>
         </div>
-        ${options.length>1?`<div class="th-summary-options" role="group" aria-label="${tr('Roster')}">${options.map(o=>`<button class="chip" type="button" data-th-scope="${esc(o.value)}" aria-pressed="${selected===o.value}">${esc(o.label)}</button>`).join('')}</div>`:''}
+        ${options.length>1?`<div class="th-summary-options" role="group" aria-label="${tr('Roster')}">${dashboard?`<select class="dashboard-roster-select" data-th-select aria-label="${tr('Roster')}">${options.map(o=>`<option value="${esc(o.value)}" ${selected===o.value?'selected':''}>${esc(o.label)}</option>`).join('')}</select>`:options.map(o=>`<button class="chip" type="button" data-th-scope="${esc(o.value)}" aria-pressed="${selected===o.value}">${esc(o.label)}</button>`).join('')}</div>`:''}
         ${stats.levels.length?`<div class="th-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong>${dashboard?`<div class="overview-meter" aria-hidden="true"><i style="width:${100*count/stats.total}%"></i></div>`:''}</div>`).join('')}</div>`:'<p class="note">'+tr(status==='loading'?'Loading…':'No roster available.')+'</p>'}
         ${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}
         ${status==='error'?'<p class="note">'+tr('Live clan profile unavailable. Recorded lineups are still available.')+'</p>':''}
@@ -57,6 +57,8 @@ export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,r
         // Keep keyboard focus after replacing the card.
         container.querySelector(`[data-th-scope="${selected}"]`)?.focus({preventScroll:true});
     };
+    const onChange=e=>{if(e.target.matches('[data-th-select]')&&options.some(o=>o.value===e.target.value)){selected=e.target.value;draw();container.querySelector('[data-th-select]')?.focus();}};
+    container.addEventListener('change',onChange);
     container.addEventListener('click',onClick);
     draw();
     if(remote)Promise.resolve().then(()=>request(clan.tag)).then(profile=>{
@@ -74,5 +76,5 @@ export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,r
         if(selected==='clan'&&warOptions.length)selected=warOptions[0].value;
         draw();
     });
-    return ()=>{alive=false;container.removeEventListener('click',onClick);};
+    return ()=>{alive=false;container.removeEventListener('click',onClick);container.removeEventListener('change',onChange);};
 }

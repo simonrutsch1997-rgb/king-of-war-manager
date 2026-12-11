@@ -52,13 +52,13 @@ export function inactivityAlerts(roster,evidence,data,now=Date.now()){
         return a.state==='flagged'?[{type:'inactive',count:1,names:[m.name],days:a.days,href:'#/members/'+encodeURIComponent(m.tag.replace(/^#/,'')),tone:'warning'}]:[];
     }).sort((a,b)=>b.days-a.days||a.names[0].localeCompare(b.names[0]));
 }
-export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag},now=Date.now()){
+export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=null,games=[],clanTag,rules=null},now=Date.now()){
     const alerts=[];
     for(const w of wars){
         if(w.state!=='inWar'||warPhase(w,now)!=='inWar'||time(w.endTime)<=now)continue;
         const side=w.clan?.tag===clanTag?w.clan:w.opponent?.tag===clanTag?w.opponent:null;
         const {remaining,players}=warAttackSlots(w,side);
-        if(!remaining||side.stars===w.teamSize*3)continue;
+        if(!remaining||(side.stars===w.teamSize*3&&(w.kind!=='cwl'||rules?.missedCwl?.enabled===false)))continue;
         const names=players?.filter(m=>m.remaining>0).map(m=>m.name)??[];
         alerts.push({type:'war',count:remaining,end:time(w.endTime),kind:w.kind,href:'#/wars/'+encodeURIComponent(w.id),names,tone:time(w.endTime)-now<6*3600000?'danger':'warning'});
     }

@@ -40,7 +40,7 @@ export function developmentPeriods({days=30,now=Date.now(),cw=[],cwl=[],raids=[]
             return t<finish&&t<=now&&+next>start;
         }).sort((a,b)=>b.season.localeCompare(a.season))[0];
         const league=leagueLast?{value:leagueLast.league,date:leagueLast.date,count:leagueRows.length}:
-            season?{value:season.resultLeague.name,season:season.season,count:0,source:'admin-confirmed'}:{value:null,count:0};
+            season?{value:season.resultLeague.name,season:season.season,count:0,source:season.source||'admin-confirmed'}:{value:null,count:0};
         const tracked=finite(time(trackingSince))&&time(trackingSince)<=start;
         const changes=events.filter(r=>within(time(r.date)));
         const complete=tracked&&snapshots.length===days;

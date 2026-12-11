@@ -122,7 +122,7 @@ export async function loadAll() {
         for (const key of keys) { store[key] = ['wars','raids','cwl','memberDates','archiveWars','matchupProfiles'].includes(key) ? [] : null; store.dataAvailability[key]=false; }
         resetWarPlans('signedOut'); store.loaded=true; return store;
     }
-    const personalTag=!store.session.shared&&store.session.role!=='guest'?store.session.tag:null;
+    const personalTag=store.session.role!=='guest'&&store.session.tag?.startsWith('#')?store.session.tag:null;
     const personalRequest=personalTag?getJSON('api/personal-combat-evidence').catch(()=>null):Promise.resolve(null);
     const results = await Promise.allSettled(paths.map(getJSON));
     const personalRows=await personalRequest;
@@ -133,7 +133,7 @@ export async function loadAll() {
         if (r.status === 'fulfilled') store[keys[i]] = r.value;
         else console.error(`Could not load ${paths[i]}`, r.reason);
     });
-    store.wars = [...(store.wars || [])].reverse();
+    if(results[1].status==='fulfilled')store.wars = [...(store.wars || [])].reverse();
     store.raids = store.raids || [];
     store.cwl = store.cwl || [];
     joinCwl();

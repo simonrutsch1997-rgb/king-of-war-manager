@@ -1,0 +1,39 @@
+import {recordedCombat} from '../clan-benchmark.js';
+import {summaryRates,time} from '../overview-management.js';
+import {chart,cssVar,lineConfig} from '../charts.js';
+import {num,fmtDay} from '../util.js';
+const DAY=86400000;
+export function overviewPerformanceSeries({wars=[],archiveWars=[],log=[],tag,now=Date.now(),days=90,metric='usage'}){
+    const end=Math.floor(now/DAY)*DAY+DAY,start=end-days*DAY;
+    const rates=summaryRates(wars,log,tag,[],now),sources={cw:rates.cwRows,cwl:rates.cwlRows};
+    const value=(kind,from,to)=>{
+        if(metric==='usage'){
+            const rows=sources[kind].filter(r=>time(r.endTime)>=from&&time(r.endTime)<to);
+            return rows.length?100*rows.reduce((n,r)=>n+r.rate,0)/rows.length:null;
+        }
+        const data=recordedCombat(wars.filter(w=>time(w.endTime)>=from&&time(w.endTime)<to),tag,kind,archiveWars.filter(w=>time(w.date)>=from&&time(w.date)<to),now);
+        return metric==='stars'?data.stars:data.triples;
+    };
+    const rows=[];
+    for(let from=start;from<end;from+=7*DAY){
+        const to=Math.min(end,from+7*DAY);
+        rows.push({date:new Date(from).toISOString().slice(0,10),cw:value('cw',from,to),cwl:value('cwl',from,to)});
+    }
+    const periods=Object.fromEntries(['cw','cwl'].map(k=>[k,{current:value(k,start,end),previous:value(k,start-days*DAY,start)}]));
+    return {rows,periods};
+}
+export function mountOverviewPerformance(root,data){
+    let days=90,metric='usage';
+    root.innerHTML='<section class="card"><div class="card-head"><h2 class="card-title">Kampfleistung</h2><select data-period aria-label="Zeitraum" class="dashboard-roster-select"><option value="30">30 Tage</option><option value="90" selected>90 Tage</option><option value="180">180 Tage</option></select></div><div class="seg dashboard-performance-tabs">'+[['usage','Angriffsquote'],['stars','Ø Sterne'],['triples','Dreierquote']].map(([key,label])=>`<button type="button" data-metric="${key}" aria-pressed="${key===metric}">${label}</button>`).join('')+'</div><div class="kpis dashboard-performance-kpis" data-values></div><div class="chart-box overview-trend-chart"><canvas aria-label="CW und CWL im Zeitverlauf"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>CW</span><span><i style="background:var(--series-3)"></i>CWL</span></div><p class="note">Zeiträume mit fehlenden Angriffsdaten bleiben leer. Vergleich zur gleich langen Vorperiode.</p></section>';
+    function draw(){
+        const {rows,periods}=overviewPerformanceSeries({...data,days,metric}),suffix=metric==='stars'?' ★':' %';
+        root.querySelector('[data-values]').innerHTML=Object.entries(periods).map(([k,p])=>{const delta=p.current==null||p.previous==null?null:p.current-p.previous;return `<div class="kpi"><p class="kpi-label">${k.toUpperCase()}</p><p class="kpi-value">${p.current==null?'—':num(p.current,metric==='stars'?2:1)+suffix}</p><p class="kpi-sub ${delta>0?'up':delta<0?'down':''}">${delta==null?'Kein Vergleich':(delta>0?'+':'')+num(delta,metric==='stars'?2:1)+(metric==='stars'?' ★':' PP')}</p></div>`;}).join('');
+        const cfg=lineConfig(rows.map(r=>fmtDay(r.date)),rows.map(r=>r.cw),{label:'CW',yMin:0,yMax:metric==='stars'?3:100,yFormat:v=>v+suffix});
+        const a=cfg.data.datasets[0],color=cssVar('--series-3');a.fill=false;a.spanGaps=false;
+        cfg.data.datasets.push({...a,label:'CWL',data:rows.map(r=>r.cwl),borderColor:color,pointBackgroundColor:color,backgroundColor:color+'22'});
+        chart(root.querySelector('canvas'),cfg);
+    }
+    root.querySelector('[data-period]').addEventListener('change',e=>{days=Number(e.target.value);draw();});
+    root.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{metric=b.dataset.metric;root.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
+    draw();
+}

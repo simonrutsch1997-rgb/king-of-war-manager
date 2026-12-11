@@ -7,6 +7,8 @@ import { predictWar, prewarPrediction, predictionTimeline, yieldToPage } from '.
 import { completeWar } from '../matchup-history.js';
 import { chart, cssVar } from '../charts.js';
 import { store } from '../store.js';
+import {townHallStats} from './townHallSummary.js';
+import {attackStatistics} from '../combat-statistics.js';
 import { clanHref } from '../scouting.js';
 
 export function phaseBadge(phase, kind, round) {
@@ -28,7 +30,7 @@ export function resultBadge(result) {
  * Scoreboard card for one war. Countdown elements update via startCountdowns().
  * `review`: also show the pre-war prediction once the war has ended (war detail).
  */
-export function warHero(war, { link = true, title = '', review = false, combatDetail=false } = {}) {
+export function warHero(war, { link = true, title = '', review = false, combatDetail=false, overview=false } = {}) {
     const phase = warPhase(war);
     const total = war.teamSize * (war.attacksPerMember ?? (war.kind==='cwl'?1:2));
     const target = phase === 'preparation' ? parseCoc(war.startTime) : phase === 'inWar' ? parseCoc(war.endTime) : null;
@@ -48,8 +50,8 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
                 <div class="min-w-0"><p class="team-name">${esc(war.clan.name)}</p><p class="team-sub">${tr("{0}/{1} attacks", war.clan.attacks ?? '—', total)}</p></div>
             </div>
             <div class="score">
-                <p class="score-num ${scoreClass}" aria-label="${tr("Score {0} to {1}", war.clan.stars, war.opponent.stars)}">${war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${war.opponent.stars}</p>
-                <p class="score-sub">${num(war.clan.destructionPercentage, 1)}% · ${num(war.opponent.destructionPercentage, 1)}%</p>
+                <p class="score-num ${scoreClass}" aria-label="${tr("Score {0} to {1}", war.clan.stars, war.opponent.stars)}">${overview&&phase==='preparation'?'—':war.clan.stars}<span class="muted" style="color:var(--muted)"> – </span>${overview&&phase==='preparation'?'—':war.opponent.stars}</p>
+                <p class="score-sub">${overview&&phase==='preparation'?'Vorbereitung':num(war.clan.destructionPercentage, 1)+'% · '+num(war.opponent.destructionPercentage, 1)+'%'}</p>
                 <p class="score-sub">${war.teamSize} v ${war.teamSize}</p>
             </div>
             <a class="team right scout-clan-link" href="${clanHref(war.opponent.tag,war.id)}" title="${tr("Open clan profile")}">
@@ -58,6 +60,7 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
             </a>
         </div>
         ${combatDetail&&phase!=='preparation'?`<div class="cw-hero-progress">${[[war.clan,'scout-own'],[war.opponent,'scout-enemy']].map(([side,cls])=>`<div><div class="row"><span>${esc(side.name)}</span><strong>${side.attacks??'—'} / ${total}</strong></div><div class="scout-bar-track"><i class="${cls}" style="width:${Number.isInteger(side.attacks)&&total>0?Math.min(100,Math.max(0,100*side.attacks/total)):0}%"></i></div></div>`).join('')}</div>`:''}
+        ${overview?overviewWarComparison(war,phase):''}
         ${predicted ? `<div class="prob" data-prediction="${esc(war.id)}"><p class="note">${phase === 'ended' ? tr("Checking the pre-war prediction…") : tr("Calculating win probability…")}</p></div>` : ''}
         ${link ? `<div class="prob" style="padding-top:0;border-top:0"><a class="btn" href="#/wars/${encodeURIComponent(war.id)}">${tr("Open war details")}</a></div>` : ''}
     </section>`;
@@ -338,4 +341,13 @@ export function warRow(e,{visual=false}={}) {
     if (season && store.cwl.some(s => s.season === season)) return `<a class="war-row" href="#/cwl/${season}">${inner}</a>`;
     if (e.opponent?.tag && e.opponent?.name) return `<a class="war-row scout-clan-link${visual?' cw-history-card':''}" href="${clanHref(e.opponent.tag,visual?'history':'')}">${inner}</a>`;
     return `<div class="war-row${visual?' cw-history-card':''}">${inner}</div>`;
+}
+
+function overviewWarComparison(war,phase){
+    const sides=[war.clan,war.opponent],th=sides.map(s=>townHallStats(s.members||[]));
+    const stats=sides.map(s=>attackStatistics((s.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
+    const format=v=>v==null?'—':num(v,1);
+    const row=(label,a,b)=>`<div class="dashboard-war-metric"><strong>${a}</strong><span class="note">${label}</span><strong>${b}</strong></div>`;
+    const now=Date.now(),profiles=store.matchupProfiles||[];const offense=sides.map(side=>{const roster=side.members||[];const values=roster.map(m=>profiles.find(p=>p.tag===m.tag&&p.th===(m.townhallLevel??m.townHallLevel)&&Date.parse(p.at)<=now&&now-Date.parse(p.at)<=6*86400000)?.score).filter(Number.isFinite);return values.length?num(values.reduce((a,b)=>a+b,0)/values.length,1)+' % · '+values.length+'/'+war.teamSize:'—';});
+    return '<div class="dashboard-war-comparison">'+row('Ø Rathaus',...th.map(t=>t.known===war.teamSize?format(t.average):'—'))+row('Offensivausbau',...offense)+(phase==='preparation'?'':row('Ø Sterne / Angriff',...stats.map(t=>format(t.avgStars))))+'</div>';
 }

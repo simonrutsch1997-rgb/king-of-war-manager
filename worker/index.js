@@ -176,7 +176,7 @@ async function handleApi(req, env, url, ctx, meta, user) {
         return clan ? privateJson(clan) : privateJson({error:'Clan unavailable.'},404);
     }
     if(path==='personal-combat-evidence'){
-        if(user.shared||user.role==='guest'||!user.tag?.startsWith('#'))return privateJson({error:'Forbidden'},403);
+        if(user.role==='guest'||!user.tag?.startsWith('#'))return privateJson({error:'Forbidden'},403);
         return privateJson(await personalCombatEvidence(db,user.tag));
     }
     if(path==='scouting/archive-evidence')return privateJson(await archiveEvidence(env));

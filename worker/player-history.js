@@ -181,7 +181,7 @@ export function compactCombatEvidence(rows,now=Date.now()){
 }
 export async function archiveEvidence(env){
     const db=env.DB;
-    const rows=(await db.prepare('SELECT a.tag,a.source,a.data FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily) WHERE a.source IN (?, \'attacks\')').bind(WAR_SOURCE).all()).results;
+    const rows=(await db.prepare('SELECT a.tag,a.source,a.data,(SELECT MAX(date) FROM member_daily WHERE tag=a.tag)=(SELECT MAX(date) FROM member_daily) AS current_member FROM player_archive a JOIN member_daily m ON m.tag=a.tag AND m.date=(SELECT MAX(date) FROM member_daily WHERE tag=a.tag) WHERE a.source IN (?, \'attacks\')').bind(WAR_SOURCE).all()).results;
     const known=new Set(rows.map(r=>r.tag));
     const active=(await db.prepare("SELECT data FROM wars WHERE ours=1 AND state IN ('preparation','inWar') ORDER BY start_time DESC LIMIT 10").all()).results;
     const opponents=new Set();
@@ -200,7 +200,7 @@ export async function archiveEvidence(env){
     const byTag=new Map();
     for(const r of rows){
         const entry=byTag.get(r.tag)||{external:[],legacy:[]};
-        const items=JSON.parse(r.data).items||[];
+        const items=(JSON.parse(r.data).items||[]).filter(item=>r.current_member!==0||item.clan===normalizeTag(previewClanTag(env)));
         if(r.source===WAR_SOURCE)entry.external.push(...items);
         else if(r.source==='attacks')entry.legacy.push(...items);
         byTag.set(r.tag,entry);

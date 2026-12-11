@@ -126,8 +126,8 @@ export async function getCwl(db, scenario=null, clanTag=null) {
 
 /* ---------------- History (derived once per collection) ---------------- */
 
-const HISTORY_BASE = 'history_base';   // events/joinedAt folded through the last closed day, plus that day's roster
-const HISTORY_JSON = 'history_json';   // the full /api/history response
+const HISTORY_BASE = 'history_base_v2';   // events/joinedAt folded through the last closed day, plus that day's roster
+const HISTORY_JSON = 'history_json_v2';   // the full /api/history response
 const HISTORY_MAX = 1_900_000;         // D1 rows are limited to 2 MB
 
 /** Folds one day's roster into `state` (joins, departures, join dates). */
@@ -158,7 +158,8 @@ function applyDay(state, date, roster) {
  * Returns the JSON text.
  */
 export async function rebuildHistory(db, { store = true } = {}) {
-    const saved = await getMeta(db, HISTORY_BASE);
+    let saved = await getMeta(db, HISTORY_BASE);
+    if(saved?.through&&saved?.builtAt){const modified=await db.prepare('SELECT 1 AS changed FROM clan_daily WHERE date<=? AND updated_at>? LIMIT 1').bind(saved.through,saved.builtAt).first();if(modified)saved=null;}
     const state = {
         through: saved?.through || null,
         trackingSince: saved?.trackingSince || null,
@@ -178,15 +179,17 @@ export async function rebuildHistory(db, { store = true } = {}) {
     for (const d of dates.slice(0, -1)) { applyDay(state, d, days.get(d)); state.through = d; }
     if (store && dates.length > 1) {
         await setMeta(db, HISTORY_BASE, {
-            through: state.through, trackingSince: state.trackingSince, events: state.events, joinedAt: state.joinedAt,
+            through: state.through, builtAt:new Date().toISOString(), trackingSince: state.trackingSince, events: state.events, joinedAt: state.joinedAt,
             roster: Object.fromEntries([...state.roster].map(([tag, m]) => [tag, [m.name, m.town_hall, m.role]]))
         });
     }
     const out = { ...state, events: [...state.events], joinedAt: { ...state.joinedAt } };
     if (dates.length) applyDay(out, dates[dates.length - 1], days.get(dates[dates.length - 1]));
 
-    const clanDaily = (await db.prepare(`SELECT date, member_count, clan_level, clan_points, capital_points,
-        war_wins, war_losses, war_ties, war_win_streak FROM clan_daily ORDER BY date`).all()).results;
+    const clanDaily = (await db.prepare(`SELECT c.date, c.member_count, c.clan_level, c.clan_points, c.capital_points,
+        c.war_wins, c.war_losses, c.war_ties, c.war_win_streak, json_extract(c.data,'$.warLeague.name') AS league,
+        CASE WHEN COUNT(m.tag)=c.member_count AND COUNT(CASE WHEN m.town_hall>0 THEN 1 END)=c.member_count THEN AVG(m.town_hall) END AS avg_th
+        FROM clan_daily c LEFT JOIN member_daily m ON m.date=c.date GROUP BY c.date ORDER BY c.date`).all()).results;
     const warlog = (await db.prepare('SELECT data FROM warlog ORDER BY end_time').all()).results;
     const head = JSON.stringify({ clanDaily, events: out.events, joinedAt: out.joinedAt, trackingSince: out.trackingSince || null });
     const text = `${head.slice(0, -1)},"warlog":[${warlog.map(r => r.data).join(',')}]}`;

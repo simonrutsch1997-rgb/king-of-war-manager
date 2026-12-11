@@ -21,7 +21,7 @@ export async function overviewEvidence(db,now=new Date()){
 }
 
 export async function overviewScores(db){
-    const {results:profiles}=await db.prepare(`SELECT m.tag,(SELECT data FROM offense_history h WHERE h.tag=m.tag ORDER BY date DESC LIMIT 1) AS data FROM member_daily m WHERE m.date=(SELECT MAX(date) FROM member_daily)`).all();
+    const {results:profiles}=await db.prepare(`SELECT m.tag,(SELECT data FROM offense_history h WHERE h.tag=m.tag AND h.date=m.date ORDER BY date DESC LIMIT 1) AS data FROM member_daily m WHERE m.date=(SELECT MAX(date) FROM member_daily)`).all();
     const scores={};
     for(const r of profiles){
         if(!r.data)continue;

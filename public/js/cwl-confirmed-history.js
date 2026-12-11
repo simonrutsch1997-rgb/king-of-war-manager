@@ -13,3 +13,12 @@ export function confirmedCwlHistory(clanTag){
 export function confirmedCwlSeason(clanTag,season){
     return confirmedCwlHistory(clanTag).find(r=>r.season===String(season).slice(0,7))||null;
 }
+
+export function recordedCwlHistory(clanTag,seasons=[]){
+    const rows=new Map(confirmedCwlHistory(clanTag).map(r=>[r.season,r]));
+    for(const s of seasons){
+        if(!s.group?.resultLeague?.name)continue;
+        rows.set(s.season,{season:s.season,warLeague:s.group.warLeague,resultLeague:s.group.resultLeague,source:s.group.leagueSource||'recorded'});
+    }
+    return [...rows.values()];
+}

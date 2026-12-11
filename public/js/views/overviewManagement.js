@@ -2,7 +2,7 @@ import {cwlTacticalOdds} from '../cwl-simulation.js';
 import {cwlReviewReminders,cwlDynamicSuggestion} from '../cwl-tactics.js';
 import {recruitmentPolicy,recruitmentUpgradeNotice} from '../recruitment-policy.js';
 import {leagueAssets} from '../league-assets.js';
-import {confirmedCwlHistory} from '../cwl-confirmed-history.js';
+import {recordedCwlHistory} from '../cwl-confirmed-history.js';
 import {leagueDisplay} from '../league-display.js';
 import {developmentPeriods,developmentDaily} from '../clan-development.js';
 import {t as tr} from '../i18n.js';
@@ -27,7 +27,7 @@ const card=(title,sub,id,link,label)=>`<section class="card overview-management-
 export function mountOverviewManagement(root,history,{historyRoot=null,onScore=()=>{}}={}){
     const showInactivity=canViewMemberSettings();
     let inactivityState=showInactivity?'loading':'hidden';
-    let alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
+    let ruleSettings=null,alive=true,activity=null,rulesState='loading',raidRows=[],raidState='loading',evidenceState='loading',evidence=null,cg=null,cgState='loading',value=null,valueState='loading';
     const now=Date.now(),roster=members(),joinedAt=store.history?.joinedAt||{},tag=store.clan.tag;
     root.innerHTML=`<div class="overview-management-grid">
         ${card('Action needed','Current reminders for clan leadership','ovActions','#/members','Squad')}
@@ -44,8 +44,8 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const daily=developmentDaily(store.history?.clanDaily||[],evidence?.development||[],store.clan,evidence?.scores||{});
         const scores=liveScore?[...scoreHistory.filter(r=>r.date!==liveScore.date),liveScore]:scoreHistory;
-        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,scores,daily,events:store.history?.events,trackingSince:store.history?.trackingSince,leagueHistory:confirmedCwlHistory(tag)});
-        const fields=[['cw','CW attack usage','#/wars/history','pct'],['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid','Raid participation','#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct'],['members','Members','#/members/history','number'],['th','Avg Town Hall','#/members/history','decimal'],['league','War league','#/cwl','text'],['joins','Join','#/members/history','number'],['leaves','Leave','#/members/history','number'],['growth','Net roster growth','#/members/history','number'],['score','Clan score','#/members','decimal'],['rush','Rush suspicion','#/members','pct']];
+        const {current,previous}=developmentPeriods({days:period,now,cw:rates.cwRows,cwl:rates.cwlRows,raids:rates.raidRows,games:gameHistory,scores,daily,events:store.history?.events,trackingSince:store.history?.trackingSince,leagueHistory:recordedCwlHistory(tag,store.cwl)});
+        const fields=[['cw','CW attack usage','#/wars/history','pct'],['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid','Raid participation','#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct'],['league','War league','#/cwl','text'],['score','Clan score','#/members','decimal'],['rush','Rush suspicion','#/members','pct']];
         const format=(row,type)=>row.value==null?'—':type==='pct'?pct(row.value):type==='text'?leagueDisplay({name:row.value},'cwl',30):(row.partial?'≥ ':'')+num(row.value,type==='decimal'?1:0);
         const dateRange=r=>fmtDay(new Date(r.start))+' – '+fmtDay(new Date(r.finish-86400000));
         const coverage=(row,key)=>key==='league'&&row.season?fmtSeason(row.season)+' · '+tr('Confirmed season result'):key==='score'?(row.date?(row.live?tr('Current reading')+' · ':'')+esc(row.date)+' · '+row.rated+'/'+row.total+' · '+tr('{0}% coverage',num(row.coverage,0)):tr(scoreHistoryState==='loading'?'Loading…':scoreHistoryState==='error'?'Data unavailable':'No historical snapshots')):key==='rush'&&row.date?esc(row.date)+' · '+row.count+'/'+row.total:key==='cg'?row.known+'/'+row.total+' · '+tr('{0} recorded events',row.count):row.date?esc(row.date)+' · '+row.count+'/'+period: ['score','rush'].includes(key)?tr('No historical snapshots'):['joins','leaves','growth'].includes(key)?row.count+'/'+period:tr('{0} recorded events',row.count);
@@ -77,7 +77,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
             const current=new Set(roster.map(m=>m.tag)),departed=new Set(w.clan.members.filter(m=>current.size&&!current.has(m.tag)).map(m=>m.tag));
             return cwlDynamicSuggestion({players:w.clan.members,bases:w.opponent.members,odds,published,departed});
         });
-        const alerts=currentAlerts({wars:store.wars,raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity:null,clanTag:tag},now);
+        const alerts=currentAlerts({wars:store.wars,raids:store.raids,games:store.games?.seasons||[],members:roster,joinedAt,activity:null,clanTag:tag,rules:ruleSettings},now);
         for(const rec of ['recruitKick','kickReview','warn','watch']){
             const rows=(activity||[]).filter(r=>r.recommendation===rec);
             if(rows.length)alerts.push({type:rec,count:rows.length,names:rows.map(r=>r.name),href:'#/members/assessment/rec:'+rec,tone:['kickReview','recruitKick'].includes(rec)?'danger':'warning'});
@@ -90,13 +90,13 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
         const recruitmentDetails=recruiting?[recruiting.th!=null?'RH '+recruiting.th:null,recruiting.league!=null?(recruiting.verifyLeague?'Mindestliga prüfen: ':'Mindestliga: ')+(recruiting.league===105000016?'Hexe 16':leagueAssets.get(recruiting.league)?.name||'—'):null].filter(Boolean).join(' · '):'';
         const recruitmentRow=recruiting?`<button type="button" class="list-item overview-list-row overview-recruitment-alert" data-recruitment-jump>${icon('trend','info')}<div class="li-main"><div class="li-title">Eintrittsvoraussetzungen ${recruiting.verifyLeague&&recruiting.th==null?'prüfen':'anheben'}</div><div class="li-sub">${esc(recruitmentDetails)}</div></div></button>`:'';
         const reviewRows=cwlReviews.map(r=>`<a class="list-item overview-list-row" href="#/cwl/rounds/${encodeURIComponent(r.season)}/${r.round}">${icon('bell',r.live?'danger':'warning')}<div class="li-main"><div class="li-title">CWL · R${r.round}: ${r.status==='lineup-review'?'Aufstellung prüfen':r.status==='missing-tactics'?'Angriffsplan fehlt':r.status==='optimization'?'Angriffe optimieren':'Angriffsplan bestätigen'}</div><div class="li-sub">${esc(r.opponent)} · ${r.live?'Kampftag':'Vorbereitung'} · Gegnerdaten verfügbar</div></div></a>`).join('');
-        const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone));
-        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="list">${reviewRows}${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}${recruitmentRow}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
+        const sorted=alerts.sort((a,b)=>['danger','warning','info'].indexOf(a.tone)-['danger','warning','info'].indexOf(b.tone)||(a.end??Infinity)-(b.end??Infinity));
+        el('ovActions').innerHTML=(sorted.length||recruiting||reviewRows?`<div class="list">${sorted.map(a=>`<a class="list-item overview-list-row" href="${esc(a.href)}">${icon(iconsByType[a.type],a.tone)}<div class="li-main"><div class="li-title">${titles[a.type](a)}</div>${a.names.length?`<div class="li-sub" title="${esc(a.names.join(', '))}">${names(a)}</div>`:''}</div>${a.end?`<span class="li-end note" data-countdown="${a.end}">${countdown(a.end)}</span>`:''}</a>`).join('')}${reviewRows}${recruitmentRow}</div>`:rulesState==='ready'&&(!showInactivity||inactivityState==='ready')?empty('No current reminders'): '')+(rulesState==='loading'||showInactivity&&inactivityState==='loading'?loading():'')+(rulesState==='error'?empty('Clan rules unavailable'):'')+(showInactivity&&inactivityState==='error'?empty('Activity evidence unavailable'):'')+empty('Recommendations are advisory. No automatic removal.');
     }
     root.addEventListener('click',event=>{
         if(!event.target.closest('[data-recruitment-jump]'))return;
         const target=document.getElementById('overviewRecruitment');
-        if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
+        if(target){if(target.tagName==='DETAILS')target.open=true;target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
     });
     function drawTrend(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
@@ -135,10 +135,10 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
     readManagementAssessment().then(result=>{
         if(!alive)return;
         scoreHistory=result.monitor?.scoreHistory||[];scoreHistoryState=result.monitor?'ready':'error';
-        activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
+        ruleSettings=result.doc?.settings?.rules;activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
         const known=activity.map(r=>r.value).filter(v=>v?.score!=null);
         if(known.length){value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
-            if(result.valueDoc&&store.clan.snapshotDate)liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision,live:true};
+            if(result.valueDoc&&store.clan.snapshotDate&&!['wars','raids','games'].some(k=>store.dataAvailability[k]===false))liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision,live:true};
         }
         valueState=result.valueDoc?'ready':'error';
     }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';scoreHistoryState='error';}).finally(()=>{if(alive){drawActivity();drawActions();drawComparison();onScore(value,valueState);}});
@@ -155,7 +155,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,onScore=(
             }));
             gameHistory=records.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]);
             cg=gameHistory.find(r=>r.end===seasons[0]?.end)?.participation||null;
-            cgState='ready';
+            cgState=records.some(r=>r.status==='rejected')?'error':'ready';
         }catch{cgState='error';}if(alive){drawActivity();drawComparison();}
     })();
     return ()=>{alive=false;};

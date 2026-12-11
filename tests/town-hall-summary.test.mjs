@@ -54,7 +54,8 @@ test('unavailable opponent roster falls back to known CW lineup, not a fictional
 test('overview shows roster immediately under header and opponent details below active scoreboard',()=>{
     const source=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
     assert.match(source,/roster:'<div id="overviewOwnTH"><\/div>'/);
-    assert.match(source,/<div class="stack overview-dashboard">\s*\$\{personal\?memberTasksHtml\(personal,now\):blocks.roster\}/);
+    assert.match(source,/\$\{personal\?memberTasksHtml\(personal,now\):''\}/);
+    assert.match(source,/\$\{management\|\|!personal\?blocks.roster:''\}/);
     assert.ok(source.indexOf('warHero(w,')<source.indexOf('id="overviewEnemyTH'));
 });
 

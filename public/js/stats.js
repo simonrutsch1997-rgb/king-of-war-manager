@@ -45,7 +45,7 @@ export const rangeOptions = [
 export function warHistory() {
     const logged = [];
     for (const w of store.history?.warlog || []) {
-        const cwl = !w.opponent?.name;
+        const cwl = w.kind==='cwl'||w.attacksPerMember===1||!w.opponent?.name;
         logged.push({
             id: null, endTime: w.endTime, kind: cwl ? 'cwl' : 'regular', teamSize: w.teamSize,
             opponent: w.opponent || {}, clanStars: w.clan.stars, oppStars: w.opponent?.stars,
@@ -59,7 +59,7 @@ export function warHistory() {
     const merged = [];
     for (const w of store.wars) {
         const phase = warPhase(w);
-        const i = logged.findIndex(e => near(e.endTime, w.endTime) && (e.opponent?.tag ? e.opponent.tag === w.opponent.tag : w.kind === 'cwl'));
+        const i = logged.findIndex(e => near(e.endTime, w.endTime) && e.kind===w.kind && (e.opponent?.tag ? e.opponent.tag === w.opponent.tag : w.kind === 'cwl'));
         const log = i >= 0 ? logged.splice(i, 1)[0] : null;
         merged.push({
             id: w.id, war: w, endTime: w.endTime, startTime: w.startTime, kind: w.kind, round: w.round, teamSize: w.teamSize,

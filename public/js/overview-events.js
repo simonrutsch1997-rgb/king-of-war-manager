@@ -1,5 +1,5 @@
 import {warAttackSlots} from './combat-statistics.js';
-import {raidTotals,gameTotals} from './event-evidence.js';
+import {raidTotals,gameTotals,gameObservation} from './event-evidence.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
 
@@ -15,7 +15,7 @@ export function openWarAttacks(w,side='clan'){
 export function overviewRaid(raids,now=Date.now()){
     const valid=(raids||[]).filter(r=>Number.isFinite(time(r.startTime))&&time(r.startTime)<=now);
     const live=valid.find(r=>r.state==='ongoing'&&time(r.endTime)>now);
-    const raid=live||valid.filter(r=>r.state==='ended').sort((a,b)=>time(b.startTime)-time(a.startTime))[0];
+    const raid=live||valid.filter(r=>r.state==='ended'&&time(r.endTime)<=now).sort((a,b)=>time(b.startTime)-time(a.startTime))[0];
     if(!raid)return null;
     const {participants,remaining}=raidTotals(raid);
     return {raid,live:!!live,participants,remaining};
@@ -26,7 +26,7 @@ export function overviewGames(seasons,now=Date.now()){
     const season=live||valid.filter(s=>Number.isFinite(time(s.end))&&time(s.end)<=now).sort((a,b)=>time(b.start)-time(a.start))[0];
     if(!season)return null;
     const {points,participants}=gameTotals(season);
-    return {season,live:!!live,points,participants};
+    return {season,live:!!live,points,participants,partial:!live&&(!season.players?.length||season.players.some(p=>!gameObservation(p,season).complete))};
 }
 
 

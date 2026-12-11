@@ -5,7 +5,8 @@ const now=Date.parse('2026-12-10T12:00:00Z'),roster=[{tag:'#P',name:'Player'},{t
 const war={id:'w',kind:'regular',state:'inWar',startTime:'20261210T080000.000Z',endTime:'20261211T080000.000Z',teamSize:2,attacksPerMember:2,clan:{tag:'#A',attacks:1,members:[{tag:'#P',mapPosition:1,attacks:[{defenderTag:'#D'}]},{tag:'#Q',mapPosition:2}]},opponent:{tag:'#B',name:'Enemy',members:[{tag:'#D',mapPosition:1},{tag:'#E',mapPosition:2}]}};
 test('only signed-in current members receive personal dashboard',()=>{
  assert.equal(personalMember({tag:'#P',role:'member',shared:false},roster),roster[0]);
- for(const s of [{tag:'#P',shared:true},{tag:'shared-guest',role:'guest'},{tag:'#X',role:'member'},null])assert.equal(personalMember(s,roster),null);
+ assert.equal(personalMember({tag:'#P',shared:true,role:'leader'},roster),roster[0]);
+ for(const s of [{tag:'shared-admin',shared:true},{tag:'shared-guest',role:'guest'},{tag:'#X',role:'member'},null])assert.equal(personalMember(s,roster),null);
 });
 test('personal live tasks only show own remaining attacks and saved targets',()=>{
  const slot=target=>({target,locked:false,manual:false});

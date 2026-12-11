@@ -8,7 +8,7 @@ import {effectivePlan,planApplies} from './warPlan.js';
 import {recordedCombat} from './clan-benchmark.js';
 const DAY=86400000;
 export function personalMember(session,roster){
-    return session&&!session.shared&&session.role!=='guest'&&session.tag?roster.find(m=>m.tag===session.tag)||null:null;
+    return session&&session.role!=='guest'&&session.tag?.startsWith('#')?roster.find(m=>m.tag===session.tag)||null:null;
 }
 export function memberLiveTasks({tag,clanTag,wars=[],raids=[],games,plans={},cwlPublished={},plansState,now=Date.now()}){
     const tasks=[];

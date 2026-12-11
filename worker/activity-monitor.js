@@ -59,7 +59,7 @@ export async function handleActivityMonitor(req,env,user){
                 COUNT(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN 1 END) AS rated,
                 COUNT(r.value) AS total, json_extract(d.data,'$.valueRevision') AS revision
                 FROM activity_monitor_daily d JOIN json_each(d.data,'$.rows') r
-                WHERE d.date>=date('now','-359 days') AND COALESCE(json_extract(d.data,'$.scoreComparable'),1)=1 GROUP BY d.date ORDER BY d.date`).all()
+                WHERE d.date>=date('now','-359 days') AND json_extract(d.data,'$.scoreComparable')=1 GROUP BY d.date ORDER BY d.date`).all()
         ]);
         return response({history:history.results.reverse().map(r=>({date:r.date,...JSON.parse(r.data)})),notes:notes.results,scoreHistory:scoreHistory.results});
     }
