@@ -206,7 +206,7 @@ export function fillPredictions(root, { detailed = false } = {}) {
                 const saved=store.warPlans?.plans?.[war.id];
                 if(live&&detailed&&war.kind==='regular'&&saved&&!saved.frozen&&store.session?.shared===true){
                     const planned=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000,cwPlan:saved});
-                    if(planned)slot.insertAdjacentHTML('beforeend',`<div class="scout-kpis cw-plan-metrics"><div class="scout-kpi"><span class="note">Ohne feste Zielvorgaben</span><strong>${esc(chance(live.pWin,live.decided))}</strong><small class="note">${num(live.us.mean,1)} ★ erwartet</small></div><div class="scout-kpi"><span class="note">Mit veröffentlichtem Plan</span><strong>${esc(chance(planned.pWin,planned.decided))}</strong><small class="note">${num(planned.us.mean,1)} ★ erwartet · verbindliche Ziele berücksichtigt</small></div></div>`);
+                    if(planned)(dashboard?slot.closest('.war-hero'):slot).insertAdjacentHTML(dashboard?'afterend':'beforeend',`<div class="scout-kpis cw-plan-metrics"><div class="scout-kpi"><span class="note">Ohne feste Zielvorgaben</span><strong>${esc(chance(live.pWin,live.decided))}</strong><small class="note">${num(live.us.mean,1)} ★ erwartet</small></div><div class="scout-kpi"><span class="note">Mit veröffentlichtem Plan</span><strong>${esc(chance(planned.pWin,planned.decided))}</strong><small class="note">${num(planned.us.mean,1)} ★ erwartet · verbindliche Ziele berücksichtigt</small></div></div>`);
                 }
                 if(detailed&&dashboard&&(live||pre)){
                     const detail=live||pre;
@@ -330,7 +330,7 @@ export function explainHtml(p, war) {
 const timelines = new Map();
 
 /** Charts win/draw/loss chances through the war (computed in the background). */
-function drawTimeline(slot, war) {
+export function drawTimeline(slot, war) {
     const box = slot.querySelector('[data-timeline]');
     if (!box) return;
     const key = `${war.id}:${(war.clan.attacks || 0) + (war.opponent.attacks || 0)}:${warPhase(war)}`;

@@ -60,7 +60,9 @@ try{
   const season=cwl[0].season;
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(role+': '+e.message));
-  const actual=cwl[0].wars.find(w=>w.ours&&w.round===3)||cwl[0].wars.find(w=>w.ours);
+  const wars=await (await context.request.get(base+'/api/wars')).json();
+  const actual=wars.find(w=>w.kind==='cwl'&&w.season===season&&w.round===3);
+  assert.ok(actual,'CWL test fixture contains an active own round');
   const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
   const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
@@ -140,6 +142,31 @@ try{
     checks.push({role,width,route,...result});
     console.log(JSON.stringify(checks.at(-1)));
     if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+role+'-'+width+'-'+(route.replaceAll('/','-')||'overview')+'.png',fullPage:true});
+   }
+  }
+  await context.close();
+ }
+ // Confirm the actual regular-war route, not an empty CW page during a league.
+ env.PREVIEW_SCENARIO='regular';
+ for(const role of ['admin','member','member-admin','guest']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+  const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json();
+  const shared=role==='admin'||role==='guest';
+  if(!shared){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag){if(role==='member')sqlite.prepare(previewSql('DELETE FROM player_admins WHERE tag=?')).run(tag);else sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}}
+  const response=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(response.status(),200);
+  const page=await context.newPage();page.on('pageerror',e=>errors.push('regular '+role+': '+e.message));
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:900});
+   for(const route of ['','wars']){
+    await page.goto(base+'/?regular='+width+'#/'+route,{waitUntil:'domcontentloaded'});
+    const card=page.locator('.dashboard-unified-war').first();await card.waitFor({timeout:20000});
+    assert.equal(await card.locator('.dashboard-war-usage').count(),1);
+    assert.equal(await card.locator('.dashboard-forecast-head').count(),1);
+    assert.equal(await card.locator('.dashboard-war-comparison').count(),1);
+    assert.equal(await card.locator('.prob-bar').count(),1);
+    const result=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth,overflow:[]}));
+    checks.push({scenario:'regular',role,width,route,...result});console.log(JSON.stringify(checks.at(-1)));
    }
   }
   await context.close();

@@ -10,7 +10,7 @@ import { t as tr, locale } from "../i18n.js";
 import { store } from '../store.js';
 import { esc, thImg, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, exportButtons, mountPagedList } from '../ui.js';
-import { warHero, fillPredictions, startCountdowns } from './warParts.js';
+import { warHero, fillPredictions, startCountdowns, drawTimeline } from './warParts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { planApplies, auditWarPlan } from '../warPlan.js';
 import {memberOdds} from '../predict.js';
@@ -192,6 +192,11 @@ export function render(root, { id, current=false }) {
     });
 
     fillPredictions(root, { detailed: store.session?.shared===true });
+    if(season&&phase==='inWar'&&store.session?.shared===true){
+        const hero=root.querySelector('.dashboard-unified-war');
+        hero.insertAdjacentHTML('afterend','<details class="card war-analysis-detail"><summary>Prognoseverlauf · Rekonstruktion</summary><div data-timeline></div></details>');
+        drawTimeline(hero.nextElementSibling,war);
+    }
     let forecastWorker=null;
     if(season&&['preparation','inWar'].includes(phase))try{
         const job=forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
