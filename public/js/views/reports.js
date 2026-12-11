@@ -1,3 +1,4 @@
+import {leagueRank as capitalLeagueRank} from '../predict.js';
 import {liveRaidMetrics,raidAttackLimit,confirmedRaidMembers,gameTotals,gameRewardTiers} from '../event-evidence.js';
 import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
 import {leagueDisplay} from '../league-display.js';
@@ -23,6 +24,57 @@ import { loadWarPlans } from '../store.js';
 import { predictionRecord, recordAccuracy, resultBadge, probBar, probLegend } from './warParts.js';
 import { plansLockedHtml, plansState } from './warPlanCard.js';
 import { playerRows as gamesRows, isLive, BONUS_POINTS, MAX_POINTS } from './games.js';
+
+function mountCapitalHistory(body,state) {
+    const daily=(store.history?.clanDaily||[]).filter(d=>Number.isFinite(d.capital_points)||d.capital_league);
+    const section=document.createElement('section');
+    section.className='card';
+    body.append(section);
+    if(!daily.length){
+        section.innerHTML='<h2 class="card-title">Clanstadt-Entwicklung</h2><p class="note">'+(store.dataAvailability.history===false?'Clanhistorie konnte nicht geladen werden.':'Keine gespeicherten Clanstadt-Tagesstände.')+'</p>';
+        return;
+    }
+    const byDate=new Map(daily.map(d=>[d.date,d]));
+    const dates=[];
+    for(let date=daily[0].date;date<=daily.at(-1).date;date=addDays(date,1))dates.push(date);
+    const scored=daily.filter(d=>Number.isFinite(d.capital_points));
+    const last=scored.at(-1),delta=scored.length>1?last.capital_points-scored[0].capital_points:null;
+    const ranks=new Map(),changes=[];
+    let before=null;
+    for(const d of daily){
+        const rank=capitalLeagueRank(d.capital_league);
+        if(rank==null)continue;
+        ranks.set(rank,leagueName(d.capital_league));
+        if(before&&before.rank!==rank)changes.push({date:d.date,from:before.name,to:d.capital_league,up:rank>before.rank,adjacent:addDays(before.date,1)===d.date});
+        before={rank,name:d.capital_league,date:d.date};
+    }
+    state.capitalMetric??='trophies';
+    section.innerHTML='<div class="raid-week-heading"><div><h2 class="card-title">Clanstadt-Entwicklung</h2><span class="note">'+fmtDate(dates[0])+' – '+fmtDate(dates.at(-1))+'</span></div></div>'+
+        '<div class="raid-week-kpis">'+kpi('Trophäen',num(last?.capital_points),last?fmtDate(last.date):'')+
+        kpi('Veränderung',delta==null?'—':(delta>0?'+':'')+num(delta),'Erster bis letzter Messwert')+
+        kpi('Höchststand',scored.length?num(scored.reduce((n,d)=>Math.max(n,d.capital_points),0)):'—')+
+        kpi('Letzte erfasste Liga',before?leagueDisplay({name:before.name},'capital',24):'—',before?fmtDate(before.date):'')+'</div>'+
+        seg('capitalMetric','Clanstadt-Verlauf',[{value:'trophies',label:'Trophäen'},{value:'league',label:'Liga'}],state.capitalMetric,{submenu:true})+
+        '<div class="chart-box"><canvas aria-label="Clanstadt-Verlauf"></canvas></div><p class="note" data-capital-note></p>'+
+        (changes.length?'<details><summary>Ligawechsel · '+changes.length+'</summary>'+changes.slice().reverse().map(c=>'<div class="raid-week-heading"><strong>'+fmtDate(c.date)+' · '+(c.adjacent?(c.up?'Aufstieg':'Abstieg'):'Änderung seit letztem Ligastand')+'</strong><span>'+leagueDisplay({name:c.from},'capital',20)+' → '+leagueDisplay({name:c.to},'capital',20)+'</span></div>').join('')+'</details>':'');
+    const canvas=section.querySelector('canvas');
+    const changed=new Set(changes.map(c=>c.date));
+    function draw(){
+        const league=state.capitalMetric==='league';
+        const values=dates.map(date=>league?capitalLeagueRank(byDate.get(date)?.capital_league):byDate.get(date)?.capital_points??null);
+        const available=values.some(v=>v!=null);
+        canvas.parentElement.hidden=!available;
+        section.querySelector('[data-capital-note]').textContent=available?(league?'Gespeicherte Tagesliga. Markierte Punkte zeigen einen beobachteten Ligawechsel.':'Täglicher Trophäenstand der Clanstadt.'):'Für diese Kennzahl fehlen Tagesstände.';
+        if(!available){clearChart(canvas);return;}
+        const config=lineConfig(dates.map(fmtDay),values,{label:league?'Clanstadt-Liga':'Clanstadt-Trophäen',yFormat:v=>league?ranks.get(v)||'':num(v),tooltipTitle:items=>fmtDate(dates[items[0].dataIndex])});
+        const dataset=config.data.datasets[0];
+        Object.assign(dataset,{stepped:league,tension:0,spanGaps:false,pointRadius:dates.map(d=>changed.has(d)?6:dates.length>45?1:3)});
+        if(league){config.options.scales.y.ticks.stepSize=1;config.options.plugins.tooltip.callbacks.label=ctx=>ranks.get(ctx.parsed.y)||'—';}
+        chart(canvas,config);
+    }
+    bindToggle(section,'capitalMetric',v=>{state.capitalMetric=v;draw();});
+    draw();
+}
 
 function mountRaidHistory(body, raids, state) {
     if (!raids.length) {
@@ -50,7 +102,7 @@ function mountRaidHistory(body, raids, state) {
         '<div class="chart-box"><canvas id="rdChart" aria-label="Überfallverlauf"></canvas></div><p class="note" role="status" data-raid-note></p></section>'+
         '<section class="card"><div class="card-head"><h2 class="card-title">Wochenendergebnis</h2>'+
         select('raidWeekend','Wochenende',[...raids].reverse().map(r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime))})),state.raidWeekend)+
-        '</div><div class="kpis" data-raid-result></div><a class="btn" data-raid-link>Wochenende öffnen</a></section>';
+        '</div><div class="raid-week-kpis" data-raid-result></div><a class="btn" data-raid-link>Wochenende öffnen</a></section>';
     const canvas=body.querySelector('#rdChart');
     function draw(){
         const key=state.raidMetric, gold=key==='gold';
@@ -618,6 +670,7 @@ const REPORTS = [
             }));
             const matrix = [...players.values()];
             const updateHistory=mountRaidHistory(body,raids,s);
+            mountCapitalHistory(body,s);
             const wkCols = [
                 { key: 'date', label: tr("Weekend"), value: r => r.startTime, render: r => `<a class="player-link" href="#/raids/${encodeURIComponent(r.startTime)}">${fmtDate(parseCoc(r.startTime))}</a>`, exportValue: r => cocDay(r.startTime) },
                 { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalTotalLoot, render: r => num(r.capitalTotalLoot) },
@@ -768,7 +821,7 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
         return;
     }
 
-    root.innerHTML = `${warSection?'<a class="back-link" href="#/wars/analysis">'+icons.back+'Kriegsanalyse</a>':''}<div class="page-head"><div><h1 class="page-title">${report.title}</h1><p class="page-sub">${report.desc}</p></div>${exportButtons()}</div>
+    root.innerHTML = `${warSection?'<a class="back-link" href="#/wars/analysis">'+icons.back+'Kriegsanalyse</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?'Überfallhistorie':report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?'Abgeschlossene Wochenenden und Entwicklung der Clanstadt':report.desc}</p></div>${exportButtons()}</div>
         ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = (reportState[report.id] ??= {});
