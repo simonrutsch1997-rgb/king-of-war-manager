@@ -82,3 +82,12 @@ test('collector preserves original baseline on counter decrease and rejects inva
  for(const value of [-1,1.5,NaN,Infinity,null,'100'])assert.equal(validGamesCounter(value),false);
  assert.equal(validGamesCounter(0),true);
 });
+
+test('reward tiers are event-specific and reject malformed thresholds',async()=>{
+ const {gameRewardTiers,validGameTiers}=await import('../public/js/event-evidence.js');
+ assert.equal(gameRewardTiers({}).confirmed,false);
+ assert.deepEqual(gameRewardTiers({rewardTiers:[3000,75000]}),{tiers:[3000,75000],confirmed:true});
+ assert.equal(validGameTiers([5000,3000]),false);
+ assert.equal(validGameTiers([3000,3000]),false);
+ assert.equal(validGameTiers(['3000']),false);
+});

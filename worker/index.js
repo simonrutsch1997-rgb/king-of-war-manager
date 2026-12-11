@@ -28,7 +28,7 @@ import { playerHistory, archiveEvidence, personalCombatEvidence, refreshRosterAr
 import {importVillage} from './village-import.js';
 import { villageHistory, memberSignins, villageScores } from './village.js';
 import { MAX_REFERENCE_TH } from './offense.js';
-import { refreshGames, getClanGames } from './games.js';
+import { refreshGames, getClanGames, saveGameRewardTiers } from './games.js';
 import {handlePlayerAdmin} from './player-admin.js';
 import { requireRole, getSession, handleAuth, cleanupAuth, checkCsrf, readJson, canSeeSignins } from './auth.js';
 
@@ -334,6 +334,13 @@ export default {
                 }
                 if (!user.shared && !['GET','HEAD'].includes(req.method)) return withSecurityHeaders(privateJson({error:'Read-only access.'},403));
                 if (isDemoPreview(env)) await ensurePreviewDemo(env);
+                if (url.pathname === '/api/clan-games/reward-tiers') {
+                    if(req.method!=='POST')return withSecurityHeaders(privateJson({error:'Method not allowed.'},405));
+                    checkCsrf(req);
+                    const {season,tiers}=await readJson(req);
+                    if(!await saveGameRewardTiers(env.DB,season,tiers))throw new BadRequest('Invalid season or reward thresholds.');
+                    return withSecurityHeaders(privateJson({ok:true}));
+                }
                 if (url.pathname === '/api/clan-benchmark') return withSecurityHeaders(await handleClanBenchmark(req,env,user));
                 if (url.pathname === '/api/admin/clashspot-import') return withSecurityHeaders(await handleClashSpotImport(req,env,user));
                 if (['/api/member-signins','/api/member-activity-evidence','/api/member-value','/api/activity-monitor'].includes(url.pathname) && !canSeeSignins(user)) return withSecurityHeaders(privateJson({error:'Forbidden'},403));

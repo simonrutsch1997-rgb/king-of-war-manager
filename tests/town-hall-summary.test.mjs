@@ -64,3 +64,8 @@ test('dashboard roster has its own heading, no duplicate clan badge or CW metric
     assert.match(html,/dashboard-roster/);assert.match(html,/overview-meter/);
     assert.doesNotMatch(html,/th-summary-badge|Average usage across/);
 });
+
+test('dashboard roster union axis always starts with highest town hall',()=>{
+ const html=townHallSummaryHtml({clan,href:'#',options:[{value:'clan',roster:own},...warOptions],selected:'clan',roster:own,dashboard:true});
+ assert.deepEqual([...html.matchAll(/class="th-summary-label">TH (\d+)/g)].map(m=>Number(m[1])),[18,17,16,15]);
+});

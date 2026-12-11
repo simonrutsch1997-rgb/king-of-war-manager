@@ -184,7 +184,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         if(planned&&filled<slots)hints.push(tr('{0} lineup slots remain empty.',slots-filled));
         if(!league)hints.push(tr('No opponent group known yet; expected stars use our roster as a reference.'));
         if(chosen.length>automatic.length&&rr.some(r=>!r.fixed))hints.push(tr('{0} players excluded from automatic planning after missed CWL attacks.',chosen.length-automatic.length));
-        const displayRoster=plannerDisplayRoster(store.clan,league).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||b.th-a.th||a.name.localeCompare(b.name));
+        const displayRoster=plannerDisplayRoster(store.clan,league).sort((a,b)=>b.th-a.th||Number(b.eligible)-Number(a.eligible)||a.name.localeCompare(b.name));
         const rows=displayRoster.map(m=>{
             const sel=draft.selected.includes(m.tag),p=profile.get(m.tag),c=count(m.tag),stars=earned[m.tag]?.stars||0,excluded=blocked(m.tag,misses);
             return {selected:sel,cells:[

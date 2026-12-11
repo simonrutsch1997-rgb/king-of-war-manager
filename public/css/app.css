@@ -3165,3 +3165,24 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-league-other-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;align-items:center;gap:10px}
 .dashboard-league-other-row>span{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
 .dashboard-league-other-row>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Keep shared CWL positions while eliminating artificial reserved space. */
+#dashboardCwlRounds .dashboard-round-personal{min-height:0}
+#dashboardCwlRounds .war-hero-top{min-height:44px;padding-block:9px}
+#dashboardCwlRounds .war-hero .scoreboard{min-height:88px;padding-block:12px}
+#dashboardCwlRounds .dashboard-round-phase-slot{padding-block:10px;gap:6px}
+#dashboardCwlRounds .dashboard-round-comparison-slot{padding-block:10px}
+.dashboard-comparison-pair{align-items:start!important}
+.dashboard-comparison-pair>div{grid-template-rows:auto minmax(28px,auto);align-content:start}
+.dashboard-comparison-value,.dashboard-comparison-prior,.dashboard-war-metric strong{font-variant-numeric:tabular-nums}
+.dashboard-detail-player-metrics>div{grid-template-rows:minmax(28px,auto) auto;align-content:start}
+.benchmark-gauge-head,.benchmark-gauge-reference{align-items:start}
+.benchmark-gauge-head strong small{display:block}
+.benchmark-gauge-description{margin:0;max-width:100%}
+.benchmark-gauges{gap:16px}
+.benchmark-gauge{gap:7px}
+.dashboard-games-tiers{grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr))}
+[data-game-tiers]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+[data-game-tiers] label,[data-game-tiers] p{grid-column:1/-1}
+[data-game-tiers] input{min-width:0;width:100%;padding:8px}
+@media(max-width:600px){[data-game-tiers]{grid-template-columns:1fr}}

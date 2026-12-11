@@ -24,12 +24,12 @@ export function townHallStats(roster = []) {
 export function townHallSummaryHtml({clan, href, options, selected, status='', roster=[], sample=false, usage=null, dashboard=false}) {
     const stats=townHallStats(roster);
     const allLevels=dashboard?options.flatMap(o=>townHallStats(o.roster||[]).levels.map(l=>l.th)):[];
-    const levels=stats.known&&allLevels.length?Array.from({length:Math.max(...allLevels)-Math.min(...allLevels)+1},(_,i)=>{const th=Math.min(...allLevels)+i;return {th,count:stats.levels.find(l=>l.th===th)?.count||0};}):stats.levels;
+    const levels=stats.known&&allLevels.length?Array.from({length:Math.max(...allLevels)-Math.min(...allLevels)+1},(_,i)=>{const th=Math.max(...allLevels)-i;return {th,count:stats.levels.find(l=>l.th===th)?.count||0};}):stats.levels;
     return `<section class="card overview-th-summary${dashboard?' dashboard-roster':''}">
         <div class="th-summary-head">
             <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr(dashboard?'Roster composition':'Open clan profile'))}">
                 ${dashboard?'':`<img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt="">`}
-                <div class="min-w-0"><h2 class="card-title">${dashboard?'Rathausverteilung':esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?tr('{0} members',stats.total):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
+                <div class="min-w-0"><h2 class="card-title">${dashboard?'Rathausverteilung':esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?(dashboard?'Kader nach Rathausstufe':tr('{0} members',stats.total)):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
             </a>
             <div class="th-summary-metrics"><div class="th-summary-avg"><span class="card-sub">${tr('Avg Town Hall')}</span><strong>${stats.average==null?'—':num(stats.average,1)}</strong></div>
             ${dashboard?`<div class="th-summary-avg"><span class="card-sub">Spieler</span><strong>${stats.total}</strong></div>`:`<div class="th-summary-avg" title="${esc(tr('Average usage across up to 30 completed CW with known attack totals.'))}"><span class="card-sub">${'Ø Angriffsquote · letzte 30 CW'}</span><strong>${usage?.rate==null?'—':num(usage.rate*100,1)+' %'}</strong><span class="card-sub">${usage?.count?tr('{0} CW',usage.count):tr('No data')}</span></div>`}</div>

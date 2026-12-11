@@ -43,6 +43,13 @@ export function raidHitStatistics(raid,member){
 export const GAME_BONUS_POINTS=4000;
 export const GAME_MAX_POINTS=10000;
 export const GAME_TIERS=[3000,7500,12000,18000,30000,50000];
+export function validGameTiers(tiers){
+    return Array.isArray(tiers)&&tiers.length>0&&tiers.length<=15&&tiers.every((v,i)=>Number.isSafeInteger(v)&&v>0&&v<=1000000&&(!i||v>tiers[i-1]));
+}
+export function gameRewardTiers(season){
+    const confirmed=validGameTiers(season?.rewardTiers);
+    return {tiers:confirmed?season.rewardTiers:GAME_TIERS,confirmed};
+}
 // Achievement deltas are observed points, not an official clan score.
 export function gameTotals(season){
     const rows=season?.players;

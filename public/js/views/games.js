@@ -1,4 +1,4 @@
-import {gameObservation,gameTotals,GAME_MAX_POINTS,GAME_BONUS_POINTS,GAME_TIERS} from '../event-evidence.js';
+import {gameObservation,gameTotals,GAME_MAX_POINTS,GAME_BONUS_POINTS,GAME_TIERS,gameRewardTiers} from '../event-evidence.js';
 import {gamesTasks} from '../operational.js';
 import {taskCard} from './operational.js';
 import {eventNav} from './event-nav.js';
@@ -9,7 +9,7 @@ import { t as tr, locale } from "../i18n.js";
  * value rises and ends after 36 h without a change (see worker/games.js).
  * Route: #/games or #/games/<YYYY-MM>
  */
-import { store, members } from '../store.js';
+import { store, members, apiPost } from '../store.js';
 import { esc, num, thImg, fmtSeason, timeAgo } from '../util.js';
 import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -51,14 +51,14 @@ const statusText = (r, live) => [
     r.late ? tr("Joined late") : '', !r.inClan ? tr("Left clan") : ''
 ].filter(Boolean).join(', ');
 
-function tiersHtml(total) {
-    const reached = TIERS.filter(t => total >= t).length;
-    const next = TIERS[reached];
+function tiersHtml(total,tiers,confirmed) {
+    const reached = tiers.filter(t => total >= t).length;
+    const next = tiers[reached];
     return `<section class="card" aria-labelledby="tiers-h">
         <div class="card-head"><div><h2 class="card-title" id="tiers-h">${tr("Reward tiers")}</h2>
-            <p class="card-sub">${reached === TIERS.length ? tr("Every tier unlocked") : tr("{0} points to tier {1}", num(next - total), reached + 1)}</p></div></div>
-        <ol class="tiers">${TIERS.map((t, i) => {
-            const from = TIERS[i - 1] || 0;
+            <p class="card-sub">${reached === tiers.length ? tr("Every tier unlocked") : tr("{0} points to tier {1}", num(next - total), reached + 1)}</p></div></div>
+        <ol class="tiers">${tiers.map((t, i) => {
+            const from = tiers[i - 1] || 0;
             const fill = Math.min(1, Math.max(0, (total - from) / (t - from)));
             return `<li class="${total >= t ? 'reached' : ''}">
                 <div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${fill * 100}%"></div></div>
@@ -81,6 +81,7 @@ export function render(root, { season: wanted }) {
 
     const season = data.seasons.find(s => s.season === wanted) || data.seasons[0];
     const live = isLive(season);
+    const {tiers,confirmed}=gameRewardTiers(season);
     const rows = playerRows(season);
     const {points:total,participants:scored,bonus,maxed}=gameTotals(season);
     const late = rows.filter(r => r.late).length;
@@ -99,12 +100,13 @@ export function render(root, { season: wanted }) {
         <div class="stack">
             ${taskCard(gamesTasks(season,members(),BONUS_POINTS),{title:"Clan Games tasks",metric:"Points to top tier",unit:"points",description:"Individual target: 4,000 bonus points",admin:store.session?.shared===true,unobserved:true})}
             <div class="kpis">
-                ${kpi(tr("Clan points"), total==null?'—':num(total), total==null?'—':tr("{0} of {1} tiers", TIERS.filter(t => total >= t).length, TIERS.length))}
+                ${kpi(tr("Clan points"), total==null?'—':num(total), total==null?'—':tr("{0} of {1} tiers", tiers.filter(t => total >= t).length, tiers.length))}
                 ${kpi(tr("Participants"), `${scored??"—"}<span class="muted" style="font-size:16px;font-weight:600"> / ${rows.length}</span>`, tr("members with points"))}
                 ${kpi(tr("Bonus earned"), bonus==null?'—':num(bonus), tr("{0}+ points{1}", num(BONUS_POINTS), maxed ? tr(" · {0} maxed at {1}", num(maxed), num(MAX_POINTS)) : ''))}
                 ${kpi(tr("Average"), total!=null&&scored ? num(total / scored) : '—', tr("per participant"))}
             </div>
-            ${total==null?'':tiersHtml(total)}
+            ${total==null?'':tiersHtml(total,tiers,confirmed)}
+            <section class="card"><div class="card-head"><div><h2 class="card-title">Belohnungsgrenzen</h2><p class="card-sub">${confirmed?'Für dieses Event bestätigt':'Standard-Richtwert · tatsächliche Eventgrenzen nicht bestätigt'}</p></div></div>${store.session?.shared?`<form data-game-tiers><label class="note">Punkte je Stufe (Komma-getrennt)</label><input name="tiers" value="${tiers.join(', ')}" required><button class="btn" type="submit">Für dieses Event bestätigen</button><p class="note" data-game-tiers-status></p></form>`:''}</section>
             <section class="card" aria-labelledby="players-h">
                 <div class="card-head"><div><h2 class="card-title" id="players-h">${tr("Players")}</h2>
                     <p class="card-sub">${tr("{0} points earn the bonus reward (marked on each bar); points past that only add to the clan total, up to {1}", num(BONUS_POINTS), num(MAX_POINTS))}</p></div></div>
@@ -115,6 +117,13 @@ export function render(root, { season: wanted }) {
                 ${tr("Points earned for another clan during the same games are counted too.")}</p>
         </div>`;
 
+    root.querySelector('[data-game-tiers]')?.addEventListener('submit',async e=>{
+        e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
+        const values=form.elements.tiers.value.split(',').map(v=>Number(v.trim()));
+        const res=await apiPost('api/clan-games/reward-tiers',{season:season.season,tiers:values});
+        if(res.ok){season.rewardTiers=values;render(root,{season:season.season});}
+        else {form.querySelector('[data-game-tiers-status]').textContent='Ungültige Stufen oder Speichern fehlgeschlagen.';button.disabled=false;}
+    });
     const columns = [
         { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player">${r.townHall ? `<img src="${thImg(r.townHall)}" alt="TH${r.townHall}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
         { key: 'points', label: tr("Points"), num: true, value: r => r.points, render: r => r.points==null?'—':`<div class="games-pts"><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${Math.min(1, r.points / MAX_POINTS) * 100}%"></div></div><b>${num(r.points)}</b></div>` },

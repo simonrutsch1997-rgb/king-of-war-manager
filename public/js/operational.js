@@ -1,4 +1,4 @@
-import {raidAttackLimit,gameObservation,gameTotals,GAME_TIERS} from './event-evidence.js';
+import {raidAttackLimit,gameObservation,gameTotals,gameRewardTiers} from './event-evidence.js';
 import {warPhase} from './util.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {overviewRaid} from './overview-events.js';
@@ -20,7 +20,7 @@ export function gamesTasks(season,roster,target){
     const observations=new Map(rows.map(p=>[p.tag,gameObservation(p,season).points]));
     const players=roster.flatMap(m=>{const points=observations.get(m.tag);return points!=null&&points<target?[{...m,remaining:target-points}]:[];});
     const {points}=gameTotals(season);
-    return {players,unobserved:roster.filter(m=>observations.get(m.tag)==null),remaining:rows.length&&points!==null?Math.max(0,GAME_TIERS.at(-1)-points):null};
+    return {players,unobserved:roster.filter(m=>observations.get(m.tag)==null),remaining:rows.length&&points!==null?Math.max(0,gameRewardTiers(season).tiers.at(-1)-points):null};
 }
 
 /** Reminder from verified live attack counts, independent of any saved plan. */

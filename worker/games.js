@@ -1,3 +1,4 @@
+import {validGameTiers} from '../public/js/event-evidence.js';
 /**
  * Clan Games. The API has no Clan Games endpoint, but each player's "Games
  * Champion" achievement counts every Clan Games point they have ever earned,
@@ -19,7 +20,7 @@
  * gets their first reading as baseline: start_at is then after the start.
  */
 import { CocApi, encodeTag } from './coc.js';
-import { setMeta, tryLease } from './store.js';
+import { setMeta, getMeta, tryLease } from './store.js';
 import {playerActivityStatements} from './member-activity.js';
 import { profileStatement, historyStatement } from './offense.js';
 
@@ -151,6 +152,7 @@ export async function getClanGames(db, now = new Date()) {
     // A season gone quiet is over even before the next refresh marks it ended.
     const endOf = (s) => s.ended_at ?? (now.getTime() - Date.parse(s.last_change_at) >= QUIET_END ? s.last_change_at : null);
     const bySeason = new Map(seasons.map(s => [s.season, { season: s.season, start: s.started_at, end: endOf(s), lastChange: s.last_change_at, players: [] }]));
+    for(const [key,season] of bySeason){try{const tiers=await getMeta(db,'games_reward_tiers:'+key);if(validGameTiers(tiers))season.rewardTiers=tiers;}catch{}}
     for (const r of results) {
         bySeason.get(r.season)?.players.push({
             tag: r.tag, name: r.name, townHall: r.town_hall, startValue: r.start_value, startAt: r.start_at,
@@ -158,4 +160,13 @@ export async function getClanGames(db, now = new Date()) {
         });
     }
     return { seasons: [...bySeason.values()], lifetime };
+}
+
+// The game API does not expose reward thresholds. Confirm explicitly per recorded event.
+export async function saveGameRewardTiers(db,season,tiers){
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(season)||!validGameTiers(tiers))return false;
+    if(!await db.prepare('SELECT season FROM clan_games_seasons WHERE season=?').bind(season).first())return false;
+    await setMeta(db,'games_reward_tiers:'+season,tiers);
+    await setMeta(db,'games_version',new Date().toISOString());
+    return true;
 }

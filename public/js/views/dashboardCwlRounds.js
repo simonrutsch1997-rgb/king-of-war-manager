@@ -4,7 +4,7 @@ import {assetUrl,esc,warPhase,warResult,num} from '../util.js';
 import {forecastOpponent,memberTh,seasonRoster} from '../cwl-planner.js';
 import {dashboardWarDetailsHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,fillPredictions} from './warParts.js';
 import {clanHref} from '../scouting.js';
-import {mountTownHallSummary,townHallStats} from './townHallSummary.js';
+import {mountTownHallSummary} from './townHallSummary.js';
 
 import {memberCwlComparison,bindCwlOpponentProfiles} from './memberCwl.js';
 
@@ -51,9 +51,9 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const opponent=opponentFor(r);
         const actual=r.war?.teamSize&&r.war?.opponent?.members?.length===r.war.teamSize?r.war.opponent.members:null;
         const estimated=!actual?.length&&opponent&&size?forecastOpponent(opponent,season.wars,size,round).map(m=>({...m,townHallLevel:memberTh(m)})):[];
-        const roster=actual?.length?actual:estimated;const stats=townHallStats(roster||[]);
+        const roster=actual?.length?actual:estimated;
         const registered=seasonRoster(clan,season);
-        const ownRoster=forecast?.dashboardLineups?.[round]||registered.filter(m=>published?.lineups?.[round]?.includes(m.tag)).map(m=>({...m,townHallLevel:m.th}));
+        const ownRoster=(forecast?.dashboardLineups?.[round]||registered.filter(m=>published?.lineups?.[round]?.includes(m.tag)).map(m=>({...m,townHallLevel:m.th}))).slice().sort((a,b)=>memberTh(b)-memberTh(a));
         const realOwn=r.war?.clan?.members||[];
         const planned=published?.lineups?.[round];
         const lineup=r.war&&r.phase!=='preparation'&&realOwn.length===size?realOwn.map(m=>m.tag):planned?.length?planned:realOwn.length?realOwn.map(m=>m.tag):null;
@@ -65,7 +65,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const departed=store.session?.shared&&r.war?departedWarMembers(r.war,clan,now):null;
         panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:f,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
             (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster},kind:'cwl',teamSize:size,id:'dashboard-'+season.season+'-'+round,startTime:new Date(now).toISOString().replace(/[-:]/g,''),state:'preparation'},{projected:true}))+(departed?.size?'<section class="card dashboard-round-departed"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
-            (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung':'Keine Aufstellung verfügbar')+(stats.average!=null?' · Ø RH '+num(stats.average,1)+' · '+stats.total+' Spieler':'')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card dashboard-opponent-roster"><div class="card-head"><h2 class="card-title">Gegnerkader</h2></div><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
+            (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung':'Keine Aufstellung verfügbar')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card dashboard-opponent-roster"><div class="card-head"><h2 class="card-title">Gegnerkader</h2></div><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
         // A shared set of grid tracks, not just a shared outer height. Each
         // round has identical slots, even where no content is applicable.
         const hero=panel.querySelector('.war-hero');

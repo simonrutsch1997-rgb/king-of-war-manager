@@ -15,7 +15,7 @@ import { newMemberBadge, compareJoinDates } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
-const state = { sort: 'league', date: null, list: null, recommendation:'all', status:'all', mode:'overall' };
+const state = { sort: 'th', date: null, list: null, recommendation:'all', status:'all', mode:'overall' };
 
 const ROLE_FILTERS = [
     {value:'all',label:tr('All')},
