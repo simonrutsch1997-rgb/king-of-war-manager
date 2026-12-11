@@ -26,14 +26,8 @@ export function starDist(mu) {
     return ANCHORS[ANCHORS.length - 1][1];
 }
 
-/** Linear Town Hall effect; d = attacker TH - defender TH. */
-export const thShift = (d) => d > 0 ? 0.25 * Math.min(d, 3) : 0.6 * d;
-
-/** Expected stars for a matchup, with hard caps when attacking well above own TH. */
-export function matchupSkill(skill, d) {
-    const cap = d >= -1 ? 3 : d === -2 ? 2.4 : d === -3 ? 2.0 : 1.6;
-    return Math.max(0.05, Math.min(cap, skill + thShift(d)));
-}
+export {thShift,matchupSkill} from './matchup-prior.js';
+import {thShift,matchupSkill} from './matchup-prior.js';
 
 // Single conditional distribution for every matchup consumer. Usage is separate.
 export function attackDistribution(skill,gap,evidence){

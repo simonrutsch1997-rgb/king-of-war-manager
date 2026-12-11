@@ -1,3 +1,4 @@
+import {riskBadge,rushReason} from './rushRisk.js';
 import {performanceProfiles} from '../member-performance.js';
 import {leagueIconHtml} from '../league-display.js';
 import { t as tr } from "../i18n.js";
@@ -53,7 +54,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
     const alert=kick?(assessment.recommendation==='recruitKick'?'Kick empfohlen':'Kick prüfen'):status==='violation'?'Regelverstoß':inactive?'Aktivität fehlt · '+activity.days+' T.':assessment?.recommendation==='warn'?'Verwarnung':assessment?.recommendation==='watch'?'Beobachten':assessment?.recommendation==='absence'?'Abwesend':null;
     const alertDetail=[statusLabel,showValue&&assessment?.recommendation?tr(recommendationLabels[assessment.recommendation]):null,inactive?'Keine beobachtete Aktivität seit '+activity.days+' Tagen (kein Login-Zeitpunkt)':null].filter(Boolean).join(' · ');
     const modern=!!mode&&showValue;
-    const rushValue=profile?.th===m.townHallLevel?profile?.score:null;
+    const rushValue=assessment?.rush?assessment.rush.offense:profile?.th===m.townHallLevel?profile?.score:null;
     const categoryLabels = {heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets',...(mode?{equipment:'Hero equipment'}:{})};
     const categories = profile?.th===m.townHallLevel ? profile?.categories : null;
     const valueTitle = tr('Clan value')+(value?.provisional?' · '+tr('Provisional rating'):'');
@@ -78,8 +79,9 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             ${modern?`<div class="member-alert-strip ${prominent?'is-alert':''}" title="${esc(alertDetail)}"><strong>${esc(alert||statusShort[status]||'Status offen')}</strong><span>${inactive&&(kick||status==='violation')?esc(activity.days+' T. ohne Aktivität'):alert&&statusShort[status]&&alert!==statusShort[status]?esc(statusShort[status]):''}</span></div>
             <div class="member-card-badges member-core-kpis">
               <div class="member-kpi" title="${esc(valueTitle)}"><span>Score</span><strong>${value?.score==null?'—':num(value.score,0)+'<small>/100</small>'}${value?.provisional?' ~':''}</strong>${kpiBar(value?.score,'var(--accent)')}</div>
-              <div class="member-kpi" title="${esc('Offensivfortschritt · Referenz RH ' +(profile?.target??'—')+(profile?.stale?' · Veraltet':'')+' · hoher Wert = besser')}"><span>Rush</span><strong style="color:${offenseScoreColor(rushValue)}">${scoreText(rushValue)}</strong>${kpiBar(rushValue,offenseScoreColor(rushValue))}</div>
+              <div class="member-kpi" title="${esc('Offensivfortschritt · Referenz RH ' +(profile?.target??'—')+(profile?.stale?' · Veraltet':'')+' · hoher Wert = besser')}"><span>Offensivausbau</span><strong style="color:${offenseScoreColor(rushValue)}">${scoreText(rushValue)}</strong>${kpiBar(rushValue,offenseScoreColor(rushValue))}</div>
             </div>
+            ${assessment?.rush?`<div class="member-tool-status" title="${esc(rushReason(assessment.rush))}">Defensivrisiko · ${riskBadge(assessment.rush.defense)} ${assessment.rush.defense.score==null?'—':assessment.rush.defense.score+'/100'}</div>`:''}
             ${performanceMetrics(mode,performance,assessment,profile,showValue,categories)}
             ${showSignins?`<div class="member-tool-status" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">Tool · ${signedIn===true?'Aktiv':signedIn===false?'Offen':'—'}</div>`:''}
             `:`<div class="member-card-badges">

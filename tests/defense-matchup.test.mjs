@@ -35,3 +35,28 @@ test('extremely weak defense can overcome the theoretical TH penalty with repeat
  assert.ok(weak.p3>unknown.p3+.2);
  assert.ok(weak.distribution.every(p=>p>=0&&p<=1));
 });
+
+test('risk counts independent wars, ignores isolated TH minus one triples and distinguishes repeated extreme uphits',async()=>{
+ const {defenseRisk}=await import('../public/js/matchup-history.js');
+ const rows=(gap,dates,tag='#RUSH')=>dates.map((end,i)=>({tag:'#A'+i,clan:'#C',enemy:'#OWN',defender:tag,th:16+gap,targetTh:16,gap,stars:3,dest:100,kind:'cwl',end}));
+ const dates=['2026-12-03T00:00:00Z','2026-12-04T00:00:00Z','2026-12-05T00:00:00Z'];
+ const h=attacks=>({defense:buildDefenseEvidence(attacks,before)});
+ assert.equal(defenseRisk(h(rows(-1,dates.slice(0,1))), '#RUSH',16).status,'unknown');
+ assert.ok(['normal','watch'].includes(defenseRisk(h(rows(-1,dates)), '#RUSH',16).status));
+ assert.equal(defenseRisk(h(rows(-3,dates.slice(0,2))), '#RUSH',16).status,'severe');
+ const same=defenseRisk(h(rows(-3,[dates[0],dates[0],dates[0]])), '#RUSH',16);
+ assert.equal(same.n,1);assert.equal(same.status,'unknown');
+ assert.equal(defenseRisk(h(rows(-3,dates)), '#RUSH',17).score,null);
+});
+test('archive defense is verified, deduplicated against tracked war and contributes to the same forecast residual',async()=>{
+ const {archiveDefenseAttacks,defenseRisk}=await import('../public/js/matchup-history.js');
+ const date='2026-12-05T00:00:00Z';
+ const w={tag:'#B',clan:'#OWN',enemy:'#C',date,kind:'CWL',defenses:[{attackerTag:'#A',defender:'#B',th:13,target:16,stars:3,destruction:100,order:1}]};
+ const rows=archiveDefenseAttacks([w,w],[],before);
+ assert.equal(rows.length,1);
+ assert.equal(archiveDefenseAttacks([w],rows,before).length,0);
+ assert.equal(archiveDefenseAttacks([{...w,defenses:[{...w.defenses[0],attackerTag:null}]}],[],before).length,0);
+ const h=forecastAttackHistory([],before,{archiveWars:[w],matchupProfiles:[]});
+ assert.ok(defenseAdjustment(h,ctx,'#B',16,-3).delta>0);
+ assert.equal(defenseRisk(h,'#B',16).status,'unknown');
+});

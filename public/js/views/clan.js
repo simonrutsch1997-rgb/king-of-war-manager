@@ -1,3 +1,5 @@
+import {forecastAttackHistory,defenseRisk} from '../matchup-history.js';
+import {riskBadge} from './rushRisk.js';
 import {leagueDisplay} from '../league-display.js';
 import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
@@ -22,6 +24,8 @@ const distribution=rows=>{
 export function render(root,{tag,context,openProfile=openLiveOpponent}){
     let alive=true, profiles={}, status='loading', scope='clan', sort='position', filter='all', selected=null, generation=0;
     const allWars=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
+    const defenseHistory=forecastAttackHistory(allWars,new Date().toISOString(),{archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles}), defenseCache=new Map();
+    const defenseFor=m=>{const key=m.tag+'|'+m.townHallLevel;if(!defenseCache.has(key))defenseCache.set(key,defenseRisk(defenseHistory,m.tag,m.townHallLevel));return defenseCache.get(key);};
     const war=allWars.find(w=>w.id===context&&(w.clan?.tag===tag||w.opponent?.tag===tag));
     const season=store.cwl.find(s=>s.season===(war?.season||context));
     const side=war&&(war.clan?.tag===tag?war.clan:war.opponent);
@@ -152,10 +156,10 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         const sortValue=m=>sort==='stars'?m.stats?.avgStars:sort==='triples'?m.stats?.tripleRate:sort==='usage'?m.stats?.participation:sort==='offense'?profiles[m.tag]?.score:null;
         const tableRows=rows.filter(m=>filter==='all'||(filter==='strong'?strong.some(x=>x.tag===m.tag):rated.some(x=>x.tag===m.tag)&&profiles[m.tag].score<RUSH_GREEN_MIN)).map(m=>({...m,stats:statsFor(m.tag)})).sort((a,b)=>(sort!=='position'?(sortValue(b)??-1)-(sortValue(a)??-1):0)||(b.townHallLevel-a.townHallLevel||(a.mapPosition??999)-(b.mapPosition??999)));
         el('scoutTable').innerHTML=tableRows.map(r=>{
-            const s=r.stats, c=scope==='war'?current.get(r.tag):null;
+            const s=r.stats, c=scope==='war'?current.get(r.tag):null, defense=defenseFor(r);
             return `<button type="button" class="scout-roster-card" data-player="${esc(r.tag)}" aria-pressed="${selected===r.tag}">
                 <div class="scout-card-top"><img class="th-img" src="${thImg(r.townHallLevel)}" alt=""><div><strong>${scope==='war'&&r.mapPosition?'#'+r.mapPosition+' · ':''}${esc(r.name)}</strong><small>TH${r.townHallLevel} · ${s?s.wars+' Kriege · '+s.used+' Angriffe'+(external.get(r.tag)?.stats?' · '+historyLabel(r.tag):' · lokal'):historyLabel(r.tag)}</small></div>${rushBadge(profiles[r.tag],r.townHallLevel).replace('>Rush ', '>Ausbau ')}</div>
-                <div class="scout-card-metrics"><span><small>Ø Sterne</small><b>${s?.used?num(s.stars/s.used,2):'—'}</b></span><span><small>3-Sterne</small><b>${percent(s?.used?s.triples/s.used:null)}</b></span><span><small>Angriffsquote</small><b>${s?.available?percent(s.knownUsed/s.available):'—'}</b></span></div>
+                <div class="row-wrap"><span class="note">Defensivrisiko</span>${riskBadge(defense)}<b>${defense.score==null?'—':defense.score+'/100'}</b></div><div class="scout-card-metrics"><span><small>Ø Sterne</small><b>${s?.used?num(s.stars/s.used,2):'—'}</b></span><span><small>3-Sterne</small><b>${percent(s?.used?s.triples/s.used:null)}</b></span><span><small>Angriffsquote</small><b>${s?.available?percent(s.knownUsed/s.available):'—'}</b></span></div>
                 ${c?`<div class="scout-card-live"><span>${c.used} Angriffe genutzt</span><span>${c.remaining===null?'Daten unvollständig':c.remaining+' '+(war.state==='warEnded'?'verpasst':'offen')}</span></div>`:''}
             </button>`;
         }).join('')||'<p class="note">Keine Aufstellung verfügbar.</p>';

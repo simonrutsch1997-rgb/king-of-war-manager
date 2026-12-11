@@ -36,7 +36,7 @@ import { warPhase, parseCoc, warResult } from './util.js';
 import { t as tr } from './i18n.js';
 import { store } from './store.js';
 import { ourWarLogSummary } from './stats.js';
-import { completeWar, forecastAttackHistory, matchupEvidence, destructionEvidence, learnedDestruction, learnedUsage, buildDefenseEvidence } from './matchup-history.js';
+import { completeWar, forecastAttackHistory, matchupEvidence, destructionEvidence, learnedDestruction, learnedUsage } from './matchup-history.js';
 
 import {PRIOR_SKILL,attackDistribution,estimateMatchup,neutralAttackStars} from './matchup-model.js';
 export {starDist,matchupSkill} from './matchup-model.js';
@@ -605,8 +605,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
 
     const ourMembers = war.clan.members || [];
     const theirMembers = war.opponent.members || [];
-    const history = model==='learned'?forecastAttackHistory([...prior,...foreignWars],historical?war.startTime:new Date(now).toISOString(),{archiveWars:store.archiveWars}):null;
-    if(history&&!historical&&war.state==='inWar'){const current=forecastAttackHistory([war],new Date(now).toISOString(),{includeLive:true,includeLiveRegular:true,archiveWars:[],matchupProfiles:[]});history.defense=buildDefenseEvidence([...history.attacks,...current.attacks],new Date(now).toISOString());}
+    const history = model==='learned'?forecastAttackHistory([...prior,...foreignWars],historical?war.startTime:new Date(now).toISOString(),{archiveWars:store.archiveWars,defenseWars:!historical&&war.state==='inWar'?[war]:[]}):null;
     const evidence = new Map(), destruction = new Map();
     if(history) for(const [side,targets] of [[war.clan,theirMembers],[war.opponent,ourMembers]]){
         for(const m of side.members||[]){
@@ -822,7 +821,7 @@ export function memberOdds(war, allWars = store.wars || [], warlog = store.histo
         const counts = new Map();
         for (const w of prior.filter(completeWar)) for (const m of w.clan.members || []) counts.set(m.tag, (counts.get(m.tag) || 0) + (m.attacks || []).length);
         const active=war.state==='inWar'&&warPhase(war)!=='ended';
-        return { ours, counts, history:forecastAttackHistory([...prior,...foreignHistory()],active?new Date().toISOString():war.startTime,{archiveWars:store.archiveWars}) };
+        return { ours, counts, history:forecastAttackHistory([...prior,...foreignHistory()],active?new Date().toISOString():war.startTime,{archiveWars:store.archiveWars,defenseWars:active&&war.state==='inWar'?[war]:[]}) };
     });
     const thOf = new Map(war.opponent.members.map(m => [m.tag, m.townhallLevel]));
     const own = new Map(war.clan.members.map(m => [m.tag,

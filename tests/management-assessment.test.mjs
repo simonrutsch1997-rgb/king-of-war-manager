@@ -39,3 +39,16 @@ test('shared assessment preserves existing score and rule status with or without
     assert.equal(absent.status,row.status);
     assert.deepEqual(absent.value,row.value);
 });
+
+test('newcomer rush recommendation and risk grading are separate from rule status and configurable',()=>{
+ const m={tag:'#P0Y',name:'Player',townHallLevel:16};
+ const data={clan:{tag:'#CLAN'},members:[m],wars:[],raids:[],games:{seasons:[]},history:{joinedAt:{[m.tag]:{date:'2026-12-09',beforeTracking:false}}},memberDates:[],available:{}};
+ const rules=defaultRules(), options={profiles:{[m.tag]:{th:16,score:45}},settings:defaultValueSettings(),monitor:{notes:[],history:[]}};
+ const [row]=assessmentRows(data,rules,options,now);
+ assert.equal(row.rush.offense,45);assert.equal(row.rush.defense.status,'unknown');
+ assert.equal(row.recommendation,'recruitKick');assert.notEqual(row.status,'violation');
+ const [disabled]=assessmentRows(data,{...rules,rushReview:{enabled:false,offenseMin:60}},options,now);
+ assert.notEqual(disabled.recommendation,'recruitKick');
+ const [upgraded]=assessmentRows({...data,members:[{...m,townHallLevel:17}]},rules,options,now);
+ assert.equal(upgraded.rush.offense,null);assert.notEqual(upgraded.recommendation,'recruitKick');
+});

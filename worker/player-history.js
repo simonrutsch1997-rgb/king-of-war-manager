@@ -21,7 +21,7 @@ export function archiveAttack(a,tag) {
     const kind=String(a.warType||'').toLowerCase();
     const stars=number(a.stars,0,3), destruction=number(a.destructionPercentage,0,100);
     if(!tag||normalizeTag(a.attackerTag)!==tag||!end||!clan||!enemy||!['random','regular','cwl'].includes(kind)||stars===null||!Number.isInteger(stars)||destruction===null||stars===3&&destruction!==100)return null;
-    return {date:end,warId:string(String(a.war_id??'')),clan,enemy,kind:kind==='cwl'?'CWL':'CW',attacker:string(a.attackerName),defender:normalizeTag(a.defenderTag),name:string(a.defenderName),th:number(a.attackerTownhall,1,100),target:number(a.defenderTownhall,1,100),stars,destruction,order:number(a.attackOrder,1,1000),duration:number(a.duration,0,300),size:number(a.warSize,1,100),position:number(a.attackerMapPosition,1,100),targetPosition:number(a.defenderMapPosition,1,100)};
+    return {date:end,warId:string(String(a.war_id??'')),clan,enemy,kind:kind==='cwl'?'CWL':'CW',attackerTag:tag,attacker:string(a.attackerName),defender:normalizeTag(a.defenderTag),name:string(a.defenderName),th:number(a.attackerTownhall,1,100),target:number(a.defenderTownhall,1,100),stars,destruction,order:number(a.attackOrder,1,1000),duration:number(a.duration,0,300),size:number(a.warSize,1,100),position:number(a.attackerMapPosition,1,100),targetPosition:number(a.defenderMapPosition,1,100)};
 }
 export function archiveChange(a) {
     const day=date(a.time), type=String(a.type||'').toLowerCase();
@@ -176,7 +176,8 @@ export function compactCombatEvidence(rows,now=Date.now()){
     const cutoff=new Date(now-730*86400_000).toISOString();
     return mergeAppearances(rows).filter(w=>w.date>=cutoff&&Date.parse(w.date)<=now).slice(0,150).map(w=>({
         tag:w.tag,date:w.date,clan:w.clan,enemy:w.enemy,kind:w.kind,used:w.used??null,available:w.available??null,usageAvailable:w.usageAvailable??w.available??null,
-        attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender}))
+        attacks:w.attacks.map(a=>({th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order,defender:a.defender})),
+        defenses:(w.defenses||[]).filter(a=>a.attackerTag&&a.defender===w.tag).map(a=>({attackerTag:a.attackerTag,defender:a.defender,th:a.th,target:a.target,stars:a.stars,destruction:a.destruction,order:a.order}))
     }));
 }
 export async function archiveEvidence(env){

@@ -14,6 +14,7 @@ export function defaultRules({ demo = false, strictCwl = false } = {}) {
     return {
         periodDays: 30,
         graceDays: 7,
+        rushReview: {enabled:true,offenseMin:60},
         rules: Object.fromEntries(Object.entries(RULE_SPECS).map(([k, spec]) =>
             [k, { enabled: k === 'missedCwl' ? strictCwl : demo && !['stars','donations'].includes(k), value: spec.value }]))
     };
@@ -32,5 +33,7 @@ export function validateRules(input) {
             Math.abs(rule.value / spec.step - Math.round(rule.value / spec.step)) > 1e-8) return null;
         rules[k] = { enabled: rule.enabled, value: rule.value };
     }
-    return { periodDays: input.periodDays, graceDays: input.graceDays, rules };
+    const rushReview=input.rushReview??{enabled:true,offenseMin:60};
+    if(typeof rushReview.enabled!=="boolean"||!Number.isInteger(rushReview.offenseMin)||rushReview.offenseMin<0||rushReview.offenseMin>100)return null;
+    return { periodDays: input.periodDays, graceDays: input.graceDays, rules, rushReview:{enabled:rushReview.enabled,offenseMin:rushReview.offenseMin} };
 }

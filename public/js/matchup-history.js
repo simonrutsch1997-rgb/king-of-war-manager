@@ -1,3 +1,4 @@
+import {thShift,matchupSkill} from './matchup-prior.js';
 import {buildRushModel,rushAdjustment} from './rush-matchup.js';
 import {store} from './store.js';
 import {mergeAppearances,normalizedDate} from './combat-evidence.js';
@@ -66,7 +67,9 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeL
 export function forecastAttackHistory(wars,before,options={}){
     const history=completedAttackHistory(wars,before,{...options,includePartial:true});
     const profiles=options.matchupProfiles??store.matchupProfiles;
-    const defense=buildDefenseEvidence(history.attacks,before);
+    const liveDefense=options.defenseWars?.length?completedAttackHistory(options.defenseWars,before,{includeLive:true,includeLiveRegular:true,archiveWars:[]}).attacks:[];
+    const defenseAttacks=[...history.attacks,...liveDefense];
+    const defense=buildDefenseEvidence([...defenseAttacks,...archiveDefenseAttacks(options.archiveWars||[],defenseAttacks,before)],before);
     if(!profiles?.length)return {...history,defense};
     const observations=[];
     for(const w of wars){
@@ -83,16 +86,36 @@ export function forecastAttackHistory(wars,before,options={}){
     return {...history,defense,rush:buildRushModel(profiles,observations,before)};
 }
 
+// Explicit defender-side archive records only; prefer tracked war evidence
+// for the entire target/war. Archive rows never establish attack usage.
+export function archiveDefenseAttacks(wars,local,before){
+    const cutoff=Date.parse(normalizedDate(before));
+    const key=(a)=>[a.defender,a.clan,a.enemy,a.kind,normalizedDate(a.end)].join('|');
+    const tracked=new Set(local.filter(a=>!a.external).map(key)), seen=new Set(), out=[];
+    for(const w of wars){
+        const end=normalizedDate(w.date), k=w.kind==='CWL'?'cwl':w.kind==='CW'?'regular':null;
+        if(!end||Date.parse(end)>=cutoff||!k||!w.tag||!w.enemy||!w.clan)continue;
+        for(const a of w.defenses||[]){
+            if(!a.attackerTag||a.defender!==w.tag||!validTh(a.th)||!validTh(a.target)||!validCombatAttack(a))continue;
+            const row={tag:a.attackerTag,clan:w.enemy,enemy:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,defender:w.tag,archiveDefense:true};
+            const id=[key(row),row.tag].join('|');
+            if(tracked.has(key(row))||seen.has(id))continue;
+            seen.add(id);out.push(row);
+        }
+    }
+    return out;
+}
+
 // Observed defense is a residual, not the raw stars conceded. Historical
 // offensive strength is estimated from other targets only, so a defender
 // cannot make their attacker look weak and thereby erase their own effect.
 export function buildDefenseEvidence(attacks,before){
     const cutoff=Date.parse(normalizedDate(before));
-    const local=attacks.filter(a=>!a.external&&a.defender&&validTh(a.th)&&validTh(a.targetTh)&&Number.isFinite(Date.parse(normalizedDate(a.end)))&&(Date.parse(normalizedDate(a.end))<cutoff||a.live&&Date.parse(normalizedDate(a.end))===cutoff));
+    const local=attacks.filter(a=>!a.external&&a.defender&&Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&validTh(a.th)&&validTh(a.targetTh)&&Number.isFinite(Date.parse(normalizedDate(a.end)))&&(Date.parse(normalizedDate(a.end))<cutoff||a.live&&Date.parse(normalizedDate(a.end))===cutoff));
     const byAttacker=new Map(),byClan=new Map(),byDefender=new Map();
-    const shift=g=>g>0?.25*Math.min(g,3):.6*g;
+    
     const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-    const neutral=a=>clamp(a.stars-shift(a.gap),0,3);
+    const neutral=a=>clamp(a.stars-thShift(a.gap),0,3);
     const weight=a=>2**(-(cutoff-Date.parse(normalizedDate(a.end)))/86400000/90);
     const add=(map,key,a)=>{let levels=map.get(key);if(!levels)map.set(key,levels=new Map());let v=levels.get(a.th);if(!v)levels.set(a.th,v={n:0,sum:0,defenders:new Map()});const w=weight(a),score=w*neutral(a);v.n+=w;v.sum+=score;const d=v.defenders.get(a.defender)||[0,0];d[0]+=w;d[1]+=score;v.defenders.set(a.defender,d);};
     for(const a of local){add(byAttacker,a.tag,a);add(byClan,a.clan,a);}
@@ -100,22 +123,42 @@ export function buildDefenseEvidence(attacks,before){
     for(const a of local){
         const clan=baseline(byClan.get(a.clan),a,2.2,12);
         const skill=baseline(byAttacker.get(a.tag),a,clan,6);
-        const cap=a.gap>=-1?3:a.gap===-2?2.4:a.gap===-3?2:1.6;
-        const expected=clamp(skill+shift(a.gap),.05,cap);
+        const expected=matchupSkill(skill,a.gap);
         const rows=byDefender.get(a.defender)||[];
-        rows.push({th:a.targetTh,gap:a.gap,kind:a.kind,end:a.end,tag:a.tag,delta:a.stars-expected,dest:a.dest,stars:a.stars,weight:weight(a)});
+        rows.push({th:a.targetTh,gap:a.gap,kind:a.kind,end:a.end,tag:a.tag,war:[normalizedDate(a.end),a.clan,a.enemy,a.kind].join("|"),live:!!a.live,archive:!!a.archiveDefense,delta:a.stars-expected,dest:a.dest,stars:a.stars,weight:weight(a)});
         byDefender.set(a.defender,rows);
     }
     return byDefender;
 }
+// Same gap-weighted residual used by forecasts and the management indicator.
+export const defenseGapWeight=r=>r.stars===3&&r.gap<=-2?Math.min(3,1+(-r.gap-1)*.65):1;
+export function defenseRisk(history,tag,level){
+    const rows=(history?.defense?.get(tag)||[]).filter(r=>r.th===level&&!r.live&&r.weight>=.25);
+    const wars=new Map();
+    const severity=r=>Math.min(100,Math.max(0,r.delta)*18*defenseGapWeight(r)+(r.stars===3&&r.gap<=-2?(r.gap<=-3?45:24):0));
+    // One representative (most concerning) defense per war. The score is a
+    // risk index, not a probability or a measurement of building levels.
+    for(const r of rows){const key=r.war||r.end,old=wars.get(key);if(!old||severity(r)>severity(old))wars.set(key,r);}
+    const evidence=[...wars.values()], extreme=evidence.filter(r=>r.stars===3&&r.gap<=-3), hard=evidence.filter(r=>r.stars===3&&r.gap<=-2);
+    const lower=evidence.filter(r=>r.gap<0), triples=lower.filter(r=>r.stars===3);
+    const n=evidence.length, weight=evidence.reduce((v,r)=>v+r.weight*(r.archive?.7:1),0);
+    const score=weight?Math.round(evidence.reduce((v,r)=>v+severity(r)*r.weight*(r.archive?.7:1),0)/weight):null;
+    const reliable=(n>=3&&weight>=1.5)||(extreme.length>=2&&weight>=1.2);
+    // Repeated severe up-hits can justify review even alongside other successful
+    // defenses; isolated or ordinary one-level triples never justify removal.
+    const status=!reliable?'unknown':extreme.length>=2&&extreme.length/n>=.3?'severe':hard.length>=3&&hard.length/n>=.4?'high':score>=20?'watch':'normal';
+    const adjustment=defenseAdjustment({defense:new Map([[tag,rows]])},{kind:'regular',equalFormats:true},tag,level);
+    return {score:reliable?score:null,status,n,weight,lower:lower.length,triples:triples.length,hard:hard.length,extreme:extreme.length,delta:adjustment?.delta??null,reliable};
+}
+
 export function defenseAdjustment(history,context,targetTag,targetLevel,attackGap=null){
     const rows=history.defense?.get(targetTag)||[];
     // Only the same TH is comparable; limit repeated cleanup attempts by
     // equally weighting one attacker per war and weighting different formats down.
     const distinct=new Map();
-    for(const r of rows){if(r.th!==targetLevel)continue;const k=[r.end,r.tag].join('|');const old=distinct.get(k);if(!old)distinct.set(k,r);}
+    for(const r of rows){if(r.th!==targetLevel)continue;const k=[r.war||r.end,r.tag].join('|');const old=distinct.get(k);if(!old)distinct.set(k,r);}
     let n=0,v=0;const dest=[[],[],[],[]];
-    for(const r of distinct.values()){const similarity=attackGap===null||!Number.isFinite(r.gap)?1:Math.max(.15,.65**Math.abs(r.gap-attackGap));const w=r.weight*(r.kind===kind(context)?1:.35)*similarity;n+=w;v+=w*r.delta;if(Number.isFinite(r.dest))dest[r.stars].push([r.dest,w*.35]);}
+    for(const r of distinct.values()){const similarity=attackGap===null||!Number.isFinite(r.gap)?1:Math.max(.15,.65**Math.abs(r.gap-attackGap));const w=r.weight*(context.equalFormats||r.kind===kind(context)?1:.35)*similarity*(r.archive?.7:1)*defenseGapWeight(r);n+=w;v+=w*r.delta;if(Number.isFinite(r.dest))dest[r.stars].push([r.dest,w*.35]);}
     if(!n)return null;
     return {n:distinct.size,weight:n,delta:Math.max(-2.5,Math.min(2.5,v/(n+3))),dest};
 }

@@ -9,7 +9,7 @@ import {parseCoc} from './util.js';
 const DAY=86400000;
 const avg=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
 const finite=Number.isFinite;
-export function recruitmentAssessments(data,reference,now=Date.now()){
+export function recruitmentAssessments(data,reference,now=Date.now(),sharedHistory=null){
     const roster=data.members||[], result=new Map();
     const joined=data.history?.joinedAt||{};
     const newcomers=roster.filter(m=>isNewMember(joined[m.tag],now));
@@ -17,8 +17,8 @@ export function recruitmentAssessments(data,reference,now=Date.now()){
     const known=roster.filter(m=>!isNewMember(joined[m.tag],now)&&Number.isInteger(memberTh(m)));
     const wars=[...new Map([...(data.foreignWars||[]),...(data.activityWars||data.wars||[])].filter(w=>w.id).map(w=>[w.id,w])).values()];
     const cutoff=new Date(now).toISOString().replace(/[-:]/g,'');
-    const history=forecastAttackHistory(wars,cutoff,{archiveWars:data.archiveWars||[]});
-    const {rating,profile}=makeCwlRating(wars,data.clan?.tag,cutoff,roster.map(m=>({...m,th:memberTh(m)})),data.archiveWars||[]);
+    const history=sharedHistory??forecastAttackHistory(wars,cutoff,{archiveWars:data.archiveWars||[],matchupProfiles:data.matchupProfiles});
+    const {rating,profile}=makeCwlRating(wars,data.clan?.tag,cutoff,roster.map(m=>({...m,th:memberTh(m)})),data.archiveWars||[],{history});
     const ref=reference?.reference||reference, actual=benchmarkComparison(ref,data.clan?.warLeague?.name,known).actual;
     const next=actual&&(ref?.leagues||[]).filter(r=>r.order>actual.order).sort((a,b)=>a.order-b.order)[0];
     const currentTarget=avg(known.map(memberTh));

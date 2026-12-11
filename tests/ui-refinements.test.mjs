@@ -99,6 +99,7 @@ test('admins can edit rules and regular members cannot read them', async () => {
     assert.equal(calls.length,2);
     getNode('[name="period"]').value = '60';
     getNode('[name="grace"]').value = '7';
+    getNode('#activityRuleForm').elements={rushEnabled:{checked:true},rushMin:{value:'55'}};
     for (const [k,v] of Object.entries(settings.rules)) {
         getNode(`[data-enabled="${k}"]`).checked = v.enabled;
         getNode(`[data-limit="${k}"]`).value = String(v.value);
@@ -106,6 +107,7 @@ test('admins can edit rules and regular members cannot read them', async () => {
     await getNode('#activityRuleForm').submit({preventDefault(){}});
     assert.equal(calls[2].options.method,'PUT');
     assert.equal(JSON.parse(calls[2].options.body).settings.periodDays,60);
+    assert.deepEqual(JSON.parse(calls[2].options.body).settings.rushReview,{enabled:true,offenseMin:55});
     assert.equal(JSON.parse(calls[2].options.body).expectedRevision,1);
     cleanupRules();
     store.session={tag:'#A',role:'member',shared:false};

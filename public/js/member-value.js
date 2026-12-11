@@ -1,6 +1,6 @@
 import {raidPlayerEvidence,gameObservation,confirmedRaidMembers} from './event-evidence.js';
 import {parseCoc} from './util.js';
-import {forecastAttackHistory,completeWar,matchupEvidence} from './matchup-history.js';
+import {forecastAttackHistory,completeWar,matchupEvidence,defenseRisk} from './matchup-history.js';
 import {attackDistribution,expectedFromDistribution} from './matchup-model.js';
 import {defaultValueSettings,validateValueSettings,VALUE_KEYS} from './member-value-settings.js';
 
@@ -13,7 +13,7 @@ const mean=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
 const ownSide=(w,tag)=>w.clan?.tag===tag?w.clan:w.opponent?.tag===tag?w.opponent:null;
 const enemySide=(w,tag)=>w.clan?.tag===tag?w.opponent:w.opponent?.tag===tag?w.clan:null;
 
-export function valueContext(data,config,now=Date.now()){
+export function valueContext(data,config,now=Date.now(),sharedEvidence=null){
     const settings=validateValueSettings(config)??defaultValueSettings(), from=now-settings.periodDays*DAY;
     const clan=data.clan?.tag, has=k=>data.available?.[k]!==false;
     const wars=has('wars')?[...(data.wars||[])]:[];
@@ -25,8 +25,9 @@ export function valueContext(data,config,now=Date.now()){
     const targetCounts=new Map();
     for(const level of targets.length?targets:fallback)targetCounts.set(level,(targetCounts.get(level)||0)+1);
     const context={startTime:new Date(now).toISOString().replace(/[-:]/g,''),kind:'regular',equalFormats:true};
-    const evidence=forecastAttackHistory([...wars,...(data.foreignWars||[])],context.startTime,{archiveWars:has('archiveWars')?data.archiveWars||[]:[],warPlans:data.warPlans});
-    return {data,settings,now,from,clan,has,complete,targetCounts,context,evidence};
+    const evidence=sharedEvidence??forecastAttackHistory([...wars,...(data.foreignWars||[])],context.startTime,{archiveWars:has('archiveWars')?data.archiveWars||[]:[],warPlans:data.warPlans,matchupProfiles:data.matchupProfiles});
+    const defenses=new Map((data.members||[]).map(m=>[m.tag,defenseRisk(evidence,m.tag,th(m))]));
+    return {data,settings,now,from,clan,has,complete,targetCounts,context,evidence,defenses};
 }
 
 // Own observations gradually replace archive data; no historical rows remain
@@ -68,10 +69,13 @@ function combat(m,profile,c,activeFrom){
     };
     let metric=blendMetric(own.length?estimate(own):null,historical.length?estimate(historical):null,own.length);
     if(!metric)metric={...estimate([]),estimated:true,source:'model'};
-    const village=c.data.villageScores?.[m.tag], defense=village?.th===level&&Number.isFinite(village.defense)?clamp(village.defense/100):null;
+    const village=c.data.villageScores?.[m.tag], actual=village?.th===level&&Number.isFinite(village.defense)?clamp(village.defense/100):null;
+    const risk=c.defenses.get(m.tag);
+    const observed=risk?.reliable&&Number.isFinite(risk.delta)?clamp(.5-risk.delta/3):null;
+    const defense=actual??observed;
     // 85% offensive expectation, 15% defensive development. A missing
     // self-reported village is neutral and explicitly provisional.
-    return {...metric,value:clamp(.85*metric.value+.15*(defense??.5)),defense,estimated:!!metric.estimated||defense===null};
+    return {...metric,value:clamp(.85*metric.value+.15*(defense??.5)),defense,defenseSource:actual!==null?"village":observed!==null?"observed":null,estimated:!!metric.estimated||actual===null};
 }
 function memberMetrics(m,profile,c){
     const {data,settings,now,from,clan,has,complete,evidence}=c;

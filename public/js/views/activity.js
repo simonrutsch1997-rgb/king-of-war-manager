@@ -149,6 +149,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                     const short={cw:'Kriegsteilnahme',missed:'Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',games:'Clanspiele',raids:'Raid-Teilnahme',donations:'Spendenverhältnis'}[key];
                     return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='donations'?'Gespendet / erhalten · 100 % = 1:1. Nur vollständige Tagesmessungen nach Schonfrist; keine erhaltenen Truppen = erfüllt.':esc(labels[key]())}</p></div>`;
                 }).join('')}</section>`).join('')}</div>
+            <section class="rule-settings-group"><h3 class="card-title">Rush-Prüfung · Empfehlungen</h3><div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" name="rushEnabled" ${settings.rushReview.enabled?'checked':''}><strong>Rush-Risiko prüfen</strong></label><div class="rule-setting-value"><small>Offensive · Min.</small><input type="number" class="input input-num" name="rushMin" min="0" max="100" step="1" value="${settings.rushReview.offenseMin}" required>%</div><p class="note">Neue Mitglieder unter der Grenze oder mit mehrfach extrem auffälliger Verteidigung werden zur Kick-Prüfung markiert. Kein Regelverstoß, kein automatischer Kick.</p></div></section>
             </fieldset>
             <div class="row activity-rule-actions">
             <button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr("Save changes")}</button>
@@ -168,6 +169,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             const candidate=validateRules({
                 periodDays:+form.querySelector('[name="period"]').value,
                 graceDays:+form.querySelector('[name="grace"]').value,
+                rushReview:{enabled:form.elements.rushEnabled.checked,offenseMin:+form.elements.rushMin.value},
                 rules:Object.fromEntries(Object.keys(RULE_SPECS).map(k=>[k,{
                     enabled:form.querySelector(`[data-enabled="${k}"]`).checked,
                     value:+form.querySelector(`[data-limit="${k}"]`).value

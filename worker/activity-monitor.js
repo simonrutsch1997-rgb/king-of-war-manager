@@ -4,6 +4,7 @@ import {getClanGames} from './games.js';
 import {memberActivity} from './member-activity.js';
 import {archiveEvidence} from './player-history.js';
 import {villageScores} from './village.js';
+import {matchupProfiles} from './matchup-profiles.js';
 import {overviewScores} from './overview.js';
 import {assessmentRows} from '../public/js/management-assessment.js';
 import {defaultRules,validateRules} from '../public/js/activity-rules.js';
@@ -16,23 +17,23 @@ const response=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Con
 export async function saveMonitorSnapshot(env,now=Date.now()){
     const db=env.DB, date=new Date(now).toISOString().slice(0,10);
     if(await db.prepare('SELECT date FROM activity_monitor_daily WHERE date=?').bind(date).first())return;
-    const [clan,wars,raids,games,history,memberDates,status,evidence,cwl,archiveWars,villages,rulesDoc,valueDoc,profiles,warPlans]=await Promise.all([
+    const [clan,wars,raids,games,history,memberDates,status,evidence,cwl,archiveWars,villages,rulesDoc,valueDoc,profiles,warPlans,datedProfiles]=await Promise.all([
         api.getClan(db),api.getWars(db),api.getRaids(db),getClanGames(db),api.getHistory(db),api.getMemberDates(db),api.getStatus(db),memberActivity(db,now),api.getCwl(db),archiveEvidence(env),villageScores(db),
         db.prepare('SELECT data,revision FROM clan_rules WHERE id=1').first(),db.prepare('SELECT data,revision FROM member_value_settings WHERE id=1').first(),
-        overviewScores(db),getWarPlans(db)
+        overviewScores(db),getWarPlans(db),matchupProfiles(db,now)
     ]);
     if(!clan?.memberList?.length||clan.snapshotDate!==date||!status.lastSuccess||now-Date.parse(status.lastSuccess)>3*3600000)return;
     const rules=rulesDoc?validateRules(JSON.parse(rulesDoc.data)):defaultRules({strictCwl:true});
     const settings=valueDoc?validateValueSettings(JSON.parse(valueDoc.data)):defaultValueSettings();
     if(!rules||!settings)return;
     const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');
-    const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
+    const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,matchupProfiles:datedProfiles,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
     if(!data.available.clan)return;
     const profileMap=profiles;
     const donations=rules.rules.donations.enabled?await api.getDonations(db,new Date(now-(rules.periodDays+1)*86400000).toISOString().slice(0,10),date):null;
     const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));
     const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members,donations},now).map(r=>({
-        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional
+        tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush
     }));
     await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0})).run();
     // Retain the existing one-year archive; the longest comparison needs 360 days.
