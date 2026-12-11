@@ -16,15 +16,16 @@ export function memberCwlComparison({season,clan,war,opponent,lineup,roster,roun
     const group=season.group?.clans?.find(c=>c.tag===opponent?.tag);
     const enemy=known?war.opponent.members.map(position):group&&size?forecastOpponent(group,season.wars,size,round).sort((a,b)=>b.th-a.th).map(position):[];
     const confirmedComparison=known&&ownKnown?roundComparison({fixed:true,war},[],size):null;
-    const a=confirmedComparison?new Map(confirmedComparison.rows.filter(r=>r.ours).map(r=>[r.position,r.ours])):new Map((ownKnown?own.slice().sort((x,y)=>x.mapPosition-y.mapPosition):own).map((p,i)=>[i+1,p]));
-    const b=confirmedComparison?new Map(confirmedComparison.rows.filter(r=>r.enemy).map(r=>[r.position,r.enemy])):new Map(enemy.slice().sort((x,y)=>x.mapPosition-y.mapPosition).map((p,i)=>[i+1,p]));
+    const comparisonSlots=confirmedComparison??roundComparison({fixed:ownKnown,war,scenarios:enemy.length?[{tag:opponent?.tag,players:enemy}]:[]},own,size||Math.max(own.length,enemy.length));
+    const a=new Map(comparisonSlots.rows.filter(r=>r.ours).map(r=>[r.position,{...r.ours,townhallLevel:memberTh(r.ours)}]));
+    const b=new Map(comparisonSlots.rows.filter(r=>r.enemy).map(r=>[r.position,{...r.enemy,townhallLevel:memberTh(r.enemy)}]));
     const slot=(map,p)=>[...map].find(([,m])=>m.tag===p?.tag)?.[0];
     let odds=null;
     if(own.length&&enemy.length)try{
         odds=oddsFor(known&&ownKnown?war:{id:'member-cwl-'+season.season+'-'+round,startTime:new Date().toISOString().replace(/[-:]/g,''),kind:'cwl',clan:{tag:clan.tag,members:own},opponent:{tag:opponent?.tag,members:enemy}});
     }catch{}
     const player=(p,isEnemy,attacker=null)=>p?'<div class="member-cwl-player"><img class="th-sm" src="'+thImg(p.townhallLevel)+'" alt=""><div><strong>'+esc(p.name||p.tag)+(p.tag===tag?' · Du':'')+'</strong><p class="note">RH '+esc(p.townhallLevel??'—')+(' · #'+esc(slot(isEnemy?b:a,p)??'—'))+'</p></div>'+(isEnemy&&known?'<button type="button" class="btn btn-sm" data-cwl-enemy="'+esc(p.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(attacker||a.get(slot(b,p))?.tag||'')+'">Profil</button>':'')+'</div>':'<span class="note">—</span>';
-    const personal=own.find(p=>p.tag===tag);
+    const personal=[...a.values()].find(p=>p.tag===tag);
     const attack=personal?.attacks?.[0];
     const assigned=p=>tactic?.opponentTag===opponent?.tag?enemy.find(e=>e.tag===tactic.targets?.[p?.tag]):null;
     const plannedTarget=(p,pos)=>tactic?(tactic.strategy==='free'?null:assigned(p)||(tactic.strategy==='mirror'?b.get(pos):null)):b.get(pos);

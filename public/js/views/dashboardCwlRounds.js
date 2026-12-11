@@ -8,6 +8,7 @@ import {dashboardWarDetailsHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,f
 import {clanHref} from '../scouting.js';
 import {mountTownHallSummary} from './townHallSummary.js';
 
+import {roundComparison} from './cwlLineups.js';
 import {memberCwlComparison,bindCwlOpponentProfiles} from './memberCwl.js';
 
 export function dashboardCwlRounds(season,tag,now=Date.now()){
@@ -70,12 +71,14 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const lineup=r.war&&r.phase!=='preparation'&&realOwn.length===size?realOwn.map(m=>m.tag):planned?.length?planned:realOwn.length===size?realOwn.map(m=>m.tag):ownRoster.length===size?ownRoster.map(m=>m.tag):null;
         const rosterMap=new Map([...registered,...realOwn].map(m=>[m.tag,m]));
         const tactic=published?.tactics?.[round];
+        const plannedPlayers=(lineup||[]).map(tag=>rosterMap.get(tag)).filter(Boolean);
+        const comparison=roundComparison({fixed:!!r.war&&r.phase!=='preparation',war:r.war,scenarios:opponent?[{tag:opponent.tag,players:roster}]:[]},plannedPlayers,size||Math.max(plannedPlayers.length,roster.length));
         const selectedPersonal=personal&&lineup?.includes(personal.tag);const provisional=!(r.war&&r.phase!=='preparation'&&realOwn.length===size)&&!planned?.length;
         const match=selectedPersonal?memberCwlComparison({season,clan,war:r.war,opponent,lineup,roster:rosterMap,round:round,tag:personal.tag,tactic:tactic?.opponentTag===opponent?.tag?tactic:null,withPersonal:true,compactPersonal:true}).personal:'';
         const personalHtml=personal?`<section class="card dashboard-round-personal ${match?'has-match':'no-match'}"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge ${selectedPersonal?'win':'draw'}">${selectedPersonal?(provisional||r.phase==='future'||r.phase==='preparation'?'Vorläufig':'Aufgestellt'):lineup?.length?(provisional?'Voraussichtlich nicht aufgestellt':'Nicht aufgestellt'):'Aufstellung offen'}</span></div>${match||'<p class="note">'+(selectedPersonal?'Kein festes Angriffsziel verfügbar.':lineup?.length?'Für diese Runde ist kein Angriff vorgesehen.':'Die Aufstellung ist noch nicht freigegeben.')+'</p>'}</section>`:'';
         const departed=store.session?.shared&&r.war?departedWarMembers(r.war,clan,now):null;
         panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:f,title:'Runde '+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,forecast:f}))+personalHtml+
-            (r.war?dashboardWarDetailsHtml(r.war):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster},kind:'cwl',teamSize:size,id:'dashboard-'+season.season+'-'+round,startTime:new Date(now).toISOString().replace(/[-:]/g,''),state:'preparation'},{projected:true}))+(departed?.size?'<section class="card dashboard-round-departed"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
+            (r.war?dashboardWarDetailsHtml(r.war,{comparison}):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||'Gegner offen',members:roster},kind:'cwl',teamSize:size,id:'dashboard-'+season.season+'-'+round,startTime:new Date(now).toISOString().replace(/[-:]/g,''),state:'preparation'},{projected:true,comparison}))+(departed?.size?'<section class="card dashboard-round-departed"><strong class="down">Kriegsteilnehmer haben den Clan verlassen</strong><p class="note">'+r.war.clan.members.filter(m=>departed.has(m.tag)).map(m=>esc(m.name)).join(', ')+'</p></section>':'')+
             (opponent?'<section class="card dashboard-opponent-roster"><div class="card-head"><div><h2 class="card-title">Gegnerkader · '+esc(opponent.name)+'</h2><p class="card-sub">'+(actual?.length?'Spielaufstellung':estimated.length?'Voraussichtliche Aufstellung'+(!r.opponent&&candidate?' · Gegnerchance '+num(candidate.p*100,0)+'%':''):'Keine Aufstellung verfügbar')+'</p></div><a class="btn" href="'+esc(clanHref(opponent.tag,r.war?.id||season.season))+'">Clanprofil</a></div><div data-round-enemy></div></section>':'<section class="card dashboard-opponent-roster"><div class="card-head"><h2 class="card-title">Gegnerkader</h2></div><p class="note">Gegnerclan noch nicht bekannt.</p></section>');
         // A shared set of grid tracks, not just a shared outer height. Each
         // round has identical slots, even where no content is applicable.

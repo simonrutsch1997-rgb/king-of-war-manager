@@ -11,6 +11,7 @@ import { store } from '../store.js';
 import {townHallStats} from './townHallSummary.js';
 import {attackStatistics} from '../combat-statistics.js';
 import { clanHref } from '../scouting.js';
+import {roundComparison} from './cwlLineups.js';
 
 export function phaseBadge(phase, kind, round) {
     const cwl = kind === 'cwl' ? `<span class="badge gold">${tr("CWL")}${round ? tr(" · Round {0}", round) : ''}</span>` : '';
@@ -68,22 +69,26 @@ export function warHero(war, { link = true, title = '', review = false, combatDe
     </section>`;
 }
 
-export function dashboardWarDetailsHtml(war,{projected=false}={}){
+export function dashboardWarDetailsHtml(war,{projected=false,comparison=null}={}){
     const sides=[war.clan,war.opponent],phase=projected?'future':warPhase(war);
-    const sorted=sides.map(side=>(side.members||[]).slice().sort((a,b)=>projected?(b.townhallLevel??b.townHallLevel??b.th??0)-(a.townhallLevel??a.townHallLevel??a.th??0):(a.mapPosition??Infinity)-(b.mapPosition??Infinity)));
+    // Use the planner's canonical lineup slots, not the raw registered CWL
+    // roster positions. Confirmed CW positions remain authoritative.
+    const size=war.teamSize||Math.max(...sides.map(side=>side.members?.length||0));
+    const slots=comparison??roundComparison(projected?{fixed:false,scenarios:[{tag:war.opponent?.tag,players:war.opponent?.members||[]}]}:{fixed:true,war},projected?war.clan.members||[]:[],size);
+    const sorted=[slots.rows.flatMap(r=>r.ours?[r.ours]:[]),slots.rows.flatMap(r=>r.enemy?[r.enemy]:[])];
     const stats=sorted.map(list=>attackStatistics(list.flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     let odds=null;if(projected&&war.clan?.tag&&war.opponent?.tag&&sorted.every(l=>l.length)){const opts={archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles};const history=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];const own=cwlTacticalOdds(history,war.clan.tag,opts),enemy=cwlTacticalOdds(history,war.opponent.tag,opts),tags=new Set(sorted[1].map(m=>m.tag));odds=(tag,...args)=>(tags.has(tag)?enemy:own)(tag,...args);}else if(sorted.every(l=>l.length)&&war.startTime)try{odds=memberOdds({...war,clan:{...war.clan,members:sorted[0].map(m=>({...m,townhallLevel:m.townhallLevel??m.townHallLevel??m.th}))},opponent:{...war.opponent,members:sorted[1].map(m=>({...m,townhallLevel:m.townhallLevel??m.townHallLevel??m.th}))}});}catch{}
     const th=m=>m?.townhallLevel??m?.townHallLevel??m?.th;
     const matchup=(a,b)=>a&&b&&odds&&Number.isFinite(th(a))&&Number.isFinite(th(b))?odds(a.tag,th(a),th(b),b.tag):null;
-    const pairs=Array.from({length:Math.max(...sorted.map(l=>l.length))},(_,i)=>{const a=sorted[0][i],b=sorted[1][i],fit=matchup(a,b);return {a,b,i,fit,quality:fit?fit.p3>=.6?'good':fit.p3>=.3?'fair':'critical':'unknown',done:phase==='ended'?true:phase==='inWar'&&a?((a.attacks||[]).length>=(war.attacksPerMember??(war.kind==='cwl'?1:2))):null};});
-    pairs.sort((x,y)=>(th(y.a)??th(y.b)??0)-(th(x.a)??th(x.b)??0)||x.i-y.i);
+    const pairs=slots.rows.filter(r=>r.ours||r.enemy).map(({ours:a,enemy:b,position})=>{const fit=matchup(a,b);return {a,b,position,fit,quality:fit?fit.p3>=.6?'good':fit.p3>=.3?'fair':'critical':'unknown',done:phase==='ended'?true:phase==='inWar'&&a?((a.attacks||[]).length>=(war.attacksPerMember??(war.kind==='cwl'?1:2))):null};});
+    // Rows stay in the same slot order as the plan and the game lineup.
     const qualityCounts=['good','fair','critical','unknown'].map(k=>pairs.filter(p=>p.quality===k).length);
     const metric=(label,values)=>`<div class="dashboard-detail-metric"><strong>${values[0]}</strong><span>${label}</span><strong>${values[1]}</strong></div>`;
     const fmt=v=>v==null?'—':num(v,1);
-    const cell=(m,other,side,i)=>{
+    const cell=(m,position)=>{
         if(!m)return '<div class="note">Nicht erfasst</div>';
         const lv=th(m),attacks=m.attacks||[];
-        return '<div class="dashboard-detail-player"><div class="dashboard-detail-identity">'+(lv?'<img src="'+thImg(lv)+'" alt="">':'')+'<div><small>#'+(m.mapPosition??i+1)+' · RH '+(lv??'—')+'</small><strong>'+esc(m.name||m.tag)+'</strong></div></div>'+(!projected&&phase!=='preparation'?'<small class="note">'+attacks.length+' / '+(war.attacksPerMember??(war.kind==='cwl'?1:2))+' Angriffe</small>':'')+'</div>';
+        return '<div class="dashboard-detail-player"><div class="dashboard-detail-identity">'+(lv?'<img src="'+thImg(lv)+'" alt="">':'')+'<div><small>#'+position+' · RH '+(lv??'—')+'</small><strong>'+esc(m.name||m.tag)+'</strong></div></div>'+(!projected&&phase!=='preparation'?'<small class="note">'+attacks.length+' / '+(war.attacksPerMember??(war.kind==='cwl'?1:2))+' Angriffe</small>':'')+'</div>';
     };
     const middle=(a,fit,quality)=>{
         const attacks=(a?.attacks||[]).filter(x=>Number.isInteger(x.stars)&&Number.isFinite(x.destructionPercentage));
@@ -91,7 +96,7 @@ export function dashboardWarDetailsHtml(war,{projected=false}={}){
         if(phase==='ended')return '<div class="dashboard-lineup-center"><span class="note">Kein Angriff erfasst</span></div>';
         return '<div class="dashboard-lineup-center '+quality+'"><strong>'+ (fit?num(fit.p3*100,0)+'%':'—')+'</strong><div class="overview-meter">'+(fit?'<i style="width:'+Math.max(0,Math.min(100,fit.p3*100))+'%"></i>':'')+'</div><small class="note">'+(fit?fmt(fit.mu)+' ★ erw.':'Keine Prognose')+'</small></div>';
     };
-    return `<details class="card overview-context dashboard-war-details"><summary>${projected?'Voraussichtliche Aufstellungen':'Kriegsdetails'}</summary><div class="dashboard-matchup-kpis">${[['Vorteilhaft',qualityCounts[0],'up'],['Ausgeglichen',qualityCounts[1],''],['Kritisch',qualityCounts[2],'down']].map(([label,n,tone])=>`<div><span class="note">${label}</span><strong class="${tone}">${qualityCounts[3]===pairs.length?'—':n}</strong></div>`).join('')}</div>${qualityCounts[3]?'<p class="note">Nicht bewertbar: '+qualityCounts[3]+'</p>':''}<div class="seg dashboard-matchup-filters">${[['all','Alle'],['critical','Kritisch'],...(projected||phase==='preparation'?[]:[['open','Offen'],['done','Abgeschlossen']])].map(([key,label])=>`<button type="button" data-matchup-filter="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('')}</div><div class="dashboard-detail-head"><strong>${esc(sides[0].name)}</strong><span class="note">${phase==='ended'?'Ergebnis':'3★-Chance / Ergebnis'}</span><strong>${esc(sides[1].name)}</strong></div><div class="dashboard-detail-summary">${metric('Ø Rathaus',sorted.map(list=>fmt(townHallStats(list).average)))}${metric('Angriffe',stats.map(s=>projected?'—':s.used))}${metric('Ø Sterne',stats.map(s=>fmt(s.avgStars)))}${metric('Dreierquote',stats.map(s=>s.used?num(s.tripleRate*100,0)+'%':'—'))}</div><div class="dashboard-detail-matchups">${pairs.map(({a,b,i,fit,quality,done})=>`<article class="dashboard-detail-matchup" data-matchup-quality="${quality}" ${a?.tag===store.session?.tag?'data-own-matchup':''} data-matchup-done="${done}">${cell(a,b,0,i)}${middle(a,fit,quality)}${cell(b,a,1,i)}</article>`).join('')}</div><p class="note">Vergleich nach Aufstellungsreihenfolge, keine verbindliche Zielzuweisung. Angriffschancen sind Prognosen; Ergebnisse zeigen bestätigte eigene Angriffe.</p></details>`;
+    return `<details class="card overview-context dashboard-war-details"><summary>${projected?'Voraussichtliche Aufstellungen':'Kriegsdetails'}</summary><div class="dashboard-matchup-kpis">${[['Vorteilhaft',qualityCounts[0],'up'],['Ausgeglichen',qualityCounts[1],''],['Kritisch',qualityCounts[2],'down']].map(([label,n,tone])=>`<div><span class="note">${label}</span><strong class="${tone}">${qualityCounts[3]===pairs.length?'—':n}</strong></div>`).join('')}</div>${qualityCounts[3]?'<p class="note">Nicht bewertbar: '+qualityCounts[3]+'</p>':''}<div class="seg dashboard-matchup-filters">${[['all','Alle'],['critical','Kritisch'],...(projected||phase==='preparation'?[]:[['open','Offen'],['done','Abgeschlossen']])].map(([key,label])=>`<button type="button" data-matchup-filter="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('')}</div><div class="dashboard-detail-head"><strong>${esc(sides[0].name)}</strong><span class="note">${phase==='ended'?'Ergebnis':'3★-Chance / Ergebnis'}</span><strong>${esc(sides[1].name)}</strong></div><div class="dashboard-detail-summary">${metric('Ø Rathaus',sorted.map(list=>fmt(townHallStats(list).average)))}${metric('Angriffe',stats.map(s=>projected?'—':s.used))}${metric('Ø Sterne',stats.map(s=>fmt(s.avgStars)))}${metric('Dreierquote',stats.map(s=>s.used?num(s.tripleRate*100,0)+'%':'—'))}</div><div class="dashboard-detail-matchups">${pairs.map(({a,b,position,fit,quality,done})=>`<article class="dashboard-detail-matchup" data-matchup-quality="${quality}" ${a?.tag===store.session?.tag?'data-own-matchup':''} data-matchup-done="${done}">${cell(a,position)}${middle(a,fit,quality)}${cell(b,position)}</article>`).join('')}</div><p class="note">Vergleich nach Aufstellungsreihenfolge, keine verbindliche Zielzuweisung. Angriffschancen sind Prognosen; Ergebnisse zeigen bestätigte eigene Angriffe.</p></details>`;
 }
 
 /** Future CWL matchup: same scoreboard layout, without invented live war data. */
