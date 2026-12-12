@@ -3889,3 +3889,15 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 .war-personal-surface [data-personal-matchup]{min-width:0;margin:0;background:var(--surface-2);border:0;border-radius:8px}
 .war-personal-surface .dashboard-task-head,.war-personal-surface .card-head{margin:0;min-width:0}
 .war-personal-surface .dashboard-task-footer{padding-top:8px;border-top:1px solid var(--line)}
+
+/* One bilateral comparison grammar, including the fixed war hero slots. */
+.war-compare-metric{grid-template-rows:auto 15px;row-gap:4px;padding-block:5px;min-width:0}
+.war-compare-metric>strong:first-child{text-align:start}.war-compare-metric>strong:nth-child(3){text-align:end}
+.war-compare-bars{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.war-compare-track{height:15px;background:var(--surface-3,var(--surface-2));border-radius:4px;overflow:hidden;display:flex;min-width:0}
+.war-compare-track.own{justify-content:flex-end}.war-compare-track i{height:100%;display:block;border-radius:4px;background:var(--gold,#d6aa48)}
+.war-compare-track.enemy i{background:var(--muted)}
+[data-war-bilateral-stats]{padding-block:12px;border-block:1px solid var(--line);margin-block:12px}
+[data-war-bilateral-stats] .war-compare-metric{min-height:44px}
+.dashboard-unified-war .dashboard-war-comparison .war-compare-metric{height:52px;min-height:52px}
+@media(max-width:500px){.dashboard-unified-war .dashboard-war-comparison .war-compare-metric{height:64px;min-height:64px}}
