@@ -189,7 +189,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             <div class="stack" id="cwlSelectedRound"></div>
             ${personal&&season.state!=='ended'?'<div id="memberCwlLineup"></div>':''}
             <section class="card" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2><p class="card-sub">${tr("Stars include the +10 bonus for each war won; ties break on total destruction.")}</p></div></div><div id="standings"></div></section>
-            ${season.state!=='ended'?(("<section class=\"card\"><h2 class=\"card-title\">"+uiText("Saisonprognose")+"</h2><p class=\"note\">Grundlage: tatsächliche bzw. freigegebene Aufstellungen; ohne Freigabe geschätzter Kader.</p><div id=\"cwlSeasonForecast\" class=\"note\">")+uiText("Prognose wird berechnet …")+"</div></section>"):''}
+            ${season.state!=='ended'?(("<section class=\"card\"><h2 class=\"card-title\">"+uiText("Saisonprognose")+"</h2><p class=\"note\">"+uiText("Grundlage: tatsächliche bzw. freigegebene Aufstellungen; ohne Freigabe geschätzter Kader.")+"</p><div id=\"cwlSeasonForecast\" class=\"note\">")+uiText("Prognose wird berechnet …")+"</div></section>"):''}
         </div>`;
         const columns = [
             { key: 'rank', label: '#', num: true, value: r => r.rank, sortable: false },

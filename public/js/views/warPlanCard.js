@@ -133,12 +133,12 @@ function openTargetsHtml(war,plan,odds){
 }
 const info=(label,help)=>`<details class="cw-info"><summary aria-label="${esc(label)} – Informationen" title="${esc(label)}">ⓘ</summary><p class="note">${esc(help)}</p></details>`;
 const ruleHelp={
- firstAttack:'Zugewiesen: Erstziel ist Pflicht, sofern nicht freigegeben. Frei: jedes Ziel ist erlaubt.',
- targetRelease:'Nie: Erstziel bleibt Pflicht. Fremdangriff: bereits ein Angriff eines anderen Mitglieds genügt. Drei Sterne: erst nach fremden 3★. Nur frühere Angriffe zählen.',
- secondAttack:'Frei: jedes Ziel erlaubt. Zugewiesen: zweites Ziel ist Pflicht. Aufräumen: nur bereits angegriffene, nicht vollständig zerstörte Basen.',
+ firstAttack:uiText("Zugewiesen: Erstziel ist Pflicht, sofern nicht freigegeben. Frei: jedes Ziel ist erlaubt."),
+ targetRelease:uiText("Nie: Erstziel bleibt Pflicht. Fremdangriff: bereits ein Angriff eines anderen Mitglieds genügt. Drei Sterne: erst nach fremden 3★. Nur frühere Angriffe zählen."),
+ secondAttack:uiText("Frei: jedes Ziel erlaubt. Zugewiesen: zweites Ziel ist Pflicht. Aufräumen: nur bereits angegriffene, nicht vollständig zerstörte Basen."),
  planPenalty:uiText("Nur bestätigte Verstöße werden als verpasster Angriff gewertet: bei Niederlage, bei jedem Ergebnis oder nie. Maximal ein Bewertungsereignis pro Krieg."),
  recommendations:uiText("Berechnet unverbindliche Ziele nach zusätzlichem Sterngewinn. Schaltet keine Verpflichtung ein."),
- manualBinding:'Empfehlung: freie Zielwahl bleibt frei. Verbindlich: eine manuelle Einzelanweisung kann freie Zielwahl aufheben; automatische Vorschläge bleiben unverbindlich.',
+ manualBinding:uiText("Empfehlung: freie Zielwahl bleibt frei. Verbindlich: eine manuelle Einzelanweisung kann freie Zielwahl aufheben; automatische Vorschläge bleiben unverbindlich."),
  liveEdits:uiText("Erlaubt Änderungen an beiden offenen Angriffen, nur dem zweiten oder keinem. Abgeschlossene Angriffe bleiben unveränderlich.")
 };
 function slotRecommendations(war,plan,slots,odds){

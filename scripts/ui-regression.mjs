@@ -67,7 +67,7 @@ try{
   const actual=wars.find(w=>w.kind==='cwl'&&w.season===season&&w.round===3);
   assert.ok(actual,'CWL test fixture contains an active own round');
   const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
-  const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','games/history','games/players','account',...warRoutes];
+  const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','raids/combat','raids/history','raids/players','games','games/history','games/players','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
   const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl','games','games/history','games/players']:role==='guest'?['','members/'+playerTag,'cwl','games','games/history','games/players']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
   for(const width of widths){
@@ -186,7 +186,7 @@ try{
      }).map(e=>[e.className,Math.round(e.getBoundingClientRect().right)]).slice(0,8);
      return {title:main.querySelector('h1')?.textContent,scroll:document.documentElement.scrollWidth,viewport:innerWidth,overflow};
     });
-    if(uiLanguage==='en') {const visible=await page.locator('main').innerText();const german=visible.split('\n').filter(line=>/\b(?:Angriffsplan|Aufstellung|Aufstellungen|Kriegsdetails|Mitglieder|Spenden|Kampfleistung|Kampftag|Vorbereitung|Erwartete Sterne|Keine Daten|Nicht aufgestellt|Vorläufig|Ausgetreten|Kader|Verteidigung|Überfälle|Belohnungsstufen|Regelverstoß|Verwarnung|Handlungsbedarf|Clanspiele|Daten fehlen|Historie)\b/.test(line));if(german.length)console.log('L10N '+JSON.stringify({role,route,german:[...new Set(german)].slice(0,40)}));}
+    if(uiLanguage==='en') {const visible=await page.locator('main').innerText();const german=visible.split('\n').filter(line=>/\b(?:Angriffsplan|Aufstellung|Aufstellungen|Kriegsdetails|Mitglieder|Spenden|Kampfleistung|Kampftag|Vorbereitung|Erwartete Sterne|Keine Daten|Nicht aufgestellt|Vorläufig|Ausgetreten|Kader|Verteidigung|Überfälle|Belohnungsstufen|Regelverstoß|Verwarnung|Handlungsbedarf|Clanspiele|Daten fehlen|Historie)\b/.test(line));assert.deepEqual([...new Set(german)],[], 'German UI text in English: '+role+' / '+route);}
     checks.push({role,width,route,...result});
     console.log(JSON.stringify(checks.at(-1)));
     if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+role+'-'+width+'-'+(route.replaceAll('/','-')||'overview')+'.png',fullPage:true});
