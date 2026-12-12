@@ -113,6 +113,9 @@ test('rule event waiver is admin-only and reversible, retaining audit history',a
  assert.equal((await handleActivityMonitor(req('waive-violation'),{DB:db},admin)).status,200);
  const get=async()=>await (await handleActivityMonitor(new Request('https://example.test/api/activity-monitor'),{DB:db},admin)).json();
  assert.equal((await get()).ruleOverrides[0].action,'waive');
+ assert.equal((await get()).ruleOverrides[0].reason,'excused');
+ assert.equal((await handleActivityMonitor(req('waive-violation'),{DB:db},admin)).status,200);
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM rule_violation_overrides').get().n,1);
  assert.equal((await handleActivityMonitor(req('restore-violation'),{DB:db},admin)).status,200);
  assert.equal((await get()).ruleOverrides[0].action,'restore');
  assert.equal(sqlite.prepare('SELECT count(*) n FROM rule_violation_overrides').get().n,2);
