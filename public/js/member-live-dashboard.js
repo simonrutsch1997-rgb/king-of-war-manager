@@ -1,6 +1,5 @@
 import {resolveCwlRound} from './cwl-round-data.js';
-import {resolveCwSlot,liveRecommendations} from './cw-live-targets.js';
-import {attackSlots} from './war-slots.js';
+import {resolveCwSlot,displayedCwSlots} from './cw-live-targets.js';
 import {memberOdds} from './predict.js';
 import {forecastOpponent,memberTh} from './cwl-planner.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
@@ -15,7 +14,7 @@ const DAY=86400000;
 export function personalMember(session,roster){
     return session&&session.role!=='guest'&&session.tag?.startsWith('#')?roster.find(m=>m.tag===session.tag)||null:null;
 }
-export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,plans={},cwlPublished={},plansState,sources={},now=Date.now()}){
+export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,plans={},cwlPublished={},plansState,sources={},now=Date.now(),oddsFor=memberOdds}){
     const tasks=[];
     if(sources.clan===false)return tasks;
     wars=wars.filter(w=>sources[w.kind==='cwl'?'cwl':'wars']!==false);
@@ -29,12 +28,12 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]?.slots&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
         let targets=[],targetSlots=[];
-        if(w.kind!=='cwl'&&member&&plan&&known&&limit>used){
-            const slots=attackSlots(w,plan);
-            let recommendations=new Map();try{recommendations=liveRecommendations(w,plan,memberOdds(w),now);}catch{}
+        if(w.kind!=='cwl'&&member&&known&&limit>used&&complete&&w.opponent?.members?.length===w.teamSize&&planApplies(w)&&(plansState==null||plansState==='ok')){
+            let odds=null;try{odds=oddsFor(w);}catch{}
+            const {plan:display,slots,recommendations}=displayedCwSlots(w,plan?plans[w.id]:null,odds,now);
             targetSlots=Array.from({length:limit-used},(_,i)=>{
-                const result=resolveCwSlot(w,member,plan,slots,recommendations,used+i,now);
-                return {slot:used+i+1,tag:result.id,confirmed:result.binding,invalidTarget:result.invalidTarget&&!result.id,suggested:!!result.rec&&result.id===result.rec.target,free:result.allowed.free};
+                const result=resolveCwSlot(w,member,display,slots,recommendations,used+i,now);
+                return {slot:used+i+1,tag:result.id,confirmed:result.binding,assigned:result.assigned,provisional:!!result.rec?.provisional,invalidTarget:result.invalidTarget&&!result.id,suggested:!!result.rec&&result.id===result.rec.target,free:result.allowed.free};
             });
             targets=targetSlots.filter(x=>x.tag).map(x=>w.opponent.members.find(m=>m.tag===x.tag)).filter(Boolean);
         }
@@ -54,7 +53,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         const position=w.kind==='cwl'?(index>=0?index+1:null):member?.mapPosition??(index>=0?index+1:null);
         const done=known&&limit===used&&!lineupProvisional;
         const target=(matching||provisional)&&released?.includes(tag)&&tactic?.strategy!=='free'?enemyOrder.find(e=>e.tag===tactic?.targets?.[tag]):null;
-        const canSuggest=selected===true&&!done&&(w.kind==='cwl'||!plan&&known&&used===0)&&enemyOrder.length===w.teamSize;
+        const canSuggest=selected===true&&!done&&w.kind==='cwl'&&enemyOrder.length===w.teamSize;
         const explicitFree=(matching||provisional)&&tactic?.strategy==='free';
         const mirror=canSuggest&&!explicitFree&&(!(matching||provisional)||tactic?.strategy==='mirror')&&position!=null?(data?enemyOrder.find(e=>e.mapPosition===position):enemyOrder[index]):null;
         // A sparse official map position may refer to the full season roster; use the actual lineup order.

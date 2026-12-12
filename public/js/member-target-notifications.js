@@ -49,9 +49,9 @@ export function relevantTargetChanges(changes,tasks){
     }));
 }
 
-// One scope per task; CW keeps both attack slots in the same war card.
+// One scope per CW attack slot or CWL round.
 export function targetChangeScope(record){
-    if(record?.type==='CW'&&(record.warId??record.id))return 'cw:'+(record.warId??record.id);
+    if(record?.type==='CW'&&(record.warId??record.id))return 'cw:'+(record.warId??record.id)+((record.taskSlot?.slot??record.slot)?':'+(record.taskSlot?.slot??record.slot):'');
     if(record?.type==='CWL'&&record.round&&(record.season??record.war?.season))return 'cwl:'+String(record.season??record.war?.season).slice(0,7)+':'+record.round;
     return null;
 }

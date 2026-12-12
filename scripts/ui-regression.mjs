@@ -565,6 +565,60 @@ async function checkCwlPlannerFollowup(){
  await context.close();
  console.log('CWL planner follow-up OK',uiLanguage);
 }
+// A real member in an isolated regular-CW preview: compare both notifications
+// to the same war rows, then verify an optional dismissal survives reload.
+async function checkCwPersonalTasks(){
+ env.PREVIEW_SCENARIO='regular';
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json();
+ assert.equal((await context.request.post(base+'/api/auth/member-login',{headers,data:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}})).status(),200);
+ const tag=(await (await context.request.get(base+'/api/auth/me')).json()).user.tag;
+ const wars=await (await context.request.get(base+'/api/wars')).json(),w=wars.find(w=>w.id==='war_demo_preparation');
+ assert.ok(w);
+ // The demo member is not guaranteed to be in a regular CW. The isolated
+ // test fixture explicitly includes them without modifying any hosted data.
+ if(!w.clan.members.some(m=>m.tag===tag)){
+  const member=sqlite.prepare(previewSql('SELECT tag,name,town_hall FROM member_daily WHERE tag=? ORDER BY date DESC LIMIT 1')).get(tag);
+  const index=w.clan.members.length-1;
+  w.clan.members[index]={tag,name:member.name,townhallLevel:member.town_hall,mapPosition:index+1};
+  sqlite.prepare(previewSql('UPDATE wars SET data=? WHERE id=?')).run(JSON.stringify(w),w.id);
+ }
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const slot=target=>({target,locked:!!target,manual:!!target});
+ const targets=w.opponent.members.slice(0,2).map(m=>m.tag);
+ for(const fixed of [2,1,0]){
+  const stamp=new Date().toISOString();
+  const plan={slots:Object.fromEntries(w.clan.members.map(m=>[m.tag,[slot(m.tag===tag&&fixed>=1?targets[0]:null),slot(m.tag===tag&&fixed>=2?targets[1]:null)]])),rules:{firstAttack:'assigned',secondAttack:fixed===2?'assigned':'free'},updatedAt:stamp};
+  sqlite.prepare(previewSql('INSERT OR REPLACE INTO war_plans(war_id,data,updated_at) VALUES(?,?,?)')).run(w.id,JSON.stringify(plan),stamp);
+  for(const width of [1440,320]){
+   await page.setViewportSize({width,height:900});await page.goto(base+'/?cw-tasks='+fixed+'-'+width+'#/');
+   await page.locator('[data-cw-task-slot="1"]').waitFor({state:'visible',timeout:20000});
+   const cards=page.locator('[data-cw-task-slot]');
+   assert.equal(await cards.count(),2);
+   assert.equal(await cards.locator('[data-cw-dismiss]').count(),2-fixed);
+   const rows=await cards.evaluateAll(cs=>cs.map(c=>({target:c.querySelector('[data-dashboard-enemy]')?.dataset.dashboardEnemy,overflow:c.scrollWidth-c.clientWidth,buttonRight:Math.abs(c.querySelector('.dashboard-task-footer').getBoundingClientRect().right-c.querySelector('[data-dashboard-task-war]').getBoundingClientRect().right)})));
+   assert.ok(rows.every(r=>r.target&&r.overflow<=2&&r.buttonRight<=1),JSON.stringify(rows));assert.notEqual(rows[0].target,rows[1].target);
+   const details=page.locator('.overview-war-group details.dashboard-war-details').first();
+   if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+   const table=await details.locator('[data-cwl-mode-panel="attack"] [data-own-matchup] [data-war-enemy]').evaluateAll(es=>es.map(e=>e.dataset.warEnemy));
+   assert.deepEqual(rows.map(r=>r.target),table);
+   const personal=await page.locator('.overview-war-group .dashboard-war-personal [data-dashboard-enemy]').evaluateAll(es=>es.map(e=>e.dataset.dashboardEnemy));
+   assert.deepEqual(personal,table);
+  }
+  if(fixed===0){
+   await page.locator('[data-cw-task-slot="1"] [data-cw-dismiss]').click();
+   assert.equal(await page.locator('[data-cw-task-slot]').count(),1);
+   await page.reload();await page.locator('[data-cw-task-slot="2"]').waitFor();
+   assert.equal(await page.locator('[data-cw-task-slot]').count(),1);
+   assert.ok(await page.locator('[data-cw-dismiss-note]').isVisible());
+   assert.equal(await page.locator('.overview-war-group .dashboard-war-personal [data-personal-matchup]').count(),2);
+  }
+ }
+ assert.deepEqual(errors,[]);
+ await context.close();
+ console.log('CW personal task parity OK',uiLanguage);
+}
 async function checkPlayerCards(){
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
@@ -661,7 +715,9 @@ async function checkPlayerCards(){
  console.log('Shared player cards OK',uiLanguage);
 }
 try{
- if(process.env.UI_SCOPE==='player-cards'){
+ if(process.env.UI_SCOPE==='cw-tasks'){
+  await checkCwPersonalTasks();
+ }else if(process.env.UI_SCOPE==='player-cards'){
   await checkPlayerCards();
  }else if(process.env.UI_SCOPE==='planner-fix'){
   await checkCwlPlannerFollowup();

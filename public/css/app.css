@@ -3678,3 +3678,9 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .dashboard-task-head>[data-war-phase]{margin-inline-start:auto}
 .member-live-card .dashboard-task-change .badge {font-size:11px;white-space:normal}
 @media(max-width:899px){.member-live-card .dashboard-task-footer .btn{min-height:44px}}
+
+/* Optional CW proposal actions never change the right-side navigation anchor. */
+.dashboard-task-actions{display:flex;align-items:center;gap:6px;margin-inline-start:auto;max-width:100%}
+.member-live-card .dashboard-task-actions .btn{margin-inline-start:0}
+.member-live-card .dashboard-task-actions .cw-suggestion-dismiss{min-height:34px;padding:0}
+@media(max-width:899px){.member-live-card .dashboard-task-actions .cw-suggestion-dismiss{min-height:44px;min-width:44px}}
