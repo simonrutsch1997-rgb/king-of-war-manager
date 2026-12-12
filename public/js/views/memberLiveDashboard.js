@@ -1,5 +1,5 @@
 import {targetChangeScope} from '../member-target-notifications.js';
-import {warPhaseStatusBadge} from './warStatus.js';
+import {cwlPersonalLineupStatus,warPhaseStatusBadge} from './warStatus.js';
 import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {cwlRoundOdds} from './cwlMatchupList.js';
@@ -59,7 +59,7 @@ export function taskHtml(t,{odds=null,member=null,insideWar=false,now=Date.now()
         const th=e?.townhallLevel??e?.townHallLevel??e?.th,ownTH=own?.townhallLevel??own?.townHallLevel??own?.th;
         const normalOwn=own?{...own,townhallLevel:ownTH,mapPosition:t.position}:null;
         const normalEnemy=e?{...e,townhallLevel:th}:null;
-        const fit=normalOwn&&Number.isFinite(ownTH)&&Number.isFinite(th)?targetDifficulty(normalOwn,normalEnemy,attack?prewarMemberOdds(t.war):odds):null;
+        const fit=normalOwn&&normalEnemy?targetDifficulty(normalOwn,normalEnemy,attack?prewarMemberOdds(t.war):odds):null;
         return compactMatchupHtml({own:normalOwn,enemy:normalEnemy,fit,attack,label:attack?(t.type==='CW'?uiText("Angriff")+" "+attackNumber+" · ":"")+uiText("Tatsächlicher Angriff"):t.type==='CW'&&slot?((t.taskSlot?"":uiText("Angriff")+" "+slot.slot+" · ")+(slot.confirmed?uiText("Verbindliches Ziel"):slot.assigned?uiText("Geplantes Ziel"):slot.provisional?uiText("Vorläufiger Folgevorschlag"):slot.suggested?uiText("Dynamischer Vorschlag"):slot.invalidTarget?uiText("Ziel neu zuweisen"):slot.unknown?uiText("Gegner noch nicht zugeordnet"):uiText("Freie Zielwahl"))):!e&&!attack?(t.remaining==null?uiText("Angriffe unbekannt"):uiText("Gegner noch nicht zugeordnet")):completed.length?uiText("Offenes Angriffsziel"):label,war:t.war,opponentTag:t.roundData?.opponent?.tag??t.war?.opponent?.tag,ownPosition:t.position,enemyPosition:e?.mapPosition,profileAttributes:e&&t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'"':''});
     }).join('')+'</div>':'<p class="note">'+(t.remaining===0?uiText("Alle Angriffe erledigt"):t.targetSlots?.some(s=>s.invalidTarget)?uiText("Ziel neu zuweisen · bereits selbst angegriffen"):t.planKnown?uiText("Freie Zielwahl / kein festes Ziel"):uiText("Gegner noch nicht zugeordnet"))+'</p>'):'';
     if(insideWar)return targetHtml||'<p class="note">'+desc+'</p>';
@@ -100,7 +100,7 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
 }
 export function personalWarHtml(war,member,now=Date.now()){if(!member||!['preparation','inWar'].includes(warPhase(war,now)))return '';
  const task=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:[war],seasons:store.cwl,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}).find(t=>t.id===war.id);
- const status=task?.selected===true?(task.remaining===0?uiText("Erledigt"):task.type==='CWL'&&task.phase==='preparation'?uiText("Vorläufig"):uiText("Aufgestellt")):task?.selected===false?uiText("Nicht aufgestellt"):uiText("Aufstellung offen");
+ const status=task?.roundData?cwlPersonalLineupStatus(task.roundData,member.tag):task?.selected===true?(task.remaining===0?uiText("Erledigt"):task.type==='CWL'&&task.phase==='preparation'?uiText("Vorläufig"):uiText("Aufgestellt")):task?.selected===false?uiText("Nicht aufgestellt"):uiText("Aufstellung offen");
  return dashboardPersonalMatchupHtml({status,selected:task?.selected===true,content:task?.selected===true?taskHtml(task,{odds:oddsFor(war),member,insideWar:true}):'',empty:task?.selected===false?uiText("Für diesen Krieg ist kein Angriff vorgesehen."):uiText("Die Aufstellung ist noch nicht freigegeben.")});
 }
 const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};

@@ -13,7 +13,25 @@ export function warPhaseStatusBadge(phase,{suffix=''}={}){
 export function personalLineupBadge(status,selected){
     const label=uiText(status);
     const is=(...keys)=>keys.some(k=>label===uiText(k));
-    const tone=is('Vorläufig','Eingeplant · vorläufig','Voraussichtlich aufgestellt','Voraussichtlich nicht aufgestellt')?'prep':
-        is('Beendet')?'draw':is('Kein Angriff erfasst')?'warn':selected===true?'win':'draw';
+    const tone=is('Vorläufig','Eingeplant · vorläufig','Voraussichtlich aufgestellt','Voraussichtlich nicht aufgestellt','Prognose · dabei','Prognose · nicht dabei','Vorläufig freigegeben','Vorläufig aufgestellt','Vorläufig nicht aufgestellt','Nicht eingeplant')?'prep':
+        is('Beendet')?'draw':is('Kein Angriff erfasst','Endstand offen')?'warn':selected===true?'win':'draw';
     return '<span class="badge '+tone+'">'+esc(label)+'</span>';
+}
+
+// A forecast is not a release; a released CWL lineup is not yet locked in game.
+// Apply the same status everywhere a personal CWL lineup is presented.
+export function cwlPersonalLineupStatus(data,tag){
+    const selected=data?.lineup?.includes(tag),complete=Number.isInteger(data?.size)&&data.size>0&&data.lineup?.length===data.size;
+    const own=data?.own?.find(m=>m.tag===tag);
+    if(data?.fixed){
+        if(selected&&own?.attacks?.length)return uiText('Erledigt');
+        if(selected&&data.phase==='ended')return uiText('Kein Angriff erfasst');
+        if(selected&&data.phase==='unconfirmed')return uiText('Endstand offen');
+        if(selected)return uiText('Aufgestellt');
+        return uiText(complete?'Nicht aufgestellt':'Aufstellung nicht erfasst');
+    }
+    if(data?.ownSource==='forecast')return uiText(selected?'Prognose · dabei':complete?'Prognose · nicht dabei':'Aufstellung offen');
+    if(data?.released||data?.ownSource==='released')return uiText(selected?'Vorläufig freigegeben':complete?'Nicht eingeplant':'Aufstellung offen');
+    if(data?.phase==='preparation'&&data.ownSource==='actual')return uiText(selected?'Vorläufig aufgestellt':complete?'Vorläufig nicht aufgestellt':'Aufstellung offen');
+    return uiText('Aufstellung offen');
 }

@@ -74,3 +74,30 @@ test('dashboard personal CWL renders compact mirrored matchup without changing f
  assert.doesNotMatch(result.personal,/member-cwl-match-head|Offensive|Basisstatus/);
  assert.match(result.comparison,/cwl-shared-comparison/);
 });
+
+test('planning-day personal forecasts use estimated TH-only opponents and match the table',async()=>{
+ const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');
+ const {resolveCwlRound}=await import('../public/js/cwl-round-data.js');
+ const {cwlPersonalLineupStatus}=await import('../public/js/views/warStatus.js');
+ const members=Array.from({length:15},(_,i)=>({tag:'#P'+i,name:'Own '+i,townHallLevel:16}));
+ const enemies=Array.from({length:15},(_,i)=>({tag:'#E'+i,name:'Enemy '+i,townHallLevel:15}));
+ const clan={tag:'#A',memberList:members},opponent={tag:'#B',members:enemies};
+ const season={season:'2026-12',state:'inWar',wars:[],group:{clans:[{...clan,members},opponent],schedule:[{round:5,clanTag:'#A',opponentTag:'#B'}]}};
+ const published={teamSize:15,lineups:{5:members.map(m=>m.tag)},tactics:{5:{opponentTag:'#B',strategy:'mirror'}}};
+ const data=resolveCwlRound({season,clan,round:5,published});
+ assert.equal(data.ownSource,'released');assert.equal(data.enemySource,'forecast');
+ assert.ok(data.enemy.every(m=>Number.isInteger(m.th)&&m.townhallLevel==null),'estimated opponent shape');
+ const args={season,clan,round:5,roundData:data,tag:'#P0',withPersonal:true};
+ const cards=memberCwlComparison({...args,oddsFor:()=>()=>({p3:.65,mu:2.7})});
+ assert.match(cards.personal,/65% 3★/);
+ assert.match(cards.comparison.split('data-own-matchup')[1],/65% 3★/);
+ assert.match(cards.personal,/2,70 ★ Prognose/);
+ assert.match(memberCwlComparison(args).personal,/\d+% 3★/,'actual shared forecast provider');
+ assert.equal(cwlPersonalLineupStatus(data,'#P0'),'Vorläufig freigegeben');
+ const forecast=resolveCwlRound({season,clan,round:5,published:{teamSize:15},forecast:{dashboardLineups:{5:members}}});
+ assert.equal(forecast.ownSource,'forecast');
+ assert.equal(cwlPersonalLineupStatus(forecast,'#P0'),'Prognose · dabei');
+ assert.equal(cwlPersonalLineupStatus(forecast,'#NOT'),'Prognose · nicht dabei');
+ assert.equal(cwlPersonalLineupStatus({...data,phase:'preparation',released:false,ownSource:'actual'},'#P0'),'Vorläufig aufgestellt');
+ assert.equal(cwlPersonalLineupStatus({...data,phase:'inWar',fixed:true,ownSource:'actual'},'#P0'),'Aufgestellt');
+});

@@ -1,5 +1,5 @@
 import {uiText} from '../i18n.js';
-import {personalLineupBadge,warPhaseStatusBadge} from './warStatus.js';
+import {cwlPersonalLineupStatus,personalLineupBadge,warPhaseStatusBadge} from './warStatus.js';
 import {cwlRoundOdds,cwlTargetFor,cwlMatchupListHtml,bindCwlLineupFilters} from './cwlMatchupList.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
 import {compactMatchupHtml,dashboardPersonalMatchupHtml} from './matchupMetrics.js';
@@ -31,7 +31,7 @@ export function memberCwlComparison({season,clan,war,opponent,lineup,roster,roun
     const assigned=p=>tactic?.opponentTag===opponent?.tag?enemy.find(e=>e.tag===tactic.targets?.[p?.tag]):null;
     const plannedTarget=(p,pos)=>cwlTargetFor(p,pos,comparisonSlots.rows,tactic,opponent?.tag);
     const target=attack?enemy.find(e=>e.tag===attack.defenderTag):war?.state==='warEnded'||roundData?.phase==='unconfirmed'?null:plannedTarget(personal,slot(a,personal));
-    const fit=personal&&target&&Number.isFinite(personal.townhallLevel)&&Number.isFinite(target.townhallLevel)?targetDifficulty(personal,target,attack?prewarMemberOdds(war):odds):null;
+    const fit=personal&&target?targetDifficulty(personal,target,attack?prewarMemberOdds(war):odds):null;
     const label=attack?uiText("Tatsächlicher Angriff"):tactic?.confirmed&&known&&ownKnown&&assigned(personal)?uiText("Bestätigtes Angriffsziel"):known&&ownKnown?(confirmedComparison?.compacted?uiText("Aufstellungsreihenfolge · Vorschlag"):uiText("Spiegelgegner · Vorschlag")):uiText("Voraussichtlicher Gegner");
     const identity={own:personal,enemy:target,ownPosition:slot(a,personal),enemyPosition:slot(b,target),profileAttributes:known&&target&&personal?'data-cwl-enemy="'+esc(target.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(personal.tag)+'"':''};
     const personalHtml=personal&&target?compactMatchupHtml({...identity,fit,war,opponentTag:opponent?.tag,label,attack}):'';
@@ -55,7 +55,7 @@ export function memberCwlHtml(season,clan,session,published,forecast,selectedRou
         const lineup=data.size?data.lineup:confirmed&&w.state!=='preparation'?actual.map(m=>m.tag):planned?.length?planned:confirmed?actual.map(m=>m.tag):null;
         const selected=lineup?.includes(tag),own=confirmed?actual.find(m=>m.tag===tag):null;
         const prepNote=w?.state==='preparation'&&planned?.length&&planned.includes(tag)!==!!own?("<p class=\"note\">"+uiText("Freigegebene Planung weicht von der aktuellen Spielaufstellung ab.")+"</p>"):'';
-        const status=data.ownSource==='forecast'?(selected?uiText("Voraussichtlich aufgestellt"):uiText("Voraussichtlich nicht aufgestellt")):data.size&&lineup?.length!==data.size&&!selected?uiText("Aufstellung offen"):!lineup?.length?uiText("Keine Aufstellung veröffentlicht"):selected?(confirmed&&w.state!=='preparation'?(own?.attacks?.length?uiText("Angriff erledigt"):w.state==='warEnded'?uiText("Kein Angriff erfasst"):uiText("Aufgestellt")):uiText("Eingeplant · vorläufig")):uiText("Nicht aufgestellt");
+        const status=data.size?cwlPersonalLineupStatus(data,tag):data.ownSource==='forecast'?(selected?uiText("Voraussichtlich aufgestellt"):uiText("Voraussichtlich nicht aufgestellt")):data.size&&lineup?.length!==data.size&&!selected?uiText("Aufstellung offen"):!lineup?.length?uiText("Keine Aufstellung veröffentlicht"):selected?(confirmed&&w.state!=='preparation'?(own?.attacks?.length?uiText("Angriff erledigt"):w.state==='warEnded'?uiText("Kein Angriff erfasst"):uiText("Aufgestellt")):uiText("Eingeplant · vorläufig")):uiText("Nicht aufgestellt");
         const releasedLineup=published?.lineups?.[round]||[];
         const validRelease=!confirmed||releasedLineup.length===actual.length&&actual.every(p=>releasedLineup.includes(p.tag));
         const releasedTactic=(validRelease||w?.state==='preparation'&&releasedLineup.length===w.teamSize)?published?.tactics?.[round]:null;

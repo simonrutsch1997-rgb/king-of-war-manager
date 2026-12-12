@@ -1,5 +1,6 @@
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
+import {cwlPersonalLineupStatus} from './warStatus.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {warMatchupRow,warPlayerCell} from './warMatchupRow.js';
@@ -165,7 +166,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             if(season.state==='ended'){
                 const actual=w?.clan?.members;
                 const own=personal&&actual?.find(m=>m.tag===store.session.tag);
-                const status=own?(own.attacks?.length?uiText("Erledigt"):uiText("Kein Angriff erfasst")):actual?.length===w?.teamSize&&actual?.length?uiText("Nicht aufgestellt"):uiText("Aufstellung nicht erfasst");
+                const status=personal?cwlPersonalLineupStatus(data,store.session.tag):'';
                 const archivePlan=store.session?.shared&&published?.lineups?.[selectedRound];
                 const players=new Map((season.group.clans||[]).flatMap(c=>(c.members||[]).map(m=>[m.tag,m])));
                 const cards=w?memberCwlComparison({season,clan:store.clan,war:w,opponent:data.opponent,lineup:data.lineup,roster:data.roster,round:selectedRound,tag:personal?store.session.tag:null,tactic:data.tactic,roundData:data,withPersonal:true}):null;

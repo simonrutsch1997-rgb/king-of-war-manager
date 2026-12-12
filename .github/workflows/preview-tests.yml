@@ -33,7 +33,7 @@ jobs:
           elif [ "$UI_SCOPE" = planner-fix ]; then
             node --test tests/cw-cwl-target-parity.test.mjs tests/cw-planner-optimization.test.mjs tests/cw-audit-regressions.test.mjs tests/cwl-planner-followup.test.mjs tests/cwl-planner.test.mjs tests/cwl-tactics.test.mjs tests/cwl-round-release.test.mjs tests/cwl-round-nav.test.mjs tests/cwl-round-summary.test.mjs tests/cwl-swap-menu.test.mjs tests/select-options.test.mjs tests/terminology-i18n.test.mjs tests/bilingual-ui.test.mjs
           elif [ "$UI_SCOPE" = cw-tasks ]; then
-            node --test tests/cw-personal-tasks.test.mjs tests/loss-plan-penalties.test.mjs tests/member-live-dashboard.test.mjs tests/member-notifications.test.mjs tests/dashboard-matchup-metrics.test.mjs tests/war-slots.test.mjs tests/war-matchup-row.test.mjs tests/bilingual-ui.test.mjs
+            node --test tests/cw-personal-tasks.test.mjs tests/member-cwl-forecast.test.mjs tests/dashboard-cwl-rounds.test.mjs tests/loss-plan-penalties.test.mjs tests/member-live-dashboard.test.mjs tests/member-notifications.test.mjs tests/dashboard-matchup-metrics.test.mjs tests/war-slots.test.mjs tests/war-matchup-row.test.mjs tests/bilingual-ui.test.mjs
           elif [ "$UI_SCOPE" = warcards ]; then
             node --test tests/war-matchup-row.test.mjs tests/cwl-shared-lineup.test.mjs tests/member-cwl-forecast.test.mjs tests/dashboard-matchup-metrics.test.mjs tests/war-target-summary.test.mjs tests/dashboard-lineup-slots.test.mjs tests/dashboard-war-card-parity.test.mjs tests/war-slots.test.mjs tests/terminology-i18n.test.mjs
           elif [ "$UI_SCOPE" = rewards ]; then

@@ -655,6 +655,15 @@ async function checkCwPersonalTasks(){
  // The same badge geometry is exercised on real CWL tasks, where no dismiss
  // control is available and the phase may differ between cards.
  env.PREVIEW_SCENARIO='cwl';
+ const league=(await (await context.request.get(base+'/api/cwl')).json()).find(s=>s.state!=='ended');
+ const group=league.group,registered=group.clans.find(c=>c.tag===env.CLAN_TAG).members;
+ const cwlSize=league.wars.find(w=>w.clan?.tag===env.CLAN_TAG).teamSize;
+ assert.ok(registered.some(m=>m.tag===tag));
+ const lineup=[tag,...registered.map(m=>m.tag).filter(t=>t!==tag)].slice(0,cwlSize);
+ const scheduled=group.schedule?.find(m=>m.round===5&&[m.clanTag,m.opponentTag].includes(env.CLAN_TAG));
+ const rival=scheduled?(scheduled.clanTag===env.CLAN_TAG?scheduled.opponentTag:scheduled.clanTag):group.clans.find(c=>c.tag!==env.CLAN_TAG).tag;
+ const stamp=new Date().toISOString(),published={teamSize:cwlSize,lineups:{5:lineup},tactics:{5:{opponentTag:rival,strategy:'mirror',confirmed:false,targets:{}}},at:stamp};
+ sqlite.prepare(previewSql('INSERT OR REPLACE INTO cwl_plans(season,data,revision,updated_at) VALUES(?,?,?,?)')).run(league.season.slice(0,7),JSON.stringify({published}),1,stamp);
  for(const width of [1440,320]){
   let release;const notice=new Promise(resolve=>{release=resolve;});
   await page.route('**/api/my-target-changes',async route=>{await route.fulfill({json:{changes:await notice}});});
@@ -671,7 +680,27 @@ async function checkCwPersonalTasks(){
   assert.deepEqual(await measure(),before,'CWL badge has no layout effect');
   await page.unroute('**/api/my-target-changes');
  }
-
+ // Real planning-day forecast from a released lineup: task, dashboard
+ // matchup, attack table and member CWL page must all show the same figure.
+ await page.setViewportSize({width:1440,height:900});await page.goto(base+'/?cwl-future-forecast=1#/');
+ const scope='cwl:'+league.season.slice(0,7)+':5';
+ const futureTask=page.locator('.dashboard-personal-task').filter({has:page.locator('[data-member-target-changes="'+scope+'"]')});
+ await futureTask.waitFor({timeout:20000});
+ const metric=futureTask.locator('.dashboard-lineup-center strong').first();
+ await metric.waitFor();
+ const taskChance=await metric.textContent();assert.match(taskChance,/\d+% 3★/);
+ await page.locator('[data-dashboard-round="5"]').click();
+ const personal=page.locator('.dashboard-round-personal:visible');
+ await personal.locator('.dashboard-lineup-center strong').waitFor();
+ assert.equal(await personal.locator('.dashboard-lineup-center strong').textContent(),taskChance);
+ assert.equal(await personal.locator('.card-head .badge').textContent(),uiLanguage==='en'?'Provisionally released':'Vorläufig freigegeben');
+ const attackTable=page.locator('[data-round-panel="5"] [data-cwl-mode-panel="attack"] [data-own-matchup] .dashboard-lineup-center strong');
+ assert.equal(await attackTable.first().textContent(),taskChance);
+ await page.goto(base+'/#/cwl/'+league.season);
+ await page.locator('[data-overview-round="5"]').click();
+ const ownMatch=page.locator('#memberCwlLineup [data-personal-matchup] .dashboard-lineup-center strong');
+ await ownMatch.waitFor({timeout:20000});
+ assert.equal(await ownMatch.textContent(),taskChance);
  assert.deepEqual(errors,[]);
  await context.close();
  console.log('CW personal task parity OK',uiLanguage);
