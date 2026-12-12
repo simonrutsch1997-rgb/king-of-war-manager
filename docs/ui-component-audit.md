@@ -264,7 +264,14 @@ Offen: produktive D1-Datenabdeckung und tatsächlich gespeicherte Prognose-Snaps
 Chronologische Arbeitsschritte:
 1. **6.3.6.4.1** Redundante Rundendetail-Navigation: zukünftig nur eine gemeinsame Rundenübersicht (auch alte round-N-Links); bei erfassten Kriegen ein Link nach den Aufstellungsinformationen, bis zusätzliche Detailfunktionen integriert sind. Historische Kriegsrouten und Aufgabenlinks bleiben erreichbar.
 2. 6.3.6.4.2 Gemeinsames Aufstellungs-/Angriffsmodul einschließlich einzigartiger beidseitiger Angriffsstatistik.
-3. 6.3.6.4.3 CW-Rahmenhierarchie an CWL angleichen, zweifache Angriffsslots erhalten.
+3. 6.3.6.4.3 Gemeinsame Rahmen-, Flächen- und Planerhierarchie für sämtliche CW-/CWL-Ansichten.
+   - 6.3.6.4.3.1 Gemeinsames Flächen- und Rahmensystem: Seite rahmenlos, eigenständige Funktionskarten mit Standardrahmen, sekundäre funktionale Gruppierung mit einheitlicher neutraler Fläche bei Bedarf, Einzelinhalte transparent mit Trennlinien. Gleiche Funktion und Hierarchie = gleicher Grauton, Rahmen, Radius, Padding, Gap; semantische Statusfarben getrennt. Bestehende Theme-Tokens nutzen, keine unnötigen Rahmen oder beliebigen Grautöne.
+   - 6.3.6.4.3.2 Gemeinsames Planer-Grundlayout für CW Kriegsplan bearbeiten und CWL Kriegstagsplanung, identische Modulreihenfolge und Kartenbreiten. CWL-Rundenauswahl und saisonübergreifende Kaderplanung bleiben eigene Funktionen.
+   - 6.3.6.4.3.3 Planungssteuerung und Strategieauswahl: Kriegstag steuern und Strategie und Zielabdeckung gleichartig gestalten, gemeinsame Aktions-/Statuspositionen, Optimierung und Planvergleich. Fachliche Strategien erhalten.
+   - 6.3.6.4.3.4 Gemeinsame Spieler-/Gegnerkarten, Zielauswahl, Bewertungsfarben, Fixierung, Dropdowns ohne Overflow; CW zwei Angriffsslots, CWL einen und zulässige Spielerwechsel; erledigte Angriffe schützen.
+   - 6.3.6.4.3.5 Einheitliche Speicher-/Freigabeaktionen, Entwurf/Status/Fehlermeldungen, ohne die fachlich unterschiedliche Freigabelogik und Berechtigungen zu ändern.
+   - 6.3.6.4.3.6 Anwendung auf aktuellen Krieg, CW-Planer, Historie, Details, alle CW-Analysen, CWL-Tabelle/Runden, Kaderplanung, Kriegstagsplanung, Saisonprognose, Spielerwertung/Bonus, Saisonhistorie, zugehörige Dashboard-Module und Gegner-/Clanvergleiche.
+   - 6.3.6.4.3.7 Visuelle Abnahme Desktop/Mobil, Light/Dark, gleiche Rahmen-/Flächenhierarchie, keine zustandsabhängigen Geometriesprünge; Sonderregeln identifizieren.
 4. 6.3.6.4.4 Kriegskarte über alle Phasen und Freigaben exakt geometrisch vereinheitlichen, Balken/Legenden am Benchmark ausrichten.
 5. 6.3.6.4.5 Prognoseanalyse und -verlauf integrieren.
 6. 6.3.6.4.6 Alle Fundstellen auf gemeinsame Module umstellen, überflüssige Wiederholungen entfernen.
@@ -273,3 +280,6 @@ Chronologische Arbeitsschritte:
 9. 6.3.6.4.9 Rücknavigation, Rundenauswahl und Filterzustände absichern.
 10. 6.3.6.5 Ausklappbare analytische Spieler-/Clankarten und Rasterstabilität (Details unter der Zeile, keine Streckung benachbarter Karten).
 11. 6.3.7 Tabellen vereinheitlichen.
+
+
+**Verbindliche Arbeitsweise:** Jeden Unterpunkt chronologisch einzeln umsetzen, gezielte Tests, Regression, visuelle Abnahme und Dokumentation; erst danach den nächsten beginnen. Keine parallelen UI-Umbauten, keine Änderung der Algorithmen, Daten oder Berechtigungen durch reine Layoutmigration. Produktivfreigabe nur nach ausdrücklicher Bestätigung. 6.3.6.4.1 ist implementiert (31e3b305), Abnahme ausstehend; erst danach 6.3.6.4.2. Unter 6.3.12 das Flächen-/Rahmensystem auch auf die übrige Anwendung übertragen. Drei bereits vor .1 bestehende Regressionstestfehler separat klären; nicht als neue Fehler der Navigation einstufen.
