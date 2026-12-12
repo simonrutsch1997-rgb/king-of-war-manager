@@ -882,11 +882,18 @@ const REPORTS = [
 
 
 
+export function warAnalysisReports(shared=store.session?.shared===true){
+    return REPORTS.filter(r=>['member-performance','attack-usage','war-stats','predictions','war-plan'].includes(r.id)&&(shared||!['predictions','war-plan'].includes(r.id)));
+}
+export function warAnalysisNavigation(id,shared=store.session?.shared===true){
+    return warNav('analysis')+routeSubnav(tr('War analysis'),warAnalysisReports(shared).map(r=>[r.id,'#/wars/analysis/'+r.id,({'member-performance':uiText("Kampfleistung"),'attack-usage':tr("Attack usage"),'war-stats':uiText("Statistiken"),predictions:tr("Prediction track record"),'war-plan':tr("Violations")})[r.id]||r.title]),id);
+}
+
 export function render(root, { id, arg, memberSection = false, warSection = false, eventSection = null, eventTab = null }) {
     if(eventSection==='games')return renderGames(root,{tab:eventTab||'history'});
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
     const allowed = warSection ? ['member-performance','attack-usage','war-stats','predictions','war-plan'] : memberSection ? ['membership','inactive','roster','donations'] : eventSection === 'raids' ? ['raids'] : eventSection === 'games' ? ['clan-games'] : [];
-    const visibleReports=REPORTS.filter(r=>allowed.includes(r.id)&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));
+    const visibleReports=warSection?warAnalysisReports():REPORTS.filter(r=>allowed.includes(r.id)&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));
     const requestedReport = visibleReports.find(r => r.id === id);
     // The analysis entry now opens the first accessible report directly.
     // Its existing tab navigation is the sole report selector.
@@ -898,7 +905,7 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
     id = report.id;
 
     root.innerHTML = `${warSection&&requestedReport?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel(uiText("Kriegsanalyse"),tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?uiText("Überfallhistorie"):eventSection==='raids'&&eventTab==='players'?uiText("Spielerstatistik"):report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?uiText("Abgeschlossene Wochenenden und Entwicklung der Clanstadt"):report.desc}</p></div>${exportButtons()}</div>
-        ${warSection?warNav('analysis')+routeSubnav(tr('War analysis'),visibleReports.map(r=>[r.id,'#/wars/analysis/'+r.id,({'member-performance':uiText("Kampfleistung"),'attack-usage':tr("Attack usage"),'war-stats':uiText("Statistiken"),predictions:tr("Prediction track record"),'war-plan':tr("Violations")})[r.id]||r.title]),id):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
+        ${warSection?warAnalysisNavigation(id):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = viewState("report:"+report.id+":"+String(eventTab),()=>({}));
     s.rerender = () => render(root, { id: requestedReport?.id, memberSection, warSection, eventSection, eventTab });
