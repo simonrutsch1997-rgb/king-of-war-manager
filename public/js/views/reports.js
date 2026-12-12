@@ -717,7 +717,7 @@ const REPORTS = [
                 const x = byTag.get(m.tag) || { ...m, wars: 0, attacks: 0, onTarget: 0, allowed: 0, violations: 0, provisionalViolations:0, unclear: 0, missed: 0, penalty: 0, managementEvents: null, managementRecommendation:null, confirmedWars:0, sanctionWars:0 };
                 x.wars++;
                 for (const k of ['attacks','onTarget','allowed','unclear']) x[k] += m[k];
-                if(r.confirmed)x.violations+=m.violations;else x.provisionalViolations+=m.violations;
+                if(r.confirmed)x.violations+=m.violations+(m.ruleMissed??0);else x.provisionalViolations+=m.violations;
                 if(m.missed!==null){x.confirmedWars++;x.missed+=m.missed;}
                 if(r.sanctionsConfirmed){x.sanctionWars++;x.penalty+=m.penalty;}
                 byTag.set(m.tag, x);
@@ -741,10 +741,11 @@ const REPORTS = [
 
             const count = (...v) => rows.filter(r => v.includes(r.verdict)&&!r.provisional).length;
             const made = rows.filter(r => r.attack).length;
+            const violations = count('violation','missed');
             const drawKpis=()=>{body.querySelector('#wpKpis').innerHTML = [
                 kpi(uiText("Plan eingehalten"), count('onTarget'), `${uiText("von")} ${made} ${uiText("erfassten Angriffen")}`),
                 kpi(tr("Allowed"), count('open', 'free', 'cleanup'), uiText("Freie Zielwahl")),
-                kpi(tr("Violations"), count('violation'), uiText("Nachweisbare Verstöße gegen Zielregeln"), count('violation') ? 'down' : ''),
+                kpi(tr("Violations"), violations, uiText("Zielregelverstöße und fehlende Pflichtangriffe"), violations ? 'down' : ''),
                 kpi(uiText("Vorläufige Verstöße"), rows.filter(r=>r.provisional).length, uiText("Kriegsende nicht bestätigt")),
                 kpi(tr("Can’t tell"), count('unclear'), uiText("Angriffsdaten nicht eindeutig")),
                 kpi(tr("Missed attacks"), results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.missed,0):'—', uiText("Nur bestätigte Kriegsenden")),
@@ -774,7 +775,7 @@ const REPORTS = [
                 {key:'confirmedWars',label:uiText("Bestätigte Kriegsenden"),num:true,value:r=>r.confirmedWars}
             ];
             const who = (m) => m ? `#${m.mapPosition} ${m.name}` : '';
-            const verdictLabels={onTarget:uiText("Plan eingehalten"),open:uiText("Offenes Ziel"),free:uiText("Freie Zielwahl"),cleanup:uiText("Erlaubter Aufräumangriff"),violation:uiText("Regelverstoß"),unclear:uiText("Nicht eindeutig prüfbar"),optedOut:uiText("Historische Ausnahme"),missed:uiText("Nicht ausgeführt"),excused:uiText("Erlaubt")};
+            const verdictLabels={onTarget:uiText("Plan eingehalten"),open:uiText("Offenes Ziel"),free:uiText("Freie Zielwahl"),cleanup:uiText("Erlaubter Aufräumangriff"),violation:uiText("Regelverstoß"),unclear:uiText("Nicht eindeutig prüfbar"),optedOut:uiText("Historische Ausnahme"),missed:uiText("Pflichtangriff verpasst"),excused:uiText("Erlaubt")};
             const attackCols = [
                 ...(single ? [] : [{ key: 'war', label: tr("War"), value: r => r.war.startTime,
                     render: r => reportClanCell(r.war.opponent,r.war.id,'—',`${fmtDay(parseCoc(r.war.startTime))} · `), exportValue: r => warLabel(r.war) }]),
