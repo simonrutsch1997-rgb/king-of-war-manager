@@ -898,8 +898,48 @@ async function checkPlayerCards(){
  assert.deepEqual(errors,[]);
  console.log('Shared player cards OK',uiLanguage);
 }
+// CW analysis: all accessible report pages, shared filters and responsive frames.
+async function checkCwAnalysis(){
+ env.PREVIEW_SCENARIO='regular';
+ for(const role of ['admin','member']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json();
+  const admin=role==='admin';
+  const response=await context.request.post(base+'/api/auth/'+(admin?'login':'member-login'),{headers,data:admin?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(response.status(),200);
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  const reports=[['member-performance','mpKpis','#mpTable'],['attack-usage','auKpis','#auChart'],['war-stats','wsKpis','#wsMonths,#wsStars'],...(admin?[['predictions','prKpis','#prComparison'],['war-plan','wpKpis','.summary-frame-detail']]:[])];
+  for(const width of [1440,390]){
+   await page.setViewportSize({width,height:900});
+   await page.goto(base+'/#/wars/analysis');
+   await page.locator('.cw-analysis-tile').first().waitFor({timeout:20000});
+   assert.equal(await page.locator('.cw-analysis-tile').count(),reports.length);
+   for(const [route,kpis,detail] of reports){
+    await page.goto(base+'/?analysis='+width+'#/wars/analysis/'+route);
+    const frame=page.locator('.summary-frame').first();
+    await frame.locator('#'+kpis+' .kpi').first().waitFor({timeout:30000});
+    assert.ok(await frame.locator(detail).count(),route+' grouped details');
+    assert.ok(await frame.locator('.section-filters select').count(),route+' shared filters');
+    const issues=await page.evaluate(()=>[...document.querySelectorAll('#reportBody .card,#reportBody .chart-box,#reportBody .cw-report-data-card')].filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+3).map(e=>[e.className,e.clientWidth,e.scrollWidth]));
+    assert.deepEqual(issues,[],role+' '+route+' '+width+' overflow');
+    if(route==='member-performance'){
+      assert.ok(await page.locator('.cw-report-data-head .player-identity').count(),route+' shared player identity');
+      await page.locator('[data-select="kind"]').evaluate(el=>{el.value='all';el.dispatchEvent(new Event('change',{bubbles:true}));});
+      assert.equal(await page.locator('[data-select="kind"]').inputValue(),'all');
+    }
+    if(width===1440)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-analysis-'+role+'-'+route+'.png'});
+    console.log('CW analysis OK',uiLanguage,role,width,route);
+   }
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[]);
+}
 try{
- if(process.env.UI_SCOPE==='cw-tasks'){
+ if(process.env.UI_SCOPE==='cw-analysis'){
+  await checkCwAnalysis();
+ }else if(process.env.UI_SCOPE==='cw-tasks'){
   await checkCwPersonalTasks();
  }else if(process.env.UI_SCOPE==='player-cards'){
   await checkPlayerCards();

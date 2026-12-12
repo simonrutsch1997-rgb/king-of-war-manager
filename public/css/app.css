@@ -2136,29 +2136,39 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
 
 /* CW analysis: report entry cards and responsive, sortable evidence cards. */
-.cw-analysis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.cw-analysis-grid{display:flex;flex-wrap:wrap;gap:12px}
+.cw-analysis-grid>.cw-analysis-tile{flex:1 1 max(min(100%,290px),calc((100% - 24px)/3))}
 .cw-analysis-tile{display:grid;gap:12px;align-content:start;text-decoration:none;min-width:0;transition:border-color .15s}
 .cw-analysis-tile:hover{border-color:var(--accent)}
 .cw-analysis-tile-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cw-analysis-tile .card-title{font-size:18px;line-height:1.35}
 .cw-analysis-link{display:flex;justify-content:space-between;align-items:center;color:var(--accent);font-weight:600;border-top:1px solid var(--line);padding-top:10px;margin-top:auto}
 .cw-report-card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px}
-.cw-report-data-card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;min-width:0;display:grid;align-content:start;gap:10px}
+.cw-report-data-card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;min-width:0;display:grid;align-content:start;gap:8px;background:var(--surface-2)}
+.cw-report-data-card.player-card-loss{border-color:var(--bad)}
 .cw-report-data-head{font-weight:700;min-width:0;overflow-wrap:anywhere}
 .cw-report-data-grid,.cw-model-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.cw-report-metric{display:grid;gap:4px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
-.cw-report-metric strong{font-size:14px;line-height:1.4;min-width:0;white-space:normal}
+.cw-report-data-card .cw-report-data-grid{border-top:1px solid var(--line);padding-top:8px}
+.cw-report-data-card .cw-report-data-grid>.cw-report-metric:last-child:nth-child(odd){grid-column:1/-1}
+.cw-report-data-card .scout-more{margin-top:0;border-top:1px solid var(--line);padding-top:8px}
+.cw-report-metric{display:grid;align-content:start;gap:2px;min-width:0;overflow-wrap:anywhere}
+.cw-report-metric>.note{font-size:11px}
+.cw-report-metric .why{font-weight:400}
+.cw-forecast-method>.cw-report-metric{padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)}
+.cw-report-metric strong{font-size:15px;font-variant-numeric:tabular-nums;line-height:1.4;min-width:0;white-space:normal}
 .cw-report-metric .badge{white-space:normal}
-.cw-report-sort{margin-bottom:10px}
-.cw-report-body .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr))}
-@media(max-width:600px){.cw-model-compare{grid-template-columns:1fr}.cw-report-data-card{padding:10px}.cw-report-body .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cw-report-sort{margin-bottom:10px;justify-content:flex-end}
+.cw-report-charts>section{min-width:0}
+.cw-report-body .chart-box{min-width:0;max-width:100%}
+.cw-report-body .section-filters{margin-bottom:8px}
+@media(max-width:600px){.cw-model-compare{grid-template-columns:1fr}.cw-report-data-card{padding:10px}}
 /* Report identities share the compact war-history emblem proportions. */
 .cw-report-identity{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
 .cw-report-identity>img,.cw-report-icon-placeholder{width:30px;height:30px;flex:none;object-fit:contain}
 .cw-report-icon-placeholder{display:grid;place-items:center;color:var(--muted)}
 .cw-report-icon-placeholder svg{width:22px;height:22px}
 .cw-report-identity>a,.cw-report-identity>span:not(.cw-report-icon-placeholder){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cw-report-data-head .cell-player>a{max-width:100%;min-width:0}
+.cw-report-data-head .player-identity-name a{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cw-report-metric .cw-report-identity>img{width:24px;height:24px}
 .cw-forecast-prob{display:grid;gap:6px;margin-top:10px;font-weight:400}
 .cw-forecast-prob .prob-legend{flex-wrap:wrap;gap:6px}
@@ -2168,11 +2178,11 @@ main .table-scroll-hint[hidden] {display:none;}
 
 /* Align the sort direction with the actual select, not its label. */
 main .controls.cw-report-sort{align-items:flex-end}
-main .cw-report-sort [data-report-sort],main .cw-report-sort [data-report-direction]{height:38px;min-height:38px;box-sizing:border-box}
+main .cw-report-sort [data-select="report-sort"],main .cw-report-sort [data-report-direction]{height:38px;min-height:38px;box-sizing:border-box}
 main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content:center;padding-block:0;white-space:nowrap;flex:0 0 auto;min-width:120px}
 @media(max-width:899px){
     main .cw-report-sort > .field{flex:1 1 0;min-width:0}
-    main .cw-report-sort [data-report-sort],main .cw-report-sort [data-report-direction]{height:44px;min-height:44px}
+    main .cw-report-sort [data-select="report-sort"],main .cw-report-sort [data-report-direction]{height:44px;min-height:44px}
 }
 
 /* CWL operations: live first, standings always visible, compact round history. */

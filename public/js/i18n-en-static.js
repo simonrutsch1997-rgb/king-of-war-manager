@@ -1,5 +1,7 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Referenzmodell · Prognose": "Reference forecast",
+    "4 · Kalibrierung": "4 · Calibration",
     "Zielbewertung: Teamwirkung für diesen Angriff, übrige Ziele unverändert.": "Target rating: team impact of this attack; other targets unchanged.",
     "Letzte Events": "Recent events",
     "Laufende Events": "Active events",
