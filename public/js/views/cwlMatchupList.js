@@ -50,7 +50,7 @@ export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSourc
         const middle=warMatchupMetric({fit,attack:hit,label:targetLabel,empty,historical:phase==='ended'||phase==='unconfirmed',reverse});
         return {quality,done,open,html:warMatchupRow({own:cell(a,r.position,false),enemy:cell(b,positions.get(b?.tag),true,a),center:middle,quality,open,done,ownMatchup:a?.tag===tag})};
     });
-    return warComparisonHtml({phase,ownName:clan?.name,enemyName:opponent?.name,
+    return warComparisonHtml({war,phase,ownName:clan?.name,enemyName:opponent?.name,
         context:uiText("Eigener Kader")+' '+slots.filter(r=>r.ours).length+'/'+size+' · '+formatSource(ownSource)+' '+uiText("· Gegner")+' '+slots.filter(r=>r.enemy).length+'/'+size+' · '+formatSource(enemySource),
         attackRows:rows('attack'),rosterRows:rows('roster'),attackNote:uiText("Geplante oder tatsächliche Ziele; Vorschläge sind keine verbindliche Zuweisung."),rosterNote:uiText("Vergleich der Kader nach Aufstellungsreihenfolge. Keine Zielzuweisung.")});
 }
