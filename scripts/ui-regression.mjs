@@ -1236,12 +1236,15 @@ try{
     await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.match(/Laden|Loading/));
     await page.waitForFunction(()=>document.querySelector('.siderail a')!==null);
     if(route==='members/assessment'&&(role==='admin'||role==='member-admin')){
-      const player=page.locator('.assessment-player').first();await player.waitFor({timeout:20000});
+      await page.locator('.assessment-player').first().waitFor({timeout:20000});
+      const withEvent=page.locator('.assessment-player').filter({has:page.locator('[data-rule-event]')});
+      const player=await withEvent.count()?withEvent.first():page.locator('.assessment-player').first();
       const editor=player.locator('.rule-violation-editor');assert.equal(await editor.count(),1);
       assert.equal(await editor.isVisible(),false);await player.locator('summary').click();await editor.waitFor();
       assert.equal(await page.locator('[data-violation-management]').count(),await page.locator('.assessment-player').count());
       assert.ok(await player.evaluate(e=>e.scrollWidth<=e.clientWidth+3&&e.getBoundingClientRect().right<=innerWidth+1),'expanded member assessment overflow');
-      await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+role+'-'+width+'-assessment-open.png'});
+      await editor.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+role+'-'+width+'-assessment-editor.png'});
+      await player.locator('summary').screenshot({path:'ui-artifacts/'+uiLanguage+'-'+role+'-'+width+'-assessment-summary.png'});
       await player.locator('summary').click();assert.equal(await editor.isVisible(),false);
     }
     if(route==='members/'+playerTag&&(role==='admin'||role==='member-admin')){
