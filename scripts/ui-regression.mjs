@@ -918,6 +918,9 @@ async function checkCwAnalysis(){
    const rects=await page.locator('.cw-analysis-tile').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,w:r.width,h:r.height,y:r.y};}));
    assert.ok(rects.every((r,i)=>Math.abs(r.w-rects[0].w)<1&&Math.abs(r.h-rects[0].h)<1&&Math.abs(r.x-rects[0].x)<1&&(!i||r.y>=rects[i-1].y+rects[i-1].h)), 'equal stacked analysis entries');
    assert.ok(await page.locator('.cw-analysis-tile.dashboard-action-row').count()===reports.length,'shared dashboard action rows');
+   const head=await page.locator('main .page-head').first().boundingBox();
+   assert.ok(Math.abs(rects[0].x-head.x)<1&&Math.abs(rects[0].w-head.width)<1,'analysis rows use standard content edges');
+
 
    for(const [route,kpis,detail] of reports){
     await page.goto(base+'/?analysis='+width+'#/wars/analysis/'+route);
