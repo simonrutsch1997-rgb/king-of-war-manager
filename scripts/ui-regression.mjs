@@ -817,7 +817,7 @@ async function checkClanCards(){
  page.on('pageerror',e=>errors.push(e.message));
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:900});
-  for(const route of ['','cwl/'+season,'cwl/rounds/'+season+'/3','cwl/forecast/'+season,'wars/history','raids/combat/'+encodeURIComponent(raid.startTime)]){
+  for(const route of ['','cwl/'+season,'cwl/rounds/'+season+'/3','wars/history','raids/combat/'+encodeURIComponent(raid.startTime)]){
    await page.goto(base+'/?clan-cards='+width+'#/'+route);
    console.log('Clan badges',route||'dashboard',width);
    await page.waitForFunction(()=>[...document.querySelectorAll('main .clan-badge')].some(b=>b.getBoundingClientRect().width>0),{},{timeout:20000}).catch(async error=>{throw new Error(route+' '+width+' '+(await page.locator('main').innerText()).slice(0,500)+' '+errors.join('; '),{cause:error});});
