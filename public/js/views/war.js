@@ -118,6 +118,7 @@ export function render(root, { id, current=false }) {
         <div class="stack cw-layout">
             ${personalWarHtml(war,personalMember(store.session,store.clan?.memberList||[]))}
             ${warHero(war, { link: false, review: true, combatDetail:true,overview:true,roundDashboard:true,roundData })}
+            ${taskCard(warTasks(war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?war.kind==='cwl'?'#/cwl/rounds/'+encodeURIComponent(war.season)+'/'+war.round:'#/wars/plan':null,label:'War plan'})}
             <section class="card" aria-labelledby="roster-h">
                 <div class="card-head"><h2 class="card-title" id="roster-h">${tr("Line-up")}</h2></div>
                 ${seg('side', tr("View"), views, state.side, { submenu: true })}
