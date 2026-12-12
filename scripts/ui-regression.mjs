@@ -387,7 +387,8 @@ async function checkWarCards(){
  };
  const comparison=async(box,page)=>{
   const details=box.locator('details.dashboard-war-details').first();
-  if(await details.count()&&!await details.evaluate(d=>d.open))await details.locator('summary').click();
+  await details.waitFor({timeout:20000});
+  if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
   const panel=box.locator('[data-cwl-comparison]').first();
   await panel.waitFor({timeout:20000});
   await panel.locator('[data-cwl-mode="roster"]').click();
@@ -420,7 +421,7 @@ async function checkWarCards(){
      await page.goto(base+'/#/cwl/'+season);
      await page.locator('[data-overview-round="3"]').waitFor();
      await page.locator('[data-overview-round="3"]').click();
-     await comparison(page.locator('#cwlSelectedRound'),page);
+     await comparison(page.locator(shared?'#cwlSelectedRound':'#memberCwlLineup'),page);
      if(shared){
       await page.goto(base+'/#/cwl/rounds/'+season+'/3');
       await page.locator('[data-focus-round="3"]').waitFor();
