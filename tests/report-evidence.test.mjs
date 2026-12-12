@@ -21,7 +21,7 @@ test('star chart uses final log-only and tracked results, excludes invalid and a
 
 import {summarizeMemberWarRows,warHistory,record} from '../public/js/stats.js';
 import {reportManagementEvidence,reportWarScope} from '../public/js/war-report-evidence.js';
-import {auditWarPlan,preBattlePlan} from '../public/js/warPlan.js';
+import {auditWarPlan,preBattlePlan,VERDICTS} from '../public/js/warPlan.js';
 import {store} from '../public/js/store.js';
 const stamp='20261201T100000.000Z',end='20261202T100000.000Z';
 const member=(tag,pos,attacks=[])=>({tag,name:tag,townhallLevel:15,mapPosition:pos,attacks});
@@ -34,8 +34,11 @@ test('provisional breaches are not sanctions; confirmed historical breaches matc
  assert.equal(done.rows.find(r=>r.attack).provisional,false);assert.equal(done.sanctionsConfirmed,true);
  const results=[{war:w,...done}],members=[{tag:'A'},{tag:'B'},{tag:'left'}],now=Date.parse('2026-12-04');
  const doc={settings:{periodDays:30,rules:{missed:{enabled:true}}}};
- const rows=[{tag:'A',assessments:[{rule:'missed',status:'pass'}],observation:{events:[]},recommendation:'none'},{tag:'B',assessments:[{rule:'missed',status:'fail'}],observation:{events:[{key:'war:regular:2026-12-02T10:00:00.000Z'}]},recommendation:'warn'}];
+ const rows=[{tag:'A',assessments:[{rule:'missed',status:'pass'}],observation:{events:[]},recommendation:'none'},{tag:'B',assessments:[{rule:'missed',status:'unknown'}],ruleEvents:[{rule:'missed',event_key:'war:B|2026-12-02T10:00:00.000Z|#A|#B|CW',waived:false}],recommendation:'warn'}];
  assert.deepEqual(reportManagementEvidence(results,members,{doc,rows},now).map(r=>r.managementEvents),[0,1,null]);
+ rows[1].ruleEvents[0].waived=true;
+ assert.equal(reportManagementEvidence(results,members,{doc,rows},now)[1].managementEvents,0);
+ assert.equal(VERDICTS.excused.tone,'prep');
  assert.deepEqual(reportManagementEvidence(results,members,null,now).map(r=>r.managementEvents),[null,null,null]);
  assert.equal(reportManagementEvidence(results,members,{doc,rows},now+40*86400000)[1].managementEvents,null);
 });
