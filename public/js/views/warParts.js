@@ -135,9 +135,9 @@ function dashboardForecastHtml(p,source,bar=true,result=null,upcoming=false){
     const heading=("<div class=\"dashboard-forecast-head\"><strong>"+uiText("Prognose")+"</strong><span class=\"note\">")+esc(source)+'</span></div>';
     const value=(side,field,unit)=>Number.isFinite(side?.[field])?num(side[field],1)+unit:'—';
     const range=side=>Number.isFinite(side?.lo)&&Number.isFinite(side?.hi)?side.lo+'–'+side.hi+' ★':'—';
-    return heading+(p?(bar?probBar(p,{result}):'')+probLegend(p,result):(bar?("<div class=\"prob-bar\" aria-label=\""+uiText("Prognose nicht verfügbar")+"\"></div>"):'')+("<p class=\"note dashboard-forecast-unavailable\">"+uiText("Prognose nicht verfügbar")+"</p>"))+
-        '<div class="dashboard-forecast-grid">'+(upcoming?'':dashboardMetricRow(uiText("Erwartete Sterne"),value(p?.us,'mean',' ★'),value(p?.them,'mean',' ★'))+
-        dashboardMetricRow(uiText("Erw. Zerstörung"),value(p?.us,'dest',' %'),value(p?.them,'dest',' %')))+
+    return heading+(p?(bar?probBar(p,{result}):'')+probLegend(p,result):(bar?("<div class=\"prob-bar\" aria-label=\""+uiText("Prognose nicht verfügbar")+"\"></div>"):'')+probLegend({pWin:null,pDraw:null,pLoss:null}))+
+        '<div class="dashboard-forecast-grid">'+dashboardMetricRow(uiText("Erwartete Sterne"),value(p?.us,'mean',' ★'),value(p?.them,'mean',' ★'))+
+        dashboardMetricRow(uiText("Erw. Zerstörung"),value(p?.us,'dest',' %'),value(p?.them,'dest',' %'))+
         dashboardMetricRow(uiText("80-%-Intervall"),range(p?.us),range(p?.them))+'</div>';
 }
 
@@ -202,7 +202,7 @@ export function probBar(p, { thin = false, result = null } = {}) {
 /** Legend under a bar; the actual result gets a check mark. */
 export function probLegend(p, result = null) {
     return `<div class="prob-legend" aria-hidden="true">
-            ${outcomes.map(([k, f, , name, color]) => `<span class="${k === result ? 'hit' : ''}"><i style="background:var(${color})"></i>${name} <b>${chance(p[f], p.decided)}</b>${k === result ? CHECK : ''}</span>`).join('')}
+            ${outcomes.map(([k, f, , name, color]) => `<span class="${k === result ? 'hit' : ''}"><i style="background:var(${color})"></i>${name} <b>${Number.isFinite(p[f])?chance(p[f], p.decided):'—'}</b>${k === result ? CHECK : ''}</span>`).join('')}
         </div>`;
 }
 
