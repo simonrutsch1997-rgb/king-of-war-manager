@@ -2136,13 +2136,13 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
 
 /* CW analysis: report entry cards and responsive, sortable evidence cards. */
-.cw-analysis-grid{display:flex;flex-wrap:wrap;gap:12px}
-.cw-analysis-grid>.cw-analysis-tile{flex:1 1 max(min(100%,290px),calc((100% - 24px)/3))}
-.cw-analysis-tile{display:grid;gap:12px;align-content:start;text-decoration:none;min-width:0;transition:border-color .15s}
-.cw-analysis-tile:hover{border-color:var(--accent)}
-.cw-analysis-tile-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.cw-analysis-tile .card-title{font-size:18px;line-height:1.35}
-.cw-analysis-link{display:flex;justify-content:space-between;align-items:center;color:var(--accent);font-weight:600;border-top:1px solid var(--line);padding-top:10px;margin-top:auto}
+/* Entry links use the dashboard action row, not bespoke report tiles. */
+.cw-analysis-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:8px;max-width:760px;width:100%;margin:0 auto}
+.cw-analysis-grid>.dashboard-action-entry{align-items:stretch}
+.cw-analysis-grid .cw-analysis-tile{min-height:64px;background:var(--surface);transition:border-color .15s}
+.cw-analysis-grid .cw-analysis-tile:hover,.cw-analysis-grid .cw-analysis-tile:focus-visible{border-color:var(--accent)}
+.cw-analysis-next{display:grid;place-items:center;color:var(--muted)}
+.cw-analysis-next svg{width:18px;height:18px;transform:rotate(180deg)}
 .cw-report-card-list{display:grid;gap:8px;align-items:stretch}
 .cw-report-card-list.report-player-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .cw-report-card-list.report-clan-list{display:flex;flex-wrap:wrap;gap:10px}

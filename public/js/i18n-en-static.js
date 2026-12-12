@@ -1,5 +1,10 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Zielregeln und verpasste Angriffe": "Target rules and missed attacks",
+    "Prognose und tatsächliches Ergebnis": "Forecast and actual result",
+    "Ergebnisse und Monatsverlauf": "Results and monthly trends",
+    "Genutzte Angriffe je Krieg": "Attacks used per war",
+    "Angriffe, Sterne und Verteidigung": "Attacks, stars and defense",
     "Referenzmodell · Prognose": "Reference forecast",
     "4 · Kalibrierung": "4 · Calibration",
     "Zielbewertung: Teamwirkung für diesen Angriff, übrige Ziele unverändert.": "Target rating: team impact of this attack; other targets unchanged.",

@@ -229,3 +229,5 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Angriffsquote und Sternverlauf behalten Zeitachse statt horizontaler Scrollfläche; Monatsbilanz verwendet die Legendenreferenz der Ligaverteilung. Keine Änderung von Berechnung, Prognosemodell, Regelbewertung oder Rollen.
 
 - Nacharbeit: Analyse verwendet den Matrix-Renderer `playerStatCardHtml` für Spieler- und Planprüfkarten (zwei Hauptwerte, Evidenzfuß, weitere Kennzahlen aufklappbar); gemeinsame analytische Kartenbasis und Clanidentität aus CWL-Kadervergleich für Clanberichte. Einzelangriffe nutzen `warMatchupRow` und tatsächliche Angriffsmetriken; keine fingierten Matchup-Prognosen. Statusfarben stammen aus bestätigtem Mitgliedsstatus und nachweisbaren Verstößen. Filter und Sortierung nutzen die gemeinsame Auswahlliste; Sortierung und Seite werden beim Zurückkehren soweit gültig erhalten.
+
+- Korrektur Einstieg: statt unterschiedlich breiter Sonderkacheln gemeinsames Dashboard-Aktionszeilenlayout, einspaltig mit gleicher Höhe und Breite, kurze Beschriftungen, vorhandene Icons und ein Pfeil. Keine Änderung an Berichtsseiten oder Zugriffsrechten.
