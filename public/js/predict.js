@@ -1,5 +1,5 @@
 import {cwlTacticalOdds} from './cwl-matchup.js';
-import {effectivePlan,attackEligibility,validAttackOrder} from './warPlan.js';
+import {effectivePlan,attackEligibility,validAttackOrder,preBattlePlan} from './warPlan.js';
 import {slotOwn,slotBinding} from './war-slots.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {departedWarMembers} from './war-availability.js';
@@ -656,7 +656,8 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const release=!asOfHistory&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published:null;
     const tactic=release?.tactics?.[war.round],releasedLineup=release?.lineups?.[war.round];
     const targets=cwlReleaseConfirmed(war,release)&&tactic.strategy!=='free'?tactic.targets:{};
-    const plan=!asOfHistory&&war.kind==='regular'&&cwPlan?.slots&&!cwPlan.frozen?effectivePlan(cwPlan):null;
+    const savedPlan=historical?preBattlePlan(war,cwPlan):!asOfHistory?cwPlan:null;
+    const plan=war.kind==='regular'&&savedPlan?.slots&&!savedPlan.frozen?effectivePlan(savedPlan):null;
     const priorHits=plan?ourMembers.flatMap(m=>(m.attacks||[]).map(a=>({...a,attackerTag:m.tag}))):null;
     const enemyTags=theirMembers.map(m=>m.tag);
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
@@ -751,9 +752,10 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
 }
 
 /** What the model said before battle day, using only what was known then. */
-export function prewarPrediction(war, allWars, { sims = 2000, warlog = store.history?.warlog || EMPTY_LOG, model='learned', foreignWars=foreignHistory() } = {}) {
-    return remember(`pre:${model}:${war.id}:${sims}:${dataKey(allWars, warlog)}:${identity(foreignWars)}`, () =>
-        predictWar(prewarSnapshot(war), allWars, { sims, warlog, model, foreignWars, historical:true, now: parseCoc(war.startTime).getTime() - 1 }));
+export function prewarPrediction(war, allWars, { sims = 2000, warlog = store.history?.warlog || EMPTY_LOG, model='learned', foreignWars=foreignHistory(), cwPlan=null } = {}) {
+    const proven=preBattlePlan(war,cwPlan);
+    return remember(`pre:${model}:${war.id}:${sims}:${dataKey(allWars, warlog)}:${identity(foreignWars)}:${JSON.stringify(proven)}`, () =>
+        predictWar(prewarSnapshot(war), allWars, { sims, warlog, model, foreignWars, cwPlan:proven, historical:true, now: parseCoc(war.startTime).getTime() - 1 }));
 }
 
 /**

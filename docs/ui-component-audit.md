@@ -237,3 +237,18 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Inhaltsfilter bleiben direkt im zuständigen Rahmen; Kaderübersicht und Profilfilter wurden entsprechend eingeordnet. Beim Profil-Tabwechsel bleiben die Select-Elemente samt Wert und Listenern erhalten, auch im Ausbau; nicht zutreffende Filter bleiben unsichtbar. Rollen, Exporte, Datenberechnung und Route-State bleiben bestehen.
 
 - Nacharbeit: CW-Analyse öffnet direkt die Kampfleistung; die zugriffsabhängigen Berichtstabs ersetzen die doppelte Menüübersicht. CW-/CWL-Aufstellungsvergleiche im Dashboard verwenden ebenfalls die volle Breite. Seitenköpfe reservieren gemeinsame Titel-, Aktions- und Hauptnavigationszeilen. Kontextnavigation in zweistufigen Bereichen folgt im gleich breiten, eigenen Rahmen, ohne Leerzeilen in anderen Seiten. Profilwechsel behalten die Profilkopfgröße.
+
+#### Nacharbeit – CW-Kriegsanalyse: Datenintegrität (12.12.2026)
+Chronologisch bearbeitet:
+1. Verstoßanzeige liest die gemeinsame Managementbewertung einschließlich aktueller Regelperiode; tatsächliche Managementereignisse statt Kandidatenzähler. Keine Mutation und keine neue Verwarnungslogik.
+2. Vorläufige Verstöße, nachgewiesene Zielverstöße, Nichtangriffe und sanktionierte Planverstöße getrennt. Sanktionen erst bei bestätigtem Ergebnis und vorhandener historischer Plan-Evidenz.
+3. Anonyme CWL-Saisonaggregate bleiben im Rohverlauf erhalten, gehen aber nicht als Einzelkriege in Bilanz und Sternquote ein.
+4. Erfasste Angriffe, bestätigte Angriffe und bestätigte verfügbare Slots getrennt; fehlende Teilnahme ist kein Nichtangriff.
+5. Kampfleistung und Clan-Kampfdaten ergänzen historische eigene Clanauftritte aus dem gemeinsamen Archiv. Kein Einbezug fremder Clanauftritte in die Clanbilanz; KPI der Kampfleistung folgt dem gewählten Kaderfilter.
+6. Gemeinsamer UTC-Enddatumsfilter für Kampfleistung, Angriffsquote und Kriegsstatistik einschließlich Archiv. Prognose-/Verstoßliste nach Enddatum sortiert.
+7. Hinweise bei fehlgeschlagenem Datenabruf, Teilabdeckung und unbekannten Werten. Monatsdiagramme bilden Lücken ab; Null ist eine belegte Beobachtung.
+8. Verteidigung: bester erfasster gegnerischer Angriff je Krieg, lokales und archiviertes Material dedupliziert; Anzahl der Kriege mit Verteidigungsbelegen sichtbar.
+9. Prognosebilanz ergänzt paarweisen CW-Planvergleich mit vor Kampfbeginn belegter Planversion. Keine späteren Änderungen, keine eingefrorenen Standardpläne. Rekonstruktion, keine archivierte Live-Prognose. Alte tatsächliche Prognosewerte ohne Snapshot sind nicht wiederherstellbar.
+10. Vorhandene KPI-Raster, Statistikkarten, Matchup-Renderer, Dropdowns und Rahmen weiterverwendet; Zusatzwerte und Planvergleich in DE/EN und Export. Keine neue UI-Familie oder Datenbankmigration.
+
+Offen: produktive D1-Datenabdeckung und tatsächlich gespeicherte Prognose-Snapshots, vollständige Rollen-/Geräteabnahme; reguläre Fortsetzung bei 6.3.6.3 (Clankarten), dann 6.3.7–6.3.15.

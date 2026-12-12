@@ -1,3 +1,6 @@
+import {readManagementAssessment} from '../management-data.js';
+import {recommendationLabels} from '../management-policy.js';
+import {reportManagementEvidence,reportWarScope} from '../war-report-evidence.js';
 import {frameSectionHeader} from '../section-header.js';
 import {routeSubnav} from '../subnav.js';
 import {warPhaseChoice} from './warStatus.js';
@@ -24,7 +27,7 @@ import { t as tr } from "../i18n.js";
 import { store, members, fetchRaidParticipation } from '../store.js';
 import { esc, assetUrl, BLANK_IMG, num, thImg, icons, roleNames, leagueName, fmtDate, fmtDay, fmtMonth, fmtSeason, parseCoc, cocDay, warPhase, starsHtml } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, mountTable, mountPagedList, tableData, exportButtons, noDataMessage } from '../ui.js';
-import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, warHistory, warStarHistory, record, recordByMonth, weekStart } from '../stats.js';
+import { inRange, rangeOptions, rangeStartDay, addDays, memberWarStats, clanWarTotals, summarizeMemberWarRows, warHistory, warStarHistory, record, recordByMonth, weekStart } from '../stats.js';
 import { attackUsageRows, averageAttackUsage } from '../attack-usage.js';
 import { chart, clearChart, lineConfig, cssVar } from '../charts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -344,6 +347,11 @@ function reportTargetCell(member, name) {
     return playerIdentityHtml({name,tag:member?.tag,th:member?.townhallLevel,size:'small'});
 }
 
+function reportCoverage(keys){
+    const labels={wars:uiText("Kriegsdaten"),history:uiText("Kriegslog"),archiveWars:uiText("Spielerarchiv")};
+    const missing=keys.filter(k=>store.dataAvailability?.[k]===false);
+    return missing.length?'<p class="note">'+esc(uiText("Datenabruf fehlgeschlagen · letzte verfügbare Daten:")+' '+missing.map(k=>labels[k]).join(', '))+'</p>':'';
+}
 const warKinds = [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }];
 const kindLabel = (k) => k === 'all' ? tr("all wars") : k === 'cwl' ? tr("CWL wars") : tr("regular wars");
 
@@ -364,14 +372,14 @@ export function reportDataCard(row,columns,{variant='player'}={}){
         const verdict=col('verdict'),reason=col('reason');
         const details=disclosure(['attacker','target','stars','verdict','reason']);
         const extra=`<div class="report-attack-verdict">${verdict?value(verdict):''}${reason?value(reason):''}</div>${details}`;
-        return warMatchupRow({own:warPlayerCell(a,a?.mapPosition,{link}),enemy:warPlayerCell(b,b?.mapPosition,{enemy:true}),center:warMatchupMetric({attack:row.attack,historical:true,empty:row.verdict==='missed'?uiText('Nicht ausgeführt'):tr('Not recorded')}),extra,quality:'unknown',attributes:'data-report-attack'+(row.verdict==='violation'?' data-report-violation':'')});
+        return warMatchupRow({own:warPlayerCell(a,a?.mapPosition,{link}),enemy:warPlayerCell(b,b?.mapPosition,{enemy:true}),center:warMatchupMetric({attack:row.attack,historical:true,empty:row.verdict==='missed'?uiText('Nicht ausgeführt'):tr('Not recorded')}),extra,quality:'unknown',attributes:'data-report-attack'+(row.verdict==='violation'&&!row.provisional?' data-report-violation':'')});
     }
     const player=variant==='player'||variant==='plan-member';
     const mainKeys=variant==='player'?['usage','avg']:variant==='plan-member'?['violations','missed']:variant==='usage'?['rate','used']:variant==='prediction'?['proj','actual']:['stars','dest'];
     const selected=mainKeys.map(col).filter(Boolean);
     // A sparse report still has two slots; never convert unknown data to zero.
     const metrics=mainKeys.map(k=>{const c=col(k);return c?{label:c.label,valueHtml:value(c)}:{label:k==='avg'?tr('Avg stars'):tr('Attack usage'),value:'—'};});
-    const footerKeys=variant==='player'?['wars','used','triple']:variant==='plan-member'?['attacks','penalty','managementEvents']:variant==='prediction'?['date','result','right']:['date','kind','size',...(variant==='stats'?['result']:[])];
+    const footerKeys=variant==='player'?['wars','used','knownUsed','triple']:variant==='plan-member'?['provisionalViolations','penalty','managementEvents']:variant==='prediction'?['date','result','right']:['date','kind','size',...(variant==='stats'?['result']:[])];
     const footer=footerKeys.map(col).filter(Boolean).map(c=>`<span class="report-card-foot-item">${esc(c.label)}: ${value(c)}</span>`).join(' · ');
     const consumed=[...selected.map(c=>c.key),...footerKeys];
     if(player){
@@ -415,41 +423,42 @@ const REPORTS = [
                     ${select('kind', tr("War type"), [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }], s.kind)}
                     ${select('current', tr("Members"), [{ value: 'current', label: tr("Current members"),tone:'win' }, { value: 'everyone', label: tr("Include former") }], s.current)}
                 </div>
-                <div class="kpis five summary-frame-kpis" id="mpKpis"></div>
+                <div class="kpis five summary-frame-kpis" id="mpKpis"></div>${reportCoverage(["wars","archiveWars"])}<p class="note">${uiText("Angriffsquote nur aus bestätigter Teilnahme; Verteidigung: je Krieg stärkster erfasster Gegnerangriff.")}</p>
                 <div class="summary-frame-detail" id="mpTable"></div></section>`;
             const columns = [
                 { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => playerCell(r) },
                 { key: 'th', label: 'TH', cardHidden:true, num: true, value: r => r.th },
                 { key: 'wars', label: tr("Wars"), num: true, value: r => r.wars },
-                { key: 'used', label: tr("Attacks"), num: true, value: r => r.used, render: r => `${r.used}/${r.available}`, exportValue: r => r.used },
-                { key: 'available', label: tr("Available"), num: true, value: r => r.available, hidden: true },
-                { key: 'missed', label: tr("Missed"), num: true, value: r => r.missed, render: r => r.missed ? `<span class="down">${r.missed}</span>` : '0' },
+                { key: 'used', label: tr("Attacks"), num: true, value: r => r.used },
+                {key:'knownUsed',label:uiText("Bestätigte Angriffe"),num:true,value:r=>r.available?r.knownUsed:null,render:r=>r.available?`${r.knownUsed}/${r.available}`:'—',exportValue:r=>r.available?r.knownUsed:null},
+                { key: 'available', label: tr("Available"), num: true, value: r => r.available||null, hidden: true },
+                { key: 'missed', label: tr("Missed"), num: true, value: r => r.missed, render: r => r.missed==null?'—':r.missed ? `<span class="down">${r.missed}</span>` : '0' },
                 { key: 'usage', label: tr("Usage"), num: true, value: r => r.usage, render: r => pctCell(r.usage), exportValue: r => r.usage == null ? '' : +(r.usage * 100).toFixed(1) },
                 { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },
                 { key: 'avg', label: tr("Avg stars"), num: true, value: r => r.avgStars, render: r => fix(r.avgStars), exportValue: r => r.avgStars == null ? '' : +r.avgStars.toFixed(2) },
                 { key: 'triple', label: tr("3-star rate"), num: true, value: r => r.tripleRate, render: r => pctCell(r.tripleRate), exportValue: r => r.tripleRate == null ? '' : +(r.tripleRate * 100).toFixed(1) },
                 { key: 'dest', label: tr("Avg %"), num: true, value: r => r.avgDestruction, render: r => r.avgDestruction == null ? '—' : `${r.avgDestruction.toFixed(1)}%`, exportValue: r => r.avgDestruction == null ? '' : +r.avgDestruction.toFixed(1) },
                 { key: 'thdiff', label: tr("Avg TH hit"), num: true, title: tr("Average Town Hall difference of targets (+ = attacked up)"), value: r => r.avgThDiff, render: r => r.avgThDiff == null ? '—' : (r.avgThDiff > 0 ? '+' : '') + r.avgThDiff.toFixed(1), exportValue: r => r.avgThDiff == null ? '' : +r.avgThDiff.toFixed(2) },
-                { key: 'def', label: tr("Def stars conceded"), num: true, value: r => r.avgConceded, render: r => fix(r.avgConceded), exportValue: r => r.avgConceded == null ? '' : +r.avgConceded.toFixed(2) }
+                {key:'defended',label:uiText("Kriege mit Verteidigungsdaten"),num:true,value:r=>r.defended||null},
+                { key: 'def', label: uiText("Ø gegnerische Sterne"), num: true, value: r => r.avgConceded, render: r => fix(r.avgConceded), exportValue: r => r.avgConceded == null ? '' : +r.avgConceded.toFixed(2) }
             ];
             const allColumns = columns;
             const visibleColumns = columns.filter(c => !c.hidden);
             let table;
             const data = () => {
-                const wars = inRange(store.wars, s.range).filter(w => s.kind === 'all' || w.kind === s.kind);
-                const archiveScope=a=>a.clan===store.clan?.tag&&Date.parse(a.date)<=Date.now()&&(s.kind==='all'||a.kind===(s.kind==='cwl'?'CWL':'CW'))&&
-                    inRange([{startTime:a.date.replace(/[-:]/g,'')}],s.range).length>0;
-                const rows = memberWarStats(wars,store.archiveWars,{archiveScope}).filter(r => s.current === 'everyone' || r.current);
-                return { wars, rows, archiveScope };
+                const scope=reportWarScope({kind:s.kind,from:rangeStartDay(s.range),clan:store.clan?.tag});
+                const wars=store.wars.filter(scope.war);
+                const rows=memberWarStats(wars,store.archiveWars,{archiveScope:scope.archive}).filter(r=>s.current==='everyone'||r.current);
+                return rows;
             };
             const draw = () => {
-                const { wars, rows, archiveScope } = data();
-                const t = clanWarTotals(wars,store.archiveWars,{archiveScope});
+                const rows=data();
+                const t=summarizeMemberWarRows(rows);
                 body.querySelector('#mpKpis').innerHTML = [
                     kpi(tr("Wars"), t.wars, rangeLabel(s.range)),
                     kpi(tr("Avg stars"), fix(t.avgStars), tr("{0} attacks", num(t.attacks))),
                     kpi(tr("3-star rate"), pctCell(t.tripleRate), tr("{0} triples", t.triples)),
-                    kpi(tr("Missed attacks"), t.missed??"—", t.wars&&t.missed!=null ? tr("{0} per war", (t.missed / t.wars).toFixed(1)) : '', t.missed ? 'down' : ''),
+                    kpi(tr("Missed attacks"), t.missed??"—", t.available?uiText("Bestätigte Angriffe")+": "+t.knownUsed+"/"+t.available:uiText("Teilnahme nicht bestätigt"), t.missed ? 'down' : ''),
                     kpi(tr("Avg destruction"), t.avgDestruction == null ? '—' : `${t.avgDestruction.toFixed(1)}%`)
                 ].join('');
                 if (!table) table = mountWarReportCards(body.querySelector('#mpTable'), { columns: visibleColumns, rows, sort: { key: 'stars', dir: 'desc' }, caption: tr("Member war performance"), noun: 'members',variant:'player',remember:s.memberCards??={} });
@@ -474,7 +483,7 @@ const REPORTS = [
             body.innerHTML = `<section class="card summary-frame"><div class="card-head"><div><h2 class="card-title">${tr("Attack usage per war")}</h2><p class="card-sub">${tr("Actual attacks divided by available attacks. Only confirmed final totals; each war has equal weight in the average.")}</p></div></div><div class="section-filters">
                 ${select('range', tr("Time range"), rangeOptions, s.range)}
                 ${select('kind',tr("War type"),warKinds,s.kind)}
-                </div><div class="kpis summary-frame-kpis" id="auKpis"></div>
+                </div><div class="kpis summary-frame-kpis" id="auKpis"></div>${reportCoverage(["wars","history"])}
                 <div class="summary-frame-detail">
                 <div class="chart-box"><canvas id="auChart" aria-label="${tr('Attack usage per war')}"></canvas></div><p id="auChartEmpty" class="note" hidden>${tr("No data")}</p></div></section>
                 <section class="card"><div class="card-head"><h2 class="card-title">${tr("All wars")}</h2></div><div id="auTable"></div></section>`;
@@ -489,13 +498,13 @@ const REPORTS = [
             ];
             let table;
             const draw=()=>{
-                const from=rangeStartDay(s.range);
-                const rows=attackUsageRows(store.wars,store.history?.warlog||[],store.clan.tag).filter(r=>(s.kind==='all'||r.kind===s.kind)&&(!from||cocDay(r.endTime)>=from));
+                const scope=reportWarScope({kind:s.kind,from:rangeStartDay(s.range),clan:store.clan.tag});
+                const rows=attackUsageRows(store.wars,store.history?.warlog||[],store.clan.tag).filter(scope.war);
                 const avg=averageAttackUsage(rows);
                 body.querySelector('#auKpis').innerHTML=[
                     kpi(tr('Avg attack usage'),pctCell(avg.rate,1),tr('{0} wars',avg.count)),
-                    kpi(tr('Attacks'),num(rows.reduce((n,r)=>n+r.used,0))),
-                    kpi(tr('Available'),num(rows.reduce((n,r)=>n+r.available,0))),
+                    kpi(tr('Attacks'),rows.length?num(rows.reduce((n,r)=>n+r.used,0)):'—'),
+                    kpi(tr('Available'),rows.length?num(rows.reduce((n,r)=>n+r.available,0)):'—'),
                     kpi(tr('Wars'),num(rows.length),rangeLabel(s.range))
                 ].join('');
                 const chronological=[...rows].reverse();
@@ -521,9 +530,9 @@ const REPORTS = [
         id: 'war-stats', icon: icons.wars, title: tr("Clan war statistics"),
         desc: tr("Win/loss record by month, star rate per war, and every war result."),
         render(body, s) {
-            s.kind ??= 'regular';
-            body.innerHTML = `<section class="card summary-frame"><div class="card-head"><h2 class="card-title">${tr("Clan war statistics")}</h2></div><div class="section-filters">${select('kind', tr("War type"), [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }], s.kind)}</div>
-                <div class="kpis five summary-frame-kpis" id="wsKpis"></div>
+            s.kind ??= 'regular'; s.range ??= 'all';
+            body.innerHTML = `<section class="card summary-frame"><div class="card-head"><h2 class="card-title">${tr("Clan war statistics")}</h2></div><div class="section-filters">${select("range",tr("Time range"),rangeOptions,s.range)} ${select('kind', tr("War type"), [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }], s.kind)}</div>
+                <div class="kpis five summary-frame-kpis" id="wsKpis"></div>${reportCoverage(["wars","history","archiveWars"])}<p class="note">${uiText("CWL-Saisonwerte ohne Einzelgegner ausgeschlossen. Kampfwerte basieren auf erfassten Angriffen.")}</p>
                 <div class="grid-2 summary-frame-detail cw-report-charts">
                     <section><div class="card-head"><div><h2 class="card-title">${tr("Record by month")}</h2><p class="card-sub">${tr("Includes the clan's public war log")}</p></div></div>
                         <div class="chart-box"><canvas id="wsMonths" aria-label="${tr("Wins, losses and draws by month")}"></canvas></div><p id="wsMonthsEmpty" class="note" hidden>${tr("No data")}</p>
@@ -540,31 +549,37 @@ const REPORTS = [
                 { key: 'result', label: tr("Result"), value: r => r.result || '', render: r => r.result ? `<span class="badge ${r.result}">${{ win: tr("Win"), loss: tr("Loss"), draw: tr("Draw") }[r.result]}</span>` : '—', exportValue: r => ({ win: tr("Win"), loss: tr("Loss"), draw: tr("Draw") }[r.result] || '') },
                 { key: 'stars', label: tr("Stars"), num: true, value: r => r.clanStars, render: r => `${r.clanStars ?? '—'} – ${r.oppStars ?? '—'}`, exportValue: r => r.clanStars },
                 { key: 'oppStars', label: tr("Opp. stars"), num: true, value: r => r.oppStars, hidden: true },
-                { key: 'dest', label: tr("Destruction"), num: true, value: r => r.clanDest, render: r => r.clanDest == null || (r.kind === 'cwl' && !r.id) ? '—' : `${r.clanDest.toFixed(1)}% – ${(r.oppDest ?? 0).toFixed(1)}%`, exportValue: r => r.clanDest == null || (r.kind === 'cwl' && !r.id) ? '' : +r.clanDest.toFixed(2) },
+                { key: 'dest', label: tr("Destruction"), num: true, value: r => r.clanDest, render: r => r.clanDest == null || (r.kind === 'cwl' && !r.id) ? '—' : `${r.clanDest.toFixed(1)}% – ${Number.isFinite(r.oppDest)?r.oppDest.toFixed(1)+'%':'—'}`, exportValue: r => r.clanDest == null || (r.kind === 'cwl' && !r.id) ? '' : +r.clanDest.toFixed(2) },
                 { key: 'oppDest', label: tr("Opp. destruction"), num: true, value: r => r.oppDest, hidden: true }
             ];
             const visible = columns.filter(c => !c.hidden);
             let table;
-            const entries = () => warHistory().filter(e => e.phase === 'ended' || e.result).filter(e => s.kind === 'all' || e.kind === s.kind);
+            const entries = () => warHistory().filter(e => !e.aggregate&&(e.phase === 'ended' || e.result)&&reportWarScope({kind:s.kind,from:rangeStartDay(s.range),clan:store.clan.tag}).war(e));
             const draw = () => {
                 const list = entries();
                 const rec = record(list);
                 const scores=warStarHistory(list);
-                const tracked = store.wars.filter(w => s.kind === 'all' || w.kind === s.kind);
-                const t = clanWarTotals(tracked,store.archiveWars);
+                const scope=reportWarScope({kind:s.kind,from:rangeStartDay(s.range),clan:store.clan.tag});
+                const tracked = store.wars.filter(scope.war);
+                const t = clanWarTotals(tracked,store.archiveWars,{archiveScope:scope.archive});
                 body.querySelector('#wsKpis').innerHTML = [
-                    kpi(tr("Record"), `${rec.win}–${rec.loss}–${rec.draw}`, tr("{0} wars (W–L–D)", rec.total)),
+                    kpi(tr("Record"), rec.total?`${rec.win}–${rec.loss}–${rec.draw}`:'—', tr("{0} wars (W–L–D)", rec.total)),
                     kpi(tr("Win rate"), rec.total ? `${Math.round(rec.winRate * 100)}%` : '—'),
                     kpi(tr("Star rate"), pctCell(scores.length?scores.reduce((sum,e)=>sum+e.rate,0)/scores.length:null), tr("{0} wars",scores.length)),
-                    kpi(tr("Avg stars / attack"), fix(t.avgStars)),
-                    kpi(tr("3-star rate"), pctCell(t.tripleRate))
+                    kpi(tr("Avg stars / attack"), fix(t.avgStars),tr("{0} attacks",num(t.attacks))),
+                    kpi(tr("3-star rate"), pctCell(t.tripleRate),tr("{0} triples",t.triples))
                 ].join('');
                 if (!table) table = mountWarReportCards(body.querySelector('#wsTable'), { columns: visible, rows: list, sort: { key: 'date', dir: 'desc' }, caption: tr("All wars"), noun: 'wars',variant:'stats',remember:s.warCards??={} });
                 else table.setRows(list);
 
                 const months = recordByMonth(list);
-                const keys = [...months.keys()].slice(-18);
-                const ds = (label, k, color) => ({ label, data: keys.map(m => months.get(m)[k]), backgroundColor: color, borderRadius: 3, stack: 's' });
+                const keys = [];
+                const newest=[...months.keys()].at(-1),oldest=[...months.keys()][0];
+                if(newest){const end=new Date(newest+'-01T00:00:00Z'),start=new Date(end);start.setUTCMonth(start.getUTCMonth()-17);
+                    if(oldest>start.toISOString().slice(0,7))start.setTime(Date.parse(oldest+'-01T00:00:00Z'));
+                    while(start<=end){keys.push(start.toISOString().slice(0,7));start.setUTCMonth(start.getUTCMonth()+1);}
+                }
+                const ds = (label, k, color) => ({ label, data: keys.map(m => months.get(m)?.[k]??null), backgroundColor: color, borderRadius: 3, stack: 's' });
                 drawReportChart(body,'wsMonths',keys.length?{
                     type: 'bar',
                     data: { labels: keys.map(fmtMonth), datasets: [ds(tr("Wins"), 'win', cssVar('--chart-good')), ds(tr("Losses"), 'loss', cssVar('--chart-bad')), ds(tr("Draws"), 'draw', cssVar('--chart-neutral'))] },
@@ -576,13 +591,14 @@ const REPORTS = [
                 drawReportChart(body,'wsStars',config);
             };
             bindSelect(body, 'kind', v => { s.kind = v; draw(); });
+            bindSelect(body, 'range', v => { s.range = v; draw(); });
             draw();
             return {
                 xlsx: () => exportExcel(tr("Clan war statistics"), [
                     { name: tr("Wars"), ...tableData(columns, table.getSorted()) },
                     { name: tr("By month"), header: [tr("Month"), tr("Wins"), tr("Losses"), tr("Draws")], body: [...recordByMonth(entries())].map(([m, r]) => [m, r.win, r.loss, r.draw]) }
-                ], { subtitle: kindLabel(s.kind) }),
-                pdf: () => exportPdf(tr("Clan war statistics"), kindLabel(s.kind), [tableData(columns, table.getSorted())], { charts: ['wsMonths','wsStars'].map(id=>body.querySelector('#'+id)).filter(c=>!c.parentElement.hidden) })
+                ], { subtitle: rangeLabel(s.range)+" · "+kindLabel(s.kind) }),
+                pdf: () => exportPdf(tr("Clan war statistics"), rangeLabel(s.range)+" · "+kindLabel(s.kind), [tableData(columns, table.getSorted())], { charts: ['wsMonths','wsStars'].map(id=>body.querySelector('#'+id)).filter(c=>!c.parentElement.hidden) })
             };
         }
     },
@@ -594,7 +610,7 @@ const REPORTS = [
             s.kind ??= 'regular';
             body.innerHTML = `<section class="card summary-frame"><div class="card-head"><h2 class="card-title">${tr("Prediction track record")}</h2></div><div class="section-filters">${select('limit', tr("Wars"), [{ value: '10', label: tr("Last 10") }, { value: '25', label: tr("Last 25") }, { value: 'all', label: tr("All tracked") }], s.limit)} ${select('kind',tr("War type"),warKinds,s.kind)}</div>
                 <div class="kpis five summary-frame-kpis" id="prKpis" aria-live="polite"></div>
-                <div class="summary-frame-detail"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div><p class="note">${uiText("Das Referenzmodell verwendet die bisherige Grundsimulation ohne individuelle gelernte Matchup- und Rush-Korrektur. Es ist kein archivierter früherer Softwarestand.")}</p></div></section>
+                <div class="summary-frame-detail"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div>${reportCoverage(["wars","history","archiveWars"])}<p class="note">${uiText("Das Referenzmodell verwendet die bisherige Grundsimulation ohne individuelle gelernte Matchup- und Rush-Korrektur. Es ist kein archivierter früherer Softwarestand.")}</p></div><div class="summary-frame-detail"><h2 class="card-title">${uiText("Planvergleich · CW")}</h2><p class="card-sub">${uiText("Gleiche Kriege, mit und ohne nachweisbaren Plan vor Kampfbeginn. Keine damals gespeicherte Prognose.")}</p><div id="prPlanComparison" aria-live="polite"></div></div></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${uiText("Unser aktuelles Prognosemodell")}</h2><p class="card-sub">${uiText("Rückrechnung vor Kampfbeginn · keine gespeicherten damaligen Prognosen")}</p></div><span class="badge gold">${uiText("Matchup-Modell")}</span></div>
                     <div class="cw-report-data-grid cw-forecast-method">
                         <div class="cw-report-metric"><strong>1 · Matchups</strong><span class="note">${uiText("TH-Stufen, individuelle Stern- und Zerstörungsleistung gegen vergleichbare Ziele; Clanwerte als Rückfall bei wenig Daten.")}</span></div>
@@ -622,6 +638,7 @@ const REPORTS = [
                 {key:'starError',label:tr("Mean absolute star error"),num:true,value:r=>(Math.abs(r.pre.us.mean-r.war.clan.stars)+Math.abs(r.pre.them.mean-r.war.opponent.stars))/2,render:r=>fix((Math.abs(r.pre.us.mean-r.war.clan.stars)+Math.abs(r.pre.them.mean-r.war.opponent.stars))/2,1)},
                 {key:'coverage',label:uiText("Individuelle Matchup-Daten (wir / Gegner)"),value:r=>r.pre.inputs.ourMatchupPlayers,render:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`,exportValue:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`},
                 {key:'reference',label:uiText("Referenzmodell · Prognose"),value:r=>r.legacy?call[r.legacy.outcome]:'—',render:r=>r.legacy?`${call[r.legacy.outcome]} · ${Math.round(r.legacy.us.mean)}–${Math.round(r.legacy.them.mean)} ★`:'—',exportValue:r=>r.legacy?`${call[r.legacy.outcome]} · ${Math.round(r.legacy.us.mean)}–${Math.round(r.legacy.them.mean)}`:'—'},
+                {key:'planned',label:uiText("Mit historischem Plan"),value:r=>r.planned?call[r.planned.outcome]:null,render:r=>r.planned?`${call[r.planned.outcome]} · ${pctCell(r.planned.pWin)} · ${fix(r.planned.us.mean,1)}–${fix(r.planned.them.mean,1)} ★`:'—',exportValue:r=>r.planned?`${call[r.planned.outcome]} · ${pctCell(r.planned.pWin)} · ${fix(r.planned.us.mean,1)}–${fix(r.planned.them.mean,1)}`:null},
                 {key:'interval',label:uiText("80 % Sternintervall (wir / Gegner)"),value:r=>r.pre.us.hi-r.pre.us.lo,render:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`,exportValue:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`}
             ];
             let table = null, rows = [], run = 0;
@@ -629,9 +646,9 @@ const REPORTS = [
                 const id = ++run;
                 const box = body.querySelector('#prTable');
                 table=null;rows=[];box.innerHTML = ("<p class=\"note\">" + tr("Checking past predictions…") + "</p>");
-                body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';
+                body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';body.querySelector('#prPlanComparison').innerHTML='';
                 const limit = s.limit === 'all' ? Infinity : Number(s.limit);
-                predictionRecord(store.wars.filter(w => s.kind==='all'||(s.kind==='cwl' ? w.kind==='cwl' : w.kind!=='cwl')), { limit, compare:true, cancelled: () => id !== run || !box.isConnected }).then(list => {
+                Promise.resolve(store.session?.role&&store.warPlansState!=='ok'?loadWarPlans():null).then(()=>predictionRecord(store.wars.filter(w => s.kind==='all'||(s.kind==='cwl' ? w.kind==='cwl' : w.kind!=='cwl')), { limit, compare:true, comparePlan:store.warPlansState==='ok', cancelled: () => id !== run || !box.isConnected })).then(list => {
                     if (!list || id !== run || !box.isConnected) return;
                     rows = list;
                     const a = recordAccuracy(rows);
@@ -644,6 +661,13 @@ const REPORTS = [
                         [tr("Mean absolute star error"),fix(error(paired,'legacy'),2),fix(error(paired,'pre'),2)]
                     ];
                     body.querySelector('#prComparison').innerHTML=paired.length?`<p class="note">${tr("{0} wars",paired.length)} · ${tr("Retrospective comparison, not saved historical forecasts")}</p><div class="kpis summary-frame-kpis">${metrics.map(([label,old,current])=>kpi(label,current,tr("Previous model")+": "+old,"",{beforeSub:`<small class="note">${tr("New model")}</small>`})).join('')}</div>${paired.length<20?'<p class="note">'+tr("Small comparison sample")+'</p>':''}`:'<p class="note">'+tr("No finished tracked wars yet.")+'</p>';
+                    const withPlan=rows.filter(r=>r.planned),baseline=recordAccuracy(withPlan),planned=recordAccuracy(withPlan.map(r=>({...r,pre:r.planned})));
+                    body.querySelector('#prPlanComparison').innerHTML=withPlan.length?`<p class="note">${tr("{0} wars",withPlan.length)}</p><div class="kpis summary-frame-kpis">${[
+                        [tr("Called it"),`${planned.hits}/${planned.n}`,`${baseline.hits}/${baseline.n}`],
+                        [tr("Brier score"),fix(planned.brier,3),fix(baseline.brier,3)],
+                        [tr("Chance given to the result"),pctCell(planned.given,1),pctCell(baseline.given,1)],
+                        [tr("Mean absolute star error"),fix(error(withPlan,'planned'),2),fix(error(withPlan,'pre'),2)]
+                    ].map(([label,v,base])=>kpi(label,v,uiText("Ohne Plan")+": "+base)).join('')}</div>${withPlan.length<20?'<p class="note">'+tr("Small comparison sample")+'</p>':''}`:'<p class="note">'+uiText("Kein historischer CW-Plan vor Kampfbeginn nachweisbar oder zugänglich.")+'</p>';
                     body.querySelector('#prKpis').innerHTML = [
                         kpi(tr("Called it"), a.n ? `${a.hits}/${a.n}` : '—', a.n ? tr("{0}% of wars", Math.round(a.hits / a.n * 100)) : uiText("Keine vollständig erfassten Kriege")),
                         kpi(tr("Chance given to the result"), a.given == null ? '—' : pctCell(a.given), uiText("Durchschnitt · höher ist besser")),
@@ -654,7 +678,7 @@ const REPORTS = [
                     if (!rows.length) { box.innerHTML = ("<p class=\"empty\">" + tr("No finished tracked wars yet.") + "</p>"); table = null; return; }
                     if (!table) { box.innerHTML = ''; table = mountWarReportCards(box, { columns, rows, sort: { key: 'date', dir: 'desc' }, caption: tr("Pre-war prediction vs result"), noun: 'wars',variant:'prediction',remember:s.warCards??={} }); }
                     else table.setRows(rows);
-                }).catch(error=>{if(id===run&&box.isConnected){console.error(error);table=null;rows=[];box.innerHTML=("<p class=\"note\">"+uiText("Prognoseauswertung konnte nicht berechnet werden.")+"</p>");body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';}});
+                }).catch(error=>{if(id===run&&box.isConnected){console.error(error);table=null;rows=[];box.innerHTML=("<p class=\"note\">"+uiText("Prognoseauswertung konnte nicht berechnet werden.")+"</p>");body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';body.querySelector('#prPlanComparison').innerHTML='';}});
             };
             bindSelect(body, 'limit', v => { s.limit = v; draw(); });
             bindSelect(body, 'kind', v => { s.kind = v; draw(); });
@@ -668,9 +692,9 @@ const REPORTS = [
     },
     {
         id: 'war-plan', icon: icons.plan, title: tr("War plan violations"),
-        desc: uiText("Historische Zielregeln, tatsächliche Pflichtangriffe und bewertete Planverstöße getrennt prüfen."),
+        desc: uiText("Historische Zielregeln, tatsächliche Pflichtangriffe und aktuelle Managementbewertung getrennt prüfen."),
         render(body, s) {
-            const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation').sort((a,b)=>b.startTime.localeCompare(a.startTime));
+            const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation').sort((a,b)=>+parseCoc(b.endTime)-+parseCoc(a.endTime));
             if (!wars.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No regular wars to check yet") + "</strong>" + tr("The report fills in once battle day starts.") + "</div>"); return null; }
             // War plans are private to signed-in clan members.
             const access = plansState();
@@ -690,13 +714,15 @@ const REPORTS = [
             const rows = results.flatMap(r => r.rows).map((r, i) => ({ ...r, seq: i }));
             const byTag = new Map();
             for (const r of results) for (const m of r.members) {
-                const x = byTag.get(m.tag) || { ...m, wars: 0, attacks: 0, onTarget: 0, allowed: 0, violations: 0, unclear: 0, missed: 0, penalty: 0, managementEvents: 0, confirmedWars:0 };
+                const x = byTag.get(m.tag) || { ...m, wars: 0, attacks: 0, onTarget: 0, allowed: 0, violations: 0, provisionalViolations:0, unclear: 0, missed: 0, penalty: 0, managementEvents: null, managementRecommendation:null, confirmedWars:0, sanctionWars:0 };
                 x.wars++;
-                for (const k of ['attacks','onTarget','allowed','violations','unclear','penalty']) x[k] += m[k];
-                if(m.missed!==null){x.confirmedWars++;x.missed+=m.missed;x.managementEvents+=m.managementEvents;}
+                for (const k of ['attacks','onTarget','allowed','unclear']) x[k] += m[k];
+                if(r.confirmed)x.violations+=m.violations;else x.provisionalViolations+=m.violations;
+                if(m.missed!==null){x.confirmedWars++;x.missed+=m.missed;}
+                if(r.sanctionsConfirmed){x.sanctionWars++;x.penalty+=m.penalty;}
                 byTag.set(m.tag, x);
             }
-            const summary = [...byTag.values()];
+            let summary = [...byTag.values()];
             const one = results[0],unsaved=results.filter(r=>r.source!=='saved').length;
             const sourceLabel=r=>r.source==='saved'?uiText("Gespeicherter Kriegsplan"):r.source==='frozen'?uiText("Historische Standardregeln · kein verbindlicher Plan"):uiText("Kein historischer Plan belegt");
             const penaltyLabel=r=>({loss:uiText("Nur bei Niederlage"),always:uiText("Bei jedem Kriegsergebnis"),never:uiText("Keine negative Bewertung")}[r.plan.rules.planPenalty]);
@@ -708,22 +734,24 @@ const REPORTS = [
                     ${select('scope', tr("Wars"), [{ value: 'one', label: tr("One war") }, { value: '5', label: tr("Last 5") }, { value: '10', label: tr("Last 10") }, { value: 'all', label: tr("All tracked") }], s.scope)}
                     ${single ? select('war', tr("War"), wars.map(w => ({ value: w.id, label: warLabel(w),...warPhaseChoice(warPhase(w)) })), s.war) : ''}
                 </div>
-                <div class="kpis summary-frame-kpis" id="wpKpis"></div><div class="summary-frame-detail">${planCard}<details class="scout-more"><summary>${uiText("Wie wird bewertet?")}</summary><p class="note">${uiText("Freie Angriffe und freigegebene Ziele sind zulässig. Zieländerungen gelten nur ab dem nachweisbaren Zeitpunkt. Tatsächlich fehlende Angriffe werden erst nach bestätigtem Kriegsende gezählt. Ein bewerteter Planverstoß zählt nach den gespeicherten Regeln als verpasster Angriff; für die Managementbewertung zählt maximal ein Ereignis pro Spieler und Krieg, auch wenn beide Angriffe fehlen.")}</p></details></div></section>
+                <div class="kpis summary-frame-kpis" id="wpKpis"></div>${reportCoverage(["wars"])}<p id="wpManagementNotice" class="note" aria-live="polite"></p><div class="summary-frame-detail">${planCard}<details class="scout-more"><summary>${uiText("Wie wird bewertet?")}</summary><p class="note">${uiText("Freie Angriffe und freigegebene Ziele sind zulässig. Zieländerungen gelten nur ab dem nachweisbaren Zeitpunkt. Tatsächlich fehlende Angriffe werden erst nach bestätigtem Kriegsende gezählt. Ein bewerteter Planverstoß zählt nach den gespeicherten Regeln als verpasster Angriff. Management-Ereignisse stammen aus der aktuellen Mitgliederbewertung (Regelgrenzen, Schonfrist und Zeitraum); keine automatische Verwarnung.")}</p></details></div></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("By member")}</h2><p class="card-sub">${single ? uiText("Letzter gespeicherter Plan; Angriffe werden nach der jeweils gültigen Planversion geprüft.") : uiText("Summen über die gewählten Kriege")}</p></div></div><div id="wpMembersTable"></div></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Every attack")}</h2><p class="card-sub">${uiText("Mit Begründung der Regelbewertung")}</p></div>
                     <div class="section-filters">${select('wpFilter', tr("Show attacks"), [{ value: 'all', label: tr("All") }, { value: 'issues', label: tr("Only issues"),tone:'warn' }], s.filter)}</div></div><div id="wpAttacksTable"></div></section>`;
 
-            const count = (...v) => rows.filter(r => v.includes(r.verdict)).length;
+            const count = (...v) => rows.filter(r => v.includes(r.verdict)&&!r.provisional).length;
             const made = rows.filter(r => r.attack).length;
-            body.querySelector('#wpKpis').innerHTML = [
+            const drawKpis=()=>{body.querySelector('#wpKpis').innerHTML = [
                 kpi(uiText("Plan eingehalten"), count('onTarget'), `${uiText("von")} ${made} ${uiText("erfassten Angriffen")}`),
                 kpi(tr("Allowed"), count('open', 'free', 'cleanup'), uiText("Freie Zielwahl")),
                 kpi(tr("Violations"), count('violation'), uiText("Nachweisbare Verstöße gegen Zielregeln"), count('violation') ? 'down' : ''),
+                kpi(uiText("Vorläufige Verstöße"), rows.filter(r=>r.provisional).length, uiText("Kriegsende nicht bestätigt")),
                 kpi(tr("Can’t tell"), count('unclear'), uiText("Angriffsdaten nicht eindeutig")),
                 kpi(tr("Missed attacks"), results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.missed,0):'—', uiText("Nur bestätigte Kriegsenden")),
-                kpi(uiText("Bewertete Planverstöße"),summary.reduce((n,m)=>n+m.penalty,0),uiText("Nach gespeicherter Sanktionsregel")),
-                kpi(uiText("Management-Ereignisse"),results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.managementEvents,0):'—',uiText("Max. eins pro Spieler und Krieg"))
-            ].join('');
+                kpi(uiText("Bewertete Planverstöße"),results.some(r=>r.sanctionsConfirmed)?summary.reduce((n,m)=>n+m.penalty,0):"—",uiText("Nach gespeicherter Sanktionsregel")),
+                kpi(uiText("Management-Ereignisse"),summary.some(m=>m.managementEvents!==null)?summary.reduce((n,m)=>n+(m.managementEvents??0),0):'—',uiText("Aktuelle Bewertung ·")+ " "+summary.filter(m=>m.managementEvents!==null).length+"/"+summary.length+" "+uiText("Spieler"))
+            ].join('');};
+            drawKpis();
 
             const flag = (n) => n ? `<b class="down">${n}</b>` : '0';
             const memberCols = [
@@ -737,10 +765,12 @@ const REPORTS = [
                 { key: 'onTarget', label: tr("On target"), num: true, value: r => r.onTarget },
                 { key: 'allowed', label: tr("Allowed"), num: true, title: tr("Open bases and clean-ups"), value: r => r.allowed },
                 { key: 'violations', label: tr("Violations"), num: true, value: r => r.violations, render: r => flag(r.violations) },
+                {key:'provisionalViolations',label:uiText("Vorläufige Verstöße"),num:true,value:r=>r.provisionalViolations},
                 { key: 'unclear', label: tr("Can’t tell"), num: true, value: r => r.unclear },
                 {key:'missed',label:uiText("Nicht ausgeführt"),num:true,value:r=>r.confirmedWars?r.missed:null,render:r=>r.confirmedWars?flag(r.missed):'—'},
-                {key:'penalty',label:uiText("Bewertete Planverstöße"),num:true,value:r=>r.penalty,render:r=>flag(r.penalty)},
-                {key:'managementEvents',label:uiText("Management-Ereignisse"),num:true,value:r=>r.confirmedWars?r.managementEvents:null,render:r=>r.confirmedWars?flag(r.managementEvents):'—'},
+                {key:'penalty',label:uiText("Bewertete Planverstöße"),num:true,value:r=>r.sanctionWars?r.penalty:null,render:r=>r.sanctionWars?flag(r.penalty):'—'},
+                {key:'managementEvents',label:uiText("Management-Ereignisse"),num:true,value:r=>r.managementEvents,render:r=>r.managementEvents===null?'—':flag(r.managementEvents)},
+                {key:'managementRecommendation',label:uiText("Aktuelle Empfehlung"),value:r=>r.managementRecommendation?tr(recommendationLabels[r.managementRecommendation]):null},
                 {key:'confirmedWars',label:uiText("Bestätigte Kriegsenden"),num:true,value:r=>r.confirmedWars}
             ];
             const who = (m) => m ? `#${m.mapPosition} ${m.name}` : '';
@@ -754,13 +784,21 @@ const REPORTS = [
                 { key: 'target', label: tr("Target"), value: r => r.base ? r.base.mapPosition : null, render: r => r.base ? reportTargetCell(r.base,who(r.base)) : '—', exportValue: r => r.base ? `#${r.base.mapPosition} ${r.base.name}` : '' },
                 { key: 'stars', label: tr("Result"), num: true, value: r => r.attack ? r.attack.stars * 1000 + r.attack.destructionPercentage : null,
                     render: r => r.attack ? `${starsHtml(r.attack.stars)} ${r.attack.destructionPercentage}%` : '—', exportValue: r => r.attack ? `${r.attack.stars} stars, ${r.attack.destructionPercentage}%` : '' },
-                { key: 'verdict', label: tr("Verdict"), value: r => verdictLabels[r.verdict], render: r => `<span class="badge ${VERDICTS[r.verdict].tone}">${verdictLabels[r.verdict]}</span>` },
+                { key: 'verdict', label: tr("Verdict"), value: r => r.provisional?uiText("Vorläufiger Verstoß"):verdictLabels[r.verdict], render: r => `<span class="badge ${r.provisional?"warn":VERDICTS[r.verdict].tone}">${r.provisional?uiText("Vorläufiger Verstoß"):verdictLabels[r.verdict]}</span>` },
                 { key: 'reason', label: tr("Why"), sortable: false, className: 'wrap', value: r => uiText(r.reason), render: r => `<div class="why">${esc(uiText(r.reason))}</div>` }
             ];
             const issues = new Set(['violation', 'unclear', 'optedOut', 'missed']);
             const shown = () => s.filter === 'issues' ? rows.filter(r => issues.has(r.verdict)) : rows;
             const members = mountWarReportCards(body.querySelector('#wpMembersTable'), { columns: memberCols, rows: summary, sort: single ? { key: 'pos', dir: 'asc' } : { key: 'violations', dir: 'desc' }, caption: tr("War plan results by member"), limit: 15, noun: 'members',variant:'plan-member',remember:s.memberCards??={} });
             const attacks = mountWarReportCards(body.querySelector('#wpAttacksTable'), { columns: attackCols, rows: shown(), sort: { key: 'seq', dir: 'asc' }, caption: tr("Every attack with its verdict"), limit: 15, noun: 'attacks',variant:'attack',remember:s.attackCards??={} });
+            // Same current assessment used by roster/profile/dashboard; no per-war policy copy.
+            const managementRequest=readManagementAssessment().catch(()=>null);
+            managementRequest.then(assessment=>{
+                if(!body.isConnected)return;
+                body.querySelector("#wpManagementNotice").textContent=assessment?uiText("Management-Ereignisse beziehen sich auf die aktuell gültige Regelperiode."):uiText("Managementbewertung nicht verfügbar.");
+                summary=reportManagementEvidence(results,summary,assessment);
+                drawKpis();members.setRows(summary);
+            });
 
             const go = () => {
                 history.replaceState(null, '', s.scope === 'one' ? `#/wars/analysis/war-plan/${encodeURIComponent(s.war)}` : '#/wars/analysis/war-plan');
@@ -776,7 +814,7 @@ const REPORTS = [
             return {
                 xlsx: () => exportExcel(title, [
                     { name: tr("By member"), ...tableData(memberCols, members.getSorted()) },
-                    { name: tr("Attacks"), ...tableData(attackCols, rows), cols: [...(single ? [] : [28]), 8, 24, 8, 24, 16, 26, 90] },
+                    { name: tr("Attacks"), ...tableData(attackCols, rows) },
                     { name: tr("Plans"), header: [tr("War start"), tr("Opponent"), uiText("Regelgrundlage"), uiText("Regeln"), uiText("Teilnahme bestätigt")], body: planRows() }
                 ], { subtitle: sub() }),
                 pdf: () => exportPdf(title, sub(), [

@@ -1,3 +1,4 @@
+import {preBattlePlan} from '../warPlan.js';
 import {warPhaseStatusBadge} from './warStatus.js';
 import {playerCardHtml} from './playerCard.js';
 import {uiText,locale} from '../i18n.js';
@@ -342,8 +343,8 @@ export function drawTimeline(slot, war) {
 }
 
 /** Pre-war predictions for ended tracked wars, newest first: [{ war, pre, result }] (computed in the background). */
-export async function predictionRecord(wars, { limit = 10, cancelled = () => false, compare = false } = {}) {
-    const list = wars.filter(w => warPhase(w) === 'ended' && completeWar(w)).sort((a, b) => b.startTime.localeCompare(a.startTime)).slice(0, limit);
+export async function predictionRecord(wars, { limit = 10, cancelled = () => false, compare = false, comparePlan=false } = {}) {
+    const list = wars.filter(w => warPhase(w) === 'ended' && completeWar(w)&&[w.clan,w.opponent].every(side=>Number.isInteger(side.stars)&&side.stars>=0&&side.stars<=3*w.teamSize&&Number.isFinite(side.destructionPercentage)&&side.destructionPercentage>=0&&side.destructionPercentage<=100)).sort((a, b) => +parseCoc(b.endTime)-+parseCoc(a.endTime)).slice(0, limit);
     const out = [];
     for (const war of list) {
         await yieldToPage();
@@ -351,7 +352,9 @@ export async function predictionRecord(wars, { limit = 10, cancelled = () => fal
         const pre = prewarPrediction(war, store.wars,{model:'learned'});
         if (pre) {
             const legacy=compare?prewarPrediction(war,store.wars,{model:'legacy'}):null;
-            out.push({ war, pre, legacy, result: warResult(war) });
+            const saved=store.warPlans?.plans?.[war.id];
+            const planned=comparePlan&&preBattlePlan(war,saved)?prewarPrediction(war,store.wars,{model:"learned",cwPlan:saved}):null;
+            out.push({ war, pre, legacy, planned, result: warResult(war) });
         }
     }
     return out;
