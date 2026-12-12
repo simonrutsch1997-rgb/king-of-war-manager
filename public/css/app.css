@@ -3829,3 +3829,24 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 .cwl-progression-frame,.cwl-history-step,.cwl-history-chart-scroll{background:var(--surface-2);border:0;border-radius:var(--radius-sm)}
 .war-planner-layout .war-planner-group .select{width:100%;min-width:0;max-width:100%}
 .war-planner-layout .war-planner-module .card:not(.war-hero){box-shadow:none}
+
+/* Shared player planning: one identity, one neutral secondary surface per
+   player; each attack uses dividers, not a nested card. */
+.war-planner-player[data-war-planner-player]{display:grid;gap:12px;padding:12px;border:0;border-radius:var(--radius-sm);background:var(--surface-2);min-width:0}
+.war-planner-layout .war-planner-player[data-war-planner-player]{padding:12px;border:0;border-radius:var(--radius-sm)}
+.war-planner-player-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.war-planner-player-head>.dashboard-detail-player{display:flex;align-items:center;gap:12px;min-width:0;text-align:left;flex-wrap:wrap}
+.war-planner-player-head>.dashboard-detail-player .dashboard-detail-identity{flex-direction:row;justify-content:flex-start}
+.war-planner-player .shared-war-slots{display:grid;gap:0;min-width:0}
+.war-planner-player .dashboard-detail-matchup{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:12px 0;box-shadow:none}
+.war-planner-player .war-matchup-extra{border:0;padding:0;display:grid;gap:8px}
+.war-planner-target-control,.war-planner-player-actions{display:grid;gap:8px;min-width:0}
+.war-planner-player-actions{border-top:1px solid var(--line);padding-top:12px}
+.war-planner-target-lock{display:flex;align-items:center;gap:8px;min-height:32px}
+.war-planner-slot-label{display:grid;gap:6px;align-content:center}
+.war-planner-slot-label .badge{justify-self:start;white-space:normal}
+.war-planner-embedded{margin-top:12px}
+.war-planner-embedded .war-planner-module,.war-planner-embedded [data-plan-body]>.card{background:transparent;border:0;border-radius:0;padding:12px 0;border-top:1px solid var(--line)}
+.war-planner-embedded [data-plan-body]>.card .card{background:var(--surface-2);border:0;border-radius:var(--radius-sm);padding:12px}
+.dashboard-unified-war .score>.score-sub{display:flex;align-items:center;justify-content:center;min-height:22px;line-height:1.2}
+.dashboard-unified-war .score>.score-sub .badge{line-height:1.2;padding-block:2px}
