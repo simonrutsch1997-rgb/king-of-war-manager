@@ -43,39 +43,41 @@ export function mountPlayerDashboard(root,data){
     const showValue=data.showValue===true,ownProfile=data.ownProfile===true,foreign=!showValue&&!ownProfile;
     const filters=viewState('profile-filters:'+data.tag,()=>({days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'}));
     root.innerHTML=`
-        <div class="controls player-dashboard-controls" data-profile-section="overview combat activity development">
+        <div class="controls section-filters player-dashboard-controls" data-profile-section="overview combat activity development">
             ${select('profileRange',tr('Time range'),rangeOptions,filters.days)}
             <div data-profile-section="overview combat activity">${select('profileKind',tr('War type'),kindOptions,filters.kind)}</div>
             <div data-profile-section="overview combat activity">${select('profileScope',tr('Clan'),scopeOptions,filters.scope)}</div>
         </div>
-        <div class="kpis" id="profileDashboardKpis" data-profile-section="overview"><div id="profileCoreKpis" style="display:contents"></div></div>
-        <div class="grid-2 profile-overview-grid" id="pd-overview-grid" data-profile-section="overview">
+        <section class="card summary-frame profile-summary-frame" data-profile-section="overview"><div class="card-head"><h2 class="card-title">${tr("Overview")}</h2></div><div class="kpis summary-frame-kpis" id="profileDashboardKpis"><div id="profileCoreKpis" style="display:contents"></div></div>
+        <div class="grid-2 profile-overview-grid summary-frame-detail" id="pd-overview-grid" data-profile-section="overview">
             ${panel('pd-overview-stars',uiText("Leistungsentwicklung"),uiText("Ø Sterne pro Monat · erfasste Angriffe"))}
             ${foreign?panel('pd-overview-match',uiText("TH-Matchups"),uiText("Ø Sterne nach tatsächlicher TH-Differenz")):'<section class="card ps-card" id="pd-overview-activity"></section>'}
             <section class="card ps-card" id="pd-overview-development"></section>
             ${!showValue?(ownProfile?panel('pd-overview-donations',uiText("Spendenentwicklung"),uiText("Erfasste Änderungen pro Monat · keine Hochrechnung")):'<section class="card ps-card" id="pd-overview-league"></section>'):''}
-        </div>
-        <div class="kpis profile-kpis-three" data-profile-section="combat" hidden id="pd-combat-kpis"></div>
-        <div data-profile-section="combat" hidden>
+        </div></section>
+        <section class="card summary-frame profile-summary-frame" data-profile-section="combat" hidden><div class="card-head"><h2 class="card-title">${tr("Combat")}</h2></div><div class="kpis profile-kpis-three summary-frame-kpis" id="pd-combat-kpis"></div>
+        <div class="summary-frame-detail">
             ${panel('pd-stars','Stars over time','Average stars per completed war; known attacks only.')}
         </div>
-        <div class="grid-2" data-profile-section="combat" hidden>
+        <div class="grid-2 summary-frame-detail">
             ${panel('pd-match','TH matchup performance','Average stars by actual target TH difference.')}
             ${panel('pd-defense','Defense results','Stars received in recorded defenses.')}
         </div>
-        <div data-profile-section="combat" hidden>
+        <div class="summary-frame-detail">
             ${panel('pd-cwl','CWL performance','Latest recorded rounds in the selected period, or archived season totals.')}
         </div>
+        </section>
         ${showValue?'<section class="card" data-profile-section="combat" hidden id="pd-prediction"></section>':''}
-        <div class="card" id="pd-activity-kpis" data-profile-section="activity" hidden></div>
-        <div data-profile-section="activity" hidden>
+        <section class="card summary-frame profile-summary-frame" data-profile-section="activity" hidden><div class="card-head"><h2 class="card-title">${tr("Activity")}</h2></div><div id="pd-activity-kpis"></div>
+        <div class="summary-frame-detail">
             ${panel('pd-reliability','Attack reliability','Monthly attack usage by war type.')}
         </div>
-        <div class="grid-2" data-profile-section="activity" hidden>
+        <div class="grid-2 summary-frame-detail">
             ${panel('pd-raid','Raid participation','Attacks per completed weekend with recorded membership or participation.')}
             ${panel('pd-games','CG history','Verified points per completed CG event.')}
         </div>
-        ${showValue||ownProfile?`<div data-profile-section="activity" hidden>${panel('pd-donations','Donation history',uiText("Tägliche beobachtete Änderungen; Resetintervalle und andere Lücken bleiben leer."))}</div>`:''}
+        ${showValue||ownProfile?`<div class="summary-frame-detail">${panel('pd-donations','Donation history',uiText("Tägliche beobachtete Änderungen; Resetintervalle und andere Lücken bleiben leer."))}</div>`:''}
+        </section>
         ${data.showActivity?'<section class="card ps-card" id="pd-activity" data-profile-section="activity" hidden></section>':''}
         <div class="profile-chart-full" data-profile-section="development" hidden>
             ${panel('pd-rush','Rush history','Comparable observed reference scores only; no retrospective estimates.')}

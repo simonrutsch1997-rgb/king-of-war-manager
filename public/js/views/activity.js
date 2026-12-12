@@ -137,10 +137,11 @@ export function render(root, { tab = 'activity', status } = {}) {
     }
     function showRules() {
         const {settings,canEdit,updatedAt}=documentData;
-        content.innerHTML = `<div class="kpis matrix-kpis">${kpi(uiText("Aktive Regeln"),enabled()+" / "+Object.keys(RULE_SPECS).length)}${kpi(uiText("Zeitraum"),settings.periodDays+(" "+uiText("Tage")))}${kpi(uiText("Schonfrist"),settings.graceDays+(" "+uiText("Tage")))}${kpi(uiText("Spendenregel"),settings.rules.donations.enabled?settings.rules.donations.value+"%":uiText("Inaktiv"))}</div><section class="card">
+        content.innerHTML = `<section class="card summary-frame">
             <div class="card-head"><div><h2 class="card-title">${tr("Clan rules")}</h2><p class="card-sub">${tr("Shared settings for the clan")}</p></div>
             <span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?"Editable":"Read only")}</span></div>
-            <p class="note">${tr("Each rule can be enabled separately. Settings are saved centrally and apply to everyone who uses this dashboard.")}</p>
+            <div class="kpis matrix-kpis summary-frame-kpis">${kpi(uiText("Aktive Regeln"),enabled()+" / "+Object.keys(RULE_SPECS).length)}${kpi(uiText("Zeitraum"),settings.periodDays+(" "+uiText("Tage")))}${kpi(uiText("Schonfrist"),settings.graceDays+(" "+uiText("Tage")))}${kpi(uiText("Spendenregel"),settings.rules.donations.enabled?settings.rules.donations.value+"%":uiText("Inaktiv"))}</div>
+            <div class="summary-frame-detail"><p class="note">${tr("Each rule can be enabled separately. Settings are saved centrally and apply to everyone who uses this dashboard.")}</p>
             <p class="note">${uiText("CWL-Nichtangriffe werden ausschließlich über die separate CWL-Regel gewertet. Die allgemeine Regel zählt CW-Nichtangriffe und bestätigte Planverstöße.")}</p>${canEdit?'':`<p class="note">${tr("Only authorized clan managers can change the shared rules. Access permission must be configured by the site owner.")}</p>`}
             <form id="activityRuleForm" class="stack">
             <fieldset ${canEdit?'':'disabled'} class="activity-fieldset">
@@ -158,7 +159,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             <div class="row activity-rule-actions">
             <button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr("Save changes")}</button>
             <button type="button" class="btn" id="activityReloadRules">${tr("Reload saved rules")}</button>
-            </div><p class="note" role="status" id="activityRuleMessage">${updatedAt?tr("Last saved: {0}",fmtDate(new Date(updatedAt))):tr("No rules saved yet")}</p></form>
+            </div><p class="note" role="status" id="activityRuleMessage">${updatedAt?tr("Last saved: {0}",fmtDate(new Date(updatedAt))):tr("No rules saved yet")}</p></form></div>
         </section>`;
         const form=content.querySelector('#activityRuleForm'), message=content.querySelector('#activityRuleMessage');
         for (const k of Object.keys(RULE_SPECS)) form.querySelector(`[data-enabled="${k}"]`).addEventListener('change',e=>{

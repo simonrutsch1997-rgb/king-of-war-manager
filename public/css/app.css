@@ -2548,16 +2548,10 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 #pd-activity-kpis .ps-category {grid-template-columns:minmax(65px,1fr) minmax(0,4fr) minmax(75px,auto)}
 
 /* Profile selectors share the compact controls and the centred CW/CWL subnav. */
-.player-dashboard-controls {display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px;margin:0}
-.player-dashboard-controls > :is(.field,div) {flex:0 1 175px;min-width:0}
-.player-dashboard-controls .field {width:100%;margin:0}
-.player-dashboard-controls .select {width:100%;max-width:100%}
 .player-profile-sections .profile-chart-full .chart-box.sm,
 .player-profile-sections [data-profile-section="combat"] > .player-dashboard-card .chart-box.sm,
 .player-profile-sections [data-profile-section="activity"] > .player-dashboard-card .chart-box.sm {height:270px}
 @media(max-width:599px){
- .player-dashboard-controls {justify-content:stretch}
- .player-dashboard-controls > :is(.field,div) {flex:1 1 120px}
  .player-profile-sections .profile-chart-full .chart-box.sm,
  .player-profile-sections [data-profile-section="combat"] > .player-dashboard-card .chart-box.sm,
  .player-profile-sections [data-profile-section="activity"] > .player-dashboard-card .chart-box.sm {height:220px}
@@ -3668,3 +3662,28 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
     .member-live-card .is-war-task .dashboard-lineup-center small{line-height:1.2}
 }
 @media(max-width:899px){.member-live-card .is-war-task .dashboard-task-footer .btn{min-height:44px;height:44px}}
+
+
+/* Shared analytical section anatomy: one frame for the heading, its metrics
+   and related content. Independent modules retain their own outer cards. */
+.section-filters {display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px;margin:0}
+.section-filters > :is(.field,div) {flex:0 1 175px;min-width:0}
+.section-filters .field{width:100%;margin:0}
+.section-filters .select{width:100%;max-width:100%}
+.summary-frame .summary-frame-kpis{--kpi-layout-gap:10px;margin:14px 0}
+.summary-frame .summary-frame-kpis .kpi,.member-roster-frame #memberSummary .kpi{background:var(--surface-2)}
+.summary-frame .summary-frame-kpis .kpi[aria-pressed=true],.member-roster-frame #memberSummary .kpi[aria-pressed=true]{background:var(--surface)}
+.summary-frame-detail{min-width:0;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.summary-frame-detail > .note:first-child{margin-top:0}
+.member-roster-frame #memberSummary:not(:empty){margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.profile-summary-frame .summary-frame-detail > .card{border:0;border-radius:0;padding:0;box-shadow:none;background:transparent;min-width:0}
+.profile-summary-frame .summary-frame-detail.grid-2{gap:16px}
+.profile-summary-frame .summary-frame-detail.grid-2 > .card{height:auto}
+.profile-summary-frame .profile-overview-grid>.card:last-child:nth-child(odd){grid-column:1/-1}
+.profile-summary-frame .summary-frame-detail:not(.grid-2) .chart-box.sm{height:270px}
+@media(max-width:759px){
+ .section-filters{justify-content:stretch}
+ .section-filters > :is(.field,div){flex:1 1 120px}
+ .summary-frame .summary-frame-kpis{--kpi-layout-gap:8px}
+ .profile-summary-frame .summary-frame-detail:not(.grid-2) .chart-box.sm{height:220px}
+}

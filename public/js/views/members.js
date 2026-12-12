@@ -139,8 +139,8 @@ export function matrixHtml(roster,profiles){
     for(const m of roster)groups.get(matrixZone(profiles.get(m.tag))).push(m);
     for(const list of groups.values())list.sort(matrixSort(profiles));
     const unknown=groups.get('unknown'),provisional=groups.get('provisional');
-    return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">${uiText("Leistungsfelder")}</h2><p class="card-sub">${uiText("Kampfstärke und bestätigte Teilnahme")}</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
-    <div class="kpis matrix-kpis">${[['all',uiText("Kader"),roster.length],['rated',uiText("Bewertet"),roster.length-unknown.length-provisional.length],['provisional',uiText("Vorläufig"),provisional.length],['unknown',uiText("Keine Daten"),unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false">${kpiContent(label,n)}</button>`).join('')}</div>
+    return `<section class="card member-matrix summary-frame"><div class="card-head"><div><h2 class="card-title">${uiText("Leistungsfelder")}</h2><p class="card-sub">${uiText("Kampfstärke und bestätigte Teilnahme")}</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
+    <div class="kpis matrix-kpis summary-frame-kpis">${[['all',uiText("Kader"),roster.length],['rated',uiText("Bewertet"),roster.length-unknown.length-provisional.length],['provisional',uiText("Vorläufig"),provisional.length],['unknown',uiText("Keine Daten"),unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false">${kpiContent(label,n)}</button>`).join('')}</div>
     <div class="matrix-axis-heading">${uiText("Angriffsquote ↑")}</div>
     <div class="matrix-quadrants">${matrixZones.map(z=>{const list=groups.get(z.id);return `<button type="button" class="matrix-cell matrix-cell-${z.tone}" data-matrix-zone="${z.id}" aria-pressed="false"><span class="matrix-cell-head"><strong>${z.title}</strong><b>${list.length}</b></span><span class="matrix-cell-desc">${z.description}</span><span class="matrix-cell-criteria">${esc(z.criteria)}</span><span class="matrix-cell-preview">${list.length?list.slice(0,3).map(m=>`<span>${esc(m.name)}</span>`).join('')+(list.length>3?`<span>+${list.length-3}</span>`:''):("<span>"+uiText("Keine Spieler")+"</span>")}</span><span class="matrix-cell-action">${uiText("Spieler ansehen →")}</span></button>`;}).join('')}</div>
     <div class="matrix-axis-heading matrix-axis-bottom">${uiText("Kampfstärke gegen gleiches TH →")}</div>
@@ -195,8 +195,7 @@ export function render(root,params={}) {
         </div>
         <div class="stack">
             ${memberNav(params.matrix?'matrix':'roster')}
-            <div id="memberSummary"></div>
-            <div class="controls">
+            <div class="controls section-filters">
 
                 ${params.matrix?'':select('mode',uiText("Ansicht"),[{value:'overall',label:uiText("Übersicht")},{value:'combat',label:uiText("Kampf")},...(showValue?[{value:'activity',label:uiText("Aktivität")},{value:'development',label:uiText("Ausbau")}]:[])],state.mode)}
                 ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label),tone:recommendationTones[value]}))],state.recommendation):''}
@@ -204,7 +203,8 @@ export function render(root,params={}) {
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>
 
-            ${showValue?`<p id="memberValueHint" class="note" hidden>${tr("Clan value is available for the current roster only.")}</p>`: ''}<div id="memberGrid"></div>
+            <section class="card summary-frame member-roster-frame"><div id="memberSummary"></div>
+            ${showValue?`<p id="memberValueHint" class="note" hidden>${tr("Clan value is available for the current roster only.")}</p>`: ''}<div id="memberGrid"></div></section>
         </div>`;
 
     const grid = root.querySelector('#memberGrid');

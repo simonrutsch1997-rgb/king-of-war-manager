@@ -286,9 +286,9 @@ async function checkKpis(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const tag=(shared?clan.memberList[0].tag:user.tag).slice(1);
-  const routes=process.env.UI_SCOPE==='event-header'?['raids','games']:process.env.UI_SCOPE==='benchmark'?['']:process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  const routes=process.env.UI_SCOPE==='summary-frame'?(shared?['members','members/matrix','members/assessment','members/composition','members/donations','members/rules','members/value','members/'+tag,'games/history']:['members','members/'+tag,'games/history']):process.env.UI_SCOPE==='event-header'?['raids','games']:process.env.UI_SCOPE==='benchmark'?['']:process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
   const eventHeaderSizes=new Map();
-  for(const width of [1440,390,320]){
+  for(const width of process.env.UI_SCOPE==='summary-frame'?[1440,390]:[1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
     await page.goto(base+'/?kpi-audit='+width+'#/'+route);
@@ -298,6 +298,42 @@ async function checkKpis(){
     if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
     if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
     if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
+    if(process.env.UI_SCOPE==='summary-frame'){
+      const frame=page.locator('.summary-frame:visible').first();
+      await frame.waitFor({timeout:20000});
+      const verify=async(selector,ids)=>{
+       const root=page.locator(selector).first();
+       await root.waitFor();
+       const bad=await root.evaluate((el,ids)=>{
+        const rect=el.getBoundingClientRect(),out=[];
+        if(rect.right>innerWidth+1||el.scrollWidth>el.clientWidth+3)out.push('frame overflow');
+        for(const selector of ids)if(!el.querySelector(selector))out.push('missing '+selector);
+        for(const tile of el.querySelectorAll('.kpi'))if(tile.getClientRects().length&&tile.scrollWidth>tile.clientWidth+3)out.push(tile.textContent);
+        return out;
+       },ids);
+       assert.deepEqual(bad,[],'summary frame '+role+' '+route+' '+width);
+      };
+      if(route==='members/'+tag){
+        for(const [tab,ids] of [['overview',['#profileDashboardKpis','#pd-overview-stars']],['combat',['#pd-combat-kpis','#pd-stars','#pd-match']],['activity',['#pd-activity-kpis','#pd-reliability','#pd-games']]]){
+          await page.locator('[data-profile-tab="'+tab+'"]').click();
+          await verify('.profile-summary-frame[data-profile-section="'+tab+'"]',ids);
+        }
+        await page.locator('[data-profile-tab="history"]').click();
+        await page.locator('#playerLeagueHistory:visible').waitFor();
+        if(shared){await page.locator('[data-profile-tab="management"]').click();await page.locator('#playerManagementAssessment:visible').waitFor();}
+        await page.locator('[data-profile-tab="overview"]').click();
+      }else{
+       const ids=({'members':['#memberGrid','#memberSummary'],'members/matrix':['.matrix-kpis','.matrix-quadrants'],'members/assessment':['.assessment-kpis','.summary-frame-detail .assessment-kpis'],'members/composition':['#rosterTopKpis','#rosterPlots','#rosterQuality'],'members/donations':['#donationKpis','#donationTrend'],'members/rules':['.summary-frame-kpis','#activityRuleForm'],'members/value':['.summary-frame-kpis','#valueForm'],'games/history':['.summary-frame-kpis','[data-cg-chart]']})[route]||[];
+       await verify('.summary-frame:visible',ids);
+      }
+      if(width>=1000&&(route==='members'||route==='members/'+tag)){
+        const right=await page.locator('.section-filters:visible').first().evaluate(e=>({justify:getComputedStyle(e).justifyContent,end:e.getBoundingClientRect().right,last:e.lastElementChild.getBoundingClientRect().right}));
+        assert.equal(right.justify,'flex-end');assert.ok(Math.abs(right.end-right.last)<3,'right aligned filters');
+      }
+      if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-summary-'+role+'-'+route.replaceAll('/','-')+'.png'});
+      console.log('summary frame OK',uiLanguage,role,width,route);
+      continue;
+    }
     if(process.env.UI_SCOPE==='event-header'){
       await page.locator('.raid-week-overview > .raid-week-kpis > .kpi').first().waitFor();
       const result=await page.locator('.raid-week-overview').evaluate(el=>{
@@ -871,7 +907,7 @@ try{
   await checkCwlPlannerFollowup();
  }else if(['warcards','cwl-roster'].includes(process.env.UI_SCOPE)){
   await checkWarCards();
- }else if(['kpi','rewards','benchmark','event-header'].includes(process.env.UI_SCOPE)){
+ }else if(['kpi','rewards','benchmark','event-header','summary-frame'].includes(process.env.UI_SCOPE)){
   await checkKpis();
  }else if(process.env.UI_SCOPE==='shell'){
   await checkShell();
