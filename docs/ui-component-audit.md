@@ -1,0 +1,131 @@
+# 6.3.1 – UI-Komponentenbestand und Konsolidierungsplan
+Stand: 12.12.2026. Basis: Testbranch feature/cwl-planner nach 6.2, Commit 3ba137ef37aae50e4ae8b7e152454552f6d051a9 (DE/EN-Browserläufe erfolgreich).
+Status: Quellcode-Bestandsaufnahme. Keine Änderung an Laufzeitcode, Gestaltung, Datenquellen oder Rechten. Visuelle Referenzfreigabe pro Familie beim nachfolgenden Arbeitsschritt; vorhandene Browserabdeckung ist keine vollständige visuelle Abnahme.
+
+## 1. Vollständiger Seiten- und Rollenprüfumfang
+
+Die Routen stammen aus public/js/main.js, war-nav.js, member-nav.js, event-nav.js und den jeweiligen Renderern. P = Hauptadmin, A = Member-Admin, M = Mitglied, G = Gast. Die Tabelle bezeichnet zu prüfende Rollen; eine gesperrte Route muss in einer unberechtigten Rolle ebenfalls korrekt reagieren, sie wird dadurch nicht zugänglich. Unangemeldet: Anmeldung und öffentliche Rechtstexte, keine Clanansicht.
+
+| Bereich und Ansichten | Quellmodule (public/js/views) | Rollen/Varianten |
+|---|---|---|
+| Shell, Header, mobile Navigation, Sprache/Theme, Zurück, Fehler | main.js, mobile-nav.js, navigation-state.js, theme.js, index.html, ui.js (außerhalb views) | P/A/M/G, abgemeldet |
+| Dashboard: persönliche Aufgaben, CW/CWL, Runden, Rathaus-/Ligaverteilung, Clanaktivität, Kampfleistung, Vergleich, Benchmark, Handlungsbedarf, Ergebnisse | overview, dashboardCwlRounds, memberLiveDashboard, overviewManagement, overviewComparison, overviewPerformance, clanBenchmark, townHallSummary, operational, warParts | P/A/M/G, eigene Aufgabe nur gebundener Spieler, Admin-Funktionen nur P/A |
+| Mitglieder: Kaderübersicht, Ansicht/Sortierung/Statusfilter, Leistungsmatrix, Bewertung, Kaderentwicklung, Spenden | members, memberAnalytics, memberClanDevelopment, reports, activityMonitor, member-nav | P/A/M/G; Matrix/Bewertung/Spenden adminbeschränkt |
+| Regelwerk und Einstellungen: Clanregeln, Score-Gewichtung, Aufnahmekriterien | activity, memberValue, recruitmentPolicy, member-nav, managementDetails | P/A; unberechtigte Direktaufrufe prüfen |
+| Spielerprofil (eigener, anderer, ausgetretener Spieler): Übersicht, Kampf, Aktivität, Ausbau, Historie, Bewertung; Notizen/Verwarnungen, Dorf-Import, Rollenverwaltung | player, playerDashboard, playerSummary, playerArchive, villageHistory, managementDetails, rushRisk | P/A/M/G; Aktivität eigenes Profil oder Admin, Bewertung/Notizen Admin; Import P oder eigener Account; fremde Adminrechte nur P |
+| Mein Konto: Identität, Sitzungen, eigenes Dorf, Login-Historie, Datenimporte | account, villageHistory, clanBenchmarkImport, clashspotImport | P/A/M/G; Dorf P/A/M, Login-Historie P/A, Referenzimporte und alle Sitzungen beenden nur P |
+| Anmeldeseite: Mitglieder-Login/Tag/Token/Dorf-JSON, Admin-/Gastpasswort, Demo, Validierung, Fehlermeldung | account, index.html, main.js | nicht angemeldet; erfolgreiche und fehlerhafte Loginpfade |
+| CW: aktueller Krieg (kein Krieg, Vorbereitung, Kampf, beendet), Planer, Historie, Detail und Gegnerprofil | wars, war, warParts, warPlanCard, cwMatchupList, warMatchupRow, matchupMetrics, liveOpponent, clan, war-nav | P/A/M/G; Bearbeitung P/A |
+| CW-Analyse: Einstieg, Kampfleistung, Angriffsnutzung, Kriegsstatistik, Prognosebilanz, Regelprüfung | reports, war-nav | P/A/M/G; Prognose/Regelprüfung P/A |
+| CWL: Tabellen & Runden, Spielerdetails, persönliche Aufstellung, Kaderplanung, Kriegsplanung, Saisonprognose, Spielerwertung inkl. Bonus, Saisonhistorie | cwl, cwlPlanner, cwlSimulation, cwlLineups, cwlMatchupList, memberCwl, cwlRoundSummary, cwlPlanOutput, cwlHistory, cwlScorecard, cwlBonus, warParts, war-nav | P/A/M/G; Planung/Bonus P/A; keine Anmeldung/manuell/API, Planung/Vorbereitung/Kampf/beendet/nicht erfasst; 15/30 |
+| Überfälle: aktuelles Wochenende, Angriffe & Verteidigung, Historie, Spielerstatistik | raids, reports, event-nav, operational | P/A/M/G; aktiv/beendet/fehlend, aktuelle und ausgetretene Teilnehmer |
+| Clanspiele: aktuelles Event, Historie, Spielerstatistik, Erfassung und Belohnungen | games, event-nav, operational, reports | P/A/M/G; geplant/aktiv/beendet, erfasste/nicht erfasste Teilnehmer |
+| Gegner-/Clanprofil, Vergleich, Rush-/Defensivrisiko | clan, liveOpponent, townHallSummary, rushRisk | P/A/M/G mit bestehenden Daten-/Rollenlimits |
+| Öffentliche Datenschutzerklärung/Nutzungsbedingungen | privacy.html, terms.html | alle, auch abgemeldet; gleiche Typografie/Fokus/Theme soweit sinnvoll |
+
+Legacy-Routen (reports, activity, blacklist, members/history) sind Weiterleitungen bzw. alternative Einstiege, keine neuen UI-Familien. Deep links, Rückpfad, Scrollposition, Auswahl und Sortierung erhalten; keine neue Berechtigung durch UI-Vereinheitlichung.
+
+## 2. Komponentenmatrix und Soll-Referenz
+
+Die Referenz bezeichnet das bestehende geeignete Muster als Ausgangspunkt, nicht eine Freigabe jedes aktuellen Details. Nur gleichartige Funktionen zusammenlegen; z.B. Tabellen bleiben Tabellen, Matchups behalten eine gespiegelte Darstellung, Navigation mit Links und lokales Umschalten mit Buttons behalten ihre richtigen semantischen Rollen.
+
+| Schritt / Familie | Ist: Hauptimplementierung und Varianten | Soll: gemeinsamer Renderer/Vertrag | Integration / Besonderheiten |
+|---|---|---|---|
+| 6.3.2 Navigation | mobile-nav.js; ui.seg/bindToggle; war-nav, member-nav (2), event-nav, player.js#playerProfileNav; drei CWL-Rundennav-Renderer: dashboardCwlRounds, cwl, cwlPlanner | Gemeinsamer Nav-Renderer für Links/Buttons; eigener RoundSelector mit R-Nummer, Wappen, Status, optional Freigabestatus, stabile Geometrie; bestehendes zentriertes CW/CWL-Submenü und Dashboard-Rundenkarte als Referenz | Dashboard, CWL Tabellen & Runden (auch Member), Kader-/Kriegsplanung; Profil, Regeln, CW, Raids, CG; nav state, aria-current/pressed/selected, Tastatur, sichtbare Fokusmarke. Freigabestatus ist eine Zusatzzeile, nicht Ersatz für Kriegsstatus. |
+| 6.3.3 Auswahl/Filter | ui.select/bindSelect, seg, chips, mountMultiSelect; native .select/.input in cwlPlanner, warPlanCard, reports, activity, memberValue, overviewPerformance, townHallSummary; Auswahl-Dialoge in cwlPlanner | Standard-Feld, Select, MultiSelect und Search/ChoiceDialog mit einheitlichen Labels, Icon-/Status-Slots, Dropdown-Padding, Fokus und Overflow; kein Zwang, native Auswahl durch Dialog zu ersetzen | alle Filter/Spieler-/Saison-/Gegnerauswahlen, Profil, Importe, CW/CWL; ehemalige Spieler unten/farbig; bestehende Kriterien/Sortierung/gespeicherte Auswahl unverändert |
+| 6.3.4 KPI-/Statistikmodule | ui.kpi, eigene KPI-Markups in cwl, dashboard, player, playerSummary u.a.; overviewComparison.comparisonTile, roundSummaryHtml, clanBenchmark | kpi/KpiGrid, einheitliche Labels/Wert/Einheit/Subtext/Trend; Vergleichs-KPI und kompakter KPI als explizite Varianten; bestehendes CWL-/Dashboard-KPI-Muster | alle Module, Profil, Veranstaltungen, Bewertung, Benchmark, Konto; — für unbekannt, 0 nur bei realer Beobachtung, Werte/Abdeckung nicht verstecken |
+| 6.3.5 Kriegskarten/Aufstellungen/Matchups | warParts.warHero/futureCwlHero, dashboardWarDetailsHtml, warPlanCard, cwlMatchupList, cwMatchupList, warMatchupRow, matchupMetrics, cwlLineups, cwlRoundSummary, memberCwl | bestehende warHero/warMatchupRow/compactMatchupHtml als Basen, gemeinsamer Slot-Vertrag, gemeinsame Chancen-Metrik, eine Vergleichs-/Aufstellungsdarstellung; nur zusätzliche Planner-Controls | CW/CWL Dashboard, aktuelle Kriege, Historie, Runde, Planer, Member-Aufgaben, Gegnerdialog; Live/Forecast/Prewar/Ende korrekt trennen, reale Slots/TH, 2 CW Angriffe, keine doppelten Ziele, veröffentlicht vs. Entwurf |
+| 6.3.6 Spieler-/Kader-/Clankarten | members.card/sportingCard, operationalPlayer, raidIdentity/raidMemberCard, games.playerTile, cwlLineups.lineupPlayerHtml, warMatchupRow.warPlayerCell, player.js, clan.js, townHallSummary, liveOpponent | gemeinsame Spieler-Identitätszeile (TH-Icon, Name, Zusatz, Status, Link), Clan-Identität (Wappen/Name), standardisierte Liste/Kachel/Identity-Header als Größenvarianten | Mitglieder, Profile, Aufgaben, CW/CWL, Raids/CG, Historie, Gegner, Account; keine privaten Status bei M/G, historische TH und ausgetretene Teilnehmer behalten |
+| 6.3.7 Tabellen & Listen | ui.mountTable/tableData/mountPagedList; rohe Tabellen in cwlBonus, cwlSimulation, cwlHistory, warParts, villageHistory, clashspotImport, reports, wars; reports.mountWarReportCards | shared Table mit optional fixer Reihenfolge, Sortierung, Sticky-Spalten, Regionslabel, Pagination, leeren Zellen und Scrollhinweis; eindeutige List-/Ranking-Variante für kartenbasierte Berichte | alle Tabellen inkl. Planerkader, Standings, Bonus, Saisonarchiv, Forecast-Matrix, Profilarchive, Dorf-/Importhistorie, Raid-Ligen, Analyseexports; Matrix/Komplexheader ggf. optionaler Slot, nicht flachvereinfachen |
+| 6.3.8 Diagramme | charts.chart/lineConfig (Chart.js Theme, lifecycle); SVG/HTML-Charts in wars, cwlSimulation/history, playerSummary, memberAnalytics, reports, overview; Benchmark/League bars und Legends | gemeinsame ChartFrame, Achsen/Ticks, Datenlücken, Legende, Tooltip, Zeitreihe/Verteilungs-/Balkenchart als getrennte Typen; league-display Icons, Chart.js lifecycle erhalten | alle Historien, Profile, CW/CWL-Prognose, Raid-Trophäen/Liga, CG, Benchmark, Spenden, Score, Dashboard; echte Skalen/Zeiträume/Einheiten, keine falsche Null oder dekorative Ersatzdiagramme |
+| 6.3.9 Buttons, Badges, Icons, Farben | .btn/.btn-primary/.btn-danger, Icons in util, league-display, warParts.phaseBadge/resultBadge, raids.raidMembershipBadge, games.playerStatus, Mitglieder-/Planner-/Warnstatus mit lokalen Klassen | gemeinsame Button-Varianten (Text/Icon/Aktion/Destruktiv), StatusBadge semantische Palette, Badge/Icon-Größentokens; TH statt RH; league-display und thImg als Assetquelle | alle Seiten inkl. Konto/Login; Haken/X für Kenntnisnahme/Entscheidung, nicht nur Farbe, tooltip/aria-label, disabled/loading/focus; Statuswerte nicht verändern |
+| 6.3.10 Benachrichtigungen/Aufgaben | memberLiveDashboard.taskHtml/memberTasksHtml/dashboardTargetsHtml, operational.taskCard, overviewManagement (Admin), managementDetails | gemeinsames Notification-/TaskLayout mit Titel, Begründung, Ereignis/Frist, Matchup optional und standardisierten Aktionen; fachlich getrennte Member/Admin-Modelle | Dashboard, persönliche War-/Event-Aufgaben, Admin-Handlungsbedarf; Deduplizierung/Kenntnisnahme/Warnlogik und Links beibehalten, keine vertraulichen Daten |
+| 6.3.11 Formulare/Dialoge/Login | account, player, villageHistory, clanBenchmarkImport, clashspotImport, activity, memberValue, games, cwlPlanner, warPlanCard, liveOpponent; .field/.input, native confirm/prompt, native dialog und eigene Notiz-/Absence-Formulare | shared Field/FormActions/Dialog/ValidationMessage; einheitliche LoginCard als authentifizierungsbezogene Variante; Zugangsdaten und Bestätigungen nicht in allgemeinen Daten-Renderern | Anmeldeseite, alle Kontoformen, Profile/Notizen/Rechte/Importe, Regelwerk, Planer, CG; Fokus/ESC, Eingabefehler, disabled/submitting, sichere Destruktiv-Bestätigung; keine Auth- oder Datenänderung |
+| 6.3.12 Abstände/Raster/Typografie | app.css: Basis, Shared UI rhythm (1743), Profilregeln (1588/1653/2614), Dashboard- und CWL-Overrides (2678/2878/3190/3364 u.a.) | ein Token-Satz für Gap/Padding/Radius/Type/Control-height, gemeinsame PageHead/CardHead/Card/Grid/Disclosure; kompakte Varianten explizit, Abweichungen nur für Inhalt | alle Seiten und Zustände, mobile Breakpoints, gleichartige Karten und Trennlinien bündig, kein Überlauf oder unnötiger Leerraum |
+| 6.3.13 Zustände | ui.empty/noDataMessage, chart-load-notice in charts, direkte p.note/card.empty, loading Texte/fehlende Daten in view Modulen | EmptyState/LoadingState/ErrorState/UnavailableState mit optional Retry; Semantik, Layoutslot, einheitliches wording DE/EN | alle Views einschließlich geschützte/unbekannte Daten, fehlende Gegner/Prognosen, Fehler der API, Login/Import; keinen echten Nullwert zu fehlend umdeuten |
+| 6.3.14 CSS-/Markup-Konsolidierung | app.css 3.489 Zeilen; zahlreiche überlagerte Seiten- und Zustandsspezifische Regeln (z.B. .seg, .cwl-round-tabs, .overview-round-tabs) | redundante Styles und Renderer erst nach vollständiger Migration + Referenzprüfung entfernen, Komponenten/Token dokumentieren | alle Familien; spezifische fachliche Varianten behalten, CSS-Reihenfolge/Breakpoints/Print/Theme prüfen, keine blind gelöschten Klassen |
+| 6.3.15 Abnahme | scripts/ui-regression.mjs mit zwei Sprachen und vier Größen; vorherige erfolgreiche Tests sind ausgewählte Routen, keine vollständige Rollen-/Zustandsabdeckung | vollständige Seiten-/Rollenmatrix plus Interaktionen, Bild-/DOM-Vergleich, Rechte- und Datenintegritätstests | 1440/768/390/320 und DE/EN, alle Rollen + signed-out, ausgewählte historische/aktive/fehlende Daten und alle relevanten Dialog-/Filterzustände; Testbranch vor Freigabe |
+
+## 3. Konkrete Befunde
+
+1. CWL-Rundenauswahl: dashboardCwlRounds.js:52–57 und cwl.js:153 erzeugen nahezu identisches Markup aus unterschiedlichen Datenquellen; cwlPlanner.js:301 erzeugt eigene Tabs mit zusätzlich Freigabestatus. Dashboard hat eigenes CSS (.overview-round-tabs, #dashboardCwlRounds, .dashboard-season-compact), Planer eigenes Button-Raster. Unbestätigte/abgeschlossene Runden können unterschiedlich beschriftet sein. Gemeinsam rendern, fachlich korrekte Metadaten aus resolveCwlRound/Planer-Resolver beziehen, ohne Entwürfe an Member/Gast zu leaken.
+2. Navigationszustände sind nicht dasselbe wie Darstellung. navigation-state.js, viewState, backHref und bestehende Route-Callbacks sind Grundlage, nicht ersetzen. Mehrfach implementiertes Subnav-Markup darf durch gemeinsamen Renderer ersetzt werden, nicht durch Änderung der URLs bzw. Auswahllogik.
+3. mountTable hat sortierbare Header, Pagination, Spaltenbreiten, scrollbare Region und Nullwerte; rohe Tabellen umgehen Teile davon. Einige sind feste Rangfolge oder mehrdimensionale Prognosematrizen; daher nicht zwangsweise jede Tabelle sortierbar machen. Alle bekommen gemeinsame Shell und Zell-/Headergestaltung.
+4. KPIs sind bereits weit verbreitet zentral, aber lokale Layouts und eigene KPI-Elemente definieren Überschriften, Wertgrößen und Zusatzzeilen separat. Shared KPI als Basismodul ausbauen, fachliche Vergleichsmodule nicht als generische Zahl reduzieren.
+5. War-Hero und Matchup-Komponenten existieren bereits zentral; nicht neu erfinden. Unterschiede der Diagramme und Aufstellungen zuerst auf vorhandene Komponenten zurückführen; Quellen für Spielaufstellung, Prognose, veröffentlichte Zuweisung und Historie getrennt halten.
+6. Login/Konto teilen .field/.input/.btn, aber eigenes Layout, separate Fehler-/Statusmarkups und Importkomponenten. Profile haben lokales Tab-Markup und mehrere eigene Card-/KPI-Layouts. Diese Oberflächen sind ausdrücklich im Umfang, einschließlich Gastkonto und nicht angemeldet.
+7. Chart.js hat bereits zentrale Theme-/Tooltip-/Lifecycle-Defaults. HTML/SVG-Grafiken, manuelle Legenden und Charts benötigen gemeinsame Rahmen/Labels/Legenden, nicht zwangsläufig denselben Plot-Algorithmus.
+8. Die CSS-Regeln der letzten Redesigns überschreiben oft frühere Regeln. CSS-Konsolidierung erst nach Montage jeder Familie und Tests; gemeinsame Selektoren, keine bloße Verlagerung der Sonderregeln.
+
+## 4. Arbeits- und Abnahmeregeln
+
+- Struktur/Abstände werden einmal zentral definiert. Lokales Markup nur für fachlich notwendige Zusatzslots. Keine Änderungen an Berechnungen oder Datenmodell im Rahmen der Designsystem-Migration.
+- Je Familie: Referenz bestimmen, alle Fundstellen migrieren, alte Renderer/CSS nach Nutzungssuche entfernen, Unit/DOM/Browser-Regression und visuelle Prüfung, erst danach nächste Familie. Geänderte Dateien und Ausnahmen dokumentieren.
+- DE/EN kurz und verständlich, TH und Score; keine unerwarteten Zeilenumbrüche, keine Layoutsprünge beim Zustandswechsel; mobile Labels lesbar, kontrollierter Scroll nur wo fachlich erforderlich.
+- Gleiche visuelle Inhalte nutzen eine Komponente; nicht alle Inhalte gleich machen. Status, Rollen, bestätigte vs. vorläufige Daten, eigene vs. fremde Ziele, Teilnahme-/Datenabdeckung bleiben sichtbar und korrekt.
+- Navigation: aktive Route, zurück, Browser Vor/Zurück, Scroll/Filter/Tab/Sortierung, erneutes Rendern, direktes Öffnen und Rollenwechsel testen.
+- Zusatzabdeckung gegenüber 6.2: signed-out tatsächlich rendern, Loginfehler/Erfolgszustände ohne echte Zugangsdaten, Konto aller Rollen, Profiluntertabs für eigene/fremde/ausgetretene Spieler, sämtliche Adminregeln/Importe, CW-Analyse-Unterseiten, CW/CWL-Planerdialoge, CWL-Historie/Scorecard/Forecast, Raids- und CG-Unterseiten für alle Rollen. Permissions serverseitig testen.
+- Prüfbarkeit: reproduzierbare Testdaten, mindestens vier Breiten, beide Sprachen; alle Phasen und leeren/fehlenden Fehlerzustände, relevante Interaktionen. Vor Livegang explizite Freigabe. Bestehende visuelle Hierarchie ist Referenz.
+
+## 5. Quellinventar (statische Fundstellen)
+
+Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Komponenten oder eindeutige DOM-Instanzen). Unterschiede zwischen Template-Quellcode und Laufzeit sind ausdrücklich zu beachten. Die Bestandsaufnahme umfasst alle 52 JS-Dateien in public/js/views, zusätzlich die oben genannten zentralen Module und CSS. Legende: Nav = seg/chips/Nav-Helfer, Sel = select-Aufrufe bzw. HTML-Select, KPI = kpi()-Aufrufe bzw. kpi-Markup, Tbl = mountTable/HTML-Table, Chart = chart/lineConfig/canvas, Det = details, Form = form/input/textarea, Btn = button, Badge = badge-Markup. Null bedeutet keine Übereinstimmung, nicht dass die view keine Komponente indirekt verwendet.
+
+| Modul | Nav | Sel | KPI | Tbl | Chart | Det | Form | Btn | Badge |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| account | 0 | 0 | 0 | 0 | 0 | 1 | 6 | 5 | 0 |
+| activity | 6 | 2 | 9 | 1 | 0 | 0 | 6 | 3 | 4 |
+| activityMonitor | 0 | 1 | 3 | 0 | 4 | 1 | 0 | 2 | 3 |
+| clan | 3 | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 1 |
+| clanBenchmark | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| clanBenchmarkImport | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 1 | 0 |
+| clashspotImport | 0 | 0 | 0 | 1 | 0 | 1 | 2 | 1 | 0 |
+| cwMatchupList | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
+| cwl | 5 | 1 | 6 | 1 | 0 | 4 | 0 | 1 | 1 |
+| cwlBonus | 0 | 0 | 8 | 1 | 0 | 1 | 2 | 1 | 2 |
+| cwlHistory | 0 | 0 | 4 | 1 | 0 | 1 | 0 | 0 | 1 |
+| cwlLineups | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| cwlMatchupList | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
+| cwlPlanOutput | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| cwlPlanner | 1 | 7 | 12 | 1 | 0 | 4 | 5 | 21 | 12 |
+| cwlRoundSummary | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| cwlScorecard | 0 | 0 | 0 | 1 | 0 | 1 | 1 | 1 | 2 |
+| cwlSimulation | 0 | 0 | 3 | 2 | 0 | 1 | 0 | 0 | 1 |
+| dashboardCwlRounds | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| event-nav | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| games | 1 | 2 | 23 | 0 | 3 | 3 | 4 | 1 | 1 |
+| liveOpponent | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 1 |
+| managementDetails | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 2 |
+| matchupMetrics | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| member-nav | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| memberAnalytics | 0 | 3 | 11 | 2 | 13 | 3 | 0 | 0 | 2 |
+| memberClanDevelopment | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| memberCwl | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 3 |
+| memberLiveDashboard | 0 | 0 | 4 | 0 | 3 | 0 | 0 | 4 | 7 |
+| memberValue | 2 | 1 | 4 | 1 | 0 | 2 | 4 | 2 | 4 |
+| members | 3 | 4 | 6 | 0 | 0 | 0 | 0 | 3 | 5 |
+| operational | 0 | 0 | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
+| overview | 0 | 0 | 13 | 0 | 3 | 0 | 0 | 0 | 4 |
+| overviewComparison | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| overviewManagement | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 6 | 0 |
+| overviewPerformance | 0 | 1 | 4 | 0 | 3 | 0 | 0 | 1 | 0 |
+| player | 0 | 0 | 9 | 3 | 3 | 4 | 4 | 10 | 7 |
+| playerArchive | 0 | 0 | 0 | 6 | 0 | 1 | 0 | 0 | 0 |
+| playerDashboard | 0 | 3 | 10 | 0 | 3 | 0 | 0 | 6 | 0 |
+| playerSummary | 2 | 0 | 0 | 0 | 0 | 3 | 0 | 1 | 0 |
+| raids | 3 | 1 | 12 | 1 | 3 | 3 | 0 | 0 | 5 |
+| recruitmentPolicy | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| reports | 17 | 5 | 41 | 1 | 14 | 6 | 0 | 1 | 6 |
+| rushRisk | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 0 | 1 |
+| townHallSummary | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| villageHistory | 0 | 0 | 0 | 1 | 0 | 1 | 2 | 1 | 1 |
+| war-nav | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| war | 4 | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 1 |
+| warMatchupRow | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| warParts | 0 | 0 | 0 | 1 | 2 | 6 | 0 | 0 | 14 |
+| warPlanCard | 0 | 7 | 0 | 0 | 0 | 7 | 5 | 19 | 4 |
+| wars | 4 | 1 | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
+
+### Nächster Schritt
+
+6.3.2: zuerst gemeinsame Rundennavigation (Dashboard, Tabellen & Runden, Planer), danach Link-/Button-Untermenüs und gemeinsames Hauptnavigationsmuster. Key-/Routenverträge und planner-only Freigabeinformationen unverändert. Bei jedem Schritt: Integration aller Fundstellen und Abnahme, keine Änderungen an anderen Komponentenfamilien.
