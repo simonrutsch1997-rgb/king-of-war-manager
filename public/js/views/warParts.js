@@ -1,3 +1,4 @@
+import {warComparisonMetricHtml} from './warMatchupRow.js';
 import {clanBadgeHtml,clanIdentityHtml} from './clanCard.js';
 import {preBattlePlan} from '../warPlan.js';
 import {warPhaseStatusBadge} from './warStatus.js';
@@ -440,7 +441,7 @@ export function overviewWarComparison(war,phase,forecast=null,dashboard=false){
     const sides=[war.clan,war.opponent],th=sides.map(s=>townHallStats(s.members||[]));
     const stats=sides.map(s=>attackStatistics((s.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     const format=v=>v==null?'—':num(v,1);
-    const row=dashboardMetricRow;
+    const row=(label,a,b,x,y)=>warComparisonMetricHtml(label,a,b,x,y,'dashboard-war-metric');
     const upcoming=['future','preparation'].includes(phase);
     const now=Date.now(),cutoff=phase==='ended'?+parseCoc(war.startTime):now;
     const profiles=store.matchupProfiles||[];
@@ -450,8 +451,8 @@ export function overviewWarComparison(war,phase,forecast=null,dashboard=false){
     });
     const metrics=upcoming?[forecast?.us,forecast?.them]:stats.map((stat,i)=>Number.isInteger(sides[i].attacks)&&stat.used===sides[i].attacks?stat:null);
     return '<div class="dashboard-war-comparison'+(dashboard?' dashboard-round-comparison-slot':'')+("\"><div class=\"dashboard-war-metric-label\">"+uiText("Kadervergleich")+"</div>")+
-        row(uiText("Ø TH"),...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+
-        row(uiText("Offensivausbau"),...offense)+
-        row(upcoming?uiText("Ø Sterne / Angriff · Prognose"):uiText("Ø Sterne / Angriff"),...metrics.map(t=>format(t?.avgStars)))+
-        row(upcoming?uiText("Dreierquote · Prognose"):uiText("Dreierquote"),...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'))+'</div>';
+        row(uiText("Ø TH"),...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'),...th.map(t=>war.teamSize&&t.known===war.teamSize?t.average/18:null))+
+        row(uiText("Offensivausbau"),...offense,...offense.map(v=>v==='—'?null:parseFloat(v.replace(',','.'))/100))+
+        row(upcoming?uiText("Ø Sterne / Angriff · Prognose"):uiText("Ø Sterne / Angriff"),...metrics.map(t=>format(t?.avgStars)),...metrics.map(t=>Number.isFinite(t?.avgStars)?t.avgStars/3:null))+
+        row(upcoming?uiText("Dreierquote · Prognose"):uiText("Dreierquote"),...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'),...metrics.map(t=>t?.tripleRate))+'</div>';
 }
