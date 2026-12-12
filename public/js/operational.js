@@ -1,5 +1,5 @@
 import {liveRaidMetrics,gameObservation,gameBaselineKnown,gameEventSummary,gameRewardConfig} from './event-evidence.js';
-import {cwMissedAttackDecision} from './warPlan.js';
+import {cwOpenAttackCount} from './warPlan.js';
 import {store} from './store.js';
 import {warPhase} from './util.js';
 import {warAttackSlots} from './combat-statistics.js';
@@ -8,8 +8,7 @@ import {overviewRaid} from './overview-events.js';
 export function warTasks(w,now=Date.now()){
     if(w.state!=='inWar'||warPhase(w,now)!=='inWar')return null;
     const {remaining,players,limit}=warAttackSlots(w,w.clan);
-    const fullClear=w.kind!=='cwl'&&w.clan?.stars===w.teamSize*3&&w.clan?.destructionPercentage===100;
-    const effective=players?.map(m=>fullClear&&limit===2&&m.remaining>0&&cwMissedAttackDecision(w,m,store.warPlans?.plans?.[w.id],2)==='excused'?{...m,remaining:Math.max(0,m.remaining-1)}:m);
+    const effective=players?.map(m=>({...m,used:limit-m.remaining,remaining:cwOpenAttackCount(w,m,store.warPlans?.plans?.[w.id],m.remaining)}));
     return {remaining:effective?effective.reduce((n,m)=>n+m.remaining,0):remaining,limit,players:effective?.filter(m=>m.remaining>0)??null};
 }
 export function raidTasks(raid,roster,now=Date.now()){
