@@ -1,8 +1,9 @@
+import {setDropdownOptionsProvider} from '../dropdown.js';
 import {choiceRowContent,choiceGradeTone,targetChoiceLabel,targetChoiceMetrics} from '../select-options.js';
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText,locale} from '../i18n.js';
 import {navigation,viewState} from '../navigation-state.js';
-import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
+import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality,warPlannerPlayer,warPlannerSlotIdentity,warPlannerTargetLock} from './warMatchupRow.js';
 import {cwlMatchupListHtml,bindCwlLineupFilters} from './cwlMatchupList.js';
 import {prewarMemberOdds} from '../predict.js';
 import {warHero,futureCwlHero,fillPredictions} from './warParts.js';
@@ -295,9 +296,13 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
             const attack=p.attacks?.[0],target=bases.find(b=>b.tag===(attack?.defenderTag||tactic.targets[p.tag]||recommendation?.targets[p.tag])),fit=target?targetDifficulty(p,target,attack?historicalOdds:odds):null;
             const mirrorBase=bases.find(b=>b.mapPosition===p.mapPosition),departed=tacticalContext.departed.has(p.tag);
             const locked=tactic.locks.includes(p.tag),canChange=tacticalEditable&&bases.length>0&&!attack&&!departed&&tactic.strategy!=='free';
-            const controls=canChange?(choiceFactories.set('target:'+p.tag,()=>cwlTargetMenu(p.tag,assessCwlTargets({players,bases,targets:tactic.targets,odds,attacker:p,departed:tacticalContext.departed,candidatePlan:target=>buildTactic(active,comparison,{...tactic,targets:{...tactic.targets,[p.tag]:target},locks:[...new Set([...tactic.locks,p.tag])]}).plan.targets}),tactic.targets[p.tag],tactic.strategy)),cwlTargetMenu(p.tag,[],tactic.targets[p.tag],tactic.strategy))+(tactic.targets[p.tag]?`<label class="cwl-plan-lock"><input type="checkbox" data-cwl-lock="${esc(p.tag)}" ${locked?'checked':''}> ${uiText("Ziel fixieren")}</label>`:''):'';
+            const choices=()=>assessCwlTargets({players,bases,targets:tactic.targets,odds,attacker:p,departed:tacticalContext.departed,candidatePlan:target=>buildTactic(active,comparison,{...tactic,targets:{...tactic.targets,[p.tag]:target},locks:[...new Set([...tactic.locks,p.tag])]}).plan.targets});
+            if(canChange)choiceFactories.set('target:'+p.tag,choices);
+            const controls=canChange?`<select class="select" aria-label="${uiText("Angriffsziel auswählen")}" data-cwl-target="${esc(p.tag)}"><option value="">${uiText("Kein festes Ziel / automatisch")}</option>${bases.map(b=>`<option value="${esc(b.tag)}" ${tactic.targets[p.tag]===b.tag?'selected':''}>#${b.mapPosition} · ${esc(b.name||b.tag)} · TH ${b.townhallLevel}</option>`).join('')}</select>`+warPlannerTargetLock('data-cwl-lock="'+esc(p.tag)+'"',locked,!tactic.targets[p.tag]):'';
             const mirror=mirrorBase?`<p class="note cwl-mirror-reference">${mirrorBase.tag===target?.tag?uiText("Spiegelgegner = Angriffsziel"):`${uiText("Spiegelgegner: #")}${mirrorBase.mapPosition} · ${esc(mirrorBase.name||mirrorBase.tag)} · TH ${mirrorBase.townhallLevel}`}</p>`:'';
-            return warMatchupRow({own:warPlayerCell(p,p.mapPosition,{link:'<a class="player-link" href="#/members/'+encodeURIComponent(p.tag.replace(/^#/,''))+'">'+esc(p.name||p.tag)+'</a>'}),enemy:warPlayerCell(target,target?.mapPosition,{enemy:true,empty:bases.length?uiText("Freie Zielwahl"):uiText("Gegner unbekannt")}),center:warMatchupMetric({attack,fit:departed&&!attack?null:fit,label:attack?uiText("Tatsächliches Ziel"):recommendation?uiText("Empfehlung"):uiText("Angriffsziel"),empty:departed?uiText("Clan verlassen"):uiText("Kein verbindliches Ziel")}),quality:attack||departed?'unknown':warMatchupQuality(fit),done:!!attack,extra:mirror+rotationInfo(p)+(departed&&!attack?("<p class=\"note down\">"+uiText("Clan verlassen · nicht automatisch eingeplant")+"</p>"):'')+controls+(!attack?playerLock(p)+swapControl(p):'')});
+            const link='<a class="player-link" href="#/members/'+encodeURIComponent(p.tag.replace(/^#/,''))+'">'+esc(p.name||p.tag)+'</a>';
+            const slot=warMatchupRow({own:warPlannerSlotIdentity(1,attack?uiText("Erledigt"):departed?uiText("Clan verlassen"):uiText("Angriffsziel"),attack?'win':departed?'loss':fit?.tone||'prep'),enemy:warPlayerCell(target,target?.mapPosition,{enemy:true,empty:bases.length?uiText("Freie Zielwahl"):uiText("Gegner unbekannt")}),center:warMatchupMetric({attack,fit:departed&&!attack?null:fit,label:attack?uiText("Tatsächliches Ziel"):recommendation?uiText("Empfehlung"):uiText("Angriffsziel"),empty:departed?uiText("Clan verlassen"):uiText("Kein verbindliches Ziel")}),quality:attack||departed?'unknown':warMatchupQuality(fit),done:!!attack,extra:mirror+rotationInfo(p)+(departed&&!attack?'<p class="note down">'+uiText("Clan verlassen · nicht automatisch eingeplant")+'</p>':'')+(controls?'<div class="war-planner-target-control">'+controls+'</div>':'')});
+            return warPlannerPlayer({player:p,position:p.mapPosition,capacity:1,link,slots:slot,actions:!attack?playerLock(p)+swapControl(p):''});
         };
         const emptyCards=comparison.rows.filter(r=>!r.ours).map(({position,enemy})=>warMatchupRow({own:warPlayerCell(null,position,{empty:'Freier Platz #'+position}),enemy:warPlayerCell(enemy,position,{enemy:true}),center:("<span class=\"note\">"+uiText("Spiegelgegner")+"</span>"),extra:swapControl(null)})).join('');
         const tacticalCards=players.filter(p=>!p.attacks?.length).map(tacticalCard).join('')+emptyCards;
@@ -358,6 +363,12 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
 <div class="stack cwl-planner-panel" id="planner-panel-forecast"  data-planner-panel="forecast" ${activePlannerTab==='forecast'?'':'hidden'}>
         <p class="note">${uiText("Prognosegrundlage: aktueller Admin-Entwurf; ab Kampftag tatsächliche Spielaufstellung.")}</p><div id="cwlLeagueSimulation" class="stack cwl-season-forecast"></div></div>
 `;
+        for(const select of content.querySelectorAll('select[data-cwl-target]')){
+            setDropdownOptionsProvider(select,()=>{
+                const byTag=new Map((choiceFactories.get('target:'+select.dataset.cwlTarget)?.()||[]).map(c=>[c.base.tag,c]));
+                return [...select.options].map(o=>{const c=byTag.get(o.value);return c?{value:o.value,label:o.textContent,sub:targetChoiceMetrics(c),status:targetChoiceLabel(c.grade),tone:choiceGradeTone[c.grade],disabled:o.disabled}:{value:o.value,label:o.textContent,disabled:o.disabled||!!o.value};});
+            });
+        }
         // Reattach the same table host so paging state survives selection,
         // round changes and background refreshes without duplicate listeners.
         const newRoster=content.querySelector('#cwlRosterTable');
@@ -383,7 +394,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
             if(e.target.id==='cwlTacticStrategy'){t.strategy=e.target.value;t.targets=Object.fromEntries(Object.entries(t.targets).filter(([tag])=>t.locks.includes(tag)||tacticalContext.players.some(p=>p.tag===tag&&p.attacks?.length)));if(t.strategy==='free'){t.binding=false;t.locks=[];}const reset=cwlTacticPlan({...tacticalContext,settings:t,opponentTag:t.opponentTag,confirmed:t.confirmed});Object.assign(t,reset);}
             if(e.target.id==='cwlTacticUpdateMode')t.updateMode=e.target.value;
             if(e.target.id==='cwlTacticBinding')t.binding=e.target.value==='true';
-            if(e.target.dataset.cwlTarget){const tag=e.target.dataset.cwlTarget;if(e.target.value){t.targets[tag]=e.target.value;t.locks=[...new Set([...t.locks,tag])];}else{delete t.targets[tag];t.locks=t.locks.filter(x=>x!==tag);}}
+            if(e.target.dataset.cwlTarget){const tag=e.target.dataset.cwlTarget;if(t.strategy==='free'||!tacticalContext.players.some(p=>p.tag===tag&&!p.attacks?.length)||tacticalContext.departed.has(tag)||e.target.value&&!tacticalContext.bases.some(b=>b.tag===e.target.value))return;if(e.target.value){t.targets[tag]=e.target.value;t.locks=[...new Set([...t.locks,tag])];}else{delete t.targets[tag];t.locks=t.locks.filter(x=>x!==tag);}}
             if(e.target.dataset.cwlLock){const tag=e.target.dataset.cwlLock;t.locks=e.target.checked?[...new Set([...t.locks,tag])]:t.locks.filter(x=>x!==tag);}
             draft.tactics={...draft.tactics,[focusedRound]:t};dirty=true;draw();return;
         }
@@ -489,7 +500,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
     // league snapshot changes; never overwrite a plan in the database.
     let archiveFetchedAt=Date.now();
     const timer=setInterval(async()=>{
-        if(!alive||refreshing||saving||!doc||document.hidden||content.querySelector('.cwl-choice-dialog[open]'))return;
+        if(!alive||refreshing||saving||!doc||document.hidden||(content.querySelector('.cwl-choice-dialog[open]')||document.querySelector('.choice-popup')))return;
         refreshing=true;
         try{
             const refreshArchive=Date.now()-archiveFetchedAt>=300000;
@@ -497,7 +508,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
             if(responses.slice(0,2).some(r=>!r.ok))return;
             const [seasons,wars,archives,profiles]=await Promise.all(responses.map((r,i)=>i>=2&&!r.ok?null:r.json()));
             if(Array.isArray(archives))archiveFetchedAt=Date.now();
-            if(!alive||saving||content.querySelector('.cwl-choice-dialog[open]'))return;
+            if(!alive||saving||(content.querySelector('.cwl-choice-dialog[open]')||document.querySelector('.choice-popup')))return;
             const fresh=seasons.find(s=>s.season===season||s.season.slice(0,7)===season.slice(0,7));
             for(const s of seasons)s.wars=[...wars.filter(w=>w.kind==='cwl'&&w.season===s.season).map(w=>({...w,ours:true})),...(s.wars||[]).filter(w=>!w.ours)];
             const stable=s=>JSON.stringify([s?.state,s?.group,s?.wars?.slice().sort((a,b)=>a.id.localeCompare(b.id))]);
