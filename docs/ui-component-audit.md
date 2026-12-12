@@ -155,3 +155,5 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Gezielte Browserprüfung öffnet die Listen in DE/EN tatsächlich, prüft Markierungen, Auswahlhaken, sichtbare Breite/Höhe, Status- und Auswahlwechsel und die Mehrfachwahl. Live erst nach separater Freigabe.
 
 - Nachprüfung: Die geschlossene Auswahl übernimmt keine Statusfarbe mehr. Alle Selects (auch CG-/Raid-Spielerwahl, Statusfilter und Events) behalten neutralen Hintergrund und Text; die Statusbezeichnung bleibt lesbar. Farbpunkte und Statusbadges erscheinen ausschließlich in der geöffneten gemeinsamen Optionsliste. Browserprüfung kontrolliert auch den Zustand nach einem tatsächlichen Spielerwechsel.
+
+- Nachtrag 6.3.3: Gemeinsamer Spielerkopf in Überfälle → Spielerstatistik → Verlauf und Clanspiele → Spielerstatistik: identischer TH-/Namens-/Statusbereich, Select und Profillink, passende 3-/4-KPI-Anordnung. Gemeinsame TH-Auflösung aus aktuellem Kader und datierter Historie (CW/CWL, Raid, CG, Mitgliedshistorie); aktuelle Mitglieder zuerst, TH absteigend, Ausgetretene zuletzt. Eventleistungsberechnungen und Routen unverändert.

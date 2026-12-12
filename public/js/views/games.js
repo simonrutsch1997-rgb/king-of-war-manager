@@ -1,4 +1,4 @@
-import {membershipStatus,membershipTone} from '../membership-status.js';
+import {eventPlayerChoices,eventPlayerSummary} from './event-player-summary.js';
 import {uiText} from '../i18n.js';
 import {gameObservation,gameBaselineKnown,gameEventSummary,GAME_MAX_POINTS,GAME_BONUS_POINTS,GAME_TIERS,gameRewardConfig} from '../event-evidence.js';
 import {gamesTasks} from '../operational.js';
@@ -103,18 +103,21 @@ function historyView(root,seasons){
     return {name:uiText("Historie"),header:['Event','Status',uiText("Erfasste Punkte"),uiText("Teilnahme"),uiText("Erfassung"),'Bonus'],body:entries.map(({s,m})=>[s.season,status(s),pointsText(observed(m),m.partial),ratio(m.playedEligible,m.rosterCount),coverage(m),pointsText(m.observedBonus,m.partial)])};
 }
 function playersView(root,seasons,wanted){
-    const ids=identities(seasons),tag=wanted?'#'+wanted.replace(/^#/,''):store.session?.tag;
+    const ids=eventPlayerChoices(identities(seasons)),tag=wanted?'#'+wanted.replace(/^#/,''):store.session?.tag;
     const p=ids.find(p=>p.tag===tag)||ids[0];
     if(!p){root.querySelector('[data-cg-body]').innerHTML=card(uiText("Spielerstatistik"),'',("<p class=\"note\">"+uiText("Keine Spieler erfasst.")+"</p>"));return null;}
     const entries=seasons.map(s=>({s,r:eventPlayerRows(s).find(r=>r.tag===p.tag)})).filter(({r})=>r);
     const values=entries.filter(({r})=>r.points!=null),eligible=entries.filter(({s,r})=>s.end&&r.eligible===true),verified=eligible.filter(({r})=>r.complete),played=verified.filter(({r})=>r.points>0),positive=values.filter(({r})=>r.points>0),partial=entries.some(({r})=>r.partial);
     const total=values.length?values.reduce((n,{r})=>n+r.points,0):null,bonus=values.length?values.filter(({s,r})=>r.points>=gameRewardConfig(s).bonusPoints).length:null;
-    root.querySelector('[data-cg-body]').innerHTML='<div class="stack">'+card(uiText("Spielerauswahl"),'','<div class="controls">'+select('cg-player',uiText("Spieler"),ids.map(x=>{const membership=membershipStatus(x.tag,store.clan,store.dataAvailability?.clan);return {value:x.tag,tone:membershipTone(membership),label:x.name+(x.townHall?' · TH '+x.townHall:''),status:uiText(membership)};}),p.tag,{hideLabel:true})+(p.inClan?'<a class="btn" href="#/members/'+encodeURIComponent(p.tag.slice(1))+("\">"+uiText("Profil")+"</a>"):'')+'</div>')+
-        '<div class="kpis">'+kpi(uiText("Erfasste Punkte"),pointsText(total,partial))+kpi(uiText("Teilnahme"),ratio(played.length,verified.length),ratio(verified.length,eligible.length)+(" "+uiText("Events bewertet")))+kpi('Bonus',pointsText(bonus,partial),uiText("Eventabhängige Grenzen"))+kpi(uiText("Ø Punkte"),total!=null&&positive.length?num(total/positive.length):'—',uiText("Je erfasstem Teilnehmer"))+'</div>'+
-        card(uiText("Punkteentwicklung"),uiText("Erfasste Punkte · Bonusgrenze je Event"),chartHTML)+card(uiText("Eventübersicht"),p.name+(p.inClan?'':(" "+uiText("· Ausgetreten"))),'<div class="cg-history-grid">'+entries.map(({s,r})=>'<a class="cg-history-item" href="'+eventLink(s)+'"><div class="cg-history-head"><strong>'+esc(fmtSeason(s.season))+'</strong>'+badge(playerStatus(r,s),r.partial?'warn':'draw')+'</div><div class="kpis">'+kpi(uiText("Punkte"),pointsText(r.points,r.partial))+kpi(uiText("Bonusziel"),num(gameRewardConfig(s).bonusPoints))+kpi(uiText("Teilnahme"),r.eligible===false?uiText("Nicht im Kader"):r.participated===true?uiText("Ja"):r.participated===false?uiText("Nein"):'—')+'</div></a>').join('')+'</div>')+'</div>';
+    root.querySelector('[data-cg-body]').innerHTML='<div class="stack">'+eventPlayerSummary({player:p,players:ids,selectName:'cg-player',period:entries.length+' Events',kpis:[
+        kpi(uiText("Erfasste Punkte"),pointsText(total,partial)),
+        kpi(uiText("Teilnahme"),ratio(played.length,verified.length),ratio(verified.length,eligible.length)+(" "+uiText("Events bewertet"))),
+        kpi('Bonus',pointsText(bonus,partial),uiText("Eventabhängige Grenzen")),
+        kpi(uiText("Ø Punkte"),total!=null&&positive.length?num(total/positive.length):'—',uiText("Je erfasstem Teilnehmer"))]})+
+        card(uiText("Punkteentwicklung"),uiText("Erfasste Punkte · Bonusgrenze je Event"),chartHTML)+card(uiText("Eventübersicht"),'','<div class="cg-history-grid">'+entries.map(({s,r})=>'<a class="cg-history-item" href="'+eventLink(s)+'"><div class="cg-history-head"><strong>'+esc(fmtSeason(s.season))+'</strong>'+badge(playerStatus(r,s),r.partial?'warn':'draw')+'</div><div class="kpis">'+kpi(uiText("Punkte"),pointsText(r.points,r.partial))+kpi(uiText("Bonusziel"),num(gameRewardConfig(s).bonusPoints))+kpi(uiText("Teilnahme"),r.eligible===false?uiText("Nicht im Kader"):r.participated===true?uiText("Ja"):r.participated===false?uiText("Nein"):'—')+'</div></a>').join('')+'</div>')+'</div>';
     bindSelect(root,'cg-player',v=>{location.hash=playerLink(v);});
     const chronological=[...entries].reverse();trend(root,chronological.map(x=>x.s),chronological.map(x=>x.r.points),chronological.map(x=>gameRewardConfig(x.s).bonusPoints),uiText("Erfasste Punkte"),uiText("Bonusgrenze"));
-    return {name:uiText("Spielerstatistik"),header:[uiText("Spieler"),'Event',uiText("Punkte"),uiText("Bonusziel"),'Status',uiText("Mitgliedschaft")],body:entries.map(({s,r})=>[p.name,s.season,pointsText(r.points,r.partial),gameRewardConfig(s).bonusPoints,playerStatus(r,s),p.inClan?uiText("Im Clan"):uiText("Ausgetreten")])};
+    return {name:uiText("Spielerstatistik"),header:[uiText("Spieler"),'Event',uiText("Punkte"),uiText("Bonusziel"),'Status',uiText("Mitgliedschaft")],body:entries.map(({s,r})=>[p.name,s.season,pointsText(r.points,r.partial),gameRewardConfig(s).bonusPoints,playerStatus(r,s),uiText(p.membership)])};
 }
 export function render(root,{season:wanted,tab='current',player}={}){
     if(!store.clan){root.innerHTML=noDataMessage();return;}

@@ -1,3 +1,4 @@
+import {eventTownHalls,validEventHall,playerEventHall} from './event-player-summary.js';
 import {membershipStatus,membershipTone} from '../membership-status.js';
 import {uiText,locale} from '../i18n.js';
 import {raidTotals,raidAttackLimit,raidHitStatistics,liveRaidMetrics,raidLogRows} from '../event-evidence.js';
@@ -9,7 +10,7 @@ import { t as tr } from "../i18n.js";
  * Route: #/raids or #/raids/<startTime>
  */
 import { store, members } from '../store.js';
-import { esc, assetUrl, icons, num, thImg, cocDay, parseCoc, fmtDate, fmtDay } from '../util.js';
+import { esc, assetUrl, icons, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
@@ -72,29 +73,12 @@ export function raidMembershipBadge(label) {
     return '<span data-raid-membership="'+esc(label)+'">'+esc(uiText(label))+'</span>';
 }
 
-const validHall=n=>Number.isInteger(n)&&n>0?n:null;
-const playerHall=m=>validHall(m?.townHallLevel)??validHall(m?.townhallLevel);
 export function raidTownHall(player,raid) {
     const tag=player.tag;
-    const direct=playerHall(player)??validHall(raid?.rosterTownHalls?.[tag]);
+    const direct=playerEventHall(player)??validEventHall(raid?.rosterTownHalls?.[tag]);
     if(direct||!tag)return direct;
-    const current=playerHall(members().find(m=>m.tag===tag));
-    if(current)return current;
-    let latest='',hall=null;
-    const observe=(date,n)=>{
-        if(date&&validHall(n)&&date>=latest){latest=date;hall=n;}
-    };
-    for(const e of store.history?.events||[])if(e.tag===tag)observe(e.date,e.townHall);
-    for(const r of store.raids||[]){
-        if(r.startTime)observe(cocDay(r.startTime),
-            validHall(r.rosterTownHalls?.[tag])??playerHall(r.members?.find(m=>m.tag===tag)));
-    }
-    for(const w of store.wars||[]){
-        if(w.startTime)observe(cocDay(w.startTime),playerHall(w.clan?.members?.find(m=>m.tag===tag)));
-    }
-    const snapshot=store.history?.lastTownHalls?.[tag];
-    observe(snapshot?.date,snapshot?.level);
-    return hall;
+    const current=playerEventHall(members().find(m=>m.tag===tag));
+    return current??eventTownHalls().get(tag)??null;
 }
 export function raidMembershipOrder(tags,raid) {
     const ranks=new Map(Array.from(tags,tag=>[tag,membershipOrder[raidMembershipLabel(tag,raid)]]));
@@ -133,7 +117,7 @@ function districtDetails(district,raid,defense) {
     const attacks=district.attacks;
     const hits=Array.isArray(attacks)&&attacks.length ? '<ul class="raid-hit-list">'+attacks.map(hit=>{
         const player=hit.attacker||{};
-        const th=defense?playerHall(player):raidTownHall(player,raid);
+        const th=defense?playerEventHall(player):raidTownHall(player,raid);
         const icon=Number.isInteger(th)&&th>0?`<img class="th-sm" src="${thImg(th)}" alt="TH ${th}">`:icons.user;
         const name=esc(player.name||player.tag||uiText("Unbekannt"));
         const membership=defense?'':raidMembershipLabel(player.tag,raid);

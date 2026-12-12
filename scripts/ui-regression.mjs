@@ -157,7 +157,7 @@ async function checkFilters(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(role+': '+e.message));
-  const routes=role==='admin'?['','members','members/assessment','members/donations','members/composition','raids','raids/players','games','games/players','wars/history','cwl','cwl/planner/'+season,'cwl/rounds/'+season+'/5']:['members','raids/players','games/players','members/'+user.tag.slice(1)];
+  const routes=process.env.UI_SCOPE==='event-player'?['raids/players','games/players']:role==='admin'?['','members','members/assessment','members/donations','members/composition','raids','raids/players','games','games/players','wars/history','cwl','cwl/planner/'+season,'cwl/rounds/'+season+'/5']:['members','raids/players','games/players','members/'+user.tag.slice(1)];
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -200,6 +200,25 @@ async function checkFilters(){
     // closed field against its previous neutral background and text color.
     if(['games/players','raids/players'].includes(route)){
       const player=page.locator(route==='games/players'?'[data-select="cg-player"]':'[data-select="raidPlayer"]');
+      const checkPlayerSummary=async()=>{
+        const summary=page.locator('.event-player-summary');
+        await summary.waitFor();
+        const info=await summary.evaluate(e=>{
+          const select=e.querySelector('select'),selected=select.selectedOptions[0],title=e.querySelector('h2').textContent;
+          const bounds=e.getBoundingClientRect(),icon=e.querySelector('.member-identity .th-img');
+          return {title,selected:selected.dataset.choiceLabel,status:selected.dataset.choiceStatus,meta:e.querySelector('.event-player-meta').textContent,
+            icon:icon?.getAttribute('alt'),count:e.querySelectorAll('.event-player-kpis .kpi').length,fit:e.scrollWidth<=e.clientWidth+2&&bounds.right<=innerWidth+1,
+            order:[...select.options].map(o=>({tone:o.dataset.choiceTone,hall:Number(o.textContent.match(/TH (\d+)/)?.[1]||0)}))};
+        });
+        assert.ok(info.selected?.startsWith(info.title),'player heading matches selection '+JSON.stringify(info));
+        if(info.icon)assert.ok(info.meta.includes(info.icon)&&info.selected.includes(info.icon),'TH icon matches selected player');
+        assert.ok(info.meta.includes(info.status),'membership label matches selection');
+        assert.equal(info.count,route==='games/players'?4:3);
+        assert.ok(info.fit,'summary overflows '+JSON.stringify(info));
+        const ranks={win:0,draw:1,loss:2};
+        assert.ok(info.order.every((o,i,a)=>i===0||ranks[o.tone]>ranks[a[i-1].tone]||ranks[o.tone]===ranks[a[i-1].tone]&&o.hall<=a[i-1].hall),'player order '+JSON.stringify(info.order));
+      };
+      await checkPlayerSummary();
       const before=await player.evaluate(e=>{const s=getComputedStyle(e);return {value:e.value,tone:e.selectedOptions[0]?.dataset.choiceTone,color:s.color,bg:s.backgroundColor};});
       const next=await player.evaluate(e=>{const opts=[...e.options].filter(o=>!o.disabled&&o.value!==e.value);return (opts.find(o=>o.dataset.choiceTone==='loss')||opts[0])?.value;});
       if(next){
@@ -213,6 +232,7 @@ async function checkFilters(){
         assert.equal(after.bg,before.bg,'player selection background '+message);
         assert.equal(after.color,after.optionColor);
         assert.equal(after.bg,after.optionBg);
+        await checkPlayerSummary();
         if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+browserType.name()+'-selected-player-'+role+'-'+route.replaceAll('/','-')+'.png'});
       }
     }
@@ -252,7 +272,7 @@ async function checkFilters(){
 try{
  if(process.env.UI_SCOPE==='shell'){
   await checkShell();
- }else if(process.env.UI_SCOPE==='filters'){
+ }else if(['filters','event-player'].includes(process.env.UI_SCOPE)){
   await checkFilters();
  }else{
  for(const role of ['admin','member','member-admin','guest']){

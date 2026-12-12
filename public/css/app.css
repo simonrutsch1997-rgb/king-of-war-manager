@@ -3509,3 +3509,24 @@ main .cwl-round-tabs .cwl-round-button[aria-pressed="true"] {
 .choice-empty{padding:10px;color:var(--muted)}
 select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
 @media(max-width:899px){.choice-row{min-height:44px}.ms-trigger{height:42px;min-height:42px}}
+
+/* Shared CG / raid player statistics: identical heading and selection layout.
+   Only the number of metrics varies with the event. */
+.event-player-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;gap:12px}
+.event-player-heading .member-identity {min-height:52px}
+.event-player-heading .member-identity .th-img,.event-player-heading .member-identity .th-sm {flex:none}
+.event-player-identity-text {min-width:0;overflow-wrap:anywhere}
+.event-player-meta {display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;color:var(--muted);font-size:12px;margin-top:4px}
+.event-player-controls {display:flex;align-items:flex-end;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0}
+.event-player-controls .field {min-width:0;max-width:100%;width:clamp(180px,25vw,300px)}
+.event-player-controls .select {width:100%}
+.event-player-kpis {grid-template-columns:repeat(var(--event-kpi-count),minmax(0,1fr));margin-bottom:0}
+.event-player-kpis .kpi {overflow-wrap:anywhere}
+@media(max-width:700px){
+    .event-player-heading {grid-template-columns:minmax(0,1fr)}
+    .event-player-controls {justify-content:flex-start}
+    .event-player-controls .field {flex:1 1 160px;width:auto}
+    .event-player-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .event-player-kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media(max-width:480px){.event-player-kpis .kpi{padding:8px}}

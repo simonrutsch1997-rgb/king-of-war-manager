@@ -24,11 +24,13 @@ jobs:
             node --test tests/mobile-layout.test.mjs tests/navigation-state.test.mjs tests/i18n.test.mjs tests/terminology-i18n.test.mjs tests/account-ux.test.mjs
           elif [ "$UI_SCOPE" = filters ]; then
             node --test tests/select-options.test.mjs tests/cwl-swap-menu.test.mjs tests/bilingual-ui.test.mjs tests/event-navigation.test.mjs tests/navigation-state.test.mjs tests/i18n.test.mjs tests/terminology-i18n.test.mjs tests/mobile-layout.test.mjs
+          elif [ "$UI_SCOPE" = event-player ]; then
+            node --test tests/event-player-summary.test.mjs tests/event-evidence.test.mjs tests/select-options.test.mjs tests/bilingual-ui.test.mjs
           else
             node --test tests/*.test.mjs
           fi
         env:
-          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || 'full' }}
+          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(event-player):') && 'event-player' || 'full' }}
 
       - name: Install browser test runner
         run: npm install --no-save --package-lock=false playwright@1.62.1
@@ -36,16 +38,16 @@ jobs:
       - run: node scripts/ui-regression.mjs
         env:
           UI_LANGUAGE: ${{ matrix.language }}
-          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || 'full' }}
+          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(event-player):') && 'event-player' || 'full' }}
       - name: Install Firefox for dropdown compatibility
-        if: matrix.language == 'de' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):')
+        if: matrix.language == 'de' && github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'ui(filters):') || startsWith(github.event.head_commit.message, 'ui(event-player):'))
         run: npx playwright install --with-deps firefox
       - name: Run focused Firefox dropdown checks
-        if: matrix.language == 'de' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):')
+        if: matrix.language == 'de' && github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'ui(filters):') || startsWith(github.event.head_commit.message, 'ui(event-player):'))
         run: node scripts/ui-regression.mjs
         env:
           UI_LANGUAGE: de
-          UI_SCOPE: filters
+          UI_SCOPE: ${{ startsWith(github.event.head_commit.message, 'ui(event-player):') && 'event-player' || 'filters' }}
           UI_BROWSER: firefox
       - uses: actions/upload-artifact@v4
         if: always()
