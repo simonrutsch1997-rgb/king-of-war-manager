@@ -37,6 +37,16 @@ jobs:
         env:
           UI_LANGUAGE: ${{ matrix.language }}
           UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || 'full' }}
+      - name: Install Firefox for dropdown compatibility
+        if: matrix.language == 'de' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):')
+        run: npx playwright install --with-deps firefox
+      - name: Run focused Firefox dropdown checks
+        if: matrix.language == 'de' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):')
+        run: node scripts/ui-regression.mjs
+        env:
+          UI_LANGUAGE: de
+          UI_SCOPE: filters
+          UI_BROWSER: firefox
       - uses: actions/upload-artifact@v4
         if: always()
         with:

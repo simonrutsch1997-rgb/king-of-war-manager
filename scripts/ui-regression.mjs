@@ -1,6 +1,6 @@
 // Browser regression checks against real Worker routes and an isolated in-memory demo DB.
 // Run with Node 24, playwright and its Chromium browser installed.
-import {chromium} from 'playwright';
+import {chromium,firefox} from 'playwright';
 import {DatabaseSync} from 'node:sqlite';
 import {createServer} from 'node:https';
 import {readFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
@@ -38,7 +38,8 @@ const server=createServer({key:await readFile(resolve(tmp,'key.pem')),cert:await
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='https://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
+const browserType=process.env.UI_BROWSER==='firefox'?firefox:chromium;
+const browser=await browserType.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
 const errors=[];
 const checks=[];
 const roundGeometry=new Map();
@@ -191,7 +192,7 @@ async function checkFilters(){
       assert.equal(await list.locator('[aria-selected="true"]').count(),expected.count?1:0);
       const fits=await list.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth+2;});
       assert.ok(fits,'popup fits '+role+' '+route+' '+width);
-      if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-open-filter-'+role+'-'+route.replaceAll('/','-')+'.png'});
+      if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+browserType.name()+'-open-filter-'+role+'-'+route.replaceAll('/','-')+'.png'});
       await picker.press('Escape');assert.equal(await list.count(),0);
       assert.equal(await picker.inputValue(),expected.value);
     }
@@ -220,7 +221,7 @@ async function checkFilters(){
        assert.ok(fits);await page.keyboard.press('Escape');
       }
     }
-    if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-filters-'+role+'-'+route.replaceAll('/','-')+'.png'});
+    if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+browserType.name()+'-filters-'+role+'-'+route.replaceAll('/','-')+'.png'});
     console.log('filters OK',uiLanguage,role,width,route);
    }
   }
