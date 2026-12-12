@@ -657,7 +657,8 @@ async function checkCwPersonalTasks(){
  env.PREVIEW_SCENARIO='cwl';
  const league=(await (await context.request.get(base+'/api/cwl')).json()).find(s=>s.state!=='ended');
  const group=league.group,registered=group.clans.find(c=>c.tag===env.CLAN_TAG).members;
- const cwlSize=league.wars.find(w=>w.clan?.tag===env.CLAN_TAG).teamSize;
+ const cwlWars=await (await context.request.get(base+'/api/wars')).json();
+ const cwlSize=cwlWars.find(w=>w.kind==='cwl'&&w.season===league.season&&w.clan?.tag===env.CLAN_TAG).teamSize;
  assert.ok(registered.some(m=>m.tag===tag));
  const lineup=[tag,...registered.map(m=>m.tag).filter(t=>t!==tag)].slice(0,cwlSize);
  const scheduled=group.schedule?.find(m=>m.round===5&&[m.clanTag,m.opponentTag].includes(env.CLAN_TAG));
