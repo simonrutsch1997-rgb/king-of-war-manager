@@ -400,7 +400,7 @@ export default {
     "Small comparison sample": "Noch wenige Kriege: daraus lässt sich keine zuverlässige Überlegenheit eines Modells ableiten.",
     "Retrospective predictions for tracked CW and CWL, compared with actual results.": "Rückgerechnete Prognosen erfasster CW und CWL im Vergleich zum tatsächlichen Ergebnis.",
 
-    "Town Hall unknown for {0} members": "TH bei {0} Membern unbekannt",
+    "Town Hall unknown for {0} members": "TH bei {0} Spielern unbekannt",
     "CW lineup R{0}": "CW-Aufstellung R{0}",
     "Open clan profile": "Clanprofil öffnen",
     "TH-appropriate": "TH-gerecht",
@@ -441,7 +441,7 @@ export default {
     "No public CW log available.": "Kein öffentliches CW-Log verfügbar.",
     "Live clan profile unavailable. Recorded lineups are still available.": "Aktuelles Clanprofil nicht verfügbar. Erfasste Aufstellungen bleiben verfügbar.",
     "{0} of {1} profiles loaded": "{0} von {1} Spielerprofilen geladen",
-    "No roster available.": "Kein Roster verfügbar.",
+    "No roster available.": "Kein Kader verfügbar.",
     "Current TH differs from the recorded lineup.": "Aktuelles TH weicht von der erfassten Aufstellung ab.",
     "Higher TH": "Höheres TH",
     "Same TH": "Gleiches TH",

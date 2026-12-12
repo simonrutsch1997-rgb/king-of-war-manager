@@ -77,3 +77,31 @@ test('common roster distribution shows exact shares and leaves missing TH outsid
  assert.match(html,/TH 16<\/span><strong>1<span>×<\/span><\/strong><small class="note">25%/);
  assert.equal(stats.unknown,1);
 });
+
+
+test('predicted CWL opponents use normalized TH values in the shared dashboard distribution',async()=>{
+ const {resolveCwlRound}=await import('../public/js/cwl-round-data.js');
+ const {overviewWarComparison}=await import('../public/js/views/warParts.js');
+ const own=Array.from({length:15},(_,i)=>({tag:'#A'+i,name:'A'+i,townHallLevel:16}));
+ const enemy=Array.from({length:20},(_,i)=>({tag:'#B'+i,name:'B'+i,townHallLevel:i<10?17:15}));
+ const clan={tag:'#A',memberList:own},opponent={tag:'#B',name:'Opponent',members:enemy};
+ const season={state:'inWar',wars:[],group:{clans:[{...clan,members:own},opponent],schedule:[{round:5,clanTag:clan.tag,opponentTag:opponent.tag}]}};
+ const d=resolveCwlRound({season,clan,round:5,published:{teamSize:15,lineups:{5:own.map(m=>m.tag)}}});
+ assert.equal(d.enemySource,'forecast');
+ assert.equal(d.enemy.length,15);
+ assert.equal(townHallStats(d.enemy).known,15);
+ assert.equal(townHallStats(d.enemy).average,245/15);
+ const html=townHallSummaryHtml({clan:opponent,href:'#',options:[{value:'clan',roster:d.enemy}],selected:'clan',roster:d.enemy,dashboard:true});
+ assert.match(html,/TH 17<\/span><strong>10<span>×/);
+ assert.match(html,/TH 15<\/span><strong>5<span>×/);
+ assert.doesNotMatch(html,/Kein Kader verfügbar|TH bei .* unbekannt/);
+ const comparison=overviewWarComparison({clan:{members:d.own},opponent:{members:d.enemy},teamSize:15},'future');
+ assert.match(comparison,/16[.,]0<\/strong>.*Ø TH.*16[.,]3<\/strong>/);
+});
+test('unknown TH levels are not misrepresented as an empty roster',()=>{
+ const roster=[{tag:'#A'},{tag:'#B',th:0}];
+ const html=townHallSummaryHtml({clan,href:'#',options:[{value:'clan',roster}],selected:'clan',roster,dashboard:true});
+ assert.match(html,/TH bei 2 Spielern unbekannt/);
+ assert.doesNotMatch(html,/Kein Kader verfügbar/);
+ assert.equal(townHallStats([{th:17},{townhallLevel:16},{townHallLevel:15}]).average,16);
+});

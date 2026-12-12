@@ -446,7 +446,7 @@ async function checkWarCards(){
   await geometries(page);
   if(await details.count())await details.locator('summary').click();
  };
- for(const scenario of ['cwl','regular']){
+ for(const scenario of process.env.UI_SCOPE==='cwl-roster'?['cwl']:['cwl','regular']){
   env.PREVIEW_SCENARIO=scenario;
   for(const role of ['admin','member']){
    const context=await browser.newContext({ignoreHTTPSErrors:true});
@@ -456,10 +456,24 @@ async function checkWarCards(){
    assert.equal(response.status(),200);
    const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
    const page=await context.newPage();page.on('pageerror',e=>errors.push(scenario+' '+role+': '+e.message));
-   for(const width of [1440,390,320]){
+   for(const width of process.env.UI_SCOPE==='cwl-roster'?[1440]:[1440,390,320]){
     await page.setViewportSize({width,height:900});
     await page.goto(base+'/?war-audit='+width+'#/');
     await page.locator('.dashboard-unified-war:visible').first().waitFor();
+    if(process.env.UI_SCOPE==='cwl-roster'){
+     for(const round of [1,2,3,4,5,6,7]){
+      await page.locator('[data-dashboard-round="'+round+'"]').click();
+      const roster=page.locator('.dashboard-round-panel.is-active .dashboard-opponent-roster');
+      await roster.locator('.th-summary-level').first().waitFor({timeout:20000});
+      const values=await roster.locator('.th-summary-level strong').allTextContents();
+      assert.equal(values.reduce((sum,value)=>sum+parseInt(value,10),0),15,'opponent TH distribution round '+round);
+      assert.doesNotMatch(await roster.innerText(),/Kein (?:Roster|Kader) verfügbar|No roster available/);
+      const comparison=page.locator('.dashboard-round-panel.is-active .dashboard-war-comparison .dashboard-war-metric').first();
+      assert.ok((await comparison.locator('strong').last().innerText())!=='—','opponent average TH round '+round);
+     }
+     console.log('CWL opponent roster OK',uiLanguage,role);
+     continue;
+    }
     if(scenario==='cwl'){
      for(const round of [1,3,4,5]){
       await page.locator('[data-dashboard-round="'+round+'"]').click();
@@ -855,7 +869,7 @@ try{
   await checkPlayerCards();
  }else if(process.env.UI_SCOPE==='planner-fix'){
   await checkCwlPlannerFollowup();
- }else if(process.env.UI_SCOPE==='warcards'){
+ }else if(['warcards','cwl-roster'].includes(process.env.UI_SCOPE)){
   await checkWarCards();
  }else if(['kpi','rewards','benchmark','event-header'].includes(process.env.UI_SCOPE)){
   await checkKpis();

@@ -2,13 +2,14 @@ import {viewState} from '../navigation-state.js';
 import { t as tr } from '../i18n.js';
 import { esc, assetUrl, thImg, num } from '../util.js';
 import { fetchClanProfile } from '../scouting.js';
+import {memberTh} from '../cwl-planner.js';
 
-// Clan API: townHallLevel; war API: townhallLevel. Don't turn missing levels into TH1.
+// API and normalized planner rosters share the same TH resolver. Unknown levels stay unknown.
 export function townHallStats(roster = []) {
     const counts = new Map();
     let sum = 0, known = 0;
     for (const m of roster) {
-        const th = m.townHallLevel ?? m.townhallLevel;
+        const th = memberTh(m);
         if (!Number.isInteger(th) || th < 1) continue;
         counts.set(th,(counts.get(th)||0)+1);
         sum += th;
@@ -46,7 +47,7 @@ export function townHallSummaryHtml({clan, href, options, selected, status='', r
             ${dashboard?`<div class="th-summary-avg"><span class="card-sub">${tr('Players')}</span><strong>${stats.total}</strong></div>`:`<div class="th-summary-avg" title="${esc(tr('Average usage across up to 30 completed CW with known attack totals.'))}"><span class="card-sub">${tr('Avg attack rate · last 30 CW')}</span><strong>${usage?.rate==null?'—':num(usage.rate*100,1)+' %'}</strong><span class="card-sub">${usage?.count?tr('{0} CW',usage.count):tr('No data')}</span></div>`}</div>
         </div>
         ${options.length>1?`<div class="th-summary-options" role="group" aria-label="${tr('Roster')}">${dashboard?`<select class="select" data-th-select aria-label="${tr('Roster')}">${options.map(o=>`<option value="${esc(o.value)}" ${selected===o.value?'selected':''}>${esc(o.label)}</option>`).join('')}</select>`:options.map(o=>`<button class="chip" type="button" data-th-scope="${esc(o.value)}" aria-pressed="${selected===o.value}">${esc(o.label)}</button>`).join('')}</div>`:''}
-        ${rosterDistributionHtml(stats,{levels})||'<p class="note">'+tr(status==='loading'?'Loading…':'No roster available.')+'</p>'}
+        ${rosterDistributionHtml(stats,{levels})||(!stats.total?'<p class="note">'+tr(status==='loading'?'Loading…':'No roster available.')+'</p>':'')}
         ${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}
         ${status==='error'?'<p class="note">'+tr('Live clan profile unavailable. Recorded lineups are still available.')+'</p>':''}
         ${status==='stale'?'<p class="note">'+tr('Outdated')+'</p>':''}
