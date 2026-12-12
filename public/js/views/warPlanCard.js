@@ -28,7 +28,7 @@ import { memberOdds, predictWar } from '../predict.js';
 
 
 export function planCardHtml(war,{embedded=false}={}) {
-    return `<section ${embedded?'style="margin-top:16px"':'class="card"'} aria-labelledby="plan-h" data-plan-card>
+    return `<section ${embedded?'style="margin-top:16px"':'class="war-planner-layout"'} aria-labelledby="plan-h" data-plan-card>
         <div class="card-head">
             <div><h2 class="${embedded?'sr-only':'card-title'}" id="plan-h">${tr("War plan")}</h2><p class="card-sub" data-plan-sub></p></div>
             ${store.session?.shared===true && warPhase(war) !== 'preparation' ? `<a class="btn no-print" href="#/wars/analysis/war-plan/${encodeURIComponent(war.id)}">${tr("Check violations")}</a>` : ''}
@@ -201,7 +201,7 @@ export function personalSlotsHtml(war,m,plan,odds){
 export function memberPlanHtml(war,plan,odds=null){
     const p=plan||effectivePlan(null),slots=attackSlots(war,p);
     const recommendations=slotRecommendations(war,p,slots,odds);
-    return ("<section class=\"card\"><h3 class=\"card-title\">"+uiText("Gesamter Angriffsplan")+"</h3><div class=\"member-plan-list\">")+byPos(war.clan.members).map(m=>`<article class="member-plan-row"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">TH ${m.townhallLevel}</p></div></div>${slotCards(war,m,p,slots,odds,recommendations)}</article>`).join('')+'</div></section>';
+    return ("<section class=\"card\"><h3 class=\"card-title\">"+uiText("Gesamter Angriffsplan")+"</h3><div class=\"member-plan-list\">")+byPos(war.clan.members).map(m=>`<article class="member-plan-row war-planner-player"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">TH ${m.townhallLevel}</p></div></div>${slotCards(war,m,p,slots,odds,recommendations)}</article>`).join('')+'</div></section>';
 }
 
 export function targetSummaryHtml(war,own,ids,odds=null){
@@ -298,7 +298,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         ['liveEdits',uiText("Zieländerungen in der Kampfphase"),{allowed:uiText("Beide offenen Angriffe"),second:uiText("Nur Zweitangriff"),never:uiText("Keine Änderungen")}]
     ];
     const controls=(scope,rules,disabled)=>fields.filter(([k])=>k!=='targetRelease'||rules.firstAttack==='assigned').map(([key,label,values])=>`<div class="cw-rule-item"><div class="cw-rule-label"><label for="cw-rule-${scope}-${key}">${label}</label>${info(label,ruleHelp[key])}</div><select class="select" id="cw-rule-${scope}-${key}" data-cw-rule="${scope}" data-rule-key="${key}" ${disabled?'disabled':''}>${Object.entries(values).map(([v,l])=>`<option value="${v}" ${v===String(rules[key])?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`).join('');
-    const rulesPanel=()=>`<details class="cw-rules-panel" data-cw-rules ${rulesOpen?'open':''}>
+    const rulesPanel=()=>`<details class="cw-rules-panel war-planner-module" data-cw-rules ${rulesOpen?'open':''}>
         <summary><strong>${uiText("2 · Kriegsregeln")}</strong><span class="note">${esc(warRuleDescription(draft.rules,uiText))}</span></summary>
         <div class="cw-rules-content">${subnav(uiText("Regelbereich"),[{value:'rulesCurrent',label:uiText("Dieser Krieg")},{value:'rulesDefault',label:uiText("Clanstandard")}],ruleScope==='current'?'rulesCurrent':'rulesDefault',{hook:'data-plan-act'})}
         <p class="note">${ruleScope==='current'?uiText("Gilt nur für diesen Krieg. Bei freier Zielwahl sind Vorschläge unverbindlich, sofern keine verbindliche Einzelanweisung erlaubt ist."):uiText("Gilt ausschließlich für zukünftige Kriege. Bereits bestehende Kriege behalten ihre Regeln.")}</p>
@@ -395,14 +395,14 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const first=Object.entries(slots).filter(([tag])=>!departedWarMembers(war,store.clan).has(tag)).map(([,s])=>s[0].target).filter(Boolean);
         const duplicates=[...new Set(first.filter((t,i)=>first.indexOf(t)!==i))];
         const warning=duplicates.length?'<p class="note down">Doppelte Erstziele: '+duplicates.map(t=>'#'+(enemy.get(t)?.mapPosition??'?')).join(', ')+(uiText(". Bitte prüfen. Manuell fixierte Ziele werden nicht automatisch verändert.")+"</p>"):'';
-        return warning+'<div class="member-plan-list">'+ours.map(m=>`<article class="member-plan-row"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">TH ${m.townhallLevel}</p></div>${rulesEditable()?`<label><input type="checkbox" data-sel="${esc(m.tag)}" ${selected.has(m.tag)?'checked':''} ${departedWarMembers(war,store.clan).has(m.tag)?'disabled':''}> ${uiText("Auswahl")}</label>`:''}</div>${slotCards(war,m,draft,slots,odds,recs,true)}</article>`).join('')+'</div>';
+        return warning+'<div class="member-plan-list">'+ours.map(m=>`<article class="member-plan-row war-planner-player"><div class="row"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt=""><div class="li-main"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">TH ${m.townhallLevel}</p></div>${rulesEditable()?`<label><input type="checkbox" data-sel="${esc(m.tag)}" ${selected.has(m.tag)?'checked':''} ${departedWarMembers(war,store.clan).has(m.tag)?'disabled':''}> ${uiText("Auswahl")}</label>`:''}</div>${slotCards(war,m,draft,slots,odds,recs,true)}</article>`).join('')+'</div>';
     };
     const strategySummary=()=> {
         const slots=attackSlots(war,draft), count=Object.values(slots).flat(), coverage=planMetrics(war,slots,odds,draft.rules).coverage;
         const expected=slotExpectedStars(war,slots,odds,draft.rules);
         const tile=(label,value,sub)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${value}</strong><small class="note">${sub}</small></div>`;
         const choices=[['mirror',uiText("Spiegel"),uiText("Eigene Nummer als Erstziel.")],['balanced',uiText("Ausgewogen"),uiText("Optimiert die Erstziele gleichmäßig; freie Zweitangriffe bleiben offen.")],['max',uiText("Maximale Sterneausbeute"),uiText("Verteilt Erst- und Folgeziele nach zusätzlichem erwartetem Sterngewinn. Ohne Mehrwert bleiben Angriffe frei.")]];
-        return `<section class="cw-editor-step"><h3 class="card-title">${uiText("1 · Strategie und Zielabdeckung")}</h3>${warPhase(war)==='preparation'&&odds?`<p class="card-sub">${uiText("Strategie wählen und Vorschlag berechnen. Erst Speichern veröffentlicht den Plan.")}</p><div class="cw-strategy-grid" role="group" aria-label="${uiText("Planungsstrategie")}">${choices.map(([value,label,desc])=>`<button type="button" class="cw-strategy-choice" data-plan-act="strategy" data-strategy="${value}" aria-pressed="${strategyMode===value}"><strong>${label}</strong><span class="note">${desc}</span></button>`).join('')}</div><button type="button" class="btn btn-primary" data-plan-act="optimize">${uiText("Zielvorschlag berechnen")}</button>`:("<p class=\"note\">"+uiText("In der Kampfphase werden nur zulässige offene Angriffsplätze manuell geändert.")+"</p>")}
+        return `<section class="cw-editor-step war-planner-module war-planner-controls"><h3 class="card-title">${uiText("1 · Strategie und Zielabdeckung")}</h3>${warPhase(war)==='preparation'&&odds?`<p class="card-sub">${uiText("Strategie wählen und Vorschlag berechnen. Erst Speichern veröffentlicht den Plan.")}</p><div class="cw-strategy-grid" role="group" aria-label="${uiText("Planungsstrategie")}">${choices.map(([value,label,desc])=>`<button type="button" class="cw-strategy-choice" data-plan-act="strategy" data-strategy="${value}" aria-pressed="${strategyMode===value}"><strong>${label}</strong><span class="note">${desc}</span></button>`).join('')}</div><button type="button" class="btn btn-primary" data-plan-act="optimize">${uiText("Zielvorschlag berechnen")}</button>`:("<p class=\"note\">"+uiText("In der Kampfphase werden nur zulässige offene Angriffsplätze manuell geändert.")+"</p>")}
         <div class="scout-kpis">${tile(uiText("Zielabdeckung"),(coverage??'—')+' / '+war.teamSize,uiText("Unterschiedliche Gegnerbasen"))}${tile(uiText("Gespeicherte Ziele"),count.filter(s=>s.target).length+' / '+count.length,uiText("Beide Angriffsplätze"))}${tile(uiText("Erwartete Zielsterne"),expected==null?'—':num(expected,1)+' ★',uiText("Geplante Ziele, keine Endstandprognose"))}</div><details class="scout-more"><summary>${uiText("Spiegelvergleich und Prognosedetails")}</summary>${planComparisonHtml(war,slots,odds,draft.rules)}</details>${['preparation','inWar'].includes(warPhase(war))&&odds?("<div class=\"row-wrap\"><button type=\"button\" class=\"btn\" data-plan-act=\"forecast\">"+uiText("Planprognose berechnen")+"</button><span class=\"note\">"+uiText("Vergleicht den aktuellen Entwurf mit freier Zielwahl; ohne Veröffentlichung.")+"</span></div><div data-draft-forecast aria-live=\"polite\"></div>"):''}</section>`;
     };
 
@@ -419,7 +419,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             ${savedNote()}
             ${strategySummary()}
             ${editing?rulesPanel():''}
-            <section data-plan-details>
+            <section class="war-planner-module" data-plan-details>
                 <h3 class="card-title">${uiText("3 · Angriffsziele")}</h3>
                 <div class="stack" style="gap:12px">
                     ${editing ? `
@@ -428,7 +428,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                         ` : ''}
                     ${rulesEditable()?("<details class=\"scout-more\" data-bulk-panel><summary>"+uiText("Mehrere Erstziele bearbeiten")+"</summary>")+bulkBar()+("<p class=\"note\">"+uiText("Mehrfachbearbeitung betrifft nur Erstziele.")+"</p><p class=\"note\" data-bulk-status></p></details>"):''}
                     ${slotEditor()}
-                    ${editing ? `<div class="cw-editor-save"><div class="row-wrap">
+                    ${editing ? `<div class="cw-editor-save war-planner-actions"><div class="row-wrap">
                             <button type="button" class="btn btn-primary" data-plan-act="save">${tr("Save plan")}</button>
                             <span class="note">${dirty?uiText("Ungespeicherte Änderungen"):uiText("Keine ungespeicherten Änderungen")}</span>
                             ${dirty ? ("<button type=\"button\" class=\"btn\" data-plan-act=\"undo\">" + tr("Undo changes") + "</button>") : ''}
