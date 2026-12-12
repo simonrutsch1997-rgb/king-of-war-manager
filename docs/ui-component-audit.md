@@ -339,3 +339,15 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - Gemeinsamer Editor im ausklappbaren Spielereintrag und Spielerprofil → Bewertung. Aufheben/Wiederherstellen nutzt denselben Ereignisschlüssel; keine Änderung der Rohstatistiken.
 - Neutrale Oberfläche, bestehende Statusbadges, flache Detailhierarchie und responsive Ereigniszeilen; geöffnete Einträge bleiben bei Aktualisierung erhalten.
 - 38 gezielte lokale Tests bestanden; Browser-Regression für eingeklappte/ausgeklappte Einträge und Profil ergänzt. Visuelle Live-Abnahme steht aus.
+
+
+#### Sequenzielle Nachprüfung .10–.19 (12.12.2026)
+- .10: 21 gezielte lokale Tests; isolierte Browserprüfung DE/EN 49006108098 erfolgreich, einschließlich persistenter Vorschlags-Ausblendung, verbindlicher Ziele, tatsächlicher Angriffe und Statusgeometrie.
+- .11–.12: 11 Layout-/Angriffsvergleichstests plus zusätzlicher Test für Teilabdeckung; Browserprüfung 49006172250 DE/EN erfolgreich. Deutsche Screenshot-Artefakte der CW- und CWL-Planerkarten bei 390 px tatsächlich geprüft. Keine neue visuelle Identität.
+- .13: CWL-Rundenansicht erhält dieselbe aggregierte Aufgabenkarte wie CW, mit unveränderten Admin-Aktionsrechten; gemeinsame Frist ergänzt. Keine Aufgaben außerhalb des Kampftags.
+- .14: Veraltete resize:vertical-Deklaration entfernt; festes 144-px-Feld und interner Scroll. 
+- .15–.16: Gemeinsamer taktischer Chattext auch für gespeicherte CW-Vorbereitungspläne; freie, bedingte, veröffentlichte und unbekannte Ziele unterschieden, verlassene Spieler ausgeschlossen, CWL-Draft nicht als veröffentlichte Anweisung ausgegeben. 32 gezielte Konsistenztests erfolgreich.
+- .17: Fundstellen des gemeinsamen War-Hero-, Vergleichs- und Aufgabenrenderers erneut gesucht; vollständige Browserregression um eingeklappte/ausgeklappte Mitgliederbewertung, Profil und Chatfeld ergänzt. Vorheriger vollständiger Lauf 49005550342 DE/EN erfolgreich; jüngste vollständige Regression ausstehend.
+- .18: Test für Live-Clear, ersten Pflichtangriff, CWL, belegte und zeitlich unklare Planbindung ergänzt.
+- .19: Optionaler ereignisbezogener Grund in beiden Ansichten, dauerhafte Speicherung und idempotente Aufhebung/Wiederherstellung geprüft; administrative Sanktionen von unveränderten tatsächlichen Planverstoß- und Angriffszahlen getrennt. 
+- Produktivfreigabe nicht erfolgt. Finale browserbasierte Sichtprüfung aller Fundstellen und neuester Commits sowie produktive D1-Daten bleiben ausstehend. 
