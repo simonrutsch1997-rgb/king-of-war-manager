@@ -86,7 +86,7 @@ export async function handleActivityMonitor(req,env,user){
     const b=await readJson(req);
     if(b.action==='waive-violation'||b.action==='restore-violation'){
         const tag=normalizeTag(b.tag),rule=b.rule,key=b.event_key,reason=typeof b.reason==='string'?b.reason.trim():'';
-        if(!tag||tag!==b.tag||!['missed','missedCwl','games'].includes(rule)||typeof key!=='string'||key.length>500||!key.startsWith(rule==='games'?'games:':'war:')||reason.length>1000)return response({error:'Invalid violation'},400);
+        if(!tag||tag!==b.tag||!['missed','missedCwl','games','raids','raidAttacks'].includes(rule)||typeof key!=='string'||key.length>500||!key.startsWith(rule==='games'?'games:':['raids','raidAttacks'].includes(rule)?'raid:':'war:')||reason.length>1000)return response({error:'Invalid violation'},400);
         const previous=await db.prepare('SELECT action FROM rule_violation_overrides WHERE tag=? AND rule=? AND event_key=? ORDER BY id DESC LIMIT 1').bind(tag,rule,key).first();
         const action=b.action==='waive-violation'?'waive':'restore';
         if(previous?.action===action||action==='restore'&&previous?.action!=='waive')return response({ok:true});
