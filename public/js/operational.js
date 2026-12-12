@@ -1,7 +1,7 @@
 import {liveRaidMetrics,gameObservation,gameBaselineKnown,gameEventSummary,gameRewardConfig} from './event-evidence.js';
 import {cwOpenAttackCount} from './warPlan.js';
 import {store} from './store.js';
-import {warPhase} from './util.js';
+import {warPhase,parseCoc} from './util.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {overviewRaid} from './overview-events.js';
 
@@ -9,7 +9,7 @@ export function warTasks(w,now=Date.now()){
     if(w.state!=='inWar'||warPhase(w,now)!=='inWar')return null;
     const {remaining,players,limit}=warAttackSlots(w,w.clan);
     const effective=players?.map(m=>({...m,used:limit-m.remaining,remaining:cwOpenAttackCount(w,m,store.warPlans?.plans?.[w.id],m.remaining)}));
-    return {remaining:effective?effective.reduce((n,m)=>n+m.remaining,0):remaining,limit,players:effective?.filter(m=>m.remaining>0)??null};
+    return {remaining:effective?effective.reduce((n,m)=>n+m.remaining,0):remaining,limit,players:effective?.filter(m=>m.remaining>0)??null,end:+parseCoc(w.endTime)};
 }
 export function raidTasks(raid,roster,now=Date.now()){
     const info=overviewRaid([raid],now);
