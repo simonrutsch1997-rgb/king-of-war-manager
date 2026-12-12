@@ -45,3 +45,10 @@ test('regular members see no management tab or recommendation badge',()=>{
         assert.match(memberNav('roster'),/members\/assessment/);
     }finally{store.session=previous;}
 });
+
+test('shared player violation editor renders scoped actions and preserves waived event state',async()=>{
+ const {ruleViolationEditorHtml}=await import('../public/js/views/managementDetails.js');
+ const settings=defaultRules();settings.rules.missed.enabled=true;
+ const html=ruleViolationEditorHtml({tag:'#P0Y',ruleEvents:[{rule:'missed',event_key:'war:<test>',label:'<Rival>',waived:false},{rule:'missed',event_key:'war:old',label:'Old',waived:true}]},settings);
+ assert.match(html,/data-rule-tag="#P0Y"/);assert.match(html,/data-rule-event="war:&lt;test&gt;"/);assert.match(html,/data-waived="true"/);assert.doesNotMatch(html,/<Rival>/);
+});
