@@ -257,3 +257,19 @@ Offen: produktive D1-Datenabdeckung und tatsächlich gespeicherte Prognose-Snaps
 - Gemeinsame Clanidentität und Wappenauflösung aus dem bestehenden Kadervergleich, mit festen Standard-, Kompakt-, Tabellen-, Team-, Runden- und Headergrößen.
 - Dashboard, CW/CWL-Kriegskarten, Ligenstand, Saisonprognose, Rundenleiste, persönliche CWL-Ansicht, Kadervergleich, Clanprofil, Kriegshistorie und Überfallgegner auf die gemeinsamen Renderer umgestellt. Fehlende Wappen behalten den vorgesehenen Platz; CWL-Ersatzwappen nur bei identischem Clan-Tag. Keine Änderungen an Prognosen, Freigaben, Rollen oder Datenbank.
 - 6.3.7 ff. bleiben offen; separate Abnahme der Darstellung in der Vorschau.
+
+### 6.3.6.4 – gemeinsame Kriegsansichten (Ergänzung)
+**Verbindlicher Gestaltungsstandard:** Die gemeinsame CW-/CWL-Kriegskarte hat bei gleicher Bildschirmgröße in Planung, Vorbereitung, Kampftag, Abschluss sowie unabhängig von Kader-/Zielfreigabestatus identische Außenmaße, Raster, Abstände, Trennlinien, Balkenpositionen und Kennzahlen-Slots. Nur Inhalte, Farben und Zustandsbeschriftungen wechseln. Auch fehlende Prognosen und unbekannte Gegner dürfen keinen Layoutsprung verursachen. Keine Freigabeinformation verändert die Geometrie. CWL-Rundenwechsel müssen ohne Verschieben der umgebenden Module funktionieren. Balken und Legenden folgen Clanbenchmark/Ligaverteilung (15 px, 4 px Radius, einheitliche Marker), wobei Ergebnis- und Clanfarben fachlich getrennt bleiben.
+
+Chronologische Arbeitsschritte:
+1. **6.3.6.4.1** Redundante Rundendetail-Navigation: zukünftig nur eine gemeinsame Rundenübersicht (auch alte round-N-Links); bei erfassten Kriegen ein Link nach den Aufstellungsinformationen, bis zusätzliche Detailfunktionen integriert sind. Historische Kriegsrouten und Aufgabenlinks bleiben erreichbar.
+2. 6.3.6.4.2 Gemeinsames Aufstellungs-/Angriffsmodul einschließlich einzigartiger beidseitiger Angriffsstatistik.
+3. 6.3.6.4.3 CW-Rahmenhierarchie an CWL angleichen, zweifache Angriffsslots erhalten.
+4. 6.3.6.4.4 Kriegskarte über alle Phasen und Freigaben exakt geometrisch vereinheitlichen, Balken/Legenden am Benchmark ausrichten.
+5. 6.3.6.4.5 Prognoseanalyse und -verlauf integrieren.
+6. 6.3.6.4.6 Alle Fundstellen auf gemeinsame Module umstellen, überflüssige Wiederholungen entfernen.
+7. 6.3.6.4.7 Zustände und Berechtigungen prüfen.
+8. 6.3.6.4.8 Datenintegrität und Zielauflösungen absichern.
+9. 6.3.6.4.9 Rücknavigation, Rundenauswahl und Filterzustände absichern.
+10. 6.3.6.5 Ausklappbare analytische Spieler-/Clankarten und Rasterstabilität (Details unter der Zeile, keine Streckung benachbarter Karten).
+11. 6.3.7 Tabellen vereinheitlichen.

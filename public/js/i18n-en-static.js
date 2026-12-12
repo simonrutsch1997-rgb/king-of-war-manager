@@ -1161,6 +1161,7 @@ export default {
     "Rundenauswahl": "Round selection",
     "Rundendaten fehlen.": "Round data missing.",
     "Rundendetails": "Round details",
+    "Weitere Kriegsdetails": "More war details",
     "Rundenergebnis und Angriffe": "Round result and attacks",
     "Rundenplan freigeben": "Release round plan",
     "Rundenplaner": "Round planner",

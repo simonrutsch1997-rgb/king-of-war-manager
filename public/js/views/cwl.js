@@ -2,11 +2,11 @@ import {clanIdentityHtml} from './clanCard.js';
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
 import {cwlPersonalLineupStatus} from './warStatus.js';
-import {backHref,backLabel,viewState} from '../navigation-state.js';
+import {viewState} from '../navigation-state.js';
 import {dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {warMatchupRow,warPlayerCell} from './warMatchupRow.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
-import {cwlMatchupListHtml,cwlRoundOdds,bindCwlLineupFilters} from './cwlMatchupList.js';
+import {cwlMatchupListHtml} from './cwlMatchupList.js';
 import {roundSimulationHtml,rankDistributionHtml} from './cwlSimulation.js';
 import {mountMemberCwl,memberCwlComparison,bindCwlOpponentProfiles} from './memberCwl.js';
 import {seasonHistoryHtml} from './cwlHistory.js';
@@ -50,25 +50,6 @@ export function futureMatchupCards(comparison,matchupOdds={}){
     if(!comparison?.rows?.length)return ("<p class=\"note\">"+uiText("Keine belastbaren Aufstellungsdaten verfügbar.")+"</p>");
     return cwlMatchupListHtml({comparison,phase:'future',ownSource:'forecast',enemySource:'forecast',odds:(tag,th,targetTh,target)=>matchupOdds[tag+'|'+target]});
 }
-function renderFutureRound(root,season,round){
-    const base='#/cwl/'+encodeURIComponent(season.season),ownTag=store.clan.tag;
-    const match=season.group.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(ownTag));
-    const opponent=season.group.clans.find(c=>c.tag===(match?.clanTag===ownTag?match?.opponentTag:match?.clanTag));
-    root.innerHTML=`<a class="back-link" href="${esc(backHref(base))}">← ${backLabel(tr('Standings & rounds'),tr('Back'))}</a><div class="page-head"><div><h1 class="page-title">${tr('Round {0}',round)} · ${esc(opponent?.name||tr('Opponent not yet known'))}</h1><p class="page-sub">${fmtSeason(season.season)} · ${tr('Not started')}</p></div></div><div class="stack cwl-overview-layout">${cwlNav('standings',season.season)}<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">${uiText("Geschätzte Aufstellungen – noch keine bestätigten Angriffe oder Ergebnisse.")}</p></div>${opponent?`<a class="btn" href="${clanHref(opponent.tag,season.season)}">${tr('Open clan profile')}</a>`:''}</div><div id="futureRoundForecast" class="stack"><p class="note">${tr('Calculating CWL simulation…')}</p></div></section><section class="card"><div class="card-head"><div><h2 class="card-title">${uiText("Voraussichtlicher Basisvergleich")}</h2><p class="card-sub">${uiText("Voraussichtliche Aufstellungsplätze und beidseitige Angriffschancen. Keine verbindliche Aufstellung oder Zuweisung.")}</p></div></div><div id="futureRoundLineup" class="stack"><p class="note">${tr('Loading…')}</p></div></section></div>`;
-    let worker;
-    const show=result=>{
-        const box=root.querySelector('#futureRoundForecast');if(!box)return;
-        const data=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast:result});
-        box.innerHTML=futureCwlHero({round,clan:store.clan,opponent:data.opponent,teamSize:data.size,season:season.season,ownRoster:data.own,enemyRoster:data.enemy,roundData:data,forecast:result?.rounds?.find(r=>r.round===round)??null});
-        const target=root.querySelector('#futureRoundLineup');
-        target.innerHTML=memberCwlComparison({season,clan:store.clan,opponent:data.opponent,round,lineup:data.lineup,roster:data.roster,tactic:data.tactic,roundData:data});
-        bindCwlLineupFilters(target);
-
-    };
-    try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{show(data.result);worker.terminate();};worker.onerror=()=>{show(null);worker.terminate();};worker.postMessage({overview:true,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,detailRound:round,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{show(null);}
-    return ()=>worker?.terminate();
-}
-
 function leagueTransition(from,to){
     return to?`<div class="cwl-league-transition">${leagueDisplay(from,'cwl',36)}<span aria-label="${tr('Promotion')}">→</span>${leagueDisplay(to,'cwl',36)}</div>`:leagueDisplay(from,'cwl',40);
 }
@@ -99,15 +80,14 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
     }
     const season = seasons.find(s => s.season === seasonParam) || seasons[0];
     const ourTag = store.clan.tag;
-    const detailRound=Number(/^round-(\d+)$/.exec(tab)?.[1]);
-    if(detailRound>=1&&detailRound<=(season.group.rounds?.length||7)){
+    const requestedRound=Number(/^round-(\d+)$/.exec(tab)?.[1]);
+    const detailRound=Number.isInteger(requestedRound)&&requestedRound>=1&&requestedRound<=(season.group.rounds?.length||7)?requestedRound:null;
+    // Old planning links now display the same selected-round overview instead
+    // of launching a duplicate scoreboard, lineup and simulation worker.
+    if(detailRound){
         const war=season.wars.find(w=>w.ours&&w.round===detailRound);
         if(war){location.hash=cwlRoundHref(season.season,detailRound,war);return;}
-        if(season.state==='ended'){
-            root.innerHTML='<div class="page-head"><h1 class="page-title">'+tr('Clan War League')+'</h1></div>'+cwlNav('standings',season.season)+("<section class=\"card\"><h2>"+uiText("Runde")+" ")+detailRound+("</h2><p>"+uiText("Rundendaten fehlen.")+"</p></section>");
-            return;
-        }
-        return renderFutureRound(root,season,detailRound);
+        tab='standings';
     }
     const ourWars = season.wars.filter(w => w.ours).sort((a, b) => a.round - b.round);
     const table = cwlStandings(season);
@@ -151,7 +131,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const used=played.reduce((n,w)=>n+(w.clan.attacks||0),0),possible=played.reduce((n,w)=>n+w.teamSize,0);
         const total=season.group.rounds?.length||7;
         const remembered=viewState("cwl-round:"+season.season,()=>({round:null}));
-        let selectedRound=Number.isInteger(remembered.round)&&remembered.round>=1&&remembered.round<=total?remembered.round:live[0]?.round??completed.at(-1)?.round??1;
+        let selectedRound=Number.isInteger(remembered.round)&&remembered.round>=1&&remembered.round<=total?remembered.round:detailRound??live[0]?.round??completed.at(-1)?.round??1;
         const personal=store.session?.role!=='guest'&&store.session?.tag?.startsWith('#');
         const roundNav=()=>cwlRoundNavHtml(Array.from({length:total},(_,i)=>{
             const round=i+1,data=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast});
@@ -161,6 +141,13 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             const w=ourWars.find(w=>w.round===selectedRound);
             const panel=body.querySelector('#cwlSelectedRound');
             if(!panel)return;
+            const actions=body.querySelector('#cwlRoundActions');
+            if(actions){
+                // One entry point for recorded wars, after the shared and
+                // personal comparisons. Planning rounds need no separate page.
+                actions.hidden=!w?.id;
+                actions.innerHTML=w?.id?'<a class="btn" data-round-details href="'+esc(cwlRoundHref(season.season,selectedRound,w))+'">'+uiText("Weitere Kriegsdetails")+'</a>':'';
+            }
             const published=store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published;
             const data=resolveCwlRound({season,clan:store.clan,round:selectedRound,published,forecast});
             const opponent=data.opponent, f=forecast?.rounds?.find(r=>r.round===selectedRound);
@@ -171,7 +158,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                 const archivePlan=store.session?.shared&&published?.lineups?.[selectedRound];
                 const players=new Map((season.group.clans||[]).flatMap(c=>(c.members||[]).map(m=>[m.tag,m])));
                 const cards=w?memberCwlComparison({season,clan:store.clan,war:w,opponent:data.opponent,lineup:data.lineup,roster:data.roster,round:selectedRound,tag:personal?store.session.tag:null,tactic:data.tactic,roundData:data,withPersonal:true}):null;
-                panel.innerHTML=(w?warHero(w,{overview:true,roundDashboard:true,roundData:data,title:(uiText("Runde")+" ")+selectedRound,link:false})+'<a class="btn" href="'+cwlRoundHref(season.season,selectedRound,w)+("\">"+uiText("Rundenergebnis und Angriffe")+"</a>"):("<section class=\"card\"><h2>"+uiText("Runde")+" ")+selectedRound+("</h2><p>"+uiText("Rundendaten fehlen.")+"</p></section>"))+
+                panel.innerHTML=(w?warHero(w,{overview:true,roundDashboard:true,roundData:data,title:(uiText("Runde")+" ")+selectedRound,link:false}):("<section class=\"card\"><h2>"+uiText("Runde")+" ")+selectedRound+("</h2><p>"+uiText("Rundendaten fehlen.")+"</p></section>"))+
                     (personal?dashboardPersonalMatchupHtml({status,selected:!!own,content:cards?.personal,empty:status}):'')+(cards?("<details class=\"card dashboard-war-details\"><summary>"+uiText("Aufstellungen &amp; Angriffsergebnisse")+"</summary>")+cards.comparison+'</details>':'')+
                     (archivePlan?("<details class=\"card dashboard-war-details\"><summary>"+uiText("Damaliger Rundenplan")+"</summary><p class=\"note\">"+uiText("Archivierte Freigabe · keine tatsächlichen Angriffe.")+"</p><div class=\"dashboard-detail-matchups\">")+archivePlan.map(t=>{const target=published.tactics?.[selectedRound]?.targets?.[t],a=actual?.find(m=>m.tag===t)||players.get(t)||{tag:t},b=w?.opponent?.members?.find(m=>m.tag===target)||players.get(target)||(target?{tag:target}:null);return warMatchupRow({own:warPlayerCell(a,a.mapPosition),enemy:warPlayerCell(b,b?.mapPosition,{enemy:true,empty:uiText("Kein Ziel zugeordnet")}),center:("<span class=\"note\">"+uiText("Damaliges Ziel")+"</span>")});}).join('')+'</div></details>':'');
                 fillPredictions(panel);return;
@@ -179,7 +166,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             const roster=new Map([...(store.clan.memberList||[]),...(season.group.clans.find(c=>c.tag===ourTag)?.members||[])].map(m=>[m.tag,m]));
             const lineup=data.lineup;
             const comparison=personal?'':memberCwlComparison({season,clan:store.clan,war:w,opponent,lineup,roster,round:selectedRound,tag:null,tactic:data.tactic,roundData:data});
-            panel.innerHTML=`${w?warHero(w,{overview:true,roundDashboard:true,roundData:data,forecast:forecast===undefined?undefined:f??null,title:(uiText("Runde")+" ")+selectedRound,link:false}):futureCwlHero({round:selectedRound,clan:store.clan,opponent,teamSize:data.size,season:season.season,ownRoster:data.own,enemyRoster:data.enemy,roundData:data,forecast:forecast===undefined?undefined:f??null})}<a class="btn" href="${cwlRoundHref(season.season,selectedRound,w)}">${uiText("Rundendetails")}</a>${w&&store.session?.shared===true&&['preparation','inWar'].includes(warPhase(w))?taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:true,link:'#/cwl/planner/'+encodeURIComponent(season.season),label:'CWL lineup planner'}):''}${comparison?`<details class="card dashboard-war-details" open><summary>${uiText("Aufstellungen &amp; Angriffschancen")}</summary>${comparison}</details>`:''}`;
+            panel.innerHTML=`${w?warHero(w,{overview:true,roundDashboard:true,roundData:data,forecast:forecast===undefined?undefined:f??null,title:(uiText("Runde")+" ")+selectedRound,link:false}):futureCwlHero({round:selectedRound,clan:store.clan,opponent,teamSize:data.size,season:season.season,ownRoster:data.own,enemyRoster:data.enemy,roundData:data,forecast:forecast===undefined?undefined:f??null})}${w&&store.session?.shared===true&&['preparation','inWar'].includes(warPhase(w))?taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:true,link:'#/cwl/planner/'+encodeURIComponent(season.season),label:'CWL lineup planner'}):''}${comparison?`<details class="card dashboard-war-details" open><summary>${uiText("Aufstellungen &amp; Angriffschancen")}</summary>${comparison}</details>`:''}`;
             if(store.session?.shared && !personal){
                 const summary=document.createElement('p');
                 summary.className='note';
@@ -194,6 +181,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             <section class="card overview-round-selector"><h2 class="card-title">${uiText("Rundenübersicht")}</h2><div id="cwlRoundNav">${roundNav()}</div></section>
             <div class="stack" id="cwlSelectedRound"></div>
             ${personal&&season.state!=='ended'?'<div id="memberCwlLineup"></div>':''}
+            <div id="cwlRoundActions" class="row-wrap" hidden></div>
             <section class="card" aria-labelledby="st-h"><div class="card-head"><div><h2 class="card-title" id="st-h">${tr("Group standings")}</h2><p class="card-sub">${tr("Stars include the +10 bonus for each war won; ties break on total destruction.")}</p></div></div><div id="standings"></div></section>
             ${season.state!=='ended'?(("<section class=\"card\"><h2 class=\"card-title\">"+uiText("Saisonprognose")+"</h2><p class=\"note\">"+uiText("Grundlage: tatsächliche bzw. freigegebene Aufstellungen; ohne Freigabe geschätzter Kader.")+"</p><div id=\"cwlSeasonForecast\" class=\"note\">")+uiText("Prognose wird berechnet …")+"</div></section>"):''}
         </div>`;

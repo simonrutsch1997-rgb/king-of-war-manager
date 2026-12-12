@@ -803,6 +803,41 @@ async function checkCwPersonalTasks(){
  await context.close();
  console.log('CW personal task parity OK',uiLanguage);
 }
+async function checkCwlDetailLinks(){
+ for(const role of ['admin','member','guest','member-admin']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'};
+  const demo=await (await context.request.get(base+'/api/auth/me')).json();
+  if(role==='member-admin'){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag)sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}
+  const shared=role==='admin'||role==='guest';
+  const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(res.status(),200,role);
+  const league=(await (await context.request.get(base+'/api/cwl')).json())[0],season=league.season;
+  const war=league.wars.find(w=>w.ours&&w.round===3);
+  assert.ok(war?.id,role+' recorded war');
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  await page.goto(base+'/#/cwl/'+season);
+  await page.locator('[data-overview-round="3"]').click();
+  const link=page.locator('[data-round-details]');
+  await link.waitFor();
+  assert.equal(await page.locator('.cwl-overview-layout a[href="#/wars/'+encodeURIComponent(war.id)+'"]').count(),1,role+' single detail link');
+  await link.click();
+  await page.locator('.cw-layout .war-hero').waitFor();
+  await page.goBack();
+  await page.locator('[data-overview-round="3"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-overview-round="7"]').click();
+  assert.equal(await link.count(),0,role+' no duplicate planning detail link');
+  await page.goto(base+'/#/cwl/'+season+'/round-7');
+  await page.locator('[data-overview-round="7"][aria-pressed="true"]').waitFor();
+  await page.locator('#cwlSelectedRound .war-hero').waitFor();
+  assert.equal(await page.locator('#cwlSelectedRound .war-hero').count(),1);
+  assert.equal(await page.locator('#futureRoundForecast,#futureRoundLineup,[data-round-details]').count(),0);
+  await context.close();
+ }
+ assert.deepEqual(errors,[]);
+}
+
 async function checkClanCards(){
  const context=await browser.newContext({ignoreHTTPSErrors:true});
  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
@@ -1095,7 +1130,9 @@ async function checkSectionHeaders(){
  assert.deepEqual(errors,[]);
 }
 try{
- if(process.env.UI_SCOPE==='clan-cards'){
+ if(process.env.UI_SCOPE==='cwl-detail-links'){
+  await checkCwlDetailLinks();
+ }else if(process.env.UI_SCOPE==='clan-cards'){
   await checkClanCards();
  }else if(process.env.UI_SCOPE==='section-header'){
   await checkSectionHeaders();
@@ -1337,12 +1374,10 @@ try{
    await page.goto(base+'/?navigation-audit=2#/cwl/'+season);
    await page.locator('[data-overview-round="7"]').waitFor({timeout:20000});
    await page.locator('[data-overview-round="7"]').click();
-   await page.locator('a[href*="/round-7"]').first().click();
-   await page.locator('.back-link').waitFor({timeout:20000});
-   assert.equal(await page.locator('.back-link').getAttribute('href'),'#/cwl/'+season);
-   await page.locator('.back-link').click();
-   await page.locator('[data-overview-round="7"]').waitFor({timeout:20000});
-   assert.equal(await page.locator('[data-overview-round="7"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('[data-round-details]').count(),0);
+   await page.goto(base+'/#/cwl/'+season+'/round-7');
+   await page.locator('[data-overview-round="7"][aria-pressed="true"]').waitFor({timeout:20000});
+   assert.equal(await page.locator('#futureRoundForecast,#futureRoundLineup').count(),0);
   }
   await context.close();
  }
