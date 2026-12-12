@@ -1,5 +1,3 @@
-import {taskCard} from './operational.js';
-import {warTasks} from '../operational.js';
 import {clanBadgeHtml} from './clanCard.js';
 import {uiText} from '../i18n.js';
 import {bindCwlLineupFilters} from './cwlMatchupList.js';
@@ -79,7 +77,7 @@ export function render(root) {
         liveEvents:events(true),pastEvents:events(false),
         benchmark:'<section class="card clan-benchmark-card" id="clanBenchmark"></section>',
         development:management?'<section class="overview-section-head"><h2 class="card-title">'+tr('Clan development')+'</h2></section><div id="overviewManagementHistory"></div>':'',
-        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,roundDashboard:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${taskCard(warTasks(w),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?'#/wars/plan':null,label:'War plan'})}${dashboardWarDetailsHtml(w)}${management?dashboardDepartedPlayersHtml((w.clan.members||[]).filter(m=>absentWarMembers(w,c).has(m.tag))):''}${dashboardOpponentRosterHtml({opponent:w.opponent,warId:w.id,roster:w.opponent.members||[],containerId:'overviewEnemyTH'+i})}</div>`).join('')}${regularWars.length?'</div>':''}`:''
+        wars:active.length?`<section class="overview-section-head"><h2 class="card-title">${tr("Live wars")}</h2></section>${liveSeason?'<div class="stack" id="dashboardCwlRounds"></div>':''}${regularWars.length?'<div class="overview-war-grid">':''}${regularWars.map((w,i)=>`<div class="stack overview-war-group" data-overview-war="${esc(w.id)}">${warHero(w,{title:tr("Current war"),combatDetail:true,overview:true,roundDashboard:true,link:false})}${personal?personalWarHtml(w,personal,now):''}${dashboardWarDetailsHtml(w)}${management?dashboardDepartedPlayersHtml((w.clan.members||[]).filter(m=>absentWarMembers(w,c).has(m.tag))):''}${dashboardOpponentRosterHtml({opponent:w.opponent,warId:w.id,roster:w.opponent.members||[],containerId:'overviewEnemyTH'+i})}</div>`).join('')}${regularWars.length?'</div>':''}`:''
 
     };
     root.innerHTML = `
