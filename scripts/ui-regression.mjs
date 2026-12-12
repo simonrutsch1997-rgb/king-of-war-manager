@@ -225,7 +225,12 @@ async function checkFilters(){
         await player.click();
         const list=page.locator('.choice-popup');
         await list.locator('[data-value='+JSON.stringify(next)+']').click();
-        await player.waitFor({state:'visible'});
+        // CG switches via hash navigation; the native value updates before
+        // the async route renders the new player card. Wait for the card too.
+        await page.waitForFunction(value=>{
+          const card=document.querySelector('.event-player-summary'),select=card?.querySelector('select');
+          return select?.value===value&&select.selectedOptions[0]?.dataset.choiceLabel?.startsWith(card.querySelector('h2').textContent);
+        },next);
         assert.equal(await player.inputValue(),next);
         const after=await player.evaluate(e=>{const s=getComputedStyle(e);return {color:s.color,bg:s.backgroundColor,optionColor:getComputedStyle(e.selectedOptions[0]).color,optionBg:getComputedStyle(e.selectedOptions[0]).backgroundColor};});
         assert.equal(after.color,before.color,'player selection text '+message);
