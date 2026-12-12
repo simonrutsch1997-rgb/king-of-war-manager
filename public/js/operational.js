@@ -47,5 +47,5 @@ export function tacticalWarMessage(w,resolve,{now=Date.now(),preparation=false}=
   const slots=Array.from({length:m.remaining},(_,i)=>{const slot=limit-m.remaining+i+1,r=resolve(player,slot-1)||{},target=targets.get(r.id);return 'A'+slot+': '+(target?'#'+target.mapPosition+' ('+(r.binding?'assigned':r.provisional?'conditional suggestion':'suggestion')+')':'check planner / free target');});
   return '@'+m.name+' – '+slots.join(', ');
  }).filter(Boolean);
- return lines.length?'WAR UPDATE\\n'+lines.join('\\n')+'\\nCheck the war planner for updated targets.':'';
+ return lines.length?'WAR UPDATE\n'+lines.join('\n')+'\nCheck the war planner for updated targets.':'';
 }
