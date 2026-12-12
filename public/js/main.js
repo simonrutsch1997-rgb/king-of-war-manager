@@ -103,9 +103,9 @@ function render({ keepScroll = false } = {}) {
     destroyCharts();
     document.documentElement.classList.toggle('shared-signed-out', !store.session);
     renderNav(section);
-    if (!store.session) { delete main.dataset.framedPage;cleanup=account.render(main)||null; return; }
+    if (!store.session) { delete main.dataset.framedPage;delete main.dataset.headerScope;cleanup=account.render(main)||null; return; }
     const framed=['members','wars','cwl','raids','games'].includes(section)&&view!==clan;
-    if(framed)main.dataset.framedPage='';else delete main.dataset.framedPage;
+    if(framed){main.dataset.framedPage='';main.dataset.headerScope=section;}else{delete main.dataset.framedPage;delete main.dataset.headerScope;}
     cleanup = view.render(main, params || {}) || null;
     if(framed)frameSectionHeader(main);
     cancelScrollRestore=restoreRouteScroll(window,main,restore?entry.scroll:0);

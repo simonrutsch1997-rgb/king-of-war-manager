@@ -21,8 +21,18 @@ export function frameSectionHeader(root){
     const title=head.querySelector('h1');
     const wrapper=root.ownerDocument.createElement('header');
     wrapper.className='card section-page-header';
+    const scope=head.classList.contains('player-profile-head')?'profile':root.dataset.headerScope||'';
+    wrapper.dataset.headerScope=scope;
     head.before(wrapper);
-    if(back)wrapper.append(back);
+    // Keep the back link within the reserved identity slot rather than
+    // adding a variable-height row above the main navigation.
+    const heading=head.querySelector('h1');
+    let copy=heading?.closest('.player-profile-copy')||heading?.parentElement;
+    if(copy===head&&heading){
+        copy=root.ownerDocument.createElement('div');
+        heading.before(copy);copy.append(heading);
+    }
+    if(back&&copy)copy.prepend(back);
     wrapper.append(head,...menus);
     head.classList.add('section-page-head');
     // Top-level period/season filters and exports always stay in the same
@@ -31,5 +41,18 @@ export function frameSectionHeader(root){
         if(el.matches('.controls,.row.no-print')&&!el.contains(title))el.classList.add('section-header-actions');
     }
     for(const menu of menus)menu.classList.add('section-page-nav');
+    // Two-tier sections reserve the same secondary row across their pages.
+    // No disabled buttons or placeholder labels are exposed to users.
+    const primaryCount=menus[0]?.children.length||0;
+    const secondaryCount=scope==='wars'?(primaryCount===4?5:3):scope==='members'&&primaryCount>2?3:0;
+    if(secondaryCount){
+        wrapper.style.setProperty('--secondary-mobile-rows',String(Math.ceil(secondaryCount/2)));
+        if(menus.length===1){
+            const reserved=root.ownerDocument.createElement('div');
+            reserved.className='section-nav-reserve';
+            reserved.setAttribute('aria-hidden','true');
+            wrapper.append(reserved);
+        }
+    }
     root.dataset.framedPage='';
 }

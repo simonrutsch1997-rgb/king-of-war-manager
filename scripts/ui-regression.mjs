@@ -967,7 +967,8 @@ async function checkSectionHeaders(){
   // Two representative widths; no unrelated model reruns.
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:900});
-   for(const route of admin?routes:routes.filter(r=>['members',profile,'wars','wars/analysis/member-performance','cwl/'+season,'raids','games'].includes(r))){
+   const headerSizes=new Map();
+   for(const route of admin?routes:routes.filter(r=>['members',profile,'members/composition','wars','wars/history','wars/analysis','wars/analysis/attack-usage','cwl/'+season,'cwl/history','raids','raids/history','games','games/players'].includes(r))){
     await page.goto(base+'/?section-header='+width+'#/'+route);
     const frame=page.locator('main > .section-page-header');await frame.waitFor({timeout:30000});
     assert.equal(await frame.count(),1,route+' single page frame');
@@ -975,12 +976,16 @@ async function checkSectionHeaders(){
     const nav=frame.locator('.section-page-nav');assert.ok(await nav.count(),route+' navigation in frame');
     const geometry=await frame.evaluate(el=>{
      const rect=el.getBoundingClientRect(),heading=el.querySelector('.page-head').getBoundingClientRect();
-     return {left:rect.left,right:rect.right,titleLeft:heading.left,titleRight:heading.right,menus:[...el.querySelectorAll('.section-page-nav')].map(n=>{
+     return {left:rect.left,right:rect.right,height:rect.height,top:rect.top,scope:el.dataset.headerScope,titleLeft:heading.left,titleRight:heading.right,menus:[...el.querySelectorAll('.section-page-nav')].map(n=>{
       const r=n.getBoundingClientRect();const children=[...n.children].map(e=>{const q=e.getBoundingClientRect();return {w:q.width,y:q.y};});
-      return {left:r.left,right:r.right,active:n.querySelectorAll('[aria-current="page"],[aria-pressed="true"]').length,children};
+      return {left:r.left,right:r.right,top:r.top,active:n.querySelectorAll('[aria-current="page"],[aria-pressed="true"]').length,children};
      })};
     });
     assert.ok(geometry.left>=0&&geometry.right<=width+1,route+' frame fits');
+    const size={height:geometry.height,navTop:geometry.menus[0].top-geometry.top};
+    const prior=headerSizes.get(geometry.scope);
+    if(prior)assert.ok(Math.abs(size.height-prior.height)<2&&Math.abs(size.navTop-prior.navTop)<2,route+' stable header geometry '+JSON.stringify({prior,size,width,role}));
+    else headerSizes.set(geometry.scope,size);
     for(const n of geometry.menus){
      assert.ok(Math.abs(n.left-geometry.titleLeft)<2&&Math.abs(n.right-geometry.titleRight)<2,route+' nav full width');
      assert.equal(n.active,1,route+' one active link');
@@ -993,11 +998,14 @@ async function checkSectionHeaders(){
     }
     const allExports=page.locator('main .page-head [data-export]');assert.equal(await allExports.count(),await frame.locator('[data-export]').count(),route+' exports in frame');
     if(route===profile){
+     let profileHeight;
      for(const tab of ['overview','combat','activity','development']){
       const button=page.locator('[data-profile-tab="'+tab+'"]');if(!await button.count())continue;
       await button.click();
       const filters=page.locator('.player-dashboard-controls:visible');await filters.waitFor();
       assert.ok(await filters.evaluate(e=>!!e.closest('.card')),tab+' filter within active frame');
+      const h=(await frame.boundingBox()).height;
+      if(profileHeight!==undefined)assert.ok(Math.abs(h-profileHeight)<2,tab+' stable profile header');else profileHeight=h;
      }
      await page.locator('[data-profile-tab="overview"]').click();
     }
@@ -1005,6 +1013,23 @@ async function checkSectionHeaders(){
     if(width===1440&&['members',profile,'wars/analysis/member-performance','cwl/'+season,'raids','games'].includes(route))await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-header-'+role+'-'+route.replaceAll('/','-')+'.png'});
     console.log('section header OK',uiLanguage,role,width,route);
    }
+   for(const scenario of ['regular','cwl']){
+    env.PREVIEW_SCENARIO=scenario;
+    await page.goto(base+'/?comparison='+scenario+'-'+width+'#/');
+    const box=scenario==='cwl'?page.locator('.dashboard-round-panel.is-active'):page.locator('main');
+    const details=box.locator('details.dashboard-war-details').first();await details.waitFor();
+    if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+    const comparison=details.locator('[data-cwl-comparison]').first();await comparison.waitFor();
+    const nav= comparison.locator('[data-ui-subnav]');
+    const geometry=await nav.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.parentElement.getBoundingClientRect(),c=[...n.children].map(e=>e.getBoundingClientRect().width);return {left:r.left-p.left,right:p.right-r.right,widths:c};});
+    assert.ok(Math.abs(geometry.left)<2&&Math.abs(geometry.right)<2&&Math.abs(geometry.widths[0]-geometry.widths[1])<2,scenario+' dashboard comparison navigation full width '+JSON.stringify(geometry));
+    for(const mode of ['roster','attack']){
+     await nav.locator('[data-cwl-mode="'+mode+'"]').click();
+     assert.equal(await nav.locator('[data-cwl-mode="'+mode+'"]').getAttribute('aria-pressed'),'true');
+     assert.equal(await comparison.locator('[data-cwl-mode-panel="'+mode+'"]').isVisible(),true);
+    }
+   }
+   env.PREVIEW_SCENARIO='regular';
   }
   await context.close();
  }
