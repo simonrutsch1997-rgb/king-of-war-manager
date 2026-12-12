@@ -3820,3 +3820,12 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 .dashboard-unified-war .dashboard-forecast-grid{grid-auto-rows:minmax(30px,1fr)}
 .dashboard-unified-war .prob-legend i{border-radius:1px}
 @media(max-width:500px){.dashboard-unified-war .dashboard-round-phase-slot>.prob{grid-template-rows:48px 15px 60px 120px}}
+
+/* Secondary surfaces group related content; nested chart/hero wrappers do not
+   create a second framing layer. Shared neutral tokens in both themes. */
+.war-planner-layout .cwl-round-prognosis{padding:0;background:transparent;border:0;border-radius:0}
+.cw-layout .cw-forecast-method>.cw-report-metric,
+.cwl-planner-layout .cwl-rank-distribution,
+.cwl-progression-frame,.cwl-history-step,.cwl-history-chart-scroll{background:var(--surface-2);border:0;border-radius:var(--radius-sm)}
+.war-planner-layout .war-planner-group .select{width:100%;min-width:0;max-width:100%}
+.war-planner-layout .war-planner-module .card:not(.war-hero){box-shadow:none}
