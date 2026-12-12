@@ -286,7 +286,7 @@ async function checkKpis(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const tag=(shared?clan.memberList[0].tag:user.tag).slice(1);
-  const routes=process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  const routes=process.env.UI_SCOPE==='benchmark'?['']:process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -297,6 +297,30 @@ async function checkKpis(){
     if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
     if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
     if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
+    if(process.env.UI_SCOPE==='benchmark'){
+      await page.locator('.dashboard-league-card .benchmark-bar-row[data-median="true"]').waitFor();
+      await page.locator('#clanBenchmark .benchmark-bar-row.current').first().waitFor();
+      const result=await page.evaluate(()=>{
+        const benchmark=document.querySelector('#clanBenchmark'),distribution=document.querySelector('.dashboard-league-card');
+        const properties=row=>{
+          const track=getComputedStyle(row.querySelector('.benchmark-bar-track')),label=getComputedStyle(row.querySelector('.benchmark-bar-label')),value=getComputedStyle(row.querySelector('strong')),icon=getComputedStyle(row.querySelector('.benchmark-bar-label img'));
+          return [track.height,track.borderRadius,label.fontSize,value.fontSize,icon.width,icon.height];
+        };
+        const ref=benchmark.querySelector('.benchmark-bar-row.current'),median=distribution.querySelector('[data-median="true"]'),rank=distribution.querySelector('[data-league-rank] .benchmark-bar-label img').closest('.benchmark-bar-row');
+        const bad=[...benchmark.querySelectorAll('.benchmark-insight'),...distribution.querySelectorAll('.benchmark-bar-row')].filter(el=>el.scrollWidth>el.clientWidth+2||el.getBoundingClientRect().right>innerWidth+1).map(el=>el.textContent);
+        for(const insight of benchmark.querySelectorAll('.benchmark-insight')){
+          const a=insight.querySelector('.badge').getBoundingClientRect(),b=insight.querySelector('strong').getBoundingClientRect();
+          if(b.left<a.right||a.bottom<b.top||b.bottom<a.top)bad.push(insight.textContent);
+        }
+        return {bad,benchmark:properties(ref),distribution:properties(rank),median:getComputedStyle(median.querySelector('.benchmark-bar-track i')).backgroundColor};
+      });
+      assert.deepEqual(result.bad,[],'benchmark chart alignment '+role+' '+width);
+      assert.deepEqual(result.distribution,result.benchmark,'shared chart geometry');
+      assert.equal(result.median,'rgb(197, 166, 91)','median uses benchmark gold');
+      if(width===390||width===1440)await page.locator('.dashboard-league-card').screenshot({path:'ui-artifacts/'+uiLanguage+'-league-'+role+'-'+width+'.png'});
+      console.log('benchmark OK',uiLanguage,role,width);
+      continue;
+    }
     if(process.env.UI_SCOPE==='rewards'&&['','games'].includes(route)){
       await page.locator('.dashboard-games-tiers .kpi').first().waitFor();
       const tiers=await page.locator('.dashboard-games-tiers').evaluate(el=>{
@@ -349,7 +373,7 @@ async function checkKpis(){
        const r=el.getBoundingClientRect(),l=label.getBoundingClientRect(),v=value.getBoundingClientRect();
        if(el.scrollWidth>el.clientWidth+3||r.right>innerWidth+1||r.left<-1||l.bottom>v.top+1||v.right>r.right+1||l.right>r.right+1)bad.push({type:'metric',label:label.textContent,width:r.width,scroll:el.scrollWidth,client:el.clientWidth,value:value.textContent});
       }
-      for(const el of document.querySelectorAll('main :is(.chart-box,.cwl-progression-frame,.cwl-history-chart-scroll,.cw-trend-plot,.league-histogram)')){
+      for(const el of document.querySelectorAll('main :is(.chart-box,.cwl-progression-frame,.cwl-history-chart-scroll,.cw-trend-plot,.league-distribution-bars)')){
        if(!visible(el))continue;
        const r=el.getBoundingClientRect(),style=getComputedStyle(el);
        if(el.scrollWidth>el.clientWidth+3||r.right>innerWidth+1||['auto','scroll'].includes(style.overflowX))bad.push({type:'chart',className:el.className,width:r.width,scroll:el.scrollWidth,client:el.clientWidth,overflow:style.overflowX});
@@ -810,7 +834,7 @@ try{
   await checkCwlPlannerFollowup();
  }else if(process.env.UI_SCOPE==='warcards'){
   await checkWarCards();
- }else if(['kpi','rewards'].includes(process.env.UI_SCOPE)){
+ }else if(['kpi','rewards','benchmark'].includes(process.env.UI_SCOPE)){
   await checkKpis();
  }else if(process.env.UI_SCOPE==='shell'){
   await checkShell();

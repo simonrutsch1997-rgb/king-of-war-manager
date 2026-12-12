@@ -14,7 +14,13 @@ const fmt=(v,d,s='')=>Number.isFinite(v)?num(v,d)+s:'—';
 const month=w=>String(w?.season||normalizedDate(w?.startTime)||'').slice(0,7);
 const signed=(v,d,s)=>Number.isFinite(v)?(v>0?'+':v<0?'−':'')+num(Math.abs(v),d)+s:'—';
 const tone=v=>v==null?'':v>0?'up':v<0?'down':'';
-const bar=({label,value,kind,league},max,d,s='')=>'<div class="benchmark-bar-row '+kind+'"><span class="benchmark-bar-label">'+(league?leagueLabel(league):esc(label))+'</span><div class="benchmark-bar-track">'+(Number.isFinite(value)?'<i style="width:'+Math.min(100,Math.max(0,100*value/max))+'%"></i>':'')+'</div><strong>'+fmt(value,d,s)+'</strong></div>';
+// Shared horizontal comparison row: both dashboard league charts use the
+// same icon, typography and track geometry. Values/labels are escaped by callers.
+export function benchmarkBarRow({labelHtml,valueHtml,value,max,kind='reference',attrs=''}){
+    const fill=Number.isFinite(value)&&Number.isFinite(max)&&max>0?'<i style="width:'+Math.min(100,Math.max(0,100*value/max))+'%"></i>':'';
+    return '<div class="benchmark-bar-row '+kind+'"'+(attrs?' '+attrs:'')+'><span class="benchmark-bar-label">'+labelHtml+'</span><div class="benchmark-bar-track">'+fill+'</div><strong>'+valueHtml+'</strong></div>';
+}
+const bar=({label,value,kind,league},max,d,s='')=>benchmarkBarRow({labelHtml:league?leagueLabel(league):esc(label),valueHtml:fmt(value,d,s),value,max,kind});
 const delta=(label,own,ref,d,s)=>{const v=Number.isFinite(own)&&Number.isFinite(ref)?own-ref:null;return compactKpi(esc(label),signed(v,d,s),'','',{className:'benchmark-delta',valueClass:tone(v)});};
 const deltas=(own,current,next,d,s)=>'<div class="benchmark-deltas">'+delta(uiText("Zur aktuellen Liga"),own,current,d,s)+delta(uiText("Zur nächsten Liga"),own,next,d,s)+'</div>';
 const assessment=(label,own,ref,d)=>{if(!Number.isFinite(own)||!Number.isFinite(ref))return '<div class="benchmark-insight"><span class="badge draw">—</span><strong>'+label+(" "+uiText("nicht vergleichbar")+"</strong></div>");const diff=Number((own-ref).toFixed(d));return '<div class="benchmark-insight"><span class="badge '+(diff>0?'win':diff<0?'warn':'draw')+'">'+(diff>0?'↑':diff<0?'↓':'=')+'</span><strong>'+label+' '+(diff>0?uiText("über"):diff<0?'unter':uiText("auf"))+(" "+uiText("Ligadurchschnitt")+"</strong></div>");};

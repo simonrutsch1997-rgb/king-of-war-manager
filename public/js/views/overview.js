@@ -35,7 +35,7 @@ import { clanHref } from '../scouting.js';
 import { mountOverviewManagement } from './overviewManagement.js';
 import {activeOverviewWars,overviewRaid,overviewGames,overviewPriority} from '../overview-events.js';
 import {TIERS,gameRewardTiersHtml} from './games.js';
-import {mountClanBenchmark} from './clanBenchmark.js';
+import {mountClanBenchmark,benchmarkBarRow} from './clanBenchmark.js';
 import {recruitmentPolicyHtml} from './recruitmentPolicy.js';
 import {time,summaryRates} from '../overview-management.js';
 
@@ -221,7 +221,7 @@ export function leagueDistribution(roster){
     const levels=ranked.flatMap(r=>Array(r.n).fill(r.l.id)).sort((a,b)=>b-a);
     const median=levels[Math.floor((levels.length-1)/2)],peak=ranked[0]?.l;
     const label=l=>esc(l?leagueName(l.name||leagueAssets.get(l.id)?.name||'—'):uiText("Unbekannt"));
-    const display=l=>l?leagueDisplay(l,'player',28):'—';
+    const display=l=>l?leagueDisplay(l,'player',24):'—';
     const medianLeague=median?{id:median,name:leagueAssets.get(median)?.name}:null;
     const mode=ranked.slice().sort((a,b)=>b.n-a.n||leagueRank(b.l)-leagueRank(a.l))[0];
     const metrics=`<div class="league-kpi-grid">${compactKpi(uiText("Rangspieler"),known+'<small> / '+total+'</small>')}${compactKpi("Median",display(medianLeague))}${compactKpi(uiText("Höchste Liga"),display(peak))}</div>`;
@@ -231,8 +231,16 @@ export function leagueDistribution(roster){
     const share=n=>num(total?100*n/total:0,1)+'%';
     const chartMax=Math.max(4,Math.ceil(max/4)*4);
     const medianId=medianLeague?.id;
-    const chart=axis.length?`<div class="league-chart-heading"><strong>${uiText("Spieler je Liga")}</strong><span class="note">${uiText("Niedriger Rang → höherer Rang")}</span></div><div class="league-chart-plot" data-dense="${axis.length>12}"><div class="league-chart-scale" aria-hidden="true">${[chartMax,chartMax*.75,chartMax*.5,chartMax*.25,0].map(n=>`<span>${n}</span>`).join('')}</div><div class="league-histogram" style="--league-columns:${axis.length}">${axis.map(({l,n})=>`<div class="league-histogram-column" data-median="${l.id===medianId}" data-mode="${l.id===mode?.l.id}" title="${label(l)} · ${n} ${uiText("Spieler ·")} ${share(n)}"><strong>${n}<small>${share(n)}</small></strong><div class="league-histogram-track"><i style="--league-bar:${100*n/chartMax}%"></i></div>${leagueIconHtml(l,'player',28)}<small class="league-rank-label">${label(l)}</small></div>`).join('')}</div></div><div class="league-chart-legend"><span><i class="league-median-key"></i>Median</span><span><i class="league-mode-key"></i>${uiText("Häufigste Liga")}</span></div>`:("<p class=\"note\">"+uiText("Keine bestätigten aktuellen Rangligen verfügbar. Weitere Ligaangaben siehe unten.")+"</p>");
-    return `<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">${uiText("Ligaverteilung")}</h2><p class="card-sub">${uiText("Rangstruktur des Kaders · Anzahl und Anteil")}</p></div><a class="btn" href="#/members/composition">Details</a></div>${metrics}${chart}${other.length?`<div class="league-unranked"><p class="note">${uiText("Andere / nicht bestätigte Rangligen")}</p>${other.map(({l,n})=>`<div class="dashboard-league-other-row"><span>${leagueIconHtml(l,'player',24)} ${label(l)}</span><div class="overview-meter"><i style="width:${total?100*n/total:0}%"></i></div><strong>${n} · ${share(n)}</strong></div>`).join('')}</div>`:''}<p class="note">${uiText("Ligen nach Rang, einschließlich unbesetzter Stufen. Anteile am gesamten Kader; Median aus bekannten Rangspielern.")}</p></section>`;
+    const leagueRow=({l,n},maximum,isRanked)=>benchmarkBarRow({
+        labelHtml:'<span class="benchmark-league-label">'+(leagueIconHtml(l,'player',24)||'<span class="benchmark-league-icon" aria-hidden="true"></span>')+'<span>'+label(l)+'</span></span>',
+        valueHtml:n+'<small> · '+share(n)+'</small>',value:n,max:maximum,
+        kind:isRanked&&l.id===medianId?'median':isRanked&&l.id===mode?.l.id?'mode':'reference',
+        attrs:isRanked?'data-league-rank="'+l.id+'" data-median="'+(l.id===medianId)+'" data-mode="'+(l.id===mode?.l.id)+'"':'data-league-other'
+    });
+    const sameMedianMode=medianId===mode?.l.id;
+    const chart=axis.length?`<div class="league-chart-heading"><strong>${uiText("Spieler je Liga")}</strong><span class="note">${uiText("Niedriger Rang → höherer Rang")}</span></div><div class="benchmark-bars league-distribution-bars">${axis.map(row=>leagueRow(row,chartMax,true)).join('')}</div><div class="league-chart-legend"><span><i class="league-median-key"></i>Median${sameMedianMode?' · '+uiText("Häufigste Liga"):''}</span>${sameMedianMode?'':`<span><i class="league-mode-key"></i>${uiText("Häufigste Liga")}</span>`}</div>`:("<p class=\"note\">"+uiText("Keine bestätigten aktuellen Rangligen verfügbar. Weitere Ligaangaben siehe unten.")+"</p>");
+    return `<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">${uiText("Ligaverteilung")}</h2><p class="card-sub">${uiText("Rangstruktur des Kaders · Anzahl und Anteil")}</p></div><a class="btn" href="#/members/composition">Details</a></div>${metrics}${chart}${other.length?`<div class="league-unranked"><p class="note">${uiText("Andere / nicht bestätigte Rangligen")}</p><div class="benchmark-bars league-distribution-bars">${other.map(row=>leagueRow(row,total,false)).join('')}</div></div>`:''}<p class="note">${uiText("Ligen nach Rang, einschließlich unbesetzter Stufen. Anteile am gesamten Kader; Median aus bekannten Rangspielern.")}</p></section>`;
+
 
 }
 

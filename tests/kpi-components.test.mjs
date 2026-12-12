@@ -13,9 +13,9 @@ test('shared metric slots distinguish missing data and observed zero',()=>{
 });
 test('dense league distribution retains every rank and bar without inline minimum widths',()=>{
  const html=leagueDistribution([{leagueTier:{id:105000001,name:'A'}},{leagueTier:{id:105000036,name:'B'}}]);
- assert.match(html,/data-dense="true"/);
- assert.equal((html.match(/class="league-histogram-column"/g)||[]).length,36);
- assert.match(html,/--league-bar:0%/);
+ assert.match(html,/benchmark-bars league-distribution-bars/);
+ assert.equal((html.match(/data-league-rank=/g)||[]).length,36);
+ assert.match(html,/style="width:0%"/);
 });
 test('CW history chart is width independent; underlying details remain available',()=>{
  const html=historyTrendChart([{month:'2026-01',count:1,win:1,stars:1,usage:1},{month:'2026-12',count:1,win:0,stars:.5,usage:1}]);

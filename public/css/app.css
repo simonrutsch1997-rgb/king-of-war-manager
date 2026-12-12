@@ -2768,13 +2768,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:500px){.dashboard-detail-matchup{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:5px;padding:7px}.dashboard-detail-identity{flex-wrap:wrap}.dashboard-detail-player-metrics{grid-template-columns:1fr}}
 .dashboard-target-matchup.is-preview{padding:8px;gap:4px}
 .dashboard-target-matchup.is-preview .dashboard-task-opponent img{width:30px;height:30px}
-.league-histogram{display:grid;grid-template-columns:repeat(var(--league-columns),minmax(0,1fr));gap:5px;padding:12px 0}
-.league-histogram-column{display:grid;grid-template-rows:20px 112px 30px 16px;justify-items:center;align-items:end;gap:4px;min-width:0}
-.league-histogram-column strong{font-size:12px;font-variant-numeric:tabular-nums}
-.league-histogram-track{display:flex;align-items:flex-end;width:65%;height:100%;border-bottom:1px solid var(--line)}
-.league-histogram-track i{display:block;width:100%;background:var(--accent-solid);border-radius:4px 4px 0 0}
-.league-histogram-column img{width:26px;height:26px;object-fit:contain}
-.league-histogram-column small{font-size:10px;color:var(--muted)}
 .league-unranked{display:flex;gap:14px;flex-wrap:wrap;font-size:12px}
 .activity-summary-lead{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:12px 0 8px}
 .activity-summary-lead>div{display:grid;gap:4px}.activity-summary-lead strong{font-size:32px;color:var(--good);line-height:1.1}
@@ -2929,17 +2922,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-league-card .league-kpi-grid>div{border:1px solid var(--line);align-content:start}
 .dashboard-league-card .league-kpi-grid>div:first-child{border-color:var(--series-1)}
 .league-chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 0 8px;flex-wrap:wrap}
-.league-chart-plot{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;min-width:0}
-.league-chart-scale{height:144px;margin-top:39px;display:flex;flex-direction:column;justify-content:space-between;align-items:end;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
-.dashboard-league-card .league-histogram{grid-template-columns:repeat(var(--league-columns),minmax(0,1fr));gap:4px;padding:0 0 8px;min-width:0;max-width:100%}
-.dashboard-league-card .league-histogram-column{grid-template-rows:35px 144px 32px minmax(28px,auto);gap:4px;align-items:end}
-.dashboard-league-card .league-histogram-column strong{display:grid;gap:2px;text-align:center;font-size:15px}
-.dashboard-league-card .league-histogram-column strong small{font-size:10px;font-weight:400}
-.dashboard-league-card .league-histogram-track{width:100%;justify-content:center;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%);border-bottom:1px solid var(--line)}
-.dashboard-league-card .league-histogram-track i{height:var(--league-bar);width:65%;background:var(--series-1)}
-.dashboard-league-card [data-mode="true"] .league-histogram-track i{background:var(--good)}
-.dashboard-league-card [data-median="true"] .league-rank-label{color:var(--text);font-weight:700;border-bottom:2px solid var(--warn)}
-.dashboard-league-card .league-rank-label{text-align:center;line-height:1.2;overflow-wrap:anywhere;align-self:start;padding:2px}
 .league-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:10px 0}
 .league-chart-legend span{display:inline-flex;align-items:center;gap:5px}
 .league-chart-legend i{width:9px;height:9px;border-radius:2px;background:var(--warn)}
@@ -2955,8 +2937,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .clan-benchmark-card .benchmark-th-duel>div{border:1px solid var(--line);align-content:start}
 .clan-benchmark-card .benchmark-th-duel strong{font-size:clamp(22px,3vw,34px);font-variant-numeric:tabular-nums}
 .clan-benchmark-card .benchmark-duel-center{text-align:center;align-content:center!important}
-.clan-benchmark-card .benchmark-insight{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px}
-.clan-benchmark-card .benchmark-insight>strong{font-size:13px}
+.clan-benchmark-card .benchmark-insight{display:flex;flex-direction:row;align-items:center;gap:8px;padding:4px 0;min-width:0}
+.clan-benchmark-card .benchmark-insight>.badge{flex:0 0 24px;width:24px;justify-content:center;padding:0}
+.clan-benchmark-card .benchmark-insight>strong{font-size:13px;min-width:0;overflow-wrap:anywhere}
 .clan-benchmark-card .benchmark-row.is-current{border-color:var(--good);background:var(--surface-3)}
 .clan-benchmark-card .benchmark-row .benchmark-league-label{overflow-wrap:anywhere}
 .clan-benchmark-card .benchmark-attack-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -3047,9 +3030,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:650px){.dashboard-personal-tasks{grid-template-columns:minmax(0,1fr)}}
 
 .dashboard-league-card .league-unranked{display:grid;gap:8px}
-.dashboard-league-other-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;align-items:center;gap:10px}
-.dashboard-league-other-row>span{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
-.dashboard-league-other-row>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .dashboard-comparison-pair{align-items:start!important}
 .dashboard-comparison-pair>div{grid-template-rows:auto minmax(28px,auto);align-content:start}
@@ -3072,10 +3052,15 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .benchmark-bars{display:grid;gap:12px;margin:16px 0}
 .benchmark-bar-row,.benchmark-axis{display:grid;grid-template-columns:minmax(108px,1fr) minmax(0,3fr) minmax(62px,62px);align-items:center;gap:12px;min-width:0}
 .benchmark-bar-label{min-width:0;font-size:13px;overflow-wrap:anywhere}
+.benchmark-bar-label :is(img,.benchmark-league-icon){width:24px;height:24px;flex:none;object-fit:contain}
 .benchmark-bar-row strong{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.league-distribution-bars .benchmark-bar-row{grid-template-columns:minmax(108px,1fr) minmax(0,3fr) 92px}
+.league-distribution-bars .benchmark-bar-row strong small{font-size:inherit;font-weight:400;color:var(--muted)}
 .benchmark-bar-track{height:15px;background:var(--surface-3);border-radius:4px;overflow:hidden}
 .benchmark-bar-track i{height:100%;display:block;background:#42658d;border-radius:4px}
-.benchmark-bar-row.own .benchmark-bar-track i{background:#c5a65b}
+.benchmark-bar-row.own .benchmark-bar-track i,.benchmark-bar-row.median .benchmark-bar-track i{background:#c5a65b}
+.benchmark-bar-row.mode .benchmark-bar-track i{background:var(--good)}
+.league-chart-legend .league-median-key{background:#c5a65b}
 .benchmark-bar-row.current .benchmark-bar-track i{background:#9473cf}
 .benchmark-bar-row.next .benchmark-bar-track i{background:#637eaa}
 .benchmark-bar-row.own .benchmark-bar-label,.benchmark-bar-row.own strong{font-weight:700;color:#c5a65b}
@@ -3086,7 +3071,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .benchmark-delta strong{font-size:21px;font-variant-numeric:tabular-nums}
 .benchmark-insights{background:var(--surface-2);border-radius:8px;padding:12px;display:grid;gap:10px;margin-top:12px}
 .benchmark-insight{display:flex;align-items:center;gap:8px;font-size:13px}
-@media(max-width:500px){.benchmark-bar-row,.benchmark-axis{grid-template-columns:minmax(86px,1fr) minmax(0,1.3fr) 58px;gap:8px}.benchmark-bar-label{font-size:11px}.benchmark-bar-label img{width:18px;height:18px}.benchmark-delta{padding:9px}.benchmark-delta strong{font-size:18px}}
+@media(max-width:500px){.benchmark-bar-row,.benchmark-axis{grid-template-columns:minmax(86px,1fr) minmax(0,1.3fr) 58px;gap:8px}.benchmark-bar-label{font-size:11px}.benchmark-bar-label :is(img,.benchmark-league-icon){width:18px;height:18px}.league-distribution-bars .benchmark-bar-row{grid-template-columns:minmax(86px,1fr) minmax(0,1.3fr) 82px}.league-distribution-bars .benchmark-bar-row strong small{font-size:11px}.benchmark-delta{padding:9px}.benchmark-delta strong{font-size:18px}}
 
 /* Personal matchup, full information on battle day; small preview remains compact. */
 .matchup-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
@@ -3507,30 +3492,6 @@ select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
 .benchmark-league-pair .compact-kpi{--kpi-value-size:15px}
 .benchmark-delta{--kpi-value-size:21px}
 @media(max-width:599px){.dashboard-kpis .kpi{--kpi-padding:12px;--kpi-value-size:24px}.compact-kpi{--kpi-value-size:20px}}
-/* When the distribution is too dense for readable columns, keep all ranks
-   and percentages as horizontal bars in the same rank order, no scrollbar. */
-.dashboard-league-card{container-type:inline-size;container-name:league-chart}
-.league-chart-plot[data-dense="true"]{display:block}
-.league-chart-plot[data-dense="true"] .league-chart-scale{display:none}
-.dashboard-league-card .league-chart-plot[data-dense="true"] .league-histogram{grid-template-columns:minmax(0,1fr);gap:6px}
-.dashboard-league-card .league-chart-plot[data-dense="true"] .league-histogram-column{grid-template-columns:28px minmax(0,120px) minmax(0,1fr) 54px;grid-template-rows:auto;align-items:center;justify-items:stretch;gap:8px}
-.league-chart-plot[data-dense="true"] .league-histogram-column img{grid-column:1;grid-row:1}
-.league-chart-plot[data-dense="true"] .league-rank-label{grid-column:2;grid-row:1;text-align:start;align-self:center}
-.league-chart-plot[data-dense="true"] .league-histogram-track{grid-column:3;grid-row:1;height:10px;align-items:center;justify-content:start;background:var(--surface-3);border:0;border-radius:5px}
-.dashboard-league-card .league-chart-plot[data-dense="true"] .league-histogram-track i{height:100%;width:var(--league-bar);border-radius:5px}
-.league-chart-plot[data-dense="true"] .league-histogram-column strong{grid-column:4;grid-row:1;text-align:end}
-@container league-chart (max-width:780px){
- .league-chart-plot{display:block}
- .league-chart-scale{display:none}
- .dashboard-league-card .league-histogram{grid-template-columns:minmax(0,1fr);gap:6px}
- .dashboard-league-card .league-histogram-column{grid-template-columns:24px minmax(0,100px) minmax(0,1fr) 46px;grid-template-rows:auto;align-items:center;justify-items:stretch;gap:6px}
- .league-histogram-column img{grid-column:1;grid-row:1}
- .dashboard-league-card .league-rank-label{grid-column:2;grid-row:1;text-align:start;align-self:center}
- .dashboard-league-card .league-histogram-track{grid-column:3;grid-row:1;height:10px;align-items:center;justify-content:start;background:var(--surface-3);border:0;border-radius:5px}
- .dashboard-league-card .league-histogram-track i{height:100%;width:var(--league-bar);border-radius:5px}
- .dashboard-league-card .league-histogram-column strong{grid-column:4;grid-row:1;text-align:end}
-}
-
 /* Complete KPI rows: expandable tiles fill the available width. The roster's
    player-card grid is intentionally not subject to this rule. */
 .kpis:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden]))){
