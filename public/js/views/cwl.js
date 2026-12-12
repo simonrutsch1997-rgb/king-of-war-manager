@@ -143,12 +143,18 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             return {round,war:data.war,opponent:data.opponent};
         }),{selected:selectedRound,context:'overview',clans:season.group.clans,seasonEnded:season.state==='ended'});
         let drawnRound=null;
+        const rememberComparison=()=>{
+            const panel=body.querySelector('#cwlSelectedRound'),box=panel?.querySelector('[data-cwl-comparison]');
+            if(box&&drawnRound!==null)remembered.comparison[drawnRound]={mode:box.querySelector('[data-cwl-mode][aria-pressed="true"]')?.dataset.cwlMode,filter:box.querySelector('[data-cwl-filter][aria-pressed="true"]')?.dataset.cwlFilter,open:panel.querySelector('details.dashboard-war-details')?.open};
+        };
+        body.addEventListener('click',e=>{if(e.target.closest('[data-cwl-mode],[data-cwl-filter]'))queueMicrotask(rememberComparison);});
+        body.addEventListener('toggle',e=>{if(e.target.matches?.('details.dashboard-war-details'))rememberComparison();},true);
+
         const drawRound=()=>{
             const w=ourWars.find(w=>w.round===selectedRound);
             const panel=body.querySelector('#cwlSelectedRound');
             if(!panel)return;
-            const old=panel.querySelector('[data-cwl-comparison]');
-            if(old&&drawnRound!==null)remembered.comparison[drawnRound]={mode:old.querySelector('[data-cwl-mode][aria-pressed="true"]')?.dataset.cwlMode,filter:old.querySelector('[data-cwl-filter][aria-pressed="true"]')?.dataset.cwlFilter,open:panel.querySelector('details.dashboard-war-details')?.open};
+            rememberComparison();
             drawnRound=selectedRound;
             const restoreComparison=()=>{const prior=remembered.comparison[selectedRound],box=panel.querySelector('[data-cwl-comparison]');if(!prior||!box)return;setCwlComparisonMode(box,prior.mode);setCwlComparisonFilter(box.querySelector('[data-cwl-mode-panel="attack"]'),prior.filter);const details=panel.querySelector('details.dashboard-war-details');if(details&&typeof prior.open==='boolean')details.open=prior.open;};
             const actions=body.querySelector('#cwlRoundActions');
