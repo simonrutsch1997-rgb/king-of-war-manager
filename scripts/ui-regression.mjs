@@ -914,7 +914,7 @@ async function checkCwAnalysis(){
    await page.setViewportSize({width,height:900});
    await page.goto(base+'/#/wars/analysis');
    await page.locator('#mpKpis .kpi').first().waitFor({timeout:20000});
-   const analysisNav=page.locator('.section-page-header .section-page-nav').last();
+   const analysisNav=page.locator('.section-context-nav .section-page-nav').last();
    assert.equal(await analysisNav.locator('a').count(),reports.length,'only accessible analysis tabs');
    assert.equal(await analysisNav.locator('[aria-current="page"]').getAttribute('href'),'#/wars/analysis/member-performance','default analysis tab');
    assert.equal(await page.locator('.cw-analysis-tile,.cw-analysis-grid').count(),0,'no redundant report menu');
@@ -991,9 +991,14 @@ async function checkSectionHeaders(){
      assert.equal(n.active,1,route+' one active link');
      for(const y of new Set(n.children.map(x=>x.y))){const row=n.children.filter(x=>x.y===y);assert.ok(row.every(x=>Math.abs(x.w-row[0].w)<2),route+' even nav widths');}
     }
+    for(const menu of await page.locator('.section-context-nav .section-page-nav').all()){
+     const dims=await menu.evaluate(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,active:n.querySelectorAll('[aria-current="page"],[aria-pressed="true"]').length};});
+     assert.ok(Math.abs(dims.left-geometry.titleLeft)<2&&Math.abs(dims.right-geometry.titleRight)<2,route+' context nav full width');
+     assert.equal(dims.active,1,route+' active context tab');
+    }
     if(route==='wars/analysis'){
      await page.locator('#mpKpis .kpi').first().waitFor();
-     assert.equal(await nav.last().locator('a').count(),admin?5:3,'accessible analysis tabs');
+     assert.equal(await page.locator('.section-context-nav .section-page-nav a').count(),admin?5:3,'accessible analysis tabs');
      assert.equal(await page.locator('.cw-analysis-tile,.cw-analysis-grid').count(),0,'no redundant menu');
     }
     const allExports=page.locator('main .page-head [data-export]');assert.equal(await allExports.count(),await frame.locator('[data-export]').count(),route+' exports in frame');

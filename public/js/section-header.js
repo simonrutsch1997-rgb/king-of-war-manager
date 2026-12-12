@@ -33,7 +33,7 @@ export function frameSectionHeader(root){
         heading.before(copy);copy.append(heading);
     }
     if(back&&copy)copy.prepend(back);
-    wrapper.append(head,...menus);
+    wrapper.append(head,...menus.slice(0,1));
     head.classList.add('section-page-head');
     // Top-level period/season filters and exports always stay in the same
     // action slot. Keep their wrapping node intact for the export contract.
@@ -41,18 +41,14 @@ export function frameSectionHeader(root){
         if(el.matches('.controls,.row.no-print')&&!el.contains(title))el.classList.add('section-header-actions');
     }
     for(const menu of menus)menu.classList.add('section-page-nav');
-    // Two-tier sections reserve the same secondary row across their pages.
-    // No disabled buttons or placeholder labels are exposed to users.
-    const primaryCount=menus[0]?.children.length||0;
-    const secondaryCount=scope==='wars'?(primaryCount===4?5:3):scope==='members'&&primaryCount>2?3:0;
-    if(secondaryCount){
-        wrapper.style.setProperty('--secondary-mobile-rows',String(Math.ceil(secondaryCount/2)));
-        if(menus.length===1){
-            const reserved=root.ownerDocument.createElement('div');
-            reserved.className='section-nav-reserve';
-            reserved.setAttribute('aria-hidden','true');
-            wrapper.append(reserved);
-        }
+    // Context-specific tabs follow the stable primary header. They are
+    // aligned to the exact same content edges but never leave empty slots
+    // on a page without a contextual navigation.
+    if(menus.length>1){
+        const context=root.ownerDocument.createElement('div');
+        context.className='card section-context-nav';
+        context.append(...menus.slice(1));
+        wrapper.after(context);
     }
     root.dataset.framedPage='';
 }

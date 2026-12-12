@@ -3731,13 +3731,14 @@ main .section-page-header>.section-page-nav+.section-page-nav{margin:0}
 
 /* Keep the title/action and navigation slots stable within each section.
    Minimums avoid clipping long player/clan names and translated copy. */
-.section-page-header{--section-heading-height:72px;--section-nav-height:52px;--section-action-height:64px;align-content:start}
+.section-page-header{--section-heading-height:72px;--section-nav-height:52px;--section-action-height:68px;align-content:start}
 .section-page-header:is([data-header-scope="wars"],[data-header-scope="cwl"]){--section-heading-height:112px}
 .section-page-header>.section-page-head{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:var(--section-heading-height);align-items:center}
 .section-page-head .back-link{min-height:24px;margin:0 0 4px}
 .section-page-header .section-page-nav{min-height:var(--section-nav-height)}
-.section-page-header .section-page-nav>:is(a,button){min-height:44px}
-.section-nav-reserve{min-height:var(--section-nav-height)}
+.section-page-header .section-page-nav>:is(a,button),.section-context-nav .section-page-nav>:is(a,button){min-height:44px}
+.section-context-nav{display:grid;gap:8px;margin-bottom:var(--ui-gap)}
+main .section-context-nav>.section-page-nav{margin:0;min-height:var(--section-nav-height,52px)}
 .section-page-header[data-header-scope="profile"]{--section-heading-height:144px}
 .section-page-header[data-header-scope="profile"] .player-profile-identity{min-height:var(--section-heading-height)}
 main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
@@ -3750,8 +3751,7 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
  .section-page-header[data-header-scope="profile"]{--section-heading-height:160px}
 }
 @media(max-width:599px){
- .section-page-header .section-page-nav{grid-auto-rows:48px}
- .section-page-header .section-nav-reserve{min-height:calc(8px + var(--secondary-mobile-rows,1) * 48px + (var(--secondary-mobile-rows,1) - 1) * 4px)}
+ .section-page-header .section-page-nav,.section-context-nav .section-page-nav{grid-auto-rows:48px}
  .section-page-header .section-header-actions .field{flex:1 1 115px}
 }
 @media(max-width:350px){
