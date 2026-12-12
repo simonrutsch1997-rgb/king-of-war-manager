@@ -7,7 +7,8 @@ import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality,warPlanne
 import {cwlMatchupListHtml,bindCwlLineupFilters} from './cwlMatchupList.js';
 import {prewarMemberOdds} from '../predict.js';
 import {warHero,futureCwlHero,fillPredictions} from './warParts.js';
-import {cwlReleaseStatus,cwlTacticPlan,cwlProjectedStars,defaultCwlTactic,cwlDynamicSuggestion,assessCwlTargets,cwlTacticAfterSwap} from '../cwl-tactics.js';
+import {tacticalWarMessage} from '../operational.js';
+import {cwlReleaseConfirmed,cwlReleaseStatus,cwlTacticPlan,cwlProjectedStars,defaultCwlTactic,cwlDynamicSuggestion,assessCwlTargets,cwlTacticAfterSwap} from '../cwl-tactics.js';
 import {cwlTacticalOdds} from '../cwl-simulation.js';
 import {targetDifficulty} from './warPlanCard.js';
 import {leagueDisplay} from '../league-display.js';
@@ -354,6 +355,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         ${!active.fixed&&protection?.core.some(t=>!lineups[active.round].includes(t))?`<p class="note down">${uiText("Aufstellung prüfen: empfohlene Stammspieler fehlen –")} ${protection.core.filter(t=>!lineups[active.round].includes(t)).map(t=>esc(playerByTag.get(t)?.name||t)).join(', ')}.</p>`:''}${!active.fixed&&protection&&rm.length?`<p class="note">${tr('Strongest lineup reference')}: ${num(protection.benchmark.stars,1)} ★ · ${tr('Protected core')}: ${core.size} · ${tr('Rotation budget: up to {0} expected stars and {1} total TH levels below reference.',num(protection.limits.stars,1),num(protection.limits.th,0))}</p>`:''}
 
         ${ended?`<p class="note">${uiText("Abgeschlossen · keine Planung mehr möglich.")}</p>${active.war?cwlMatchupListHtml({comparison,war:active.war,clan:active.war.clan,opponent:active.war.opponent,ownSource:"actual",enemySource:"actual",phase:"ended",odds:null}):""}${active.war?.id?`<a class="btn" href="#/wars/${encodeURIComponent(active.war.id)}">${uiText("Kriegsdetails öffnen")}</a>`:''}`:tacticalHtml}
+        ${!ended&&active.war&&releasedTactic&&cwlReleaseConfirmed(active.war,released)?(()=>{const msg=tacticalWarMessage(active.war,m=>({id:releasedTactic.targets?.[m.tag],binding:releasedTactic.binding===true}),{preparation:true});return msg?'<section class="war-planner-module plan-msg"><h3 class="card-title">'+uiText("Nachricht für den Clanchat")+'</h3><textarea class="input plan-msg-text" rows="4" data-cwl-chat>'+esc(msg)+'</textarea><button type="button" class="btn btn-primary" data-cwl-chat-copy>'+uiText("Nachricht kopieren")+'</button><p class="note" role="status" data-cwl-chat-status></p></section>':'';})():''}
         ${ended?'':`<p class="note">${uiText("Die Karten zeigen das zugewiesene Angriffsziel, nicht automatisch den Spiegelgegner.")}${comparison.candidates.length>1?' '+tr('Suggested targets and the plan still consider all possible opponents.'):''}</p>`}
 </div>
         <div class="war-planner-actions war-planner-group row-wrap"><button type="button" class="btn btn-primary" id="cwlSaveRound" ${editable()&&dirty?'':'disabled'}>${uiText("Entwurf speichern")}</button><p class="note" role="status" id="cwlRoundMessage">${dirty?tr('Unsaved changes.'):doc?.plan?tr('Saved plan'):tr('No saved plan yet.')}</p></div>
@@ -411,6 +413,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
     });
     content.addEventListener('click',async e=>{
         const target=e.target.closest('button');if(!target)return;
+        if(target.matches('[data-cwl-chat-copy]')){const field=content.querySelector('[data-cwl-chat]'),status=content.querySelector('[data-cwl-chat-status]');try{await navigator.clipboard.writeText(field.value);status.textContent=uiText('Kopiert.');}catch{field.focus();field.select();status.textContent=uiText('Text ausgewählt – bitte manuell kopieren.');}return;}
         if(target.dataset.plannerTab){switchPlannerTab(target.dataset.plannerTab);return;}
         if(target.dataset.focusRound){focusedRound=Number(target.dataset.focusRound);remembered.round=focusedRound;draw();return;}
         if(target.hasAttribute('data-cwl-open-choice')){
