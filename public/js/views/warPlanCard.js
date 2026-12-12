@@ -4,14 +4,14 @@ import {choiceGradeTone,targetChoiceLabel,targetChoiceMetrics} from '../select-o
 import {uiText} from '../i18n.js';
 import {prewarMemberOdds} from '../predict.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality,warPlannerPlayer,warPlannerSlotIdentity,warPlannerTargetLock} from './warMatchupRow.js';
-import {liveRecommendations,resolveCwSlot,liveTargetOptions} from '../cw-live-targets.js';
+import {liveRecommendations,resolveCwSlot,liveTargetOptions,displayedCwSlots} from '../cw-live-targets.js';
 export {liveRecommendations,liveTargetOptions} from '../cw-live-targets.js';
 import {memberTh} from '../cwl-planner.js';
 import {departedWarMembers} from '../war-availability.js';
 import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars,expectedGain,cwTargetProblem,applyCwFirstTargets,targetChoiceGrade} from '../war-slots.js';
 import {warAttackSlots} from '../combat-statistics.js';
 import {openLiveOpponent} from './liveOpponent.js';
-import {openAttackMessage} from '../operational.js';
+import {tacticalWarMessage} from '../operational.js';
 import { t as tr } from "../i18n.js";
 /**
  * War plan card on the war page: who attacks which enemy base, who sat the war
@@ -27,6 +27,7 @@ import { memberOdds, predictWar } from '../predict.js';
 
 
 
+function cwChatMessage(war,odds){const {plan,slots,recommendations}=displayedCwSlots(war,store.warPlans.plans[war.id],odds);return tacticalWarMessage(war,(m,i)=>{const r=resolveCwSlot(war,m,plan,slots,recommendations,i);return {...r,provisional:r.rec?.provisional};});}
 export function planCardHtml(war,{embedded=false}={}) {
     return `<section class="war-planner-layout ${embedded?'war-planner-embedded':''}" aria-labelledby="plan-h" data-plan-card>
         <div class="card-head">
@@ -248,8 +249,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         const plan=effectivePlan(stored,store.warPlans.defaults),slots=attackSlots(war,plan);
         body.innerHTML=`${store.session?.shared?tacticalOverview(war,plan,odds):''}${store.session?.shared?("<details class=\"scout-more\"><summary>"+uiText("Planvergleich und Prognose")+"</summary>")+planComparisonHtml(war,slots,odds,plan.rules)+'</details>':''}${own?("<section class=\"card\"><h3 class=\"card-title\">"+uiText("Meine Angriffsziele")+"</h3>")+personalSlotsHtml(war,own,plan,odds)+'</section>':''}${memberPlanHtml(war,plan,odds)}${openTargetsHtml(war,plan,odds)}${store.session?.shared && ['preparation','inWar'].includes(warPhase(war))?("<div class=\"row-wrap\"><a class=\"btn\" href=\"#/wars/plan\">"+uiText("Kriegsplan bearbeiten")+"</a></div>"):''}`;
         if(store.session?.shared&&warPhase(war)==='inWar'){
-            const reminder=openAttackMessage(war);
-            if(reminder)body.innerHTML+=`<section class="card"><h3 class="card-title">${uiText("Nachricht für den Clanchat")}</h3><textarea class="input" rows="3" data-cw-reminder>${esc(reminder)}</textarea><button type="button" class="btn" data-cw-copy>${uiText("Nachricht kopieren")}</button><p class="note" role="status" data-cw-copy-status></p></section>`;
+            const reminder=cwChatMessage(war,odds);
+            if(reminder)body.innerHTML+=`<section class="card"><h3 class="card-title">${uiText("Nachricht für den Clanchat")}</h3><textarea class="input plan-msg-text" rows="4" data-cw-reminder>${esc(reminder)}</textarea><button type="button" class="btn" data-cw-copy>${uiText("Nachricht kopieren")}</button><p class="note" role="status" data-cw-copy-status></p></section>`;
         }
         body.onclick=async event=>{
             if(event.target.closest('[data-cw-copy]')){const field=body.querySelector('[data-cw-reminder]'),status=body.querySelector('[data-cw-copy-status]');try{await navigator.clipboard.writeText(field.value);status.textContent=uiText("Kopiert.");}catch{field.focus();field.select();status.textContent=uiText("Text ausgewählt – bitte manuell kopieren.");}return;}
@@ -366,7 +367,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const messageBox = () => {
         const stored = store.warPlans.plans[war.id];
         const live=warPhase(war)==='inWar';
-        const reminder=live?openAttackMessage(war):null;
+        const reminder=live?cwChatMessage(war,odds):null;
         if(ended())return '';
         if(live&&reminder===null)return ("<p class=\"note\">"+uiText("Offene Angriffe können aktuell nicht zuverlässig ermittelt werden.")+"</p>");
         if(live&&!reminder)return ("<p class=\"note\">"+uiText("Alle Angriffe erledigt.")+"</p>");
@@ -386,7 +387,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     /** The message box grows to show the whole paragraph. */
     const fitMessage = () => {
         const box = card.querySelector('[data-plan-msg]');
-        if (box) { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; }
+        if (box) box.style.removeProperty('height');
     };
 
     let strategyMode='balanced';
