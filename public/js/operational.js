@@ -1,4 +1,6 @@
 import {liveRaidMetrics,gameObservation,gameBaselineKnown,gameEventSummary,gameRewardConfig} from './event-evidence.js';
+import {cwMissedAttackDecision} from './warPlan.js';
+import {store} from './store.js';
 import {warPhase} from './util.js';
 import {warAttackSlots} from './combat-statistics.js';
 import {overviewRaid} from './overview-events.js';
@@ -6,7 +8,9 @@ import {overviewRaid} from './overview-events.js';
 export function warTasks(w,now=Date.now()){
     if(w.state!=='inWar'||warPhase(w,now)!=='inWar')return null;
     const {remaining,players,limit}=warAttackSlots(w,w.clan);
-    return {remaining,limit,players:players?.filter(m=>m.remaining>0)??null};
+    const fullClear=w.kind!=='cwl'&&w.clan?.stars===w.teamSize*3&&w.clan?.destructionPercentage===100;
+    const effective=players?.map(m=>fullClear&&limit===2&&m.remaining>0&&cwMissedAttackDecision(w,m,store.warPlans?.plans?.[w.id],2)==='excused'?{...m,remaining:Math.max(0,m.remaining-1)}:m);
+    return {remaining:effective?effective.reduce((n,m)=>n+m.remaining,0):remaining,limit,players:effective?.filter(m=>m.remaining>0)??null};
 }
 export function raidTasks(raid,roster,now=Date.now()){
     const info=overviewRaid([raid],now);
@@ -38,13 +42,13 @@ export function openAttackMessage(w,now=Date.now()){
 export function tacticalWarMessage(w,resolve,{now=Date.now(),preparation=false}={}){
  const phase=warPhase(w,now);
  if(phase!=='inWar'&&!(preparation&&phase==='preparation'))return null;
- const {players,limit}=warAttackSlots(w,w.clan,{preparation:phase==='preparation'});
+ const {players,limit}=phase==='inWar'?warTasks(w,now):warAttackSlots(w,w.clan,{preparation:true});
  if(!players)return null;
  const actual=new Map((w.clan.members||[]).map(m=>[m.tag,m]));
  const targets=new Map((w.opponent.members||[]).map(m=>[m.tag,m]));
  const lines=players.filter(m=>m.remaining>0).sort((a,b)=>a.mapPosition-b.mapPosition).map(m=>{
   const player=actual.get(m.tag);if(!player)return '';
-  const slots=Array.from({length:m.remaining},(_,i)=>{const slot=limit-m.remaining+i+1,r=resolve(player,slot-1)||{},target=targets.get(r.id);return 'A'+slot+': '+(target?'#'+target.mapPosition+' ('+(r.binding?'assigned':r.provisional?'conditional suggestion':'suggestion')+')':'check planner / free target');});
+  const slots=Array.from({length:m.remaining},(_,i)=>{const slot=(player.attacks?.length||0)+i+1,r=resolve(player,slot-1)||{},target=targets.get(r.id);return 'A'+slot+': '+(target?'#'+target.mapPosition+' ('+(r.binding?'assigned':r.provisional?'conditional suggestion':'suggestion')+')':'check planner / free target');});
   return '@'+m.name+' – '+slots.join(', ');
  }).filter(Boolean);
  return lines.length?'WAR UPDATE\n'+lines.join('\n')+'\nCheck the war planner for updated targets.':'';
