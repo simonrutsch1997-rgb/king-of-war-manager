@@ -56,7 +56,7 @@ export function warComparisonHtml({war,phase,ownName,enemyName,context,attackRow
     const filters='<div class="seg dashboard-matchup-filters" role="group" aria-label="'+esc(uiText("Angriffsfilter"))+'">'+[['all',uiText("Alle")],...(phase==='ended'?[]:[['critical',uiText("Kritisch")]]),...(phase==='inWar'?[['open',uiText("Offen")],['done',uiText("Abgeschlossen")]]:[])].map(([k,l])=>'<button type="button" data-cwl-filter="'+k+'" aria-pressed="'+(k==='all')+'">'+l+'</button>').join('')+'</div>';
     const panel=(mode,visible,body)=>'<div data-cwl-mode-panel="'+mode+'"'+(visible?'':' hidden')+'>'+body+'</div>';
     const list=rows=>'<div class="dashboard-detail-matchups">'+rows+'</div>';
-    return '<div class="cwl-shared-comparison" data-cwl-comparison><p class="note">'+esc(context)+'</p>'+
+    return '<div class="cwl-shared-comparison" data-cwl-comparison'+(war?.id?' data-war-analysis-id="'+esc(war.id)+'"':'')+'><p class="note">'+esc(context)+'</p>'+
         subnav(uiText("Aufstellungsansicht"),[{value:'attack',label:title},{value:'roster',label:uiText("Kadervergleich")}],showRoster?'roster':'attack',{hook:'data-cwl-mode'})+
         panel('attack',!showRoster,warBilateralAttackStatisticsHtml(war,phase)+counters+filters+header+list(attackRows.length?attackRows.map(r=>r.html).join(''):'<p class="note">'+esc(attackEmpty)+'</p>')+'<p class="note">'+esc(attackNote)+'</p>')+
         panel('roster',showRoster,header+list(rosterRows.map(r=>typeof r==='string'?r:r.html).join(''))+'<p class="note">'+esc(rosterNote)+'</p>')+'</div>';
