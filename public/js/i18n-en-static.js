@@ -1,5 +1,7 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Zielregelverstöße und fehlende Pflichtangriffe": "Target-rule violations and missed mandatory attacks",
+    "Pflichtangriff verpasst": "Mandatory attack missed",
     "Kriegsregeln": "War rules",
     "Strategie und Zielabdeckung": "Strategy and target coverage",
     "Angriffsziele": "Attack targets",
