@@ -10,11 +10,11 @@ export function optionHtml(option,current){
     const tone=choiceTone(option.tone);
     const status=option.status?String(option.status):'';
     const label=String(option.label);
-    return `<option value="${esc(option.value)}"${String(option.value)===String(current)?' selected':''}${tone?' data-choice-tone="'+tone+'"':''}${option.disabled?' disabled':''}${status?' data-choice-label="'+esc(label)+'" data-choice-status="'+esc(status)+'"':''}>${tone?'● ':''}${esc(label)}${status?' · '+esc(status):''}</option>`;
+    return `<option value="${esc(option.value)}"${String(option.value)===String(current)?' selected':''}${tone?' data-choice-tone="'+tone+'"':''}${option.disabled?' disabled':''}${status?' data-choice-label="'+esc(label)+'" data-choice-status="'+esc(status)+'"':''}>${esc(label)}${status?' · '+esc(status):''}</option>`;
 }
 
 /** Rich selection rows show the same tone with a dot and a readable label.
- * The native select retains a textual dot for its closed state and fallback. */
+ * The native select retains the readable status but no color or marker. */
 export function choiceBadge(tone,label){
     const safe=choiceTone(tone)||'draw';
     return `<span class="badge ${safe} choice-tone-badge" data-choice-tone="${safe}"><span class="choice-tone-dot" aria-hidden="true"></span>${esc(label)}</span>`;

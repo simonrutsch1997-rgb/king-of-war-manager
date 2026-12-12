@@ -8,7 +8,7 @@ import {raidMembershipTone} from '../public/js/views/raids.js';
 test('native options retain values, selection, disabled state and semantic labels',()=>{
  const html=select('example','Example',[{value:'all',label:'All'},{value:'<x>',label:'<name>',tone:'loss',disabled:true}],'<x>');
  assert.match(html,/<option value="all">All<\/option>/);
- assert.match(html,/<option value="&lt;x&gt;" selected data-choice-tone="loss" disabled>● &lt;name&gt;<\/option>/);
+ assert.match(html,/<option value="&lt;x&gt;" selected data-choice-tone="loss" disabled>&lt;name&gt;<\/option>/);
  assert.doesNotMatch(optionHtml({value:'a',label:'A',tone:'" injected'},'b'),/data-choice-tone/);
 });
 test('rich choices and plain dropdowns share semantic tones',()=>{
@@ -51,4 +51,14 @@ test('actual shared popup keeps status, selection and disabled options separate'
  assert.equal((html.match(/choice-tone-dot/g)||[]).length,2);
  assert.equal((html.match(/choice-selection/g)||[]).length,3);
  assert.match(optionHtml(options[0],'a'),/data-choice-label="&lt;Player&gt;" data-choice-status="Ausgetreten"/);
+});
+
+test('closed select stays neutral regardless of status while open rows retain badges',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8');
+ assert.doesNotMatch(css,/\.select:has\(option:checked|\.select option\[data-choice-tone/);
+ assert.match(css,/\.select, \.select option \{ background-color:var\(--surface\); color:var\(--text\); \}/);
+ const html=optionHtml({value:'ex',label:'Player',status:'Ausgetreten',tone:'loss'},'ex');
+ assert.match(html,/>Player · Ausgetreten<\/option>/);
+ assert.doesNotMatch(html,/●|choice-tone-dot/);
 });

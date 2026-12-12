@@ -171,11 +171,11 @@ async function checkFilters(){
     const geometry=await page.evaluate(()=>[...document.querySelectorAll('main select')].filter(e=>e.getClientRects().length).map(e=>{
       const r=e.getBoundingClientRect(),s=getComputedStyle(e);
       const active=e.selectedOptions[0];
-      return {left:r.left,right:r.right,height:r.height,cls:e.className,arrow:s.backgroundImage,active:active?.dataset.choiceTone,color:s.color,optionColor:active?getComputedStyle(active).color:null,tones:[...e.options].filter(o=>o.dataset.choiceTone).map(o=>({tone:o.dataset.choiceTone,text:o.textContent}))};
+      return {left:r.left,right:r.right,height:r.height,cls:e.className,arrow:s.backgroundImage,active:active?.dataset.choiceTone,color:s.color,bg:s.backgroundColor,optionColor:active?getComputedStyle(active).color:null,optionBg:active?getComputedStyle(active).backgroundColor:null,tones:[...e.options].filter(o=>o.dataset.choiceTone).map(o=>({tone:o.dataset.choiceTone,text:o.textContent}))};
     }));
     const message=role+' '+route+' '+width+' '+JSON.stringify(geometry);
     assert.ok(geometry.every(g=>g.cls.split(' ').includes('select')&&g.left>=-1&&g.right<=width+1&&g.height>=(width<900?44:38)&&g.arrow!=='none'),'select geometry '+message);
-    assert.ok(geometry.every(g=>g.tones.every(t=>t.text.startsWith('● '))&&(!g.active||g.color===g.optionColor)),'semantic option color '+message);
+    assert.ok(geometry.every(g=>g.tones.every(t=>!t.text.startsWith('● '))&&(!g.active||g.color===g.optionColor&&g.bg===g.optionBg)),'neutral closed field '+message);
     if(route==='members'&&role==='admin')assert.ok(await page.locator('[data-select="recommendation"] option[data-choice-tone]').count()>0);
     if(route==='raids/players')assert.ok(await page.locator('[data-select="raidPlayer"] option[data-choice-tone]').count()>0);
     if(route==='games/players')assert.ok(await page.locator('[data-select="cg-player"] option[data-choice-tone]').count()>0);
@@ -195,6 +195,26 @@ async function checkFilters(){
       if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+browserType.name()+'-open-filter-'+role+'-'+route.replaceAll('/','-')+'.png'});
       await picker.press('Escape');assert.equal(await list.count(),0);
       assert.equal(await picker.inputValue(),expected.value);
+    }
+    // Switch the actual player picker to another status and verify the
+    // closed field against its previous neutral background and text color.
+    if(['games/players','raids/players'].includes(route)){
+      const player=page.locator(route==='games/players'?'[data-select="cg-player"]':'[data-select="raidPlayer"]');
+      const before=await player.evaluate(e=>{const s=getComputedStyle(e);return {value:e.value,tone:e.selectedOptions[0]?.dataset.choiceTone,color:s.color,bg:s.backgroundColor};});
+      const next=await player.evaluate(e=>{const opts=[...e.options].filter(o=>!o.disabled&&o.value!==e.value);return (opts.find(o=>o.dataset.choiceTone==='loss')||opts[0])?.value;});
+      if(next){
+        await player.click();
+        const list=page.locator('.choice-popup');
+        await list.locator('[data-value='+JSON.stringify(next)+']').click();
+        await player.waitFor({state:'visible'});
+        assert.equal(await player.inputValue(),next);
+        const after=await player.evaluate(e=>{const s=getComputedStyle(e);return {color:s.color,bg:s.backgroundColor,optionColor:getComputedStyle(e.selectedOptions[0]).color,optionBg:getComputedStyle(e.selectedOptions[0]).backgroundColor};});
+        assert.equal(after.color,before.color,'player selection text '+message);
+        assert.equal(after.bg,before.bg,'player selection background '+message);
+        assert.equal(after.color,after.optionColor);
+        assert.equal(after.bg,after.optionBg);
+        if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+browserType.name()+'-selected-player-'+role+'-'+route.replaceAll('/','-')+'.png'});
+      }
     }
     if(route==='members'&&role==='admin'){
       const mode=page.locator('[data-select=mode]');

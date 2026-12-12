@@ -3467,21 +3467,14 @@ main .cwl-round-tabs .cwl-round-button[aria-pressed="true"] {
     .cwl-round-button small {font-size:10px}
 }
 
-/* 6.3.3 – shared dropdown tones. Colors are semantic, not selection state.
-   Native option painting may be controlled by the OS; readable labels and
-   the dot survive even where the platform does not honor option colors. */
-.select option { background:var(--surface); color:var(--text); }
+/* 6.3.3 – shared dropdown tones. Only the open choice list displays
+   semantic colors. The closed native field and its fallback stay neutral. */
+.select, .select option { background-color:var(--surface); color:var(--text); }
 [data-choice-tone="win"] { --choice-color:var(--good); }
 [data-choice-tone="draw"] { --choice-color:var(--muted); }
 [data-choice-tone="warn"] { --choice-color:var(--warn); }
 [data-choice-tone="loss"] { --choice-color:var(--bad); }
 [data-choice-tone="prep"] { --choice-color:var(--info); }
-.select option[data-choice-tone] { color:var(--choice-color); }
-.select:has(option:checked[data-choice-tone="win"]) { color:var(--good); }
-.select:has(option:checked[data-choice-tone="draw"]) { color:var(--muted); }
-.select:has(option:checked[data-choice-tone="warn"]) { color:var(--warn); }
-.select:has(option:checked[data-choice-tone="loss"]) { color:var(--bad); }
-.select:has(option:checked[data-choice-tone="prep"]) { color:var(--info); }
 .choice-tone-badge {display:inline-flex;align-items:center;gap:6px;color:var(--choice-color);}
 .choice-tone-dot {width:8px;height:8px;flex:none;border-radius:50%;background:var(--choice-color);}
 .select:disabled {opacity:.55;cursor:not-allowed;}

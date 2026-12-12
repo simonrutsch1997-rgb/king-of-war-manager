@@ -110,7 +110,7 @@ export function installDropdowns(root=document){
     const enabled=el=>el&&!el.matches(':disabled');
     function open(el){
         const options=[...el.options].map(o=>({
-            value:o.value,label:o.dataset.choiceLabel??o.textContent.replace(/^● /,''),
+            value:o.value,label:o.dataset.choiceLabel??o.textContent,
             status:o.dataset.choiceStatus,tone:o.dataset.choiceTone,disabled:o.disabled||o.parentElement?.disabled
         }));
         const label=el.getAttribute('aria-label')||[...el.labels||[]].map(l=>l.querySelector('span')?.textContent||l.textContent).join(' ').trim();
