@@ -11,10 +11,16 @@ test('completed round bar represents observed stars rather than prediction',()=>
   assert.match(html,/width:60%/);assert.match(html,/width:40%/);assert.match(html,/30 ★/);assert.match(html,/20 ★/);
   assert.match(cwlRoundResultBar({clan:{stars:0},opponent:{stars:0}}),/class="d" style="width:100%"/);
 });
-test('round details distinguish recorded war and future planning route',async()=>{
-  const {cwlRoundHref}=await import('../public/js/views/cwl.js');
+test('round bookmarks always select the overview; recorded wars retain an explicit details route',async()=>{
+  const {cwlRoundHref,cwlWarDetailsHref,selectCwlOverviewRound}=await import('../public/js/views/cwl.js');
   assert.equal(cwlRoundHref('2026-12-01',5),'#/cwl/2026-12-01/round-5');
-  assert.equal(cwlRoundHref('2026-12-01',1,{id:'cwl_123'}),'#/wars/cwl_123');
+  assert.equal(cwlRoundHref('2026-12-01',1,{id:'cwl_123'}),'#/cwl/2026-12-01/round-1');
+  assert.equal(cwlWarDetailsHref({id:'cwl_123'}),'#/wars/cwl_123');
+  assert.equal(cwlWarDetailsHref(null),null);
+  assert.equal(selectCwlOverviewRound({requested:1,remembered:5,total:7,live:3}),1);
+  assert.equal(selectCwlOverviewRound({requested:9,remembered:5,total:7,live:3}),5);
+  assert.equal(selectCwlOverviewRound({total:7,live:3,completed:2}),3);
+  assert.equal(selectCwlOverviewRound({total:7,completed:2}),2);
 });
 test('future comparison reuses live matchup cards with two directional odds, no false battle status',async()=>{
   const {futureMatchupCards}=await import('../public/js/views/cwl.js');

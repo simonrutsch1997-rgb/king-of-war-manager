@@ -471,7 +471,7 @@ async function checkWarCards(){
  const comparison=async(box,page)=>{
   const details=box.locator('details.dashboard-war-details').first();
   await details.waitFor({timeout:20000});
-  if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+  if(!await details.evaluate(d=>d.open))await details.locator(':scope > summary').click();
   const panel=box.locator('[data-cwl-comparison]').first();
   await panel.waitFor({timeout:20000});
   await panel.locator('[data-cwl-mode="roster"]').click();
@@ -480,7 +480,7 @@ async function checkWarCards(){
   await panel.locator('[data-cwl-mode="attack"]').click();
   assert.equal(await panel.locator('[data-cwl-mode-panel="roster"]').isVisible(),false);
   await geometries(page);
-  if(await details.count())await details.locator('summary').click();
+  if(await details.count())await details.locator(':scope > summary').click();
  };
  for(const scenario of process.env.UI_SCOPE==='cwl-roster'?['cwl']:['cwl','regular']){
   env.PREVIEW_SCENARIO=scenario;
@@ -708,7 +708,7 @@ async function checkCwPersonalTasks(){
    const rows=await cards.evaluateAll(cs=>cs.map(c=>({target:c.querySelector('[data-dashboard-enemy]')?.dataset.dashboardEnemy,overflow:c.scrollWidth-c.clientWidth,buttonRight:Math.abs(c.querySelector('.dashboard-task-footer').getBoundingClientRect().right-c.querySelector('[data-dashboard-task-war]').getBoundingClientRect().right)})));
    assert.ok(rows.every(r=>r.target&&r.overflow<=2&&r.buttonRight<=1),JSON.stringify(rows));assert.notEqual(rows[0].target,rows[1].target);
    const details=page.locator('.overview-war-group details.dashboard-war-details').first();
-   if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+   if(!await details.evaluate(d=>d.open))await details.locator(':scope > summary').click();
    const table=await details.locator('[data-cwl-mode-panel="attack"] [data-own-matchup] [data-war-enemy]').evaluateAll(es=>es.map(e=>e.dataset.warEnemy));
    assert.deepEqual(rows.map(r=>r.target),table);
    const personal=await page.locator('.overview-war-group .dashboard-war-personal [data-dashboard-enemy]').evaluateAll(es=>es.map(e=>e.dataset.dashboardEnemy));
@@ -803,6 +803,76 @@ async function checkCwPersonalTasks(){
  await context.close();
  console.log('CW personal task parity OK',uiLanguage);
 }
+async function checkCwlDetailLinks(){
+ for(const role of ['admin','member','guest','member-admin']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'};
+  const demo=await (await context.request.get(base+'/api/auth/me')).json();
+  if(role==='member-admin'){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag)sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}
+  const shared=role==='admin'||role==='guest';
+  const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(res.status(),200,role);
+  const league=(await (await context.request.get(base+'/api/cwl')).json())[0],season=league.season;
+  const wars=await (await context.request.get(base+'/api/wars')).json();
+  const war=wars.find(w=>w.kind==='cwl'&&w.season===season&&w.round===3);
+  assert.ok(war?.id,role+' recorded war');
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  await page.goto(base+'/#/cwl/'+season+'/round-3');
+  await page.locator('[data-overview-round="3"][aria-pressed="true"]').waitFor();
+  await page.locator('#cwlSelectedRound .war-hero').waitFor();
+  const stats=page.locator('[data-war-bilateral-stats]');
+  await stats.waitFor({state:'attached'});
+  assert.equal(await stats.count(),1,role+' one bilateral statistics module');
+  assert.equal(await stats.locator('.dashboard-detail-metric').count(),4);
+  const link=page.locator('[data-round-details]');
+  await link.waitFor();
+  assert.equal(await page.locator('.cwl-overview-layout a[href="#/wars/'+encodeURIComponent(war.id)+'"]').count(),1,role+' single detail link');
+  await link.click();
+  await page.locator('.cw-layout .war-hero').waitFor();
+  await page.goBack();
+  await page.locator('[data-overview-round="3"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-overview-round="7"]').click();
+  assert.equal(await link.count(),0,role+' no duplicate planning detail link');
+  await page.goto(base+'/#/cwl/'+season+'/round-7');
+  await page.locator('[data-overview-round="7"][aria-pressed="true"]').waitFor();
+  await page.locator('#cwlSelectedRound .war-hero').waitFor();
+  assert.equal(await page.locator('#cwlSelectedRound .war-hero').count(),1);
+  assert.equal(await page.locator('#futureRoundForecast,#futureRoundLineup,[data-round-details]').count(),0);
+  await context.close();
+ }
+ assert.deepEqual(errors,[]);
+}
+
+async function checkClanCards(){
+ const context=await browser.newContext({ignoreHTTPSErrors:true});
+ await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ await context.request.get(base+'/api/auth/me');
+ const response=await context.request.post(base+'/api/auth/login',{headers:{Origin:base,'X-Requested-With':'fetch'},data:{password:'admin'}});
+ assert.equal(response.status(),200);
+ const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+ const raids=await (await context.request.get(base+'/api/raids')).json();
+ const raid=raids.find(r=>r.attackLog?.length);
+ assert.ok(raid,'fixture contains raid opponents');
+ const page=await context.newPage();
+ page.on('pageerror',e=>errors.push(e.message));
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  for(const route of ['','cwl/'+season,'cwl/rounds/'+season+'/3','wars/history','raids/combat/'+encodeURIComponent(raid.startTime)]){
+   await page.goto(base+'/?clan-cards='+width+'#/'+route);
+   console.log('Clan badges',route||'dashboard',width);
+   await page.waitForFunction(()=>[...document.querySelectorAll('main .clan-badge')].some(b=>b.getBoundingClientRect().width>0),{},{timeout:20000}).catch(async error=>{throw new Error(route+' '+width+' '+(await page.locator('main').innerText()).slice(0,500)+' '+errors.join('; '),{cause:error});});
+   const issues=await page.evaluate(()=>[...document.querySelectorAll('main .clan-badge')].filter(b=>b.getClientRects().length).flatMap(b=>{
+    const r=b.getBoundingClientRect();
+    return Math.abs(r.width-r.height)>1||r.width<20||r.width>54?[{cls:b.className,width:r.width,height:r.height}]:[];
+   }));
+   assert.deepEqual(issues,[],route+' '+width+' badge dimensions');
+  }
+ }
+ await context.close();
+ assert.deepEqual(errors,[]);
+}
+
 async function checkPlayerCards(){
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
@@ -1047,7 +1117,7 @@ async function checkSectionHeaders(){
     await page.goto(base+'/?comparison='+scenario+'-'+width+'#/');
     const box=scenario==='cwl'?page.locator('.dashboard-round-panel.is-active'):page.locator('main');
     const details=box.locator('details.dashboard-war-details').first();await details.waitFor();
-    if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+    if(!await details.evaluate(d=>d.open))await details.locator(':scope > summary').click();
     const comparison=details.locator('[data-cwl-comparison]').first();await comparison.waitFor();
     const nav= comparison.locator('[data-ui-subnav]');
     const geometry=await nav.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.parentElement.getBoundingClientRect(),c=[...n.children].map(e=>e.getBoundingClientRect().width);return {left:r.left-p.left,right:p.right-r.right,widths:c};});
@@ -1066,7 +1136,11 @@ async function checkSectionHeaders(){
  assert.deepEqual(errors,[]);
 }
 try{
- if(process.env.UI_SCOPE==='section-header'){
+ if(process.env.UI_SCOPE==='cwl-detail-links'){
+  await checkCwlDetailLinks();
+ }else if(process.env.UI_SCOPE==='clan-cards'){
+  await checkClanCards();
+ }else if(process.env.UI_SCOPE==='section-header'){
   await checkSectionHeaders();
  }else if(process.env.UI_SCOPE==='cw-analysis'){
   await checkCwAnalysis();
@@ -1131,7 +1205,7 @@ try{
       for(const round of [2,7]){
        await page.locator('[data-dashboard-round="'+round+'"]').click();
        const details=page.locator('.dashboard-round-panel.is-active details.dashboard-war-details');
-       const summary=details.locator('summary');
+       const summary=details.locator(':scope > summary');
        await summary.click();
        assert.equal(await details.evaluate(d=>d.open),true);
        const comparison=details.locator('[data-cwl-comparison]').first();
@@ -1306,12 +1380,10 @@ try{
    await page.goto(base+'/?navigation-audit=2#/cwl/'+season);
    await page.locator('[data-overview-round="7"]').waitFor({timeout:20000});
    await page.locator('[data-overview-round="7"]').click();
-   await page.locator('a[href*="/round-7"]').first().click();
-   await page.locator('.back-link').waitFor({timeout:20000});
-   assert.equal(await page.locator('.back-link').getAttribute('href'),'#/cwl/'+season);
-   await page.locator('.back-link').click();
-   await page.locator('[data-overview-round="7"]').waitFor({timeout:20000});
-   assert.equal(await page.locator('[data-overview-round="7"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('[data-round-details]').count(),0);
+   await page.goto(base+'/#/cwl/'+season+'/round-7');
+   await page.locator('[data-overview-round="7"][aria-pressed="true"]').waitFor({timeout:20000});
+   assert.equal(await page.locator('#futureRoundForecast,#futureRoundLineup').count(),0);
   }
   await context.close();
  }

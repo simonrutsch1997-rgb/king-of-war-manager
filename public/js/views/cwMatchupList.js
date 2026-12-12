@@ -29,7 +29,7 @@ export function cwMatchupListHtml(war,{odds=null,tag=store.session?.tag,stored=s
         const a=own.find(m=>m.mapPosition===pos),b=enemy.find(m=>m.mapPosition===pos),f=fit(a,b,odds);
         return warMatchupRow({own:cell(a,pos),enemy:cell(b,pos,true,a),center:warMatchupMetric({fit:f,reverse:fit(b,a,odds),label:uiText("Positionsvergleich"),historical:phase==='ended'||phase==='unconfirmed',empty:uiText("Kadervergleich")}),quality:phase==='ended'||phase==='unconfirmed'?'unknown':warMatchupQuality(f),ownMatchup:a?.tag===tag});
     });
-    return warComparisonHtml({phase,ownName:war.clan.name,enemyName:war.opponent.name,
+    return warComparisonHtml({war,phase,ownName:war.clan.name,enemyName:war.opponent.name,
         context:(saved?uiText("Veröffentlichter Angriffsplan"):uiText("Kein freigegebener Angriffsplan · Vorschläge unverbindlich"))+' · '+limit+' '+uiText("Angriffe pro Spieler"),
         attackRows,rosterRows,attackNote:uiText("Tatsächliche Angriffe werden ihrem echten Ziel zugeordnet. Vorschläge sind keine verbindliche Zuweisung."),rosterNote:uiText("Vergleich nach Aufstellungsposition, keine Zielzuweisung.")});
 }

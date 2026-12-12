@@ -110,6 +110,6 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
 export function clanFeed(events,upgrades,wars,now=Date.now()){
     const members=(events||[]).filter(e=>['join','leave'].includes(e.type)).map(e=>({...e,at:time(e.date)}));
     const th=(upgrades||[]).filter(e=>valid(e.from)&&valid(e.to)&&e.to>e.from).map(e=>({...e,type:'upgrade',at:time(e.date)}));
-    const finished=(wars||[]).filter(w=>['win','loss','draw'].includes(w.result)&&w.phase!=='preparation'&&w.phase!=='inWar').map(w=>({type:'war',at:time(w.endTime),...w}));
+    const finished=(wars||[]).filter(w=>!w.aggregate&&['win','loss','draw'].includes(w.result)&&w.phase!=='preparation'&&w.phase!=='inWar').map(w=>({type:'war',at:time(w.endTime),...w}));
     return [...members,...th,...finished].filter(e=>Number.isFinite(e.at)&&e.at<=now&&e.at>=now-30*DAY).sort((a,b)=>b.at-a.at).slice(0,8);
 }

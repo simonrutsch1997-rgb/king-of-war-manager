@@ -1,5 +1,6 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Rekonstruktion": "Reconstruction",
     "Kriegsdaten": "War data",
     "Kriegslog": "War log",
     "Spielerarchiv": "Player archive",
@@ -1161,6 +1162,7 @@ export default {
     "Rundenauswahl": "Round selection",
     "Rundendaten fehlen.": "Round data missing.",
     "Rundendetails": "Round details",
+    "Weitere Kriegsdetails": "More war details",
     "Rundenergebnis und Angriffe": "Round result and attacks",
     "Rundenplan freigeben": "Release round plan",
     "Rundenplaner": "Round planner",

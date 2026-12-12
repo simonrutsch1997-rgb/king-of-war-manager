@@ -252,3 +252,43 @@ Chronologisch bearbeitet:
 10. Vorhandene KPI-Raster, Statistikkarten, Matchup-Renderer, Dropdowns und Rahmen weiterverwendet; Zusatzwerte und Planvergleich in DE/EN und Export. Keine neue UI-Familie oder Datenbankmigration.
 
 Offen: produktive D1-Datenabdeckung und tatsächlich gespeicherte Prognose-Snapshots, vollständige Rollen-/Geräteabnahme; reguläre Fortsetzung bei 6.3.6.3 (Clankarten), dann 6.3.7–6.3.15.
+
+### 6.3.6.3 – Clankarten
+- Gemeinsame Clanidentität und Wappenauflösung aus dem bestehenden Kadervergleich, mit festen Standard-, Kompakt-, Tabellen-, Team-, Runden- und Headergrößen.
+- Dashboard, CW/CWL-Kriegskarten, Ligenstand, Saisonprognose, Rundenleiste, persönliche CWL-Ansicht, Kadervergleich, Clanprofil, Kriegshistorie und Überfallgegner auf die gemeinsamen Renderer umgestellt. Fehlende Wappen behalten den vorgesehenen Platz; CWL-Ersatzwappen nur bei identischem Clan-Tag. Keine Änderungen an Prognosen, Freigaben, Rollen oder Datenbank.
+- 6.3.7 ff. bleiben offen; separate Abnahme der Darstellung in der Vorschau.
+
+### 6.3.6.4 – gemeinsame Kriegsansichten (Ergänzung)
+**Verbindlicher Gestaltungsstandard:** Die gemeinsame CW-/CWL-Kriegskarte hat bei gleicher Bildschirmgröße in Planung, Vorbereitung, Kampftag, Abschluss sowie unabhängig von Kader-/Zielfreigabestatus identische Außenmaße, Raster, Abstände, Trennlinien, Balkenpositionen und Kennzahlen-Slots. Nur Inhalte, Farben und Zustandsbeschriftungen wechseln. Auch fehlende Prognosen und unbekannte Gegner dürfen keinen Layoutsprung verursachen. Keine Freigabeinformation verändert die Geometrie. CWL-Rundenwechsel müssen ohne Verschieben der umgebenden Module funktionieren. Balken und Legenden folgen Clanbenchmark/Ligaverteilung (15 px, 4 px Radius, einheitliche Marker), wobei Ergebnis- und Clanfarben fachlich getrennt bleiben.
+
+Chronologische Arbeitsschritte:
+1. **6.3.6.4.1** Redundante Rundendetail-Navigation: zukünftig nur eine gemeinsame Rundenübersicht (auch alte round-N-Links); bei erfassten Kriegen ein Link nach den Aufstellungsinformationen, bis zusätzliche Detailfunktionen integriert sind. Historische Kriegsrouten und Aufgabenlinks bleiben erreichbar.
+2. 6.3.6.4.2 Gemeinsames Aufstellungs-/Angriffsmodul einschließlich einzigartiger beidseitiger Angriffsstatistik.
+3. 6.3.6.4.3 Gemeinsame Rahmen-, Flächen- und Planerhierarchie für sämtliche CW-/CWL-Ansichten.
+   - 6.3.6.4.3.1 Gemeinsames Flächen- und Rahmensystem: Seite rahmenlos, eigenständige Funktionskarten mit Standardrahmen, sekundäre funktionale Gruppierung mit einheitlicher neutraler Fläche bei Bedarf, Einzelinhalte transparent mit Trennlinien. Gleiche Funktion und Hierarchie = gleicher Grauton, Rahmen, Radius, Padding, Gap; semantische Statusfarben getrennt. Bestehende Theme-Tokens nutzen, keine unnötigen Rahmen oder beliebigen Grautöne.
+   - 6.3.6.4.3.2 Gemeinsames Planer-Grundlayout für CW Kriegsplan bearbeiten und CWL Kriegstagsplanung, identische Modulreihenfolge und Kartenbreiten. CWL-Rundenauswahl und saisonübergreifende Kaderplanung bleiben eigene Funktionen.
+   - 6.3.6.4.3.3 Planungssteuerung und Strategieauswahl: Kriegstag steuern und Strategie und Zielabdeckung gleichartig gestalten, gemeinsame Aktions-/Statuspositionen, Optimierung und Planvergleich. Fachliche Strategien erhalten.
+   - 6.3.6.4.3.4 Gemeinsame Spieler-/Gegnerkarten, Zielauswahl, Bewertungsfarben, Fixierung, Dropdowns ohne Overflow; CW zwei Angriffsslots, CWL einen und zulässige Spielerwechsel; erledigte Angriffe schützen.
+   - 6.3.6.4.3.5 Einheitliche Speicher-/Freigabeaktionen, Entwurf/Status/Fehlermeldungen, ohne die fachlich unterschiedliche Freigabelogik und Berechtigungen zu ändern.
+   - 6.3.6.4.3.6 Anwendung auf aktuellen Krieg, CW-Planer, Historie, Details, alle CW-Analysen, CWL-Tabelle/Runden, Kaderplanung, Kriegstagsplanung, Saisonprognose, Spielerwertung/Bonus, Saisonhistorie, zugehörige Dashboard-Module und Gegner-/Clanvergleiche.
+   - 6.3.6.4.3.7 Visuelle Abnahme Desktop/Mobil, Light/Dark, gleiche Rahmen-/Flächenhierarchie, keine zustandsabhängigen Geometriesprünge; Sonderregeln identifizieren.
+4. 6.3.6.4.4 Kriegskarte über alle Phasen und Freigaben exakt geometrisch vereinheitlichen, Balken/Legenden am Benchmark ausrichten.
+5. 6.3.6.4.5 Prognoseanalyse und -verlauf integrieren.
+6. 6.3.6.4.6 Alle Fundstellen auf gemeinsame Module umstellen, überflüssige Wiederholungen entfernen.
+7. 6.3.6.4.7 Zustände und Berechtigungen prüfen.
+8. 6.3.6.4.8 Datenintegrität und Zielauflösungen absichern.
+9. 6.3.6.4.9 Rücknavigation, Rundenauswahl und Filterzustände absichern.
+10. 6.3.6.5 Ausklappbare analytische Spieler-/Clankarten und Rasterstabilität (Details unter der Zeile, keine Streckung benachbarter Karten).
+11. 6.3.7 Tabellen vereinheitlichen.
+
+
+**Verbindliche Arbeitsweise:** Jeden Unterpunkt chronologisch einzeln umsetzen, gezielte Tests, Regression, visuelle Abnahme und Dokumentation; erst danach den nächsten beginnen. Keine parallelen UI-Umbauten, keine Änderung der Algorithmen, Daten oder Berechtigungen durch reine Layoutmigration. Produktivfreigabe nur nach ausdrücklicher Bestätigung. 6.3.6.4.1 ist implementiert (31e3b305), Abnahme ausstehend; erst danach 6.3.6.4.2. Unter 6.3.12 das Flächen-/Rahmensystem auch auf die übrige Anwendung übertragen. Drei bereits vor .1 bestehende Regressionstestfehler separat klären; nicht als neue Fehler der Navigation einstufen.
+
+#### Umsetzungsstand 6.3.6.4 (12.12.2026)
+- .1–.2: Rundennavigation und gemeinsames Aufstellungs-/Angriffsmodul implementiert; Nutzerabnahme erteilt.
+- .3: gemeinsame rahmenlose Planerbasis, neutrale Funktionsflächen, Spielerzeilen, Strategieauswahl, Speicheraktionen; CW-Zweifachslots und CWL-Freigaben bleiben fachlich getrennt.
+- .4: gemeinsame feste Kennzahlenslots, Balken und Legenden auch bei fehlender Prognose; keine erfundenen Daten.
+- .5: gemeinsame Prognoseanalyse mit explizit rekonstruiertem Verlauf; historische Original-Snapshots werden nicht behauptet.
+- .6–.9: gemeinsame Renderer in den Kriegsansichten, Rollenprüfung, validierte tatsächliche Zielauflösung, Ausschluss anonymer Saisonaggregate aus Einzelkriegs-Feed, persistente Runden-/Filterzustände und Berichtsnavigation.
+- Automatisierte Prüfung: 641/641 lokale Tests erfolgreich; zweisprachiger Browserlauf 48997796040 erfolgreich (vor den letzten Navigation-/Feed-Nacharbeiten); abschließender Browserlauf auf dem Testbranch separat prüfen. Produktivdaten und Live-Deployment unverändert; manuelle vollständige Sichtprüfung aller Ansichten und Gerätekombinationen nicht als durchgeführt behauptet.
+- Weitere Arbeit außerhalb dieses Blocks: 6.3.6.5 und 6.3.7 ff. Nicht Bestandteil dieser Umsetzung.

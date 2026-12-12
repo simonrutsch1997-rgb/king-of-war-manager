@@ -1,5 +1,6 @@
+import {clanBadgeHtml} from './clanCard.js';
 import {t as tr} from '../i18n.js';
-import {assetUrl,esc,thImg} from '../util.js';
+import {esc,thImg} from '../util.js';
 import {memberTh} from '../cwl-planner.js';
 
 const validTh=n=>Number.isInteger(n)&&n>0;
@@ -50,8 +51,5 @@ export function lineupPlayerHtml(m,{own=false,core=false,showPosition=false,posi
 // Use the same clan badge source as the rest of the dashboard, preferring
 // the actual war badge and falling back to the registered CWL clan.
 export function roundClanBadge(clan,clans=[],size='small'){
-    const registered=clans.find(c=>c.tag===clan?.tag);
-    const url=clan?.badgeUrls?.[size]||clan?.badgeUrls?.small||clan?.badgeUrls?.medium||registered?.badgeUrls?.[size]||registered?.badgeUrls?.small||registered?.badgeUrls?.medium;
-    if(!url)return '';
-    return '<img class="cwl-round-clan-badge" src="'+esc(assetUrl(url))+'" alt="">';
+    return clanBadgeHtml(clan,{size,registered:clans,variant:'round',className:'cwl-round-clan-badge',placeholder:false});
 }

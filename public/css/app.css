@@ -3770,3 +3770,62 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
  .section-page-header .section-header-actions .field{flex:1 1 115px}
  .dashboard-hero .page-title{font-size:20px}
 }
+
+/* 6.3.6.3 — shared clan identities: fixed badge slots, semantic size variants. */
+.clan-card-identity{min-width:0}
+.clan-card-copy{min-width:0;overflow:hidden}
+.clan-card-copy>span{display:block}
+.clan-card-copy>.card-title,.clan-card-copy>.strong{overflow-wrap:anywhere}
+.clan-card-identity .clan-badge{flex:none}
+.clan-badge.clan-badge-standard{--clan-badge-size:42px}
+.clan-badge.clan-badge-compact{--clan-badge-size:32px}
+.clan-badge.clan-badge-table{--clan-badge-size:28px}
+.clan-badge.clan-badge-team{--clan-badge-size:44px}
+.clan-badge.clan-badge-round{--clan-badge-size:24px}
+.clan-badge.clan-badge-header{--clan-badge-size:52px}
+.clan-badge[class]{width:var(--clan-badge-size);height:var(--clan-badge-size);flex:0 0 var(--clan-badge-size);object-fit:contain}
+.clan-badge.clan-card-placeholder{display:grid;place-items:center;color:var(--muted)}
+.clan-badge.clan-card-placeholder svg{width:60%;height:60%}
+.report-clan-stat .clan-badge.clan-badge-standard{--clan-badge-size:32px}
+.raid-encounter .clan-badge-standard{--clan-badge-size:42px}
+.cwl-progression-clan>.clan-badge{flex:0 0 var(--clan-badge-size)}
+.cell-player>.clan-badge{max-width:none}
+.dashboard-hero-identity>.clan-badge-header{flex-basis:var(--clan-badge-size)}
+@media(max-width:600px){
+ .clan-badge.clan-badge-team{--clan-badge-size:34px}
+ .clan-badge.clan-badge-table{--clan-badge-size:24px}
+ .clan-badge.clan-badge-header{--clan-badge-size:44px}
+ .table .cell-player .clan-badge-table{width:24px;height:24px}
+}
+
+/* Shared CW/CWL planning surfaces: one outer frame per functional module.
+   Neutral backgrounds encode hierarchy, not war phase or release state. */
+.war-planner-layout{display:grid;gap:16px;min-width:0;background:transparent;border:0;padding:0}
+.war-planner-layout>.card-head,.war-planner-module>.card-head{margin:0}
+.war-planner-module{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.war-planner-layout .war-planner-controls{background:var(--surface);padding:16px;border-radius:var(--radius)}
+.war-planner-layout .war-planner-group,.war-planner-layout .cwl-release-item{background:var(--surface-2);border:0;border-radius:var(--radius-sm);padding:12px}
+.war-planner-layout .cwl-round-action-block .cwl-round-release{background:transparent;border:0;padding:0}
+.war-planner-layout .cwl-roster-comparison>details>summary{background:var(--surface-2);border:0}
+.war-planner-layout .war-planner-player{border:0;border-radius:0;padding:12px 0;border-bottom:1px solid var(--line)}
+.war-planner-layout .war-planner-player:last-child{border-bottom:0}
+.war-planner-layout .war-planner-actions{min-width:0;gap:12px}
+.war-planner-layout .cw-editor-save{position:static;box-shadow:none;background:var(--surface-2);border:0;border-radius:var(--radius-sm);padding:12px}
+@media(max-width:600px){.war-planner-layout{gap:12px}.war-planner-layout .war-planner-module{padding:10px}.war-planner-layout .war-planner-actions{flex-wrap:wrap}}
+
+/* Fixed scoreboard tracks, including unavailable forecasts. */
+.dashboard-unified-war .dashboard-round-phase-slot>.prob{grid-template-rows:30px 15px 36px 96px}
+.dashboard-unified-war .dashboard-round-phase-slot>.prob>.prob-bar{height:15px;border-radius:4px}
+.dashboard-unified-war .dashboard-war-usage .scout-bar-track{height:15px;border-radius:4px}
+.dashboard-unified-war .dashboard-forecast-grid{grid-auto-rows:minmax(30px,1fr)}
+.dashboard-unified-war .prob-legend i{border-radius:1px}
+@media(max-width:500px){.dashboard-unified-war .dashboard-round-phase-slot>.prob{grid-template-rows:48px 15px 60px 120px}}
+
+/* Secondary surfaces group related content; nested chart/hero wrappers do not
+   create a second framing layer. Shared neutral tokens in both themes. */
+.war-planner-layout .cwl-round-prognosis{padding:0;background:transparent;border:0;border-radius:0}
+.cw-layout .cw-forecast-method>.cw-report-metric,
+.cwl-planner-layout .cwl-rank-distribution,
+.cwl-progression-frame,.cwl-history-step,.cwl-history-chart-scroll{background:var(--surface-2);border:0;border-radius:var(--radius-sm)}
+.war-planner-layout .war-planner-group .select{width:100%;min-width:0;max-width:100%}
+.war-planner-layout .war-planner-module .card:not(.war-hero){box-shadow:none}

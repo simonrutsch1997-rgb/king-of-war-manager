@@ -1,3 +1,4 @@
+import {clanBadgeHtml} from './clanCard.js';
 import {playerIdentityHtml} from './playerCard.js';
 import {townHallStats,rosterDistributionHtml} from './townHallSummary.js';
 import {uiText} from '../i18n.js';
@@ -7,7 +8,7 @@ import {riskBadge} from './rushRisk.js';
 import {leagueDisplay} from '../league-display.js';
 import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
-import { esc, assetUrl, thImg, icons, num, warResult, parseCoc, warPhase } from '../util.js';
+import { esc,  thImg, icons, num, warResult, parseCoc, warPhase } from '../util.js';
 import {openLiveOpponent,rememberOpponentPerformance,cachedOpponentPerformance} from './liveOpponent.js';
 import {memberOdds,predictWar} from '../predict.js';
 import {warAttackSlots} from '../combat-statistics.js';
@@ -58,7 +59,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
     const rowsNow=()=>scope==='war'?warRoster:scope==='cwl'?cwlRoster:liveRoster;
     const back=context==='history'?'#/wars/history':context==='overview'?'#/':war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
     root.innerHTML=`<a class="back-link" href="${esc(backHref(back))}">${icons.back}${backLabel(context==='history'?uiText("Kriegshistorie"):context==='overview'?tr('Overview'):war?tr('War details'):season?'CWL':'CW',tr('Back'))}</a>
-        <div class="page-head"><div class="row"><img id="scoutBadge" class="th-img" alt=""><div><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><div id="scoutLeagues" class="row-wrap"></div><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
+        <div class="page-head"><div class="row clan-card-identity"><span id="scoutBadge">${clanBadgeHtml(clan,{variant:'header',size:'medium'})}</span><div class="min-w-0"><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><div id="scoutLeagues" class="row-wrap"></div><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
         <div class="stack">
             <section class="card scout-history"><h2 class="card-title">${uiText("Historische Kampfleistung")}</h2><div id="scoutKpis" class="scout-kpis"></div><div id="scoutLogNote" class="note"></div><div id="scoutResults"></div></section>
             <div id="scoutWar"></div><section class="card"><h2 class="card-title">${uiText("Taktische Einschätzung")}</h2><div id="scoutInsights"></div></section>
@@ -122,7 +123,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
 
 
         el('scoutName').textContent=clan.name||tag;
-        el('scoutBadge').src=assetUrl(clan.badgeUrls?.small);
+        el('scoutBadge').innerHTML=clanBadgeHtml(clan,{variant:'header',size:'medium',registered:registered?[registered]:[]});
         el('scoutSubtitle').textContent=tag+' · '+tr('Level {0}',clan.clanLevel??'—')+(clan.memberList?.length?' · '+tr('{0} members',clan.memberList.length):'')+(clan.rosterIsSample?' · '+tr('Demo roster'):'');
         const rated=rows.filter(m=>Number.isFinite(profiles[m.tag]?.score)&&profiles[m.tag].th===m.townHallLevel);
         const rushed=rated.filter(m=>profiles[m.tag].score<RUSH_GREEN_MIN).length;

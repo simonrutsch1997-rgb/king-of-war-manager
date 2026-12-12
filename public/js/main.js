@@ -1,3 +1,4 @@
+import {clanBadgeUrl} from './views/clanCard.js';
 import {frameSectionHeader} from './section-header.js';
 import {installDropdowns,closeDropdown} from './dropdown.js';
 import {navigation,restoreRouteScroll} from './navigation-state.js';
@@ -7,7 +8,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
 import { store, loadAll, loadSession, collectError, canViewMemberValue, canViewMemberSettings, apiPost } from './store.js';
-import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
+import { icons, timeAgo, esc, BLANK_IMG, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import { NAV, navigationLink, renderBottomNav, accountIdentity } from './mobile-nav.js';
 import * as overview from './views/overview.js';
@@ -50,13 +51,7 @@ function route() {
             if (!a || ['current','plan','history'].includes(a)) return { view: wars, section, params: { tab: a || 'current' } };
             return a ? { view: war, section: a.startsWith('cwl_') ? 'cwl' : section, params: { id: a } } : { view: wars, section };
         case 'clans': return { view: clan, section: b === 'overview' ? '' : (b?.startsWith('cwl_') || /^\d{4}-\d{2}$/.test(b||'') ? 'cwl' : 'wars'), params: { tag: '#'+a, context:b } };
-        case 'cwl': {
-            const round=Number(/^round-(\d+)$/.exec(b)?.[1]);
-            const league=store.cwl?.find(s=>s.season===a);
-            const known=league?.wars?.find(w=>w.ours&&w.round===round);
-            if(known){history.replaceState(history.state,'',cwl.cwlRoundHref(league.season,round,known));return route();}
-            return { view: cwl, section, params: { season: a, tab: b, round: c } };
-        }
+        case 'cwl': return { view: cwl, section, params: { season: a, tab: b, round: c } };
         case 'raids':
             if (['history','players'].includes(a)) return {view:reports,section,params:{id:'raids',eventSection:'raids',eventTab:a}};
             return { view: raids, section, params: { start: a==='combat'?b:a, tab:a==='combat'?'combat':'current' } };
@@ -121,7 +116,7 @@ function renderHeader() {
         document.getElementById('clanName').textContent = c.name;
         document.getElementById('clanSub').textContent = tr("{0} · Level {1} · {2} members", c.tag, c.clanLevel, (c.memberList || []).length);
         const badge = document.getElementById('clanBadge');
-        badge.src = assetUrl(c.badgeUrls?.small);
+        badge.src = clanBadgeUrl(c)||BLANK_IMG;
         badge.alt = '';
     }
     else { document.getElementById('clanName').textContent=tr("King of War Manager"); document.getElementById('clanSub').textContent=''; document.getElementById('clanBadge').removeAttribute('src'); }

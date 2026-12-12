@@ -1,3 +1,4 @@
+import {clanIdentityHtml} from './clanCard.js';
 import {playerIdentityHtml,playerStatCardHtml,playerProfileHref} from './playerCard.js';
 import {eventTownHalls,validEventHall,playerEventHall} from './event-player-summary.js';
 import {membershipStatus,membershipTone} from '../membership-status.js';
@@ -12,7 +13,7 @@ import { t as tr } from "../i18n.js";
  * Route: #/raids or #/raids/<startTime>
  */
 import { store, members } from '../store.js';
-import { esc, assetUrl, icons, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
+import { esc,  icons, num, thImg, parseCoc, fmtDate, fmtDay } from '../util.js';
 import { seg, bindToggle, select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
@@ -134,9 +135,8 @@ export function raidCombatCards(raid, defense) {
     const cards = rows.map((r,i)=>{
         const districts = log[i].districts;
         const ratio = r.districts>0 && r.destroyed!=null ? Math.min(100,100*r.destroyed/r.districts) : null;
-        const badge=r.badge?`<img src="${esc(assetUrl(r.badge))}" alt="">`:icons.shield;
         return `<article class="card raid-encounter">
-            <header><span class="raid-encounter-badge">${badge}</span><div><h3 class="card-title">${esc(r.clan)}</h3><span class="note">${uiText("Clan-Level")} ${num(r.level)}</span></div></header>
+            <header>${clanIdentityHtml({name:r.clan,badgeUrls:{small:r.badge}},{headingLevel:3,subtitle:uiText("Clan-Level")+' '+num(r.level)})}</header>
             <div class="raid-encounter-numbers"><div><span class="note">${uiText("Angriffe")}</span><strong>${num(r.attacks)}</strong></div><div><span class="note">${districtLabel}</span><strong>${fraction(r.destroyed,r.districts)}</strong></div></div>
             <div class="overview-meter" aria-hidden="true">${ratio==null?'':`<i style="width:${ratio}%"></i>`}</div>
             ${Array.isArray(districts)&&districts.length?`<details class="raid-encounter-details"><summary>${uiText("Bezirke ansehen")}</summary>${districts.map(d=>districtDetails(d,raid,defense)).join('')}</details>`:("<div class=\"raid-encounter-details note\">"+uiText("Keine Bezirksdetails erfasst.")+"</div>")}
@@ -212,7 +212,7 @@ export function render(root, { start, tab='current' }) {
     ];
     const clanCols = (who) => [
         { key: 'n', label: '#', num: true, value: r => r.n },
-        { key: 'clan', label: who, value: r => r.clan, render: r => `<div class="cell-player">${r.badge ? `<img src="${esc(assetUrl(r.badge))}" alt="">` : ''}<span class="strong" title="${esc(r.clan)}">${esc(r.clan)}</span></div>` },
+        { key: 'clan', label: who, value: r => r.clan, render: r => clanIdentityHtml({name:r.clan,badgeUrls:{small:r.badge}},{variant:'table',emphasis:true}) },
         { key: 'level', label: tr("Capital level"), num: true, value: r => r.level },
         { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks },
         { key: 'destroyed', label: tr("Districts destroyed"), num: true, value: r => r.destroyed, render: r => `${num(r.destroyed)}/${num(r.districts)}${r.done ? (" <span class=\"badge win\">" + tr("Cleared") + "</span>") : ''}`, exportValue: r => `${r.destroyed}/${r.districts}` }

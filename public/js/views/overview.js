@@ -1,3 +1,4 @@
+import {clanBadgeHtml} from './clanCard.js';
 import {uiText} from '../i18n.js';
 import {bindCwlLineupFilters} from './cwlMatchupList.js';
 import {liveRaidMetrics} from '../event-evidence.js';
@@ -81,7 +82,7 @@ export function render(root) {
     };
     root.innerHTML = `
         <header class="page-head dashboard-hero">
-            <div class="dashboard-hero-identity"><img class="dashboard-clan-badge" src="${esc(assetUrl(c.badgeUrls?.medium))}" alt=""><div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span></div></div><div class="dashboard-header-league dashboard-hero-league"><span class="note">${uiText("Kriegsliga")}</span>${leagueDisplay(c.warLeague,'cwl',40)}</div></div>
+            <div class="dashboard-hero-identity">${clanBadgeHtml(c,{size:'medium',variant:'header',className:'dashboard-clan-badge'})}<div class="dashboard-hero-copy"><p class="note dashboard-eyebrow">${tr("Overview")}</p><h1 class="page-title">${esc(c.name)}</h1><div class="dashboard-hero-meta"><span>${esc(c.tag)}</span><span>${tr('Level {0}',num(c.clanLevel))}</span></div></div><div class="dashboard-header-league dashboard-hero-league"><span class="note">${uiText("Kriegsliga")}</span>${leagueDisplay(c.warLeague,'cwl',40)}</div></div>
         </header>
         <div class="stack overview-dashboard">
             ${stale.length||!store.status?.lastSuccess||now-Date.parse(store.status.lastSuccess)>24*3600000?("<p class=\"note down\">"+uiText("Datenquellen eingeschränkt · gespeicherte Werte können veraltet sein.")+"</p>"):''}
@@ -190,7 +191,7 @@ function overviewResult(e){
     const href=e.id?'#/wars/'+encodeURIComponent(e.id):'#/wars/history';
     const date=Number.isFinite(time(e.endTime))?fmtDay(new Date(time(e.endTime))):'—';
     const result=e.result?resultBadge(e.result):'<span class="badge warn">'+tr('Unconfirmed')+'</span>';
-    return `<a class="overview-result dashboard-result-${e.result||'unknown'}" href="${href}"><span class="overview-result-icon">${e.opponent?.badgeUrls?.small?`<img src="${esc(assetUrl(e.opponent.badgeUrls.small))}" alt="">`:'—'}</span><span class="overview-result-name"><strong>${esc(e.opponent?.name||tr('Unknown'))}</strong><small>${e.kind==='cwl'?'CWL'+(e.round?' R'+e.round:''):'CW'} · ${date} · ${num(e.teamSize)} vs ${num(e.teamSize)}</small></span><strong class="overview-result-score">${num(e.clanStars)} <span>:</span> ${num(e.oppStars)} <small>★</small></strong><span class="overview-result-status">${result}</span></a>`;
+    return `<a class="overview-result dashboard-result-${e.result||'unknown'}" href="${href}"><span class="overview-result-icon">${clanBadgeHtml(e.opponent,{variant:'compact'})}</span><span class="overview-result-name"><strong>${esc(e.opponent?.name||tr('Unknown'))}</strong><small>${e.kind==='cwl'?'CWL'+(e.round?' R'+e.round:''):'CW'} · ${date} · ${num(e.teamSize)} vs ${num(e.teamSize)}</small></span><strong class="overview-result-score">${num(e.clanStars)} <span>:</span> ${num(e.oppStars)} <small>★</small></strong><span class="overview-result-status">${result}</span></a>`;
 }
 
 export function dashboardRosterOptions(clan,wars,seasons,published={},draft=null,draftSeason=null){

@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import {store} from '../public/js/store.js';
 import {warNav,cwlNav} from '../public/js/views/war-nav.js';
 import {render as renderCwl} from '../public/js/views/cwl.js';
-import {render as renderReports} from '../public/js/views/reports.js';
+import {warAnalysisNavigation} from '../public/js/views/reports.js';
 import {render as renderWars} from '../public/js/views/wars.js';
 
 test('CW navigation and analysis honor management role, retain legacy report access',()=>{
     store.clan={tag:'#PQL'};store.wars=[];store.history={warlog:[]};store.session={shared:false};
     const root={innerHTML:'',querySelectorAll:()=>[]};
     assert.match(warNav('history'),/href="#\/wars\/history" aria-current="page"/);
-    renderReports(root,{warSection:true,id:'predictions'});
+    root.innerHTML=warAnalysisNavigation('member-performance');
     assert.doesNotMatch(root.innerHTML,/analysis\/(predictions|war-plan)"/);
     assert.match(root.innerHTML,/analysis\/war-stats"/);
     store.session={shared:true};
-    renderReports(root,{warSection:true});
+    root.innerHTML=warAnalysisNavigation('member-performance');
     assert.match(root.innerHTML,/analysis\/predictions"/);
     assert.match(root.innerHTML,/analysis\/war-plan"/);
     assert.doesNotMatch(root.innerHTML,/analysis\/inactive"/);
