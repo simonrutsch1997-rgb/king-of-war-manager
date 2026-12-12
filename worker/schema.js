@@ -24,6 +24,8 @@ export const STATEMENTS = [
     `CREATE TABLE IF NOT EXISTS clan_rules (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS activity_monitor_daily (date TEXT PRIMARY KEY,data TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS activity_monitor_notes (id INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT NOT NULL,kind TEXT NOT NULL,text TEXT NOT NULL,start_date TEXT,end_date TEXT,created_at TEXT NOT NULL,author_tag TEXT,author_name TEXT,warning_state TEXT,expired_at TEXT,revoked_at TEXT,revoked_by TEXT)`,
+    `CREATE TABLE IF NOT EXISTS rule_violation_overrides (id INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT NOT NULL,rule TEXT NOT NULL,event_key TEXT NOT NULL,action TEXT NOT NULL,reason TEXT,actor TEXT NOT NULL,created_at TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS rule_violation_overrides_event ON rule_violation_overrides(tag,rule,event_key,id)`,
     `CREATE TABLE IF NOT EXISTS notification_acknowledgements (id INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT NOT NULL,type TEXT NOT NULL,revision TEXT NOT NULL,reason TEXT,author_tag TEXT,author_name TEXT NOT NULL,created_at TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS notification_acknowledgements_key ON notification_acknowledgements(key,id)`,
     `CREATE TABLE IF NOT EXISTS notification_recoveries (ack_id INTEGER NOT NULL,group_name TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(ack_id,group_name))`,
