@@ -23,3 +23,17 @@ export function managementNotesHtml(row,known){
     const labels={warning:'Warning',note:'Internal note',absence:'Absence'};
     return `<details class="management-notes"><summary>${tr('Internal monitoring notes')} · ${notes.length}</summary>${notes.map(n=>`<div class="monitor-note"><div class="row-wrap"><span class="badge ${n.kind==='warning'?'warn':'draw'}">${tr(labels[n.kind])}</span><span class="note">${noteMeta(n)}</span></div><p>${esc(n.text)}</p>${n.kind==='absence'?'<p class="note">'+esc(n.start_date)+' – '+esc(n.end_date)+'</p>':''}</div>`).join('')||'<p class="note">'+tr('No entries')+'</p>'}</details>`;
 }
+
+/** Same administration UI in the member list and the individual profile. */
+export function ruleViolationEditorHtml(row,settings){
+ const events=(row.ruleEvents||[]).filter(e=>settings.rules[e.rule]?.enabled);
+ return '<section class="rule-violation-editor" data-violation-management><h3 class="card-title">'+uiText("Regelverstöße verwalten")+'</h3><p class="note">'+uiText("Aufhebungen ändern keine tatsächlichen Statistiken.")+'</p><div class="rule-event-list">'+(events.map(e=>'<div class="rule-event-row"><div class="rule-event-main"><strong>'+esc(tr(labels[e.rule]||e.rule))+'</strong><small class="note">'+esc(e.label||e.event_key)+'</small></div><span class="badge '+(e.waived?'draw':'loss')+'">'+uiText(e.waived?'Aufgehoben':'Gewertet')+'</span><button type="button" class="btn" data-rule-event="'+esc(e.event_key)+'" data-rule-tag="'+esc(row.tag)+'" data-rule="'+esc(e.rule)+'" data-waived="'+e.waived+'">'+uiText(e.waived?'Wiederherstellen':'Aufheben')+'</button></div>').join('')||'<p class="note">'+uiText("Keine Regelverstöße")+'</p>')+'</div><p class="note" role="status" data-rule-action-status></p></section>';
+}
+export function bindRuleViolationEditor(root,refresh){
+ if(!root)return;
+ root.querySelectorAll('[data-rule-event]').forEach(b=>{b.onclick=async()=>{
+  b.disabled=true;const status=b.closest('[data-violation-management]')?.querySelector('[data-rule-action-status]');
+  try{const response=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({action:b.dataset.waived==='true'?'restore-violation':'waive-violation',tag:b.dataset.ruleTag,rule:b.dataset.rule,event_key:b.dataset.ruleEvent})});if(!response.ok)throw Error();await refresh();}
+  catch{if(status)status.textContent=uiText("Änderung konnte nicht gespeichert werden.");b.disabled=false;}
+ };});
+}
