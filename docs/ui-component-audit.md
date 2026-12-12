@@ -283,3 +283,12 @@ Chronologische Arbeitsschritte:
 
 
 **Verbindliche Arbeitsweise:** Jeden Unterpunkt chronologisch einzeln umsetzen, gezielte Tests, Regression, visuelle Abnahme und Dokumentation; erst danach den nächsten beginnen. Keine parallelen UI-Umbauten, keine Änderung der Algorithmen, Daten oder Berechtigungen durch reine Layoutmigration. Produktivfreigabe nur nach ausdrücklicher Bestätigung. 6.3.6.4.1 ist implementiert (31e3b305), Abnahme ausstehend; erst danach 6.3.6.4.2. Unter 6.3.12 das Flächen-/Rahmensystem auch auf die übrige Anwendung übertragen. Drei bereits vor .1 bestehende Regressionstestfehler separat klären; nicht als neue Fehler der Navigation einstufen.
+
+#### Umsetzungsstand 6.3.6.4 (12.12.2026)
+- .1–.2: Rundennavigation und gemeinsames Aufstellungs-/Angriffsmodul implementiert; Nutzerabnahme erteilt.
+- .3: gemeinsame rahmenlose Planerbasis, neutrale Funktionsflächen, Spielerzeilen, Strategieauswahl, Speicheraktionen; CW-Zweifachslots und CWL-Freigaben bleiben fachlich getrennt.
+- .4: gemeinsame feste Kennzahlenslots, Balken und Legenden auch bei fehlender Prognose; keine erfundenen Daten.
+- .5: gemeinsame Prognoseanalyse mit explizit rekonstruiertem Verlauf; historische Original-Snapshots werden nicht behauptet.
+- .6–.9: gemeinsame Renderer in den Kriegsansichten, Rollenprüfung, validierte tatsächliche Zielauflösung, Ausschluss anonymer Saisonaggregate aus Einzelkriegs-Feed, persistente Runden-/Filterzustände und Berichtsnavigation.
+- Automatisierte Prüfung: 641/641 lokale Tests erfolgreich; zweisprachiger Browserlauf 48997796040 erfolgreich (vor den letzten Navigation-/Feed-Nacharbeiten); abschließender Browserlauf auf dem Testbranch separat prüfen. Produktivdaten und Live-Deployment unverändert; manuelle vollständige Sichtprüfung aller Ansichten und Gerätekombinationen nicht als durchgeführt behauptet.
+- Weitere Arbeit außerhalb dieses Blocks: 6.3.6.5 und 6.3.7 ff. Nicht Bestandteil dieser Umsetzung.
