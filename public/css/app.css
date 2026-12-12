@@ -1692,7 +1692,7 @@ details.disclosure > div { padding-bottom: 14px; }
     .player-profile-sections .ps-card .seg {max-width:100%;flex-wrap:wrap;overflow:visible}
     .player-profile-sections .ps-card .seg button {height:auto;min-height:34px;white-space:normal;padding:5px 8px}
 }
-.member-card.member-recruit-reject {--activity-status-color:var(--bad);background:var(--bad-bg);border-color:var(--bad)}
+.member-card.member-recruit-reject {--activity-status-color:var(--bad);border-color:var(--bad)}
 .member-card .recruitment-summary {display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0;font-size:12px;overflow-wrap:anywhere}
 .member-card.member-recruit-reject .recruitment-summary {border-color:var(--bad);color:var(--bad)}
 
@@ -2470,7 +2470,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-alert-strip span {font-size:11px;color:var(--muted)}
 .member-kpi-card.member-alert-kick,.member-kpi-card.member-alert-violation {border-color:var(--bad);box-shadow:none}
 .member-kpi-card.member-alert-inactive {border-color:var(--warn);box-shadow:none}
-.member-alert-kick .member-alert-strip,.member-alert-violation .member-alert-strip {background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.member-alert-kick .member-alert-strip,.member-alert-violation .member-alert-strip {background:var(--surface-2);border-color:var(--bad);color:var(--bad)}
 .member-alert-inactive .member-alert-strip {background:var(--surface-2);border-color:var(--warn);color:var(--warn)}
 .member-alert-strip.is-alert strong {font-weight:750}
 .member-kpi-card .member-core-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2513,7 +2513,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-status-button.loss,.assessment-kpis .assessment-tile.loss{border-color:var(--bad)}
 .member-status-button.prep,.assessment-kpis .assessment-tile.prep{border-color:var(--info)}
 .assessment-player{border:1px solid var(--activity-status-color,var(--line));border-radius:10px;margin-top:8px;overflow:hidden}
-.assessment-player.assessment-critical{border-color:var(--bad);background:var(--bad-bg)}
+.assessment-player.assessment-critical{border-color:var(--bad)}
 .assessment-player>summary{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 64px 14px;gap:12px;align-items:center;padding:12px;cursor:pointer;list-style:none}
 .assessment-player>summary::-webkit-details-marker{display:none}
 .assessment-player>summary:after{content:"⌄";color:var(--muted)}
