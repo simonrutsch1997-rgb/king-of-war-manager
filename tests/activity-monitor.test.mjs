@@ -105,3 +105,16 @@ test('profile notes persist authenticated author and exact timestamp; former mem
     assert.equal((await handleActivityMonitor(req({tag:'#P0Y',kind:'warning',text:'Warnung'}),{DB:db},admin)).status,409);
     sqlite.close();
 });
+
+test('rule event waiver is admin-only and reversible, retaining audit history',async()=>{
+ const {sqlite,db}=memoryDb(),admin={shared:true,tag:'shared-admin'}, event={tag:'#P0Y',rule:'missed',event_key:'war:sample',reason:'excused'};
+ const req=action=>new Request('https://example.test/api/activity-monitor',{method:'POST',headers:{Origin:'https://example.test','X-Requested-With':'fetch','Content-Type':'application/json'},body:JSON.stringify({...event,action})});
+ assert.equal((await handleActivityMonitor(req('waive-violation'),{DB:db},{shared:false})).status,403);
+ assert.equal((await handleActivityMonitor(req('waive-violation'),{DB:db},admin)).status,200);
+ const get=async()=>await (await handleActivityMonitor(new Request('https://example.test/api/activity-monitor'),{DB:db},admin)).json();
+ assert.equal((await get()).ruleOverrides[0].action,'waive');
+ assert.equal((await handleActivityMonitor(req('restore-violation'),{DB:db},admin)).status,200);
+ assert.equal((await get()).ruleOverrides[0].action,'restore');
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM rule_violation_overrides').get().n,2);
+ sqlite.close();
+});
