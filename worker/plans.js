@@ -67,11 +67,11 @@ export async function getWarPlan(db, id) {
     return { id, plan: row ? currentPlan(JSON.parse(row.data)) : null, defaults: await getDefaults(db) };
 }
 
-/** Reads a JSON object body of at most MAX_BODY bytes (streamed, so a lying Content-Length can't get past it). */
-export async function readJson(req) {
+/** Reads a JSON object body of at most the endpoint limit in bytes (streamed, so a lying Content-Length can't get past it). */
+export async function readJson(req, limit = MAX_BODY) {
     const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
     if (type !== 'application/json') throw new HttpError(415, 'Send JSON (Content-Type: application/json).');
-    if (Number(req.headers.get('Content-Length')) > MAX_BODY) throw new HttpError(413, 'Request body is too large.');
+    if (Number(req.headers.get('Content-Length')) > limit) throw new HttpError(413, 'Request body is too large.');
     let size = 0;
     const chunks = [];
     if (req.body) {
@@ -80,7 +80,7 @@ export async function readJson(req) {
             const { done, value } = await reader.read();
             if (done) break;
             size += value.byteLength;
-            if (size > MAX_BODY) { await reader.cancel().catch(() => {}); throw new HttpError(413, 'Request body is too large.'); }
+            if (size > limit) { await reader.cancel().catch(() => {}); throw new HttpError(413, 'Request body is too large.'); }
             chunks.push(value);
         }
     }

@@ -465,6 +465,13 @@ async function checkCwlPlannerFollowup(){
  const initial=await (await context.request.get(url)).json();
  const saved=await context.request.put(url,{headers,data:{expectedRevision:initial.revision,teamSize,selected,minRounds:3,unavailable:{},lineups:{4:selected.slice(0,teamSize)},lineupLocks:{},tactics:{}}});
  assert.equal(saved.status(),200,await saved.text());
+ // Real hosted preview has a long accumulated publication history. The old
+ // client echoed that history into every PUT and exceeded the 16 KiB limit.
+ const oldDoc=await (await context.request.get(url)).json();
+ const history=Array.from({length:45},(_,i)=>({at:new Date(i*60000).toISOString(),lineups:Object.fromEntries([4,5,6,7].map(r=>[r,selected.slice(0,teamSize)])),tactics:{},penalty:'loss'}));
+ oldDoc.plan.publicationHistory=history;
+ assert.ok(Buffer.byteLength(JSON.stringify(oldDoc.plan))>16*1024);
+ sqlite.prepare(previewSql('UPDATE cwl_plans SET data=? WHERE season=?')).run(JSON.stringify(oldDoc.plan),league.season.slice(0,7));
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/#/cwl/rounds/'+league.season+'/5');
  await page.locator('[data-focus-round="5"]').waitFor();
@@ -484,8 +491,11 @@ async function checkCwlPlannerFollowup(){
   await page.locator('[data-focus-round="'+round+'"]').click();
   const lineup=page.locator('#cwlReleaseLineup'),plan=page.locator('#cwlReleaseTactics');
   assert.equal(await lineup.isEnabled(),true,'future lineup enabled R'+round);
-  if(round===5){
-   await Promise.all([page.waitForResponse(r=>r.url()===url&&r.request().method()==='PUT'&&r.status()===200),lineup.click()]);
+  if(round===5||round===6){
+   const [response]=await Promise.all([page.waitForResponse(r=>r.url()===url&&r.request().method()==='PUT'),lineup.click()]);
+   assert.equal(response.status(),200,await response.text());
+   assert.equal(Object.hasOwn(response.request().postDataJSON(),'publicationHistory'),false);
+   assert.equal(Object.hasOwn(response.request().postDataJSON(),'published'),false);
    await page.waitForFunction(()=>document.querySelector('#cwlReleaseLineup')?.disabled&&!document.querySelector('#cwlReleaseTactics')?.disabled);
   }
   assert.equal(await plan.isEnabled(),true,'future tactic enabled R'+round);
@@ -494,6 +504,10 @@ async function checkCwlPlannerFollowup(){
   const stored=await (await context.request.get(url)).json();
   assert.equal(stored.plan.published.lineups[round].length,teamSize);
   assert.equal(stored.plan.published.tactics[round].confirmed,false);
+  assert.ok(stored.plan.publicationHistory.length>=history.length);
+  const publicPlan=await (await context.request.get(base+'/api/cwl-published/'+league.season)).json();
+  assert.deepEqual(publicPlan.published.lineups[round],stored.plan.published.lineups[round]);
+  assert.deepEqual(publicPlan.published.tactics[round],stored.plan.published.tactics[round]);
  }
  for(const width of [1440,390,320]){
   await page.setViewportSize({width,height:900});
@@ -509,6 +523,19 @@ async function checkCwlPlannerFollowup(){
  await Promise.all([page.waitForResponse(r=>r.url()===url&&r.request().method()==='PUT'&&r.status()===200),page.locator('#cwlReleaseTactics').click()]);
  const prepared=await (await context.request.get(url)).json();
  assert.equal(prepared.plan.published.lineups[4].length,teamSize);
+ // Verify the actual consumer, not just successful PUT/GET.
+ await page.goto(base+'/#/cwl/'+league.season);
+ for(const round of [4,6,7]){
+  await page.locator('[data-overview-round="'+round+'"]').click();
+  await page.locator('#cwlSelectedRound [data-cwl-comparison]').waitFor({state:'attached'});
+  const summary=await page.locator('#cwlSelectedRound > p.note').first().innerText();
+  assert.match(summary,uiLanguage==='en'?/released|confirmed/i:/freigegeben|bestätigt/i);
+  const actualPlan=await (await context.request.get(url)).json();
+  const expected=actualPlan.plan.published.lineups[round];
+  const links=await page.locator('#cwlSelectedRound [data-cwl-mode-panel="attack"] a.player-link').evaluateAll(els=>els.map(e=>decodeURIComponent(e.getAttribute('href').split('/').at(-1))));
+  assert.equal(links.length,teamSize);
+  assert.deepEqual(new Set(links),new Set(expected.map(t=>t.replace(/^#/,''))));
+ }
  // Switch to regular-war demo; real CW selects retain the two-slot model.
  env.PREVIEW_SCENARIO='regular';
  await page.setViewportSize({width:1440,height:900});

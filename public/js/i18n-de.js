@@ -1414,6 +1414,7 @@ export default {
     "Saved plan": "Gespeicherter Plan",
     "No saved plan yet.": "Noch kein gespeicherter Plan.",
     "Could not load CWL plan.": "CWL-Plan konnte nicht geladen werden.",
+    "Request body is too large.": "Die Plandaten überschreiten die zulässige Größe.",
     "CWL plan has changed. Reload before saving.": "CWL-Plan wurde geändert. Bitte vor dem Speichern neu laden.",
     "Invalid CWL settings.": "Ungültige CWL-Einstellungen.",
     "The selected roster is no longer valid.": "Der ausgewählte Kader ist nicht mehr aktuell.",

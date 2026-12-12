@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assessCwlSwap,completeCwlLineups} from '../public/js/cwl-planner.js';
+import {assessCwlSwap,completeCwlLineups,cwlPlanWritePayload} from '../public/js/cwl-planner.js';
 import {cwlTacticAfterSwap,cwlTacticPlan,cwlProjectedStars,assessCwlTargets,cwlReleaseStatus} from '../public/js/cwl-tactics.js';
-import {validateCwlPlan,releaseCwlRound} from '../worker/cwl-plans.js';
+import {validateCwlPlan,releaseCwlRound,CWL_PLAN_BODY_LIMIT} from '../worker/cwl-plans.js';
 import {cwlRoundReleaseLabel} from '../public/js/views/cwlRoundNav.js';
 const players=['a','b','c','d'].map((tag,i)=>({tag,name:tag,th:17,mapPosition:i+1}));
 const bases=['x','y'].map((tag,i)=>({tag,th:17,mapPosition:i+1}));
@@ -86,4 +86,22 @@ test('every preparation round and all subsequent open days can be filled and rel
   assert.throws(()=>releaseCwlRound(plan,null,{round:prep,kind:'round'},{[prep]:{...wars[prep],state:'inWar'}},'2026-12-12T00:00:00Z'),/confirmed/);
   assert.throws(()=>releaseCwlRound(plan,null,{round:prep,kind:'round'},{[prep]:{state:'warEnded'}},'2026-12-12T00:00:00Z'),/Completed/);
  }
+});
+
+
+test('large saved publication history never becomes part of the next write; full 30v30 planning fits the CWL endpoint limit',async()=>{
+ const {readJson}=await import('../worker/plans.js');
+ const selected=Array.from({length:50},(_,i)=>'#'+String(i).padStart(14,'P'));
+ const lineup=selected.slice(0,30),lineups=Object.fromEntries(Array.from({length:7},(_,i)=>[i+1,lineup]));
+ const tactics=Object.fromEntries(Array.from({length:7},(_,i)=>[i+1,{strategy:'manual',binding:true,updateMode:'static',opponentTag:'#RIVAL',confirmed:false,targets:Object.fromEntries(lineup.map((tag,j)=>[tag,'#'+String(j).padStart(14,'Q')])),locks:lineup}]));
+ const draft={teamSize:30,minRounds:3,selected,lineups,tactics,lineupLocks:lineups,unavailable:Object.fromEntries(selected.map(tag=>[tag,[1,2,3,4,5,6,7]])),reinstatedMisses:{},publicationHistory:Array.from({length:100},()=>({lineups,tactics})),published:{lineups,tactics},expectedRevision:10,release:{round:6,kind:'round'}};
+ const payload=cwlPlanWritePayload(draft);
+ assert.equal(Object.hasOwn(payload,'publicationHistory'),false);
+ assert.equal(Object.hasOwn(payload,'published'),false);
+ assert.deepEqual(payload.release,{round:6,kind:'round'});
+ const body=JSON.stringify(payload), request=value=>new Request('https://test.example/plan',{method:'PUT',headers:{'Content-Type':'application/json'},body:value});
+ assert.ok(Buffer.byteLength(body)>16*1024);
+ assert.deepEqual(JSON.parse(body),await readJson(request(body),CWL_PLAN_BODY_LIMIT));
+ await assert.rejects(readJson(request(body)),{status:413});
+ await assert.rejects(readJson(request(JSON.stringify({x:'x'.repeat(CWL_PLAN_BODY_LIMIT)})),CWL_PLAN_BODY_LIMIT),{status:413});
 });

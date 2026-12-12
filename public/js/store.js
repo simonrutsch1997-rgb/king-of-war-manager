@@ -77,6 +77,20 @@ export function loadWarPlans() {
     return plansRequest;
 }
 
+/** Refresh one published CWL season from the same API used by members. */
+export async function loadCwlPublished(season){
+    const session=store.session;
+    const res=await fetch('api/cwl-published/'+encodeURIComponent(season),{cache:'no-store',credentials:'same-origin'});
+    if(!res.ok)throw new Error('CWL release: '+res.status);
+    const data=await res.json();
+    if(store.session===session){
+        const entries=store.warPlans.cwlPublished??={};
+        const key=season.slice(0,7);
+        entries[key]={...entries[key],published:data.published};
+    }
+    return data;
+}
+
 /** Re-reads one war's plan (after a save conflict). Updates the store; resolves the plan or null. */
 export async function reloadWarPlan(id) {
     const res = await fetch(`api/war-plans/${encodeURIComponent(id)}`, { cache: 'no-store', credentials: 'same-origin' });

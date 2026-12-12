@@ -17,7 +17,7 @@ import { t as tr, language } from "../i18n.js";
  * Clan War League: standings, our rounds, and the member scorecard.
  * Routes: #/cwl, #/cwl/<season>, #/cwl/<season>/scorecard
  */
-import { store } from '../store.js';
+import { store,loadCwlPublished } from '../store.js';
 import { clanHref } from '../scouting.js';
 import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase, warResult, num, chance } from '../util.js';
 import { seg, bindToggle, select, bindSelect, exportButtons, noDataMessage, mountTable, kpi } from '../ui.js';
@@ -181,7 +181,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             if(store.session?.shared && !personal){
                 const summary=document.createElement('p');
                 summary.className='note';
-                summary.textContent=(uiText('Aufstellung:')+' ')+({actual:uiText("Spielaufstellung"),released:uiText("vorläufig freigegeben"),forecast:uiText("Prognose"),partial:uiText("teilweise erfasst"),unknown:uiText("offen")}[data.ownSource])+(" "+uiText("· Angriffsplan:")+" ")+(data.tactic?(data.confirmed?uiText("bestätigt"):uiText("vorläufig freigegeben")):uiText("offen"));
+                summary.textContent=(uiText('Aufstellung:')+' ')+(data.released&&!data.fixed?uiText("vorläufig freigegeben"):({actual:uiText("Spielaufstellung"),released:uiText("vorläufig freigegeben"),forecast:uiText("Prognose"),partial:uiText("teilweise erfasst"),unknown:uiText("offen")}[data.ownSource]))+(" "+uiText("· Angriffsplan:")+" ")+(data.tactic?(data.confirmed?uiText("bestätigt"):uiText("vorläufig freigegeben")):uiText("offen"));
                 panel.prepend(summary);
             }
             fillPredictions(panel);
@@ -218,9 +218,11 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             xlsx: () => exportExcel(tr("CWL standings {0}", season.season), [{ name: tr("Standings"), header, body: data() }, { name: tr("Our rounds"), header: roundsHeader, body: roundsData() }]),
             pdf: () => exportPdf(tr("CWL standings {0}", season.season), fmtSeason(season.season), [{ title: tr("Group standings"), header, body: data() }, { title: tr("Our rounds"), header: roundsHeader, body: roundsData() }])
         };
-        const memberLineup=body.querySelector('#memberCwlLineup');const updateMemberForecast=memberLineup?mountMemberCwl(memberLineup,season,store.clan,store.session):null;
+        const releaseRequest=store.session?.role&&store.session.role!=='guest'?loadCwlPublished(season.season):Promise.resolve(null);
+        const memberLineup=body.querySelector('#memberCwlLineup');const updateMemberForecast=memberLineup?mountMemberCwl(memberLineup,season,store.clan,store.session,releaseRequest):null;
         updateMemberForecast?.selectRound(selectedRound);drawRound();bindCwlOpponentProfiles(body.querySelector('#cwlSelectedRound'),season);
         body.querySelector('#cwlRoundNav').addEventListener('click',e=>{const b=e.target.closest('[data-overview-round]');if(!b)return;selectedRound=Number(b.dataset.overviewRound);remembered.round=selectedRound;body.querySelector('#cwlRoundNav').innerHTML=roundNav();body.querySelector('[data-overview-round="'+selectedRound+'"]')?.focus();updateMemberForecast?.selectRound(selectedRound);drawRound();});
+        releaseRequest.then(()=>{if(body.isConnected){body.querySelector('#cwlRoundNav').innerHTML=roundNav();drawRound();}}).catch(()=>{});
         if(season.state!=='ended'){
             const renderForecast=sim=>{
                 forecast=sim??{};
@@ -235,12 +237,15 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                     box.innerHTML=cwlRoundForecastBar(round);
                 }
             };
+            releaseRequest.catch(()=>null).then(()=>{
+            if(!body.isConnected)return;
             try{
                 forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
                 forecastWorker.onmessage=({data})=>{renderForecast(data.result);forecastWorker.terminate();};
                 forecastWorker.onerror=()=>{renderForecast(null);forecastWorker.terminate();};
                 forecastWorker.postMessage({overview:true,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,season,clan:store.clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
             }catch{renderForecast(null);}
+            });
         }
     }
     bindExports(root, exporters);

@@ -8,6 +8,8 @@ import {getClan} from './api.js';
 import {HttpError,checkCsrf} from './auth.js';
 import {readJson} from './plans.js';
 const ROUND_COUNT=7;
+// Seven 30v30 lineups, target maps, locks and availability are larger than a CW plan.
+export const CWL_PLAN_BODY_LIMIT=64*1024;
 const seasonRoster=(clan,group,size)=>registeredCwlRoster(clan.tag,group).length>=(size||15)?group.clans.find(c=>c.tag===clan.tag).members:clan.memberList||[];
 
 const fail=message=>{throw new HttpError(400,message);};
@@ -144,7 +146,7 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     if(req.method!=='PUT')throw new HttpError(405,'Method not allowed.');
     if(!user.shared)throw new HttpError(403,'Read-only access.');
     checkCsrf(req);
-    const body=await readJson(req);
+    const body=await readJson(req,CWL_PLAN_BODY_LIMIT);
     if(!Number.isSafeInteger(body?.expectedRevision)||body.expectedRevision<0)fail('Invalid CWL revision.');
     if(body.expectedRevision!==(row?.revision??0))throw new HttpError(409,'CWL plan has changed. Reload before saving.');
     const ctx=await context(sourceDb,season,env);

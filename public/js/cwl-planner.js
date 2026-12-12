@@ -5,6 +5,12 @@ import { forecastAttackHistory, learnedUsage } from './matchup-history.js';
 import { PRIOR_SKILL, estimateMatchup, neutralAttackStars, observedForm, cwlConditionalOdds } from './matchup-model.js';
 
 export const ROUND_COUNT=7;
+// Only mutable planning fields cross the write boundary. Publication snapshots
+// and their growing history are server-owned and must never be echoed by clients.
+export function cwlPlanWritePayload(draft){
+    const {teamSize,minRounds,selected,unavailable,lineups,excludeMissed,reinstatedMisses,lineupLocks,tactics,expectedRevision,confirmRoster,release}=draft;
+    return {teamSize,minRounds,selected,unavailable,lineups,excludeMissed,reinstatedMisses,lineupLocks,tactics,expectedRevision,confirmRoster,release};
+}
 export const nextSeason=(now=new Date())=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString().slice(0,7);
 export const memberTh=m=>m?.townHallLevel??m?.townhallLevel??m?.th;
 const tags=a=>[...new Set(a)];

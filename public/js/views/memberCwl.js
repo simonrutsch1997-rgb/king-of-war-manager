@@ -69,7 +69,7 @@ export function memberCwlHtml(season,clan,session,published,forecast,selectedRou
         return '<article class="card member-cwl-round"><div class="member-cwl-round-head"><div class="row">'+(opponent?.badgeUrls?.small?'<img class="th-sm" src="'+esc(assetUrl(opponent.badgeUrls.small))+'" alt="">':'')+("<div><strong>"+uiText("Runde")+" ")+round+' · '+esc(opponent?.name||uiText("Gegner noch nicht bekannt"))+'</strong><p class="note">'+(opponentConfirmed?uiText("Bestätigter Gegnerclan"):opponent?uiText("Voraussichtlicher Gegnerclan"):uiText("Gegnerclan noch unbekannt"))+'</p></div></div><span class="badge '+(selected?'win':'')+'">'+status+'</span></div>'+releaseText+ (selectedRound==null?'<div class="member-cwl-forecast">'+prediction+'</div>':'')+prepNote + (selected&&!cards.personal?("<div class=\"member-own-position\"><span class=\"note\">"+uiText("Meine Aufstellung")+"</span><strong>#")+esc(w?.state!=='preparation'&&own?own.mapPosition??lineup.indexOf(tag)+1:lineup.indexOf(tag)+1)+' · '+esc((roster.get(tag)||own)?.name||tag)+'</strong><span class="badge '+(confirmed&&w.state!=='preparation'?'win':'prep')+'">'+(confirmed&&w.state!=='preparation'?uiText("Bestätigt"):uiText("Vorläufig"))+'</span></div>':'')+(cards.personal?dashboardPersonalMatchupHtml({status:data.fixed?(own?.attacks?.length?uiText("Erledigt"):uiText("Aufgestellt")):uiText("Vorläufig"),selected:true,content:cards.personal}):assignment)+("<details class=\"dashboard-war-details\"><summary>"+uiText("Aufstellungen &amp; Angriffschancen")+"</summary>")+cards.comparison+(w?'<a class="btn" href="#/wars/'+encodeURIComponent(w.id)+("\">"+uiText("Krieg ansehen")+"</a>"):'')+'</details></article>';
     }).join('')+'</div></section>';
 }
-export function mountMemberCwl(root,season,clan,session){
+export function mountMemberCwl(root,season,clan,session,releaseRequest=null){
     let releaseState="loading",published=null,forecast,selectedRound=null;
     const draw=()=>{
         if(!root.isConnected)return;
@@ -87,7 +87,7 @@ export function mountMemberCwl(root,season,clan,session){
     };
     draw();
     bindCwlOpponentProfiles(root,season);
-    fetch('api/cwl-published/'+encodeURIComponent(season.season),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{published=d.published;releaseState='ready';draw();}).catch(()=>{releaseState='error';draw();});
+    (releaseRequest??fetch('api/cwl-published/'+encodeURIComponent(season.season),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();})).then(d=>{published=d?.published||null;releaseState='ready';draw();}).catch(()=>{releaseState='error';draw();});
     const update=sim=>{forecast=sim;draw();};update.selectRound=round=>{selectedRound=round;draw();};return update;
 }
 
