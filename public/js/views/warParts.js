@@ -146,7 +146,25 @@ function dashboardForecastHtml(p,source,bar=true,result=null,upcoming=false){
  * Live wars get the current prediction plus the one made before battle day;
  * on the war page (`detailed`) the chance is also charted through the war.
  */
+// Keep analysis in the existing comparison module, not inside the fixed
+// scoreboard geometry. Replays are explicitly reconstructed and lazy.
+function mountOverviewWarAnalysis(root){
+    if(store.session?.shared!==true)return;
+    for(const box of root.querySelectorAll('[data-war-analysis-id]')){
+        if(box.querySelector('[data-shared-war-analysis]'))continue;
+        const id=box.dataset.warAnalysisId;
+        const war=store.wars.find(w=>w.id===id)??store.cwl.flatMap(s=>s.wars||[]).find(w=>w.id===id);
+        if(!war||!['inWar','ended','unconfirmed'].includes(warPhase(war)))continue;
+        const disclosure=document.createElement('details');
+        disclosure.className='war-analysis-detail';
+        disclosure.dataset.sharedWarAnalysis='';
+        disclosure.innerHTML='<summary>'+uiText("Prognoseverlauf")+' · '+uiText("Rekonstruktion")+'</summary><div data-timeline></div>';
+        disclosure.addEventListener('toggle',()=>{if(disclosure.open&&!disclosure.dataset.loaded){disclosure.dataset.loaded='true';drawTimeline(disclosure,war);}});
+        box.append(disclosure);
+    }
+}
 export function fillPredictions(root, { detailed = false } = {}) {
+    if(!detailed)mountOverviewWarAnalysis(root);
     const slots = root.querySelectorAll('[data-prediction]');
     if (!slots.length) return;
     setTimeout(() => {
@@ -308,12 +326,17 @@ export function drawTimeline(slot, war) {
         if (!box.isConnected) return;
         const ended = points[points.length - 1].result;
         const series = points.filter(x => x.p);
-        if (series.length < 2) { box.innerHTML = ''; return; }
+        if (series.length < 2) { box.innerHTML = '<p class="note">'+tr('No forecast')+'</p>'; return; }
         const timeOf = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
         const first = series[0].p, last = series[series.length - 1].p;
         const summary = `Win chance ${chance(first.pWin)} before battle, ${chance(last.pWin, last.decided)} ${ended ? `after ${series[series.length - 1].k} attacks; result: ${resultLabel[ended].toLowerCase()}` : 'now'}.`;
         box.innerHTML = `<div style="margin-top:14px">
                 <p class="card-title" style="font-size:14px">${tr("Chances through the war")}</p>
+                <div class="dashboard-detail-head"><strong>${tr("Before battle")}</strong><span></span><strong>${uiText("Aktueller Stand")}</strong></div>
+                <div class="dashboard-forecast-grid">${dashboardMetricRow(tr("Win"),chance(first.pWin),chance(last.pWin,last.decided))}
+                ${dashboardMetricRow(tr("Draw"),chance(first.pDraw),chance(last.pDraw,last.decided))}
+                ${dashboardMetricRow(tr("Loss"),chance(first.pLoss),chance(last.pLoss,last.decided))}</div>
+                ${ended?'<p class="note">'+tr("Stars")+': '+esc(war.clan.stars??'—')+' – '+esc(war.opponent.stars??'—')+'</p>':''}
                 <p class="note">${war.timeline?.length ? tr("Replayed attack by attack against the hourly snapshots.") : tr("Replayed attack by attack; times are estimated (hourly snapshots are recorded from now on).")}</p>
                 <div class="chart-box sm" style="margin-top:8px"><canvas role="img" aria-label="${esc(summary)}"></canvas></div>
             </div>`;
