@@ -584,12 +584,13 @@ async function checkPlayerCards(){
     await page.locator(selector).first().waitFor({state:'attached',timeout:20000});
     // Some event participant lists are collapsed by default.
     await page.locator(selector).evaluateAll(cards=>{for(const card of cards){let details=card.closest('details');while(details){if(card!==details)details.open=true;details=details.parentElement?.closest('details');}}});
+    await page.locator(selector+':visible').first().waitFor({state:'visible',timeout:20000});
     const geometry=await page.locator(selector).evaluateAll(cards=>cards.filter(c=>c.getClientRects().length).map(c=>{
      const identity=c.matches('.player-identity')?c:c.querySelector('.player-identity'),icon=identity.querySelector('.player-identity-icon'),content=identity.querySelector('.player-identity-content'),result=c.querySelector('.player-card-result');
      const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height}};
      return {card:rect(c),identity:rect(identity),icon:rect(icon),content:rect(content),result:result?rect(result):null,scroll:c.scrollWidth,client:c.clientWidth,text:c.textContent.slice(0,80)};
     }));
-    assert.ok(geometry.length,role+' '+route);
+    assert.ok(geometry.length,role+' '+route+' '+width);
     for(const g of geometry){
      const msg=role+' '+route+' '+width+' '+JSON.stringify(g);
      assert.ok(g.card.left>=-1&&g.card.right<=width+1&&g.scroll<=g.client+2,msg);
