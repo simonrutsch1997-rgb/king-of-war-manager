@@ -97,7 +97,7 @@ export function render(root, {tab = 'current'} = {}) {
         const planned=active.filter(e=>planApplies(e.war));
         root.innerHTML=`<div class="page-head"><h1 class="page-title">${tr(tab==='plan'?'Edit war plan':'Current war')}</h1></div>
             ${warNav(tab)}<div class="stack cw-layout">${tab==='plan'
-            ? (planned.length?planCardHtml(planned[0].war):`<p class="card empty">${tr('No active regular war with a plan.')}</p>`)
+            ? (planned.length?warHero(planned[0].war,{overview:true,link:false})+planCardHtml(planned[0].war):`<p class="card empty">${tr('No active regular war with a plan.')}</p>`)
             : (active.length?active.map(e=>taskCard(warTasks(e.war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:planApplies(e.war)?'#/wars/plan':null,label:'War plan'})+(planApplies(e.war)&&e.phase==='preparation'?'<a class="btn btn-primary" href="#/wars/plan">'+tr('War plan')+'</a>':'')+warHero(e.war,{title:tr('Current war'),overview:true,roundDashboard:true})).join(''):`<p class="card empty">${tr('No active regular war.')}</p>`)}</div>`;
         if(tab==='plan'&&planned.length) mountPlanCard(root,planned[0].war);
         fillPredictions(root);
