@@ -1,4 +1,4 @@
-import {playerIdentityHtml,playerCardHtml,playerProfileHref} from './playerCard.js';
+import {playerIdentityHtml,playerStatCardHtml,playerProfileHref} from './playerCard.js';
 import {eventTownHalls,validEventHall,playerEventHall} from './event-player-summary.js';
 import {membershipStatus,membershipTone} from '../membership-status.js';
 import {uiText,locale} from '../i18n.js';
@@ -95,8 +95,7 @@ export function raidMemberCard(m,raid,status) {
     const eventTh=m.townHallLevel??m.townhallLevel??raid.rosterTownHalls?.[m.tag];
     const th=raidTownHall(m,raid);
     const membership=raidMembershipLabel(m.tag,raid);
-    const label=[eventTh?'TH '+th:th?(uiText("Zuletzt TH")+" ")+th:'',status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?uiText(status):''].filter(Boolean).join(' · ');
-    return playerCardHtml({name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',metaHtml:raidMembershipBadge(membership)+(label?' · '+esc(label):''),metric:fraction(m.attacks,m.limit)+' '+uiText("Angriffe"),metricLabel:num(m.capitalResourcesLooted)+' Gold'});
+    return playerStatCardHtml({name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',meta:eventTh?'TH '+th:th?uiText('Zuletzt TH')+' '+th:'',metrics:[{value:fraction(m.attacks,m.limit),label:uiText('Angriffe')},{value:num(m.capitalResourcesLooted),label:uiText('Hauptstadtgold')}],footerHtml:raidMembershipBadge(membership)+(status&&status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?' · '+esc(uiText(status)):''),tone:membership==='Ausgetreten'?'loss':null});
 }
 
 export function playerRows(raid) {

@@ -576,11 +576,18 @@ async function checkPlayerCards(){
   const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(res.status(),200,role);
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
-  const routes=[['members','.member-card .player-identity'],['raids','.raid-participant.player-card-compact'],['games','.cg-player.player-card-compact'],...(role==='admin'||role==='member-admin'?[['members/assessment','.assessment-player .player-identity'],['members/donations','.donation-rank-row .player-identity']]:[])];
+  const routes=[['members','.member-card .player-identity'],['raids','.raid-participant.player-card-stat'],['games','.cg-player.player-card-stat'],...(role==='admin'||role==='member-admin'?[['members/matrix','.matrix-selected-player'],['members/assessment','.assessment-player .player-identity'],['members/donations','.donation-rank-row .player-identity']]:[])];
   for(const width of [1440,320]){
    await page.setViewportSize({width,height:900});
    for(const [route,selector] of routes){
     await page.goto(base+'/?player-card-audit='+width+'#/'+route);
+    if(route==='members/matrix')await page.locator('[data-matrix-zone="all"]').click();
+    if(route==='members'&&['admin','member-admin'].includes(role)){
+     const status=await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.member-status-summary .kpi')];if(b.length!==5||b.some(x=>!x.getClientRects().length))return false;return b.map(x=>({key:x.dataset.status,top:x.getBoundingClientRect().top,left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right}));});
+     const boxes=await status.jsonValue();await status.dispose();
+     assert.deepEqual(boxes.map(b=>b.key),['all','active','review','violation','unratedGroup']);
+     if(width===1440)assert.equal(new Set(boxes.map(b=>Math.round(b.top))).size,1,'five roster status tiles on one row');
+    }
     await page.locator(selector).first().waitFor({state:'attached',timeout:20000});
     // Event lists may be collapsed or replaced by an asynchronous render. Open
     // them and measure the currently visible DOM atomically in a single poll.
@@ -591,8 +598,9 @@ async function checkPlayerCards(){
      if(!visible.length)return false;
      return visible.map(c=>{
      const identity=c.matches('.player-identity')?c:c.querySelector('.player-identity'),icon=identity.querySelector('.player-identity-icon'),content=identity.querySelector('.player-identity-content'),result=c.querySelector('.player-card-result');
-     const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height}};
-     return {card:rect(c),identity:rect(identity),icon:rect(icon),content:rect(content),result:result?rect(result):null,scroll:c.scrollWidth,client:c.clientWidth,text:c.textContent.slice(0,80)};
+     const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height,top:r.top,bottom:r.bottom}};
+     const values=c.querySelector('.player-stat-values'),footer=c.querySelector('.player-stat-footer');
+     return {card:rect(c),identity:rect(identity),icon:rect(icon),content:rect(content),result:result?rect(result):null,stat:values?{values:rect(values),footer:rect(footer),items:[...values.children].map(rect)}:null,scroll:c.scrollWidth,client:c.clientWidth,text:c.textContent.slice(0,80)};
      });
     },selector,{timeout:20000});
     const geometry=await measurement.jsonValue();await measurement.dispose();
@@ -603,7 +611,18 @@ async function checkPlayerCards(){
      assert.ok(g.icon.width>=25&&Math.abs(g.icon.width-g.icon.height)<1,msg);
      assert.ok(g.content.left>=g.icon.right-1&&g.content.right<=g.identity.right+1,msg);
      if(g.result)assert.ok(g.result.left>=g.identity.right-1&&g.result.right<=g.card.right+1,msg);
+     if(g.stat){assert.equal(g.stat.items.length,2,msg);assert.ok(Math.abs(g.stat.items[0].width-g.stat.items[1].width)<1,msg);assert.ok(g.stat.values.top>=g.identity.bottom-1&&g.stat.footer.top>=g.stat.values.bottom-1,msg);}
+
     }
+   }
+  }
+  if(role==='admin'){
+   const season=(await (await context.request.get(base+'/api/cwl')).json()).find(s=>s.state!=='ended').season;
+   for(const route of ['','members/composition','cwl/rounds/'+season+'/4']){
+    await page.setViewportSize({width:1440,height:900});await page.goto(base+'/?roster-audit=1#/'+route);
+    if(route.startsWith('cwl/'))await page.locator('#cwlRosterComparison summary').waitFor({state:'visible',timeout:20000});
+    const r=await page.waitForFunction(()=>{const d=document.querySelector('#cwlRosterComparison');if(d)d.open=true;const cards=[...document.querySelectorAll('.roster-distribution')].filter(c=>c.getClientRects().length);if(!cards.length)return false;return cards.map(c=>({width:c.clientWidth,scroll:c.scrollWidth,levels:[...c.querySelectorAll('.th-summary-level')].map(e=>({th:Number(e.querySelector('.th-summary-label').textContent.slice(3)),hasShare:!!e.querySelector('.note'),hasMeter:!!e.querySelector('.overview-meter')}))}));});
+    const cards=await r.jsonValue();await r.dispose();for(const c of cards){assert.ok(c.scroll<=c.width+2,route);assert.ok(c.levels.every((x,i)=>x.hasShare&&x.hasMeter&&(!i||x.th<=c.levels[i-1].th)),route);}
    }
   }
   await context.close();

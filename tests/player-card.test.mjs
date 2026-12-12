@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {playerIdentityHtml,playerCardHtml,playerProfileHref} from '../public/js/views/playerCard.js';
-import {card,sportingCard} from '../public/js/views/members.js';
+import {playerIdentityHtml,playerCardHtml,playerStatCardHtml,playerProfileHref} from '../public/js/views/playerCard.js';
+import {card,sportingCard,rosterStatusTiles,rosterStatusGroup} from '../public/js/views/members.js';
 import {operationalPlayer} from '../public/js/views/operational.js';
+import {playerTile} from '../public/js/views/games.js';
 import {raidMemberCard} from '../public/js/views/raids.js';
 import {dashboardDepartedPlayersHtml} from '../public/js/views/warParts.js';
 import {store} from '../public/js/store.js';
@@ -26,14 +27,16 @@ test('compact tiles use one layout with preserved actions, metrics and status',(
     try{
         const task=operationalPlayer(player,{metric:'3 Angriffe'});
         const raid=raidMemberCard(player,{rosterTownHalls:{'#ABC':17}},'Erfasst');
+        assert.match(task,/class="player-card-compact /);
+        assert.match(task,/player-card-result/);
+        assert.match(task,/3 Angriffe/);
+        assert.match(raid,/class="player-card-stat /);
+        assert.match(raid,/<b>3\/6<\/b><span>Angriffe/);
+        assert.match(raid,/Hauptstadtgold/);
         for(const html of [task,raid]){
-            assert.match(html,/class="player-card-compact /);
             assert.match(html,/player-identity-icon/);
-            assert.match(html,/player-card-result/);
             assert.match(html,/href="#\/members\/ABC"/);
         }
-        assert.match(task,/3 Angriffe/);
-        assert.match(raid,/3\/6 Angriffe/);
         assert.match(raid,/data-raid-membership="Im Clan"/);
         const passive=dashboardDepartedPlayersHtml([player]);
         assert.match(passive,/player-card-loss/);
@@ -56,10 +59,26 @@ test('all individual-card renderers use the shared identity or compact tile rath
     for(const file of ['members','operational','raids','games','event-player-summary','activityMonitor','memberAnalytics','clan','war','warParts','liveOpponent']){
         const source=readFileSync(new URL('../public/js/views/'+file+'.js',import.meta.url),'utf8');
         assert.match(source,/from '\.\/playerCard\.js'/,file);
-        assert.match(source,/player(?:Identity|Card)Html\(/,file);
+        assert.match(source,/player(?:Identity|Card|StatCard)Html\(/,file);
     }
     const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8');
     assert.match(css,/\.player-card-compact\s*\{/);
     assert.match(css,/\.player-card-compact\.player-card-loss\s*\{border-color:var\(--bad\)/);
-    assert.doesNotMatch(css,/\.raid-participant\s*\{|\.operational-person\s*\{/);
+    assert.doesNotMatch(css,/\.operational-person\s*\{/);
+});
+
+test('five roster filters group all three non-evaluable statuses without changing player status',()=>{
+ const statuses=['active','review','violation','unknown','grace','unrated'];
+ const roster=statuses.map(tag=>({tag}));const rows=new Map(statuses.map(status=>[status,{status}]));
+ assert.deepEqual(rosterStatusTiles(roster,rows).map(x=>[x.key,x.count]),[['all',6],['active',1],['review',1],['violation',1],['unratedGroup',3]]);
+ assert.deepEqual(statuses.slice(3).map(rosterStatusGroup),['unratedGroup','unratedGroup','unratedGroup']);
+ assert.equal(rows.get('grace').status,'grace');assert.equal(rosterStatusTiles(roster,new Map())[4].count,'—');
+});
+test('matrix-style cards have two labeled slots with unknown and partial data preserved',()=>{
+ const html=playerStatCardHtml({name:'A',th:17,metrics:[{value:null,label:'A'},{value:0,label:'B'}],footerHtml:'Evidence'});
+ assert.match(html,/player-stat-values.*<b>—<\/b>.*<b>0<\/b>.*player-stat-footer/);
+ const unknown=playerTile({tag:'#A',name:'A',townHall:17,points:null,inClan:false},{season:'2026-11'});
+ assert.match(unknown,/player-card-stat player-card-loss/);assert.match(unknown,/<b>—<\/b><span>Punkte/);assert.match(unknown,/<b>—<\/b><span>Fortschritt/);assert.doesNotMatch(unknown,/bar-fill/);
+ const partial=playerTile({tag:'#A',name:'A',townHall:17,points:1000,partial:true,inClan:true},{season:'2026-11'});
+ assert.match(partial,/<b>≥ 1.000<\/b>/);assert.match(partial,/<b>≥ \d+%<\/b>/);
 });

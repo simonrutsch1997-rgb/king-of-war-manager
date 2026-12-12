@@ -1,4 +1,5 @@
 import {playerIdentityHtml} from './playerCard.js';
+import {townHallStats,rosterDistributionHtml} from './townHallSummary.js';
 import {uiText} from '../i18n.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {forecastAttackHistory,defenseRisk} from '../matchup-history.js';
@@ -21,8 +22,8 @@ const avgTh=rows=>{
     return known.length?num(known.reduce((s,m)=>s+m.townHallLevel,0)/known.length,1):'—';
 };
 const distribution=rows=>{
-    const counts={};for(const m of rows)if(m.townHallLevel)counts[m.townHallLevel]=(counts[m.townHallLevel]||0)+1;
-    return Object.entries(counts).reverse().map(([th,n])=>`<div class="scout-distribution"><img class="th-sm" src="${thImg(+th)}" alt="TH ${th}"><b>TH ${th}</b><div class="atk-bar"><span style="width:${100*n/rows.length}%;background:var(--accent-solid)"></span></div><b>${n}</b></div>`).join('')||'<p class="note">'+tr('No data')+'</p>';
+    const stats=townHallStats(rows);
+    return (rosterDistributionHtml(stats)||'<p class="note">'+tr('No data')+'</p>')+(stats.unknown?'<p class="note">'+tr('Town Hall unknown for {0} members',stats.unknown)+'</p>':'');
 };
 export function render(root,{tag,context,openProfile=openLiveOpponent}){
     let alive=true, profiles={}, status='loading', scope='clan', sort='position', filter='all', selected=null, generation=0;

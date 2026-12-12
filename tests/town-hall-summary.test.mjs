@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { townHallStats, mountTownHallSummary, townHallSummaryHtml } from '../public/js/views/townHallSummary.js';
+import { townHallStats, rosterDistributionHtml, mountTownHallSummary, townHallSummaryHtml } from '../public/js/views/townHallSummary.js';
 
 const own=[{townHallLevel:18},{townHallLevel:18},{townHallLevel:16},{townHallLevel:15}];
 const lineup=[{townhallLevel:18},{townhallLevel:16}];
@@ -68,4 +68,12 @@ test('dashboard roster has its own heading, no duplicate clan badge or CW metric
 test('dashboard roster union axis always starts with highest town hall',()=>{
  const html=townHallSummaryHtml({clan,href:'#',options:[{value:'clan',roster:own},...warOptions],selected:'clan',roster:own,dashboard:true});
  assert.deepEqual([...html.matchAll(/class="th-summary-label">TH (\d+)/g)].map(m=>Number(m[1])),[18,17,16,15]);
+});
+
+test('common roster distribution shows exact shares and leaves missing TH outside the visible buckets',()=>{
+ const stats=townHallStats([{townHallLevel:17},{townHallLevel:17},{townHallLevel:16},{}]);
+ const html=rosterDistributionHtml(stats);
+ assert.match(html,/TH 17<\/span><strong>2<span>×<\/span><\/strong><small class="note">50%/);
+ assert.match(html,/TH 16<\/span><strong>1<span>×<\/span><\/strong><small class="note">25%/);
+ assert.equal(stats.unknown,1);
 });

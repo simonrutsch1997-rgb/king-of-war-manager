@@ -190,3 +190,13 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Gemeinsamer Spieler-Identitätsrenderer für Einzelkarten: TH-Icon, Name, Metadaten, feste Icon-Fläche und neutraler Platzhalter bei fehlender TH-Evidenz. Kompakte Karten für offene Aufgaben, Überfälle, Clanspiele und ausgetretene Kriegsteilnehmer nutzen dieselbe Struktur mit optionalem Ergebnis und Fußbereich.
 - Kaderübersicht, Leistungsmatrix, Bewertung, Spendenrangliste, Gegneranalyse, alternative Angreifer und aktuelle Kriegsspieler nutzen die gemeinsame Identität; fachliche KPIs, Berechtigungen und Links bleiben erhalten. Statusrahmen nur vollständig; keine Teilrahmen.
 - Gezielte Regressionstests für Identität, Karteninhalt und Rollensichtbarkeit; Browserprüfung der Einzelkarten auf schmalen und breiten Viewports in DE/EN. Kader-/Clankarten, Tabellen und weitere Komponenten folgen getrennt.
+
+#### 6.3.6.1a–c – Nacharbeit nach visueller Abnahme
+
+- Kaderübersicht: fünf Filter in einem Desktop-Raster. Keine Bewertung bündelt Unklar, Schonfrist und Unbewertet; die Einzelstatus bleiben für Regeln und Spielerprofile unverändert. Korrigierte CSS-Spezifität und responsive vollständige Reihen.
+- Leistungsmatrix ist die Vorlage für analytische Spielerkarten. Gleicher Renderer und dieselbe Geometrie für Matrix, Raid und CG: TH/Name, zwei gleichbreite KPI-Slots mit Trennlinien, Evidenz-/Status-Fußbereich. Fehlende Werte bleiben unbekannt, CG-Teilwerte bleiben Mindestwerte; Ausgetretene erhalten vollen roten Rahmen. Ein-Kennzahl-Aufgabenkarten bleiben bewusst kompakte Zeilen.
+
+### 6.3.6.2 – Kaderkarten
+
+- Gemeinsamer TH-Verteilungsrenderer für Dashboard, Kaderentwicklung, CW/CWL-Gegnerkader, CWL-Rundenplaner (gemeldeter Kader und aktuelle/geplante Aufstellung) und Gegnerprofil. TH absteigend, sichtbare Anzahl und Anteil am jeweiligen Kader, echte Icons; fehlende TH-Evidenz separat. KPI- und Freigabelogik unverändert.
+- Verteilung nutzt vollständige responsive Reihen mit gemeinsamen Icon-/Wertgrößen; die Planner-Vergleichsblöcke nutzen dasselbe Raster, Datenart/Zeitraum bleiben beschriftet.

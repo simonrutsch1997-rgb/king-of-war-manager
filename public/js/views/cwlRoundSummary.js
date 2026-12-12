@@ -1,8 +1,8 @@
 import {compactKpi} from '../ui.js';
 import {t as tr} from '../i18n.js';
-import {assetUrl,esc,num,thImg} from '../util.js';
+import {assetUrl,esc,num} from '../util.js';
 import {clanHref} from '../scouting.js';
-import {townHallStats} from './townHallSummary.js';
+import {townHallStats,rosterDistributionHtml} from './townHallSummary.js';
 
 /** Count only finished, complete CWL snapshots. Each known player contributes
  * their observed attack opportunities, not a fictional rate for missing data.
@@ -40,13 +40,13 @@ export function cwlRosterStats(members=[],usage=new Map()){
     }
     return {...th,used,available,usageKnown:known,rate:available?used/available:null};
 }
-const distribution=stats=>stats.levels.length?`<div class="th-summary-levels cwl-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong></div>`).join('')}</div>`:'';
+
 
 function statsHtml(label,stats,limit){
     const metrics=`<div class="cwl-summary-metrics">${compactKpi(esc(label),stats?stats.total+(limit?'/'+limit:''):'—')}${compactKpi(tr('Avg Town Hall'),stats?.average==null?'—':num(stats.average,1))}${compactKpi(tr('Attack usage'),stats?.rate==null?'—':num(stats.rate*100,0)+'%')}</div>`;
     if(!stats)return `<div class="cwl-summary-block">${metrics}<p class="note">${tr('No roster available.')}</p></div>`;
     return `<div class="cwl-summary-block">${metrics}
-        ${distribution(stats)}${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}${stats.available?`<p class="note">${tr('{0}/{1} attacks used · {2}/{3} players with data',stats.used,stats.available,stats.usageKnown,stats.total)}</p>`:stats.total?`<p class="note">${tr('No completed CWL attack data.')}</p>`:''}</div>`;
+        ${rosterDistributionHtml(stats,{className:"cwl-summary-levels"})}${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}${stats.available?`<p class="note">${tr('{0}/{1} attacks used · {2}/{3} players with data',stats.used,stats.available,stats.usageKnown,stats.total)}</p>`:stats.total?`<p class="note">${tr('No completed CWL attack data.')}</p>`:''}</div>`;
 }
 
 function card(clan,roster,lineup,usage,season,teamSize,rosterLabel,lineupLabel){

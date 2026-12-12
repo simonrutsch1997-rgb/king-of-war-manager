@@ -503,6 +503,7 @@ export default {
     "Fertig": "Done",
     "Fixieren": "Lock",
     "Fixiert": "Locked",
+    "Fortschritt": "Progress",
     "Fortschritt unbekannt": "Progress unknown",
     "Frei": "Free",
     "Frei: jedes Ziel erlaubt. Zugewiesen: zweites Ziel ist Pflicht. Aufräumen: nur bereits angegriffene, nicht vollständig zerstörte Basen.": "Free: any target. Assigned: second target required. Cleanup: previously attacked bases not fully destroyed.",
