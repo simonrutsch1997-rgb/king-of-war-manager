@@ -821,6 +821,10 @@ async function checkCwlDetailLinks(){
   await page.goto(base+'/#/cwl/'+season+'/round-3');
   await page.locator('[data-overview-round="3"][aria-pressed="true"]').waitFor();
   await page.locator('#cwlSelectedRound .war-hero').waitFor();
+  const stats=page.locator('[data-war-bilateral-stats]');
+  await stats.waitFor({state:'attached'});
+  assert.equal(await stats.count(),1,role+' one bilateral statistics module');
+  assert.equal(await stats.locator('.dashboard-detail-metric').count(),4);
   const link=page.locator('[data-round-details]');
   await link.waitFor();
   assert.equal(await page.locator('.cwl-overview-layout a[href="#/wars/'+encodeURIComponent(war.id)+'"]').count(),1,role+' single detail link');
