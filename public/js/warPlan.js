@@ -317,3 +317,8 @@ export function lossPlanPenalties(war,stored){
     }
     return penalties;
 }
+
+export function cwOpenAttackCount(w,m,stored,remaining){
+ if(w.kind==='cwl'||!Number.isInteger(remaining)||remaining<=0||!Number.isInteger(w.teamSize)||w.teamSize<=0||w.clan?.stars!==w.teamSize*3||w.clan?.destructionPercentage!==100)return remaining;
+ return cwMissedAttackDecision(w,m,stored,2)==='excused'?Math.max(0,remaining-1):remaining;
+}
