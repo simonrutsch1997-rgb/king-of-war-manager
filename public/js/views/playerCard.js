@@ -29,10 +29,15 @@ export function playerCardHtml({href=null,className='',name,tag,th,meta,metaHtml
 
 /** The matrix is the reference for compact analytical cards, distinct from
  * single-metric task rows. Two KPI slots, then a separated evidence footer. */
-export function playerStatCardHtml({href=null,className='',name,tag,th,meta,metaHtml,metrics=[],footerHtml='',tone=null}={}){
-    const el=href?'a':'article',status=tone==='loss'?' player-card-loss':tone==='warn'?' player-card-warn':'';
-    return '<'+el+' class="player-card-stat'+status+(className?' '+esc(className):'')+'"'+(href?' href="'+esc(href)+'"':'')+'>'+
-        playerIdentityHtml({name,tag,th,meta,metaHtml,size:'small',inline:true})+
-        '<span class="player-stat-values">'+metrics.map(({value,label})=>'<span><b>'+esc(value??'—')+'</b><span>'+esc(label)+'</span></span>').join('')+'</span>'+
-        '<span class="player-stat-footer">'+footerHtml+'</span></'+el+'>';
+/** Shared analytical card shell for player and clan evidence. Optional
+ * disclosure remains outside any linking element (no nested interactive UI). */
+export function analyticalStatCardHtml({href=null,className='',identityHtml='',metrics=[],footerHtml='',detailHtml='',tone=null}={}){
+    const el=href&&!detailHtml?'a':'article',status=tone==='loss'?' player-card-loss':tone==='warn'?' player-card-warn':'';
+    return '<'+el+' class="player-card-stat'+status+(className?' '+esc(className):'')+'"'+(el==='a'?' href="'+esc(href)+'"':'')+'>'+
+        identityHtml+
+        '<span class="player-stat-values">'+metrics.map(({value,valueHtml,label})=>'<span><b>'+(valueHtml??esc(value??'—'))+'</b><span>'+esc(label)+'</span></span>').join('')+'</span>'+
+        '<span class="player-stat-footer">'+footerHtml+'</span>'+detailHtml+'</'+el+'>';
+}
+export function playerStatCardHtml({href=null,className='',name,tag,th,meta,metaHtml,nameHtml,metrics=[],footerHtml='',detailHtml='',tone=null}={}){
+    return analyticalStatCardHtml({href,className,metrics,footerHtml,detailHtml,tone,identityHtml:playerIdentityHtml({name,tag,th,meta,metaHtml,nameHtml,size:'small',inline:true})});
 }

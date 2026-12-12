@@ -2143,14 +2143,31 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-analysis-tile-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cw-analysis-tile .card-title{font-size:18px;line-height:1.35}
 .cw-analysis-link{display:flex;justify-content:space-between;align-items:center;color:var(--accent);font-weight:600;border-top:1px solid var(--line);padding-top:10px;margin-top:auto}
-.cw-report-card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px}
-.cw-report-data-card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;min-width:0;display:grid;align-content:start;gap:8px;background:var(--surface-2)}
+.cw-report-card-list{display:grid;gap:8px;align-items:stretch}
+.cw-report-card-list.report-player-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.cw-report-card-list.report-clan-list{display:flex;flex-wrap:wrap;gap:10px}
+.report-clan-list>.player-card-stat{flex:1 1 max(min(100%,310px),calc((100% - 20px)/3))}
+.report-matchup-list{grid-template-columns:minmax(0,1fr)}
+.report-card-details{margin:0;border-top:1px solid var(--line);padding-top:8px;min-width:0}
+.report-card-details summary{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.report-card-foot-item{display:inline;overflow-wrap:anywhere}
+.report-attack-verdict{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.report-attack-verdict .why{min-width:0;overflow-wrap:anywhere}
+.report-attack-verdict .badge{white-space:normal;max-width:100%}
+.clan-card-placeholder{display:grid;place-items:center;color:var(--muted)}
+.clan-card-placeholder svg{width:26px;height:26px}
+.clan-card-identity{min-width:0}
+.clan-card-identity>.card-title{min-width:0;overflow-wrap:anywhere}
+.report-clan-stat .clan-card-identity .card-title{font-size:13px}
+.report-clan-stat .th-summary-badge{width:32px;height:32px}
+.report-player-stat .player-identity-name a{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:480px){.cw-report-card-list.report-player-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:340px){.cw-report-card-list.report-player-list{grid-template-columns:minmax(0,1fr)}}
 .cw-report-data-card.player-card-loss{border-color:var(--bad)}
-.cw-report-data-head{font-weight:700;min-width:0;overflow-wrap:anywhere}
-.cw-report-data-grid,.cw-model-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cw-report-data-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cw-report-data-card .cw-report-data-grid{border-top:1px solid var(--line);padding-top:8px}
 .cw-report-data-card .cw-report-data-grid>.cw-report-metric:last-child:nth-child(odd){grid-column:1/-1}
-.cw-report-data-card .scout-more{margin-top:0;border-top:1px solid var(--line);padding-top:8px}
+.cw-report-data-card .scout-more{margin-top:0}
 .cw-report-metric{display:grid;align-content:start;gap:2px;min-width:0;overflow-wrap:anywhere}
 .cw-report-metric>.note{font-size:11px}
 .cw-report-metric .why{font-weight:400}
@@ -2161,15 +2178,6 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-report-charts>section{min-width:0}
 .cw-report-body .chart-box{min-width:0;max-width:100%}
 .cw-report-body .section-filters{margin-bottom:8px}
-@media(max-width:600px){.cw-model-compare{grid-template-columns:1fr}.cw-report-data-card{padding:10px}}
-/* Report identities share the compact war-history emblem proportions. */
-.cw-report-identity{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
-.cw-report-identity>img,.cw-report-icon-placeholder{width:30px;height:30px;flex:none;object-fit:contain}
-.cw-report-icon-placeholder{display:grid;place-items:center;color:var(--muted)}
-.cw-report-icon-placeholder svg{width:22px;height:22px}
-.cw-report-identity>a,.cw-report-identity>span:not(.cw-report-icon-placeholder){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cw-report-data-head .player-identity-name a{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cw-report-metric .cw-report-identity>img{width:24px;height:24px}
 .cw-forecast-prob{display:grid;gap:6px;margin-top:10px;font-weight:400}
 .cw-forecast-prob .prob-legend{flex-wrap:wrap;gap:6px}
 .cw-report-wide{grid-column:1/-1}
@@ -3697,3 +3705,9 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
  .summary-frame .summary-frame-kpis{--kpi-layout-gap:8px}
  .profile-summary-frame .summary-frame-detail:not(.grid-2) .chart-box.sm{height:220px}
 }
+
+/* Analytical reports reuse the matrix card; disclosure is a fourth independent row. */
+.player-card-stat:has(>.report-card-details){grid-template-rows:auto 1fr auto auto}
+.report-clan-stat .player-stat-footer .badge{max-width:100%;white-space:normal}
+
+.dashboard-detail-matchup[data-report-violation]{border-color:var(--bad)}

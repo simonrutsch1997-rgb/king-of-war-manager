@@ -1,3 +1,4 @@
+import {clanIdentityHtml} from './clanCard.js';
 import {compactKpi} from '../ui.js';
 import {t as tr} from '../i18n.js';
 import {assetUrl,esc,num} from '../util.js';
@@ -50,8 +51,7 @@ function statsHtml(label,stats,limit){
 }
 
 function card(clan,roster,lineup,usage,season,teamSize,rosterLabel,lineupLabel){
-    const name=clan?.name||clan?.tag||tr('Opponent not yet known');
-    const heading=clan?.tag?`<a class="th-summary-clan row scout-clan-link" href="${esc(clanHref(clan.tag,season))}"><img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt=""><h3 class="card-title">${esc(name)}</h3></a>`:`<h3 class="card-title">${esc(name)}</h3>`;
+    const heading=clanIdentityHtml(clan,{href:clan?.tag?clanHref(clan.tag,season):null,fallback:tr('Opponent not yet known'),className:'scout-clan-link'});
     return `<section class="card cwl-round-summary-card">${heading}${statsHtml(rosterLabel,roster?cwlRosterStats(roster,usage):null)}${statsHtml(lineupLabel,lineup?cwlRosterStats(lineup,usage):null,teamSize)}</section>`;
 }
 export function roundSummaryHtml({comparison,clans=[],ownClan,ownRoster=[],registered=false,usage,season,teamSize,round}){

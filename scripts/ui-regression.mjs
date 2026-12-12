@@ -924,9 +924,19 @@ async function checkCwAnalysis(){
     const issues=await page.evaluate(()=>[...document.querySelectorAll('#reportBody .card,#reportBody .chart-box,#reportBody .cw-report-data-card')].filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+3).map(e=>[e.className,e.clientWidth,e.scrollWidth]));
     assert.deepEqual(issues,[],role+' '+route+' '+width+' overflow');
     if(route==='member-performance'){
-      assert.ok(await page.locator('.cw-report-data-head .player-identity').count(),route+' shared player identity');
+      assert.ok(await page.locator('#mpTable .player-card-stat .player-identity').count(),route+' shared player identity');
       await page.locator('[data-select="kind"]').evaluate(el=>{el.value='all';el.dispatchEvent(new Event('change',{bubbles:true}));});
       assert.equal(await page.locator('[data-select="kind"]').inputValue(),'all');
+      await page.locator('[data-select="current"]').click();
+      const popup=page.locator('.choice-popup:visible');await popup.waitFor();
+      assert.ok(await popup.locator('.choice-tone-badge[data-choice-tone="win"]').count(),'shared option badge');
+      await page.keyboard.press('Escape');
+      assert.ok(await page.locator('#mpTable .player-stat-values').count(),'shared two-slot card');
+    }else if(route==='war-plan'){
+      assert.ok(await page.locator('#wpMembersTable .player-card-stat').count(),'shared plan member card');
+      assert.ok(await page.locator('#wpAttacksTable .dashboard-detail-matchup').count(),'shared attack matchup');
+    }else{
+      assert.ok(await page.locator('.report-clan-stat .clan-card-identity').count(),'shared clan identity');
     }
     if(width===1440)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-analysis-'+role+'-'+route+'.png'});
     console.log('CW analysis OK',uiLanguage,role,width,route);
