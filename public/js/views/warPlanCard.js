@@ -1,4 +1,6 @@
 import {subnav} from '../subnav.js';
+import {setDropdownOptionsProvider} from '../dropdown.js';
+import {choiceGradeTone,targetChoiceLabel,targetChoiceMetrics} from '../select-options.js';
 import {uiText} from '../i18n.js';
 import {prewarMemberOdds} from '../predict.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
@@ -6,7 +8,7 @@ import {liveRecommendations,resolveCwSlot,liveTargetOptions} from '../cw-live-ta
 export {liveRecommendations,liveTargetOptions} from '../cw-live-targets.js';
 import {memberTh} from '../cwl-planner.js';
 import {departedWarMembers} from '../war-availability.js';
-import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars,cwTargetProblem,applyCwFirstTargets} from '../war-slots.js';
+import {attackSlots,slotOwn,slotBinding,slotEditable,optimizePreparation,combineStars,expectedGain,cwTargetProblem,applyCwFirstTargets,targetChoiceGrade} from '../war-slots.js';
 import {warAttackSlots} from '../combat-statistics.js';
 import {openLiveOpponent} from './liveOpponent.js';
 import {openAttackMessage} from '../operational.js';
@@ -90,14 +92,40 @@ function planBoard(war,slots,rules={}){
     }
     return {pairs,hits};
 }
-export function slotExpectedStars(war,slots,odds,rules={}){
+function slotDistributions(war,slots,odds,rules={}){
     const board=planBoard(war,slots,rules);if(!odds||!board)return null;
     const distributions=new Map(war.opponent.members.map(b=>[b.tag,[0,1,2,3].map(i=>Number(i===(board.hits.get(b.tag)||0)))]));
     for(const {m,b} of board.pairs){
-        const p=odds(m.tag,m.townhallLevel,b.townhallLevel,b.tag)?.distribution;if(!p)return null;
+        const p=odds(m.tag,memberTh(m),memberTh(b),b.tag)?.distribution;if(!Array.isArray(p)||p.length!==4||!p.every(Number.isFinite))return null;
         distributions.set(b.tag,combineStars(distributions.get(b.tag),p));
     }
-    return [...distributions.values()].reduce((s,p)=>s+p.reduce((v,n,i)=>v+i*n,0),0);
+    return distributions;
+}
+const expectedBoardStars=distributions=>distributions?[...distributions.values()].reduce((s,p)=>s+p.reduce((v,n,i)=>v+i*n,0),0):null;
+export function slotExpectedStars(war,slots,odds,rules={}){
+    return expectedBoardStars(slotDistributions(war,slots,odds,rules));
+}
+/** CW edits replace exactly one of two actual attack slots. Use the same
+ * grade and existing board model as the plan KPI, without changing the other
+ * slot or any other player's assignments. Enforce physical CW restrictions. */
+export function assessCwTargets(war,plan,slots,m,index,odds,phase=warPhase(war)){
+    if(!slotEditable(war,plan,m,index,phase)||departedWarMembers(war,store.clan).has(m.tag))return [];
+    const pair=slots[m.tag];if(!pair)return [];
+    const known=warAttackSlots(war,war.clan,{preparation:phase==='preparation'}).players!==null;
+    const replace=target=>({...slots,[m.tag]:pair.map((s,i)=>i===index?{...s,target}:s)});
+    const complete=known&&war.opponent.members.length===war.teamSize;
+    const board=complete?slotDistributions(war,replace(null),odds,plan.rules):null;
+    const without=expectedBoardStars(board),baseline=complete?slotExpectedStars(war,slots,odds,plan.rules):null;
+    const choices=byPos(war.opponent.members).filter(b=>!cwTargetProblem(war,m,index,b.tag,pair,plan.rules,{phase,known})).map(b=>{
+        const distribution=odds?.(m.tag,memberTh(m),memberTh(b),b.tag)?.distribution;
+        const valid=Array.isArray(distribution)&&distribution.length===4&&distribution.every(Number.isFinite);
+        // Remaining board is identical for every legal alternative.
+        const score=valid&&board?.has(b.tag)?without+expectedGain(distribution,board.get(b.tag)):null;
+        return {base:b,score,p3:valid?distribution[3]:null,mu:valid?distribution.reduce((n,p,i)=>n+p*i,0):null,
+            contribution:score!==null&&without!==null?score-without:null,delta:score!==null&&baseline!==null?score-baseline:null};
+    });
+    const best=Math.max(-Infinity,...choices.filter(c=>c.score!==null).map(c=>c.score));
+    return choices.map(c=>({...c,grade:targetChoiceGrade(c,best)}));
 }
 export function planMetrics(war,slots,odds,rules={}){
     const board=planBoard(war,slots,rules);
@@ -397,6 +425,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                 <div class="stack" style="gap:12px">
                     ${editing ? `
                         <p class="note">${uiText("Jeden Angriff separat planen. Fixierte Ziele bleiben bei der automatischen Planung erhalten. Manuelle Zuweisungen in der Kampfphase bleiben bis zur Freigabe bestehen.")} ${esc(warRuleDescription(draft.rules,uiText))}</p>
+                        <p class="note">${uiText("Zielbewertung: Teamwirkung für diesen Angriff, übrige Ziele unverändert.")}</p>
                         ` : ''}
                     ${rulesEditable()?("<details class=\"scout-more\" data-bulk-panel><summary>"+uiText("Mehrere Erstziele bearbeiten")+"</summary>")+bulkBar()+("<p class=\"note\">"+uiText("Mehrfachbearbeitung betrifft nur Erstziele.")+"</p><p class=\"note\" data-bulk-status></p></details>"):''}
                     ${slotEditor()}
@@ -409,6 +438,20 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             </section>
             ${messageBox()}`;
         $('[data-plan-signin]').textContent = editing ? tr("Editing as administrator.") : '';
+        // Resolve tactical alternatives only when the common dropdown opens.
+        // The native select remains the source of truth for the existing change
+        // handler and its CW-specific validation.
+        for(const select of card.querySelectorAll('[data-slot-target]')){
+            setDropdownOptionsProvider(select,()=>{
+                const m=member.get(select.dataset.slotTarget),index=Number(select.dataset.index);
+                const slots=attackSlots(war,draft),choices=assessCwTargets(war,draft,slots,m,index,odds);
+                const byTag=new Map(choices.map(c=>[c.base.tag,c]));
+                return [...select.options].map(o=>{
+                    const c=byTag.get(o.value);
+                    return c?{value:o.value,label:o.textContent,sub:targetChoiceMetrics(c),status:targetChoiceLabel(c.grade),tone:choiceGradeTone[c.grade],disabled:o.disabled}:{value:o.value,label:o.textContent,disabled:o.disabled||!!o.value};
+                });
+            });
+        }
         // Some but not all selected: show the top box as partly ticked.
         const bp=card.querySelector('[data-bulk-panel]');if(bp)bp.open=bulkOpen;
         const all = card.querySelector('[data-sel-all]');

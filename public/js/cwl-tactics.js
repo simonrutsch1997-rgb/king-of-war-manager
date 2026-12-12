@@ -4,7 +4,7 @@ import {attackWindow} from './warPlan.js';
 // star model; only the additional best score on a base counts.
 import {bestTargets,memberTh} from './cwl-planner.js';
 import {warAttackSlots} from './combat-statistics.js';
-import {expectedGain,combineStars} from './war-slots.js';
+import {expectedGain,combineStars,targetChoiceGrade} from './war-slots.js';
 export const CWL_STRATEGIES=['mirror','max','manual','free'];
 export const defaultCwlTactic=()=>({strategy:'mirror',binding:false,updateMode:'suggest',opponentTag:null,confirmed:false,targets:{},locks:[]});
 const point=n=>[0,1,2,3].map(i=>Number(i===n));
@@ -94,7 +94,7 @@ export function assessCwlTargets({players,bases,targets,odds,attacker,departed=n
         return {base:b,score,contribution,delta:score!==null&&baseline!==null?score-baseline:null,p3:known?o.distribution[3]:null,mu:known?o.distribution.reduce((sum,v,i)=>sum+i*v,0):null};
     });
     const best=Math.max(-Infinity,...choices.filter(c=>c.score!==null).map(c=>c.score));
-    return choices.map(c=>({...c,grade:c.score===null||c.contribution===null?'unknown':c.contribution<.05||best-c.score>.65||c.mu<1.8?'risk':best-c.score>.15||c.p3<.3?'tradeoff':c.p3>=.6?'better':'neutral'}));
+    return choices.map(c=>({...c,grade:targetChoiceGrade(c,best)}));
 }
 
 // Compare the published targets against the same board and attendance odds.

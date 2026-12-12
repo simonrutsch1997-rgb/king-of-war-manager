@@ -6,6 +6,9 @@ import {t as tr} from './i18n.js';
 import {choiceRowContent} from './select-options.js';
 
 let sequence=0, current=null;
+const optionProviders=new WeakMap();
+export function setDropdownOptionsProvider(select,provider){optionProviders.set(select,provider);}
+
 export const dropdownRowsHtml=(options,selected,id,active)=>options.length
     ?options.map((o,i)=>`<div id="${id}-opt-${i}" class="choice-row${i===active?' active':''}" role="option" data-choice-index="${i}" data-value="${esc(o.value)}" aria-selected="${selected.includes(String(o.value))}"${o.disabled?' aria-disabled="true"':''}>${choiceRowContent(o)}<span class="choice-selection" aria-hidden="true">✓</span></div>`).join('')
     :`<div class="choice-empty">${esc(tr('No matches'))}</div>`;
@@ -109,7 +112,7 @@ export function installDropdowns(root=document){
     const target=e=>e.target.closest?.('select.select:not([multiple])');
     const enabled=el=>el&&!el.matches(':disabled');
     function open(el){
-        const options=[...el.options].map(o=>({
+        const options=optionProviders.get(el)?.()??[...el.options].map(o=>({
             value:o.value,label:o.dataset.choiceLabel??o.textContent,
             status:o.dataset.choiceStatus,tone:o.dataset.choiceTone,disabled:o.disabled||o.parentElement?.disabled
         }));

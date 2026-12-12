@@ -64,3 +64,26 @@ test('a partial preparation opponent accepts registered forecast targets, never 
  assert.equal(plan.tactics[4].confirmed,false);
  assert.equal(releaseCwlRound(plan,null,{round:4,kind:'round'},{4:war},'2026-12-12T00:00:00Z').tactics[4].confirmed,false);
 });
+
+test('every preparation round and all subsequent open days can be filled and released, regardless of calendar progress',()=>{
+ const own=Array.from({length:16},(_,i)=>({tag:'p'+i,th:17,name:'Player '+i}));
+ const enemy=Array.from({length:15},(_,i)=>({tag:'e'+i,th:17}));
+ const teamSize=15,selected=own.map(p=>p.tag),actual=selected.slice(0,teamSize);
+ for(let prep=1;prep<=7;prep++){
+  const rounds=Array.from({length:7},(_,i)=>({round:i+1,targets:Array(teamSize).fill(17),fixed:i+1<prep,actual:i+1<prep?actual:[]}));
+  const existing=Object.fromEntries(rounds.map(r=>[r.round,r.fixed?actual:r.round===prep?actual.slice(1):[]]));
+  const lineups=completeCwlLineups({roster:own,selected,teamSize,rounds,rating,minRounds:3},existing);
+  assert.ok(Object.values(lineups).every(l=>l.length===teamSize));
+  for(let r=1;r<prep;r++)assert.deepEqual(lineups[r],existing[r]);
+  const tactics=Object.fromEntries(rounds.filter(r=>!r.fixed).map(r=>[r.round,{strategy:'mirror',binding:true,opponentTag:r.round===prep?'E':null,targets:{},locks:[],confirmed:false}]));
+  const wars={[prep]:{state:'preparation',round:prep,teamSize,clan:{members:own.slice(0,15)},opponent:{tag:'E',members:enemy.slice(0,1)}}};
+  const plan=validateCwlPlan({teamSize,selected,lineups,tactics,minRounds:3,unavailable:{}},own,{},teamSize,wars,{clans:[{tag:'E',members:enemy}]});
+  let released;
+  for(let r=prep;r<=7;r++){
+   released=releaseCwlRound(plan,released,{round:r,kind:'round'},wars,'2026-12-12T00:00:00Z');
+   assert.equal(released.tactics[r].confirmed,false);
+  }
+  assert.throws(()=>releaseCwlRound(plan,null,{round:prep,kind:'round'},{[prep]:{...wars[prep],state:'inWar'}},'2026-12-12T00:00:00Z'),/confirmed/);
+  assert.throws(()=>releaseCwlRound(plan,null,{round:prep,kind:'round'},{[prep]:{state:'warEnded'}},'2026-12-12T00:00:00Z'),/Completed/);
+ }
+});

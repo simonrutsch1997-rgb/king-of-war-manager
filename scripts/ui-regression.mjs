@@ -503,6 +503,37 @@ async function checkCwlPlannerFollowup(){
  await comparison.locator('summary').click();
  await page.locator('[data-focus-round="6"]').click();
  assert.equal(await comparison.evaluate(d=>d.open),false);
+ // The same release operation also works in the current preparation round.
+ await page.locator('[data-focus-round="4"]').click();
+ await page.waitForFunction(()=>!document.querySelector('#cwlReleaseTactics')?.disabled);
+ await Promise.all([page.waitForResponse(r=>r.url()===url&&r.request().method()==='PUT'&&r.status()===200),page.locator('#cwlReleaseTactics').click()]);
+ const prepared=await (await context.request.get(url)).json();
+ assert.equal(prepared.plan.published.lineups[4].length,teamSize);
+ // Switch to regular-war demo; real CW selects retain the two-slot model.
+ env.PREVIEW_SCENARIO='regular';
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(base+'/?planner-check=regular#/wars/plan');
+ const targetSelect=page.locator('select[data-slot-target]:visible').first();
+ await targetSelect.waitFor({timeout:20000});
+ const tag=await targetSelect.getAttribute('data-slot-target'),index=await targetSelect.getAttribute('data-index');
+ const before=await page.locator('select[data-slot-target]').evaluateAll(els=>els.map(e=>[e.dataset.slotTarget,e.dataset.index,e.value]));
+ await targetSelect.click();
+ const dropdown=page.locator('.choice-popup:visible');
+ await dropdown.waitFor();
+ assert.ok(await dropdown.locator('.choice-tone-badge').count()>0,'CW grades in shared dropdown');
+ const option=dropdown.locator('[role="option"]:not([aria-disabled="true"]):not([aria-selected="true"]):not([data-value=""])').first();
+ const value=await option.getAttribute('data-value');
+ assert.ok(value);
+ await option.click();
+ const after=await page.locator('select[data-slot-target]').evaluateAll(els=>els.map(e=>[e.dataset.slotTarget,e.dataset.index,e.value]));
+ assert.deepEqual(after,before.map(([t,i,v])=>[t,i,t===tag&&i===index?value:v]),'CW target preview matches actual edit; all other slots unchanged');
+ await page.goto(base+'/#/');
+ const cards=page.locator('.overview-event-card .card-title');
+ await cards.first().waitFor();
+ const names=await cards.allTextContents();
+ assert.ok(names.includes(uiLanguage==='de'?'Überfälle':'Raids'));
+ assert.ok(names.includes(uiLanguage==='de'?'Clanspiele':'Clan Games'));
+
  assert.deepEqual(errors,[]);
  await context.close();
  console.log('CWL planner follow-up OK',uiLanguage);

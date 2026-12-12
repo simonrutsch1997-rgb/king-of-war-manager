@@ -156,7 +156,7 @@ export function render(root, { start, tab='current' }) {
     const raids = store.raids;
     const combat=tab==='combat';
     state.tab=combat?(state.tab==='defenses'?'defenses':'attacks'):'summary';
-    if (!raids.length) { root.innerHTML = ("<div class=\"page-head\"><h1 class=\"page-title\">" + tr("Raid Weekends") + "</h1></div>"+eventNav('raids',tab)+"<div class=\"card empty\"><strong>" + (store.dataAvailability?.raids===false?uiText("Überfallwochenenden konnten nicht geladen werden."):tr("No raid weekends recorded yet")) + "</strong></div>"); return; }
+    if (!raids.length) { root.innerHTML = ("<div class=\"page-head\"><h1 class=\"page-title\">" + uiText("Überfälle") + "</h1></div>"+eventNav('raids',tab)+"<div class=\"card empty\"><strong>" + (store.dataAvailability?.raids===false?uiText("Überfallwochenenden konnten nicht geladen werden."):tr("No raid weekends recorded yet")) + "</strong></div>"); return; }
     const raid = raids.find(r => r.startTime === start) || raids[0];
     const live=raid.state==='ongoing'&&+parseCoc(raid.endTime)>Date.now()?liveRaidMetrics(raid,members()):null;
     const players = live?[...live.players.map(m=>({...m,th:m.townHallLevel??m.townhallLevel,...raidHitStatistics(raid,m)})),...playerRows(raid).filter(m=>!live.players.some(p=>p.tag===m.tag)).map(m=>({...m,outside:true}))]:playerRows(raid);
@@ -200,7 +200,7 @@ export function render(root, { start, tab='current' }) {
     const sorted=[...players].sort((a,b)=>groupOrder(a.tag,b.tag)||hall(b)-hall(a)||(a.name||a.tag).localeCompare(b.name||b.tag));
     const participants=`<section class="card raid-week-roster"><details open><summary><strong>${live?uiText("Kader und Teilnehmer"):uiText("Erfasste Spieler")}</strong> <span class="badge">${num(players.length)}</span></summary>
         <div class="raid-participants">${sorted.map(p=>raidMemberCard(p,raid,statusNames[p.raidStatus]||'')).join('')}</div></details></section>`;
-    const heading=`<div class="page-head"><div><h1 class="page-title">${combat?uiText("Angriffe &amp; Verteidigung"):tr("Raid Weekends")}</h1><div class="page-sub">${league}</div></div>${controls}</div>`;
+    const heading=`<div class="page-head"><div><h1 class="page-title">${combat?uiText("Angriffe &amp; Verteidigung"):uiText("Überfälle")}</h1><div class="page-sub">${league}</div></div>${controls}</div>`;
     root.innerHTML=heading+nav+(combat?`<div class="stack raid-week-layout"><section class="card raid-combat-summary">
         <div class="raid-week-heading"><div><h2 class="card-title">${period}</h2><span class="note">${updated}</span></div><span class="badge ${live?'prep':''}">${phase}</span></div>
         ${seg('tab',uiText("Perspektive"),[{value:'attacks',label:uiText("Angriff")},{value:'defenses',label:uiText("Verteidigung")}],state.tab,{submenu:true})}

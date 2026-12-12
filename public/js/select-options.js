@@ -1,9 +1,17 @@
 /** Selection presentation only. The calling view remains responsible for the
  * underlying status/grade; this module never assesses players or targets. */
-import {esc} from './util.js';
+import {esc,num} from './util.js';
+import {uiText} from './i18n.js';
 
 const tones=new Set(['win','draw','warn','loss','prep']);
 export const choiceGradeTone=Object.freeze({better:'win',neutral:'draw',tradeoff:'warn',risk:'loss',unknown:'prep'});
+export function targetChoiceLabel(grade){
+    return ({better:uiText('Sehr gut'),neutral:uiText('Geeignet'),tradeoff:uiText('Riskant'),risk:uiText('Ungeeignet'),unknown:uiText('Keine Prognose')})[grade]||uiText('Keine Prognose');
+}
+export function targetChoiceMetrics({p3,mu,delta}){
+    if(!Number.isFinite(p3)||!Number.isFinite(mu))return uiText('Keine Prognosedaten');
+    return Math.round(p3*100)+'% 3★ · '+num(mu,2)+' '+uiText('★ erwartet · Team:')+' '+(Number.isFinite(delta)?(delta>=0?'+':'')+num(delta,2):'—')+' ★';
+}
 export function choiceTone(tone){return tones.has(tone)?tone:null;}
 
 export function optionHtml(option,current){

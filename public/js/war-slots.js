@@ -53,6 +53,15 @@ export function expectedGain(p,current){
 export function combineStars(a,b){
     const c=[0,0,0,0];for(let i=0;i<4;i++)for(let j=0;j<4;j++)c[Math.max(i,j)]+=a[i]*b[j];return c;
 }
+/** Shared tactical choice grade. Compare marginal team contribution, not
+ * only the probability of three stars. A legal but poor choice stays selectable. */
+export function targetChoiceGrade({score,contribution,p3,mu},best){
+    if(![score,contribution,p3,mu,best].every(Number.isFinite))return 'unknown';
+    if(contribution<.05||best-score>.65||mu<1.8)return 'risk';
+    if(best-score>.15||p3<.3)return 'tradeoff';
+    return p3>=.6?'better':'neutral';
+}
+
 /** Preparation: one planned primary attack per enemy base. Max mode allocates
  * up to two attacks per player, and leaves unused capacity genuinely free.
  * The matching is globally optimal for the sum of conditional first-hit stars,
