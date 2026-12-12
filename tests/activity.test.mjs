@@ -288,6 +288,7 @@ test('archived own-clan CWL counts in current roster statistics and minimum part
 
 test('one missed event per CW regardless of missed attack count; CWL stays separate',()=>{
     const data=fixture(),settings=defaultRules();
+    data.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
     settings.graceDays=0;
     settings.rules.missed={enabled:true,value:2};
     data.wars[0].clan.members[1].attacks=[{stars:2}];
@@ -389,6 +390,7 @@ test('donation rule and management metrics use the same valid days across season
 
 test('each of the eight rules independently passes at its threshold, fails beyond it and ignores disabled rules',()=>{
  const f=fixture();
+ f.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
  f.donations={players:{A:Array.from({length:31},(_,i)=>[date(30-i),5*i,10*i,'season'])}};
  f.wars[0].clan.members[0].attacks=[{stars:2}];
  f.raids.forEach(r=>Object.assign(r.members[0],{attackLimit:5,bonusAttackLimit:1})); f.raids[0].members[0].attacks=5; f.raids[0].totalAttacks=5;
