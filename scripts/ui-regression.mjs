@@ -162,6 +162,10 @@ async function checkFilters(){
    for(const route of routes){
     await page.goto(base+'/?filter-audit='+width+'#/'+route);
     await page.locator('main select:visible').first().waitFor({timeout:20000});
+    if(route==='raids/players'){
+      await page.locator('[data-seg=raidMode] [data-value=history]').click();
+      await page.locator('[data-select=raidPlayer]').waitFor({timeout:20000});
+    }
     const geometry=await page.evaluate(()=>[...document.querySelectorAll('main select')].filter(e=>e.getClientRects().length).map(e=>{
       const r=e.getBoundingClientRect(),s=getComputedStyle(e);
       const active=e.selectedOptions[0];
