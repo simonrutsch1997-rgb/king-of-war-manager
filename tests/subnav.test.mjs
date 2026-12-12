@@ -45,9 +45,9 @@ test('all route menus share the renderer while keeping current routes and role r
  store.session=null;
 });
 test('profile and matchup switches no longer implement their own subnavigation renderer',()=>{
- for(const file of ['player','cwMatchupList','cwlMatchupList']){
+ for(const file of ['player','warMatchupRow','cwMatchupList','cwlMatchupList']){
   const s=readFileSync(new URL('../public/js/views/'+file+'.js',import.meta.url),'utf8');
-  assert.match(s,/subnav\(/);
+  assert.match(s,file.endsWith('MatchupList')?/warComparisonHtml\(/:/subnav\(/);
   assert.doesNotMatch(s,/<nav class="seg submenu|<button type=\\?"button\\?" data-cwl-mode=/);
  }
 });
