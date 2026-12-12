@@ -5,6 +5,7 @@ import {esc,num,thImg} from '../util.js';
 import {memberTh} from '../cwl-planner.js';
 import {subnav} from '../subnav.js';
 import {kpi} from '../ui.js';
+import {attackStatistics,warAttackSlots} from '../combat-statistics.js';
 
 export function warPlayerCell(m,position,{enemy=false,ownTag=null,link='',detail='',empty=tr('Not recorded'),personal=false}={}){
     const cls=personal?'dashboard-matchup-player'+(enemy?' is-opponent':''):'dashboard-detail-player'+(enemy?' is-opponent':'');
@@ -26,9 +27,27 @@ export function warMatchupRow({own,enemy,center,quality='unknown',open=false,don
     return '<article class="dashboard-detail-matchup" data-matchup-quality="'+quality+'" data-cwl-open="'+open+'" data-cwl-done="'+done+'" data-matchup-done="'+done+'"'+(ownMatchup?' data-own-matchup':'')+(attributes?' '+attributes:'')+'>'+own+'<div class="dashboard-lineup-center '+quality+'">'+center+'</div>'+enemy+(extra?'<div class="war-matchup-extra">'+extra+'</div>':'')+'</article>';
 }
 
+// Observed attacks only. Aggregate scores cannot reconstruct attack averages.
+export function warSideAttackStatistics(side){
+    return attackStatistics((side?.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage}))));
+}
+export function warBilateralAttackStatisticsHtml(war,phase){
+    if(!war||!['inWar','ended','unconfirmed'].includes(phase))return '';
+    const own=warSideAttackStatistics(war.clan),enemy=warSideAttackStatistics(war.opponent);
+    const samples=(side,stat)=>{const count=side?.attacks;return Number.isInteger(count)&&count>=0&&(stat.used>0||warAttackSlots(war,side).players!==null)?stat.used+' / '+count:stat.used?String(stat.used):'—';};
+    const fmt=(n,d=1,suffix='')=>n==null?'—':num(n,d)+suffix;
+    const line=(label,a,b)=>'<div class="dashboard-detail-metric"><strong>'+esc(a)+'</strong><span class="note">'+esc(label)+'</span><strong>'+esc(b)+'</strong></div>';
+    return '<section data-war-bilateral-stats aria-label="'+esc(tr('Combat performance'))+'"><h3 class="card-title">'+tr('Combat performance')+'</h3>'+
+        '<div class="dashboard-detail-head"><strong>'+esc(war.clan?.name||uiText("Unser Clan"))+'</strong><span></span><strong>'+esc(war.opponent?.name||uiText("Gegner offen"))+'</strong></div>'+
+        line(uiText("Bestätigte Angriffe"),samples(war.clan,own),samples(war.opponent,enemy))+
+        line(tr('Avg stars / attack'),fmt(own.avgStars,2),fmt(enemy.avgStars,2))+
+        line(tr('Avg destruction'),fmt(own.avgDestruction,1,'%'),fmt(enemy.avgDestruction,1,'%'))+
+        line(tr('Triple rate'),fmt(own.tripleRate==null?null:own.tripleRate*100,1,'%'),fmt(enemy.tripleRate==null?null:enemy.tripleRate*100,1,'%'))+'</section>';
+}
+
 /** Shared comparison shell. CW/CWL supply their own actual attack, target and
  * roster rows; only the presentation, controls, counters and filters live here. */
-export function warComparisonHtml({phase,ownName,enemyName,context,attackRows,rosterRows,attackNote,rosterNote,attackEmpty=uiText("Eigene Aufstellung noch nicht verfügbar.")}){
+export function warComparisonHtml({war,phase,ownName,enemyName,context,attackRows,rosterRows,attackNote,rosterNote,attackEmpty=uiText("Eigene Aufstellung noch nicht verfügbar.")}){
     const showRoster=!attackRows.length;
     const title=phase==='ended'?uiText("Angriffsergebnisse"):uiText("Angriffschancen");
     const header='<div class="dashboard-detail-head"><strong>'+esc(ownName||uiText("Unser Clan"))+'</strong><span class="note">'+(phase==='ended'?uiText("Ergebnis"):uiText("3★ / Sterne"))+'</span><strong>'+esc(enemyName||uiText("Gegner offen"))+'</strong></div>';
@@ -39,6 +58,6 @@ export function warComparisonHtml({phase,ownName,enemyName,context,attackRows,ro
     const list=rows=>'<div class="dashboard-detail-matchups">'+rows+'</div>';
     return '<div class="cwl-shared-comparison" data-cwl-comparison><p class="note">'+esc(context)+'</p>'+
         subnav(uiText("Aufstellungsansicht"),[{value:'attack',label:title},{value:'roster',label:uiText("Kadervergleich")}],showRoster?'roster':'attack',{hook:'data-cwl-mode'})+
-        panel('attack',!showRoster,counters+filters+header+list(attackRows.length?attackRows.map(r=>r.html).join(''):'<p class="note">'+esc(attackEmpty)+'</p>')+'<p class="note">'+esc(attackNote)+'</p>')+
+        panel('attack',!showRoster,warBilateralAttackStatisticsHtml(war,phase)+counters+filters+header+list(attackRows.length?attackRows.map(r=>r.html).join(''):'<p class="note">'+esc(attackEmpty)+'</p>')+'<p class="note">'+esc(attackNote)+'</p>')+
         panel('roster',showRoster,header+list(rosterRows.map(r=>typeof r==='string'?r:r.html).join(''))+'<p class="note">'+esc(rosterNote)+'</p>')+'</div>';
 }
