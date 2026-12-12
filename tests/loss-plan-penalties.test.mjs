@@ -233,3 +233,13 @@ test('opponent profile uses the same live CW eligible attackers as the planner',
  assert.deepEqual(alternatives.map(x=>x.m.tag),['B']);
  assert.deepEqual(alternatives.map(x=>x.m.tag),liveTargetOptions(w,p,odds,at).find(x=>x.tag==='X').options.map(x=>x.m.tag));
 });
+
+test('waiving a sanctioned plan breach removes administrative sanction but preserves raw evidence',()=>{
+ const w=make(),data={clan:w.clan,members:w.clan.members,wars:[w],warPlans:{plans:{w:plan}}},settings={...defaultRules({demo:true}),graceDays:0};
+ const before=activityRows(data,settings,now)[0],event=before.ruleEvents.find(e=>e.rule==='missed');
+ assert.ok(event);data.ruleOverrides=[{tag:before.tag,rule:event.rule,event_key:event.event_key,action:'waive'}];
+ const after=activityRows(data,settings,now)[0];
+ assert.equal(after.penalizedPlanWars,0);assert.equal(after.observedPlanPenaltyWars,1);
+ assert.equal(after.attackCount,before.attackCount);assert.equal(after.avgStars,before.avgStars);assert.equal(after.missed,before.missed);
+ data.ruleOverrides[0].action='restore';assert.equal(activityRows(data,settings,now)[0].penalizedPlanWars,1);
+});
