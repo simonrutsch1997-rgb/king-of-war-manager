@@ -15,3 +15,7 @@ Das öffentliche Repository enthält den Workflow [D1 analysis access check](../
 2. Für eine tatsächliche Auswertung verwende einen freigegebenen privaten Ausgabekanal. Geeignet ist ein separates privates Analyse-Repository mit eigenem D1-Read-Secret und eingeschränktem Zugriff auf die Workflow-Ergebnisse. Das Produktionsrepository bleibt öffentlich.
 3. Für den aktuellen CW nutze den jüngsten regulären eigenen Krieg, dessen Kampftag zum Auswertungszeitpunkt läuft. Nenne den Zeitstempel des Snapshots. Prüfe vollständige Aufstellung und Angriffsanzahl. Ein aufgestelltes Mitglied mit null belegten Angriffen hat einen Erst- und einen Zweitangriff offen. Bei einem belegten Angriff bleibt nur der Zweitangriff offen. Bei unvollständigen Daten bleibt der Status unbekannt.
 4. Schätze die Nutzung anhand von Restzeit, Spielerhistorie, verbleibendem Stern- oder Zerstörungspotenzial und Aufholmöglichkeiten des Gegners. Der Zweitangriff eines Spielers mit null Angriffen setzt dessen Erstangriff voraus. Weise offene Angriffe, erwartete Nutzung und Regelbewertung getrennt aus.
+
+## Verifizierter Stand
+
+Am 12.12.2026 um 20:02 Uhr (Europe/Berlin) hat der Workflow nach Einrichtung der Repository-Variable `CLOUDFLARE_ACCOUNT_ID` den festen SELECT gegen `coc-stats` erfolgreich ausgeführt. [Prüflauf und Job](https://github.com/simonrutsch1997-rgb/king-of-war-manager/actions/runs/49012968089/job/150758235590).
