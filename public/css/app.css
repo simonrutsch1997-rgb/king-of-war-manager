@@ -3869,3 +3869,16 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
  .dashboard-unified-war .dashboard-war-comparison{grid-template-rows:20px repeat(4,44px)}
  .dashboard-unified-war .dashboard-war-comparison .dashboard-war-metric{height:44px;min-height:44px}
 }
+
+/* Respect narrow scoreboard tracks even when clan names or score labels
+   are longer than the available width. */
+.dashboard-unified-war .scoreboard>*{min-width:0;max-width:100%}
+.dashboard-unified-war .team .clan-card-copy{max-width:100%;width:100%;min-width:0}
+.dashboard-unified-war .team-name{display:block;max-width:100%}
+.dashboard-unified-war .score-sub{overflow-wrap:anywhere;white-space:normal}
+.dashboard-unified-war .score>.score-sub{min-width:0}
+@media(max-width:600px){
+ .dashboard-unified-war .scoreboard{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:4px}
+ .dashboard-unified-war .score-num{font-size:clamp(15px,4.5vw,25px)}
+ .dashboard-unified-war .score>.score-sub{font-size:11px}
+}
