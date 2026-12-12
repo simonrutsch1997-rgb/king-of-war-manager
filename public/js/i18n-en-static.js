@@ -1677,4 +1677,13 @@ export default {
     "★ erwartet · verbindliche Ziele berücksichtigt": "★ expected · binding targets included",
     "★ gegenüber aktuellem Stand": "★ vs current score",
     "★ · vorher": "★ · previous"
+,
+    "Regelverstöße verwalten":"Manage rule violations",
+    "Aufhebungen ändern keine tatsächlichen Statistiken.":"Waivers do not change actual statistics.",
+    "Aufgehoben":"Waived",
+    "Aufheben":"Waive",
+    "Wiederherstellen":"Restore",
+    "Keine Regelverstöße":"No rule violations",
+    "Änderung konnte nicht gespeichert werden.":"Change could not be saved.",
+    "Bei Bedarf.":"When needed."
 };
