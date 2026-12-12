@@ -299,7 +299,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     ];
     const controls=(scope,rules,disabled)=>fields.filter(([k])=>k!=='targetRelease'||rules.firstAttack==='assigned').map(([key,label,values])=>`<div class="cw-rule-item"><div class="cw-rule-label"><label for="cw-rule-${scope}-${key}">${label}</label>${info(label,ruleHelp[key])}</div><select class="select" id="cw-rule-${scope}-${key}" data-cw-rule="${scope}" data-rule-key="${key}" ${disabled?'disabled':''}>${Object.entries(values).map(([v,l])=>`<option value="${v}" ${v===String(rules[key])?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`).join('');
     const rulesPanel=()=>`<details class="cw-rules-panel war-planner-module" data-cw-rules ${rulesOpen?'open':''}>
-        <summary><strong>${uiText("2 · Kriegsregeln")}</strong><span class="note">${esc(warRuleDescription(draft.rules,uiText))}</span></summary>
+        <summary><strong>${uiText("Kriegsregeln")}</strong><span class="note">${esc(warRuleDescription(draft.rules,uiText))}</span></summary>
         <div class="cw-rules-content">${subnav(uiText("Regelbereich"),[{value:'rulesCurrent',label:uiText("Dieser Krieg")},{value:'rulesDefault',label:uiText("Clanstandard")}],ruleScope==='current'?'rulesCurrent':'rulesDefault',{hook:'data-plan-act'})}
         <p class="note">${ruleScope==='current'?uiText("Gilt nur für diesen Krieg. Bei freier Zielwahl sind Vorschläge unverbindlich, sofern keine verbindliche Einzelanweisung erlaubt ist."):uiText("Gilt ausschließlich für zukünftige Kriege. Bereits bestehende Kriege behalten ihre Regeln.")}</p>
         <div class="cw-rule-items">${controls(ruleScope,ruleScope==='current'?draft.rules:defaultRules,ruleScope==='current'&&!rulesEditable())}</div>
@@ -428,13 +428,13 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
                         ` : ''}
                     ${rulesEditable()?("<details class=\"scout-more\" data-bulk-panel><summary>"+uiText("Mehrere Erstziele bearbeiten")+"</summary>")+bulkBar()+("<p class=\"note\">"+uiText("Mehrfachbearbeitung betrifft nur Erstziele.")+"</p><p class=\"note\" data-bulk-status></p></details>"):''}
                     ${slotEditor()}
-                    ${editing ? `<div class="cw-editor-save war-planner-actions"><div class="row-wrap">
+                </div>
+            </section>
+            ${editing ? `<div class="cw-editor-save war-planner-actions war-planner-group row-wrap">
                             <button type="button" class="btn btn-primary" data-plan-act="save">${tr("Save plan")}</button>
                             <span class="note">${dirty?uiText("Ungespeicherte Änderungen"):uiText("Keine ungespeicherten Änderungen")}</span>
                             ${dirty ? ("<button type=\"button\" class=\"btn\" data-plan-act=\"undo\">" + tr("Undo changes") + "</button>") : ''}
-                        </div></div>` : ''}
-                </div>
-            </section>
+                        </div>` : ''}
             ${messageBox()}`;
         $('[data-plan-signin]').textContent = editing ? tr("Editing as administrator.") : '';
         // Resolve tactical alternatives only when the common dropdown opens.
