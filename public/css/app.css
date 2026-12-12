@@ -596,7 +596,7 @@ details.disclosure > div { padding-bottom: 14px; }
 /* Clan-chat message for the saved plan. */
 .plan-msg { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .plan-msg-title { font-size: 13px; font-weight: 700; color: var(--text); }
-.plan-msg-text { height: auto; min-height: 96px; padding: 10px 12px; line-height: 1.45; resize: vertical; font-family: inherit; color: var(--text); width: 100%; }
+.plan-msg-text { width: 100%; max-width: 100%; height: 144px; min-height: 144px; max-height: 144px; padding: 10px 12px; line-height: 1.45; resize: none; overflow-y: auto; box-sizing: border-box; font-family: inherit; color: var(--text); }
 .plan-bulk { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .plan-bulk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .plan-bulk-count { font-size: 14px; color: var(--text-2); margin-right: auto; }
