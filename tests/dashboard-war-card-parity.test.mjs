@@ -36,3 +36,10 @@ test('opponent roster does not invent a confirmed roster when data is absent',()
  assert.equal(dashboardOpponentRosterHtml({...base,containerId:'overviewEnemyTH0'}).replace('id="overviewEnemyTH0"','data-round-enemy'),dashboardOpponentRosterHtml(base));
  assert.match(dashboardOpponentRosterHtml({opponent,warId:'war'}),/Keine Aufstellung verfügbar/);
 });
+
+test('aggregate war tasks stay on war pages, not in CW or CWL dashboard previews',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const read=name=>readFileSync(new URL('../public/js/views/'+name+'.js',import.meta.url),'utf8');
+ for(const name of ['overview','dashboardCwlRounds'])assert.doesNotMatch(read(name),/taskCard\s*\(\s*warTasks/);
+ for(const name of ['war','cwl'])assert.match(read(name),/taskCard\s*\(\s*warTasks/);
+});
