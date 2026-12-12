@@ -27,7 +27,7 @@ import { memberOdds, predictWar } from '../predict.js';
 
 
 
-function cwChatMessage(war,odds){const {plan,slots,recommendations}=displayedCwSlots(war,store.warPlans.plans[war.id],odds);return tacticalWarMessage(war,(m,i)=>{const r=resolveCwSlot(war,m,plan,slots,recommendations,i);return {...r,provisional:r.rec?.provisional};});}
+function cwChatMessage(war,odds){const {plan,slots,recommendations}=displayedCwSlots(war,store.warPlans.plans[war.id],odds);return tacticalWarMessage(war,(m,i)=>{const r=resolveCwSlot(war,m,plan,slots,recommendations,i);return {...r,provisional:r.rec?.provisional};},{preparation:true});}
 export function planCardHtml(war,{embedded=false}={}) {
     return `<section class="war-planner-layout ${embedded?'war-planner-embedded':''}" aria-labelledby="plan-h" data-plan-card>
         <div class="card-head">
@@ -373,7 +373,8 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
         if(live&&!reminder)return ("<p class=\"note\">"+uiText("Alle Angriffe erledigt.")+"</p>");
         if(!live&&(!stored||stored.frozen))return '';
         if (!live&&dirty) return ("<p class=\"note\">" + tr("Save the plan to get a message for the clan chat.") + "</p>");
-        const text = message ?? (live?reminder:'Clankriegsplan: '+active().map(m=>'@'+m.name+': '+attackSlots(war,draft)[m.tag].map((s,i)=>'A'+(i+1)+' '+(s.target?'#'+enemy.get(s.target)?.mapPosition:'frei')).join(', ')).join('; ')+'. '+warRuleDescription(draft.rules,uiText));
+        const text = message ?? (live?reminder:cwChatMessage(war,odds));
+        if(!text)return '';
         return `<div class="plan-msg">
             <label class="plan-msg-title" for="plan-msg-${esc(war.id)}">${live?uiText("Erinnerung an offene Angriffe"):tr("Message for the clan chat")}</label>
             <textarea class="input plan-msg-text" id="plan-msg-${esc(war.id)}" rows="4" data-plan-msg spellcheck="false">${esc(text)}</textarea>
