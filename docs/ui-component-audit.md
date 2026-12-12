@@ -332,3 +332,10 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - .18 Gemeinsame Klassifikation optionaler Zweitangriffe bei bestätigtem Clear/Sieg bzw. Verlust/Unentschieden; unbewiesene Bindung oder Ergebnis als unklar, erster Angriff weiterhin verpflichtend. Tatsächliche Statistiken getrennt. Zusätzliche Tests für Regelmatrix und Ausnahmelogik. Nachweis der korrekten Darstellung in allen Reports und Live-Ansichten verbleibt.
 - .19 Neuer separater auditierbarer D1-Speicher, Admin-POST zum Aufheben/Wiederherstellen, zentrale Liste im Mitgliedermanagement, Regelberechnung, Snapshot und Aktivitätsübersicht nutzen Overrides. CW/CWL, Clan Games, Raids sowie belegte aggregierte Regelmessungen unterstützt. Einzelereignisse stabil; aggregierte Messung kann bei neuen Belegen erneut bewertet werden. Kontextzugänge, UI-Filter, optionaler Grund im Formular, vollständige Browserprüfung und Langzeit-/Wiederherstellungsregression noch zu vervollständigen. Keine Änderung der Rohdaten oder manuell erteilten Verwarnungen.
 - Lokaler kombinierter Regressionstest: 644/644 bestanden (vor letzten geringfügigen CSS-/Bindungsänderungen). Kein Live-Deployment. Block nicht als vollständig abgeschlossen markieren, bis alle offenen Prüfungen und Fundstellen abgeschlossen sind.
+
+
+### Mitgliederbewertung – Regelverstoßverwaltung pro Spieler (2026-12-12)
+- Separate klanweite Ereignisliste entfernt; Kategorieübersicht bleibt.
+- Gemeinsamer Editor im ausklappbaren Spielereintrag und Spielerprofil → Bewertung. Aufheben/Wiederherstellen nutzt denselben Ereignisschlüssel; keine Änderung der Rohstatistiken.
+- Neutrale Oberfläche, bestehende Statusbadges, flache Detailhierarchie und responsive Ereigniszeilen; geöffnete Einträge bleiben bei Aktualisierung erhalten.
+- 38 gezielte lokale Tests bestanden; Browser-Regression für eingeklappte/ausgeklappte Einträge und Profil ergänzt. Visuelle Live-Abnahme steht aus.
