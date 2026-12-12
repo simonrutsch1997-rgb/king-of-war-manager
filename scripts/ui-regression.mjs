@@ -620,9 +620,21 @@ async function checkPlayerCards(){
    for(const width of [1440,320]){
     await page.setViewportSize({width,height:900});await page.goto(base+'/?task-audit='+width+'#/');
     await page.locator('.dashboard-personal-task.is-war-task').first().waitFor({state:'visible',timeout:20000});
-    const tasks=await page.locator('.dashboard-personal-task.is-war-task').evaluateAll(cards=>cards.map(c=>({scope:!!c.querySelector('[data-member-target-changes]'),overflow:c.scrollWidth-c.clientWidth,ack:!!c.querySelector('[data-target-ack]'),kpis:[...c.querySelectorAll('.dashboard-matchup-kpis')].map(k=>k.children.length),height:c.getBoundingClientRect().height})));
-    assert.ok(tasks.every(t=>t.scope&&!t.ack&&t.overflow<=2&&t.kpis.every(n=>n===3)),role+' '+width+' '+JSON.stringify(tasks));
-    if(width===1440)assert.equal(await page.locator('.dashboard-personal-tasks').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+    const tasks=await page.locator('.dashboard-personal-task.is-war-task').evaluateAll(cards=>cards.map(c=>{
+     const footer=c.querySelector('.dashboard-task-footer'),button=footer.querySelector('.btn'),phase=c.querySelector('[data-war-phase]');
+     return {scope:!!c.querySelector('[data-member-target-changes]'),overflow:c.scrollWidth-c.clientWidth,ack:!!c.querySelector('[data-target-ack]'),legacy:!!c.querySelector('.dashboard-matchup-kpis'),phase:phase?.dataset.warPhase,phaseColor:phase?.className,buttonRight:Math.abs(footer.getBoundingClientRect().right-button.getBoundingClientRect().right),rows:[...c.querySelectorAll('[data-personal-matchup]')].map(r=>({shared:r.matches('.dashboard-detail-matchup'),tracks:r.children.length,overflow:r.scrollWidth-r.clientWidth,forecast:r.querySelector('.dashboard-lineup-center').textContent}))};
+    }));
+    const tones={future:'gold',preparation:'prep',inWar:'live'};
+    assert.ok(tasks.every(t=>t.scope&&!t.ack&&!t.legacy&&t.overflow<=2&&t.buttonRight<=1&&t.phaseColor?.includes(tones[t.phase])&&t.rows.every(r=>r.shared&&r.tracks===3&&r.overflow<=2&&!/Expected stars|Erwartete Sterne/.test(r.forecast))),role+' '+width+' '+JSON.stringify(tasks));
+    assert.ok(tasks.some(t=>t.rows.length),role+' personal target present');
+    assert.equal(await page.locator('.dashboard-personal-tasks').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),1);
+    const dash=await page.locator('.dashboard-round-personal:visible [data-personal-matchup]').count();
+    if(dash)assert.ok(await page.locator('.dashboard-round-personal:visible [data-personal-matchup]').evaluateAll(rows=>rows.every(r=>r.matches('.dashboard-detail-matchup')&&r.scrollWidth<=r.clientWidth+2)));
+    const season=(await (await context.request.get(base+'/api/cwl')).json()).find(s=>s.state!=='ended').season;
+    await page.goto(base+'/?task-audit='+width+'#/cwl/'+season);
+    await page.locator('[data-overview-round="3"]').click();
+    await page.locator('#memberCwlLineup [data-personal-matchup]').first().waitFor({state:'visible',timeout:20000});
+    assert.ok(await page.locator('#memberCwlLineup [data-personal-matchup]').evaluateAll(rows=>rows.every(r=>r.matches('.dashboard-detail-matchup')&&r.children.length===3&&r.scrollWidth<=r.clientWidth+2)));
    }
   }
   if(role==='admin'){

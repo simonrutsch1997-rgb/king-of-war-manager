@@ -3039,8 +3039,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .overview-dashboard .dashboard-war-details>summary::-webkit-details-marker {display:none}
 .overview-dashboard .dashboard-war-details>summary::after {content:'+';font-size:20px;line-height:1;color:var(--muted)}
 .overview-dashboard .dashboard-war-details[open]>summary::after {content:'−'}
-.dashboard-personal-tasks {grid-template-columns:repeat(2,minmax(0,1fr))}
-.dashboard-personal-task:last-child:nth-child(odd) {grid-column:1/-1}
+.dashboard-personal-tasks {grid-template-columns:minmax(0,1fr)}
+
 .dashboard-membership-alert:has(>div:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
 .benchmark-gauge-description {line-height:1.45}
 .benchmark-gauge-track {margin:3px auto}
@@ -3424,7 +3424,9 @@ main .cwl-round-tabs .cwl-round-button[aria-pressed="true"] {
 }
 .cwl-round-button small {font-size:11px;font-weight:500;max-width:100%;line-height:1.15}
 .cwl-round-button .cwl-round-release-state {color:var(--muted)}
-.cwl-round-button.round-win .cwl-round-phase,.cwl-round-button.round-live .cwl-round-phase {color:var(--good)}
+.cwl-round-button.round-win .cwl-round-phase {color:var(--good)}
+.cwl-round-button.round-live .cwl-round-phase {color:var(--bad)}
+.cwl-round-button.round-future .cwl-round-phase {color:var(--accent)}
 .cwl-round-button.round-loss .cwl-round-phase {color:var(--bad)}
 .cwl-round-button.round-prep .cwl-round-phase {color:var(--info)}
 .cwl-round-button.round-missing .cwl-round-phase {color:var(--muted)}
@@ -3665,16 +3667,14 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .cwl-summary-metrics .compact-kpi {--kpi-value-size:22px;min-width:0}
 @media(max-width:480px){.roster-distribution .th-summary-level{flex-basis:55px}.roster-distribution .th-summary-level img{width:32px;height:32px}}
 
-/* Personal war tasks use the same mirrored matchup and KPI strip as My Matchup,
-   but without the full-width card and large default margins. */
+/* Personal war tasks retain one full-width row, using shared war matchups. */
 .member-live-card .dashboard-personal-tasks {gap:8px;margin-top:8px}
 .member-live-card .dashboard-personal-task {padding:10px 12px;gap:6px;min-width:0}
 .member-live-card .dashboard-task-head {gap:6px;font-size:13px;min-height:24px}
 .member-live-card .dashboard-task-targets {gap:4px}
-.member-live-card .dashboard-compact-matchup {gap:4px}
-.member-live-card .dashboard-matchup-kpis {margin:0;gap:4px;padding:5px 0;background:transparent;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0}
-.member-live-card .dashboard-matchup-kpis>div {background:transparent;border-radius:0}
 .member-live-card .dashboard-task-footer {padding-top:4px;border-top:0;gap:6px}
-.member-live-card .dashboard-task-footer .btn {min-height:30px;padding:5px 9px}
+.member-live-card .dashboard-task-footer .btn {min-height:30px;padding:5px 9px;margin-inline-start:auto}
+.dashboard-war-personal .card-head,.dashboard-task-head {min-width:0}
+.dashboard-task-head>[data-war-phase]{margin-inline-start:auto}
 .member-live-card .dashboard-task-change .badge {font-size:11px;white-space:normal}
 @media(max-width:899px){.member-live-card .dashboard-task-footer .btn{min-height:44px}}

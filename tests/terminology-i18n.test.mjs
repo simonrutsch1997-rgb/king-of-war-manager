@@ -26,7 +26,7 @@ const roster=townHallSummaryHtml({clan:{name:'Clan'},href:'#/',options:[],roster
 assert.match(roster,de?/TH-Verteilung/:/TH distribution/);
 const html=compactMatchupHtml({own,enemy,fit:{pct:42,mu:2.1}});
 assert.match(html,/TH 16/);assert.match(html,/TH 17/);assert.match(html,/Du RH Rathaus/);
-assert.match(html,de?/Erwartete Sterne/:/Expected stars/);
+assert.match(html,de?/★ Prognose/:/★ forecast/);
 assert.match(html,de?/Gegner Ø Sterne/:/Opponent avg stars/);
 assert.match(matchupMetricsHtml({own,enemy}),de?/TH-Differenz/:/TH diff/);
 assert.match(matchupMetricsHtml({own,enemy}),de?/Offensive/:/Offensive progress/);

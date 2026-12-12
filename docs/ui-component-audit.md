@@ -206,3 +206,5 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 
 - Persönliche CW/CWL-Aufgaben nutzen kompakte Matchups im responsiven Aufgabenraster. Änderungen veröffentlichter Angriffsziele erscheinen ausschließlich in der zugehörigen Aufgabe (CW je Angriffsslot), ohne Quittierung. Sie fallen mit bestätigtem Angriff oder nicht mehr relevanter Freigabe automatisch weg.
 - CWL-Dashboardkopf nutzt die gemeinsamen KPI-Kacheln; offene Kriegsaufgaben in CW und CWL nutzen die analytische Matrix-Spielerkarte mit TH, offen/genutzt und Aufstellungsposition. Bestehende Rollen und Datenquellen bleiben erhalten.
+
+- Nach Rückmeldung: Das persönliche Matchup nutzt jetzt dieselbe `warMatchupRow` und `warMatchupMetric` wie der Planer. Keine separate KPI-Leiste. Die Modellgröße wird als Sternprognose bezeichnet; Gegnerhistorie bleibt erhalten. Einspaltige Aufgaben mit rechtsbündigem Aktionsbutton, gemeinsame Phasenbadges und semantische Farben (Planung Gold, Vorbereitung Blau, Kampftag Rot, Abschluss neutral).

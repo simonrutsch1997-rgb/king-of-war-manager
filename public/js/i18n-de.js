@@ -1658,6 +1658,7 @@ export default {
     ,"Actual target": "Tatsächliches Ziel"
     ,"Reconstructed {0}% · {1} ★": "Rekonstr. {0}% · {1} ★"
     ,"{0} ★ exp.": "{0} ★ erw."
+    ,"{0} ★ forecast": "{0} ★ Prognose"
     ,"Opponent {0}% 3★": "Gegner {0}% 3★"
     ,"Offensive progress": "Offensive"
     ,"Equal": "Gleich"

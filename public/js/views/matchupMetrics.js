@@ -1,9 +1,10 @@
 import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
-import {warPlayerCell} from './warMatchupRow.js';
+import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
 import {esc,num,thImg,parseCoc} from '../util.js';
 import {store} from '../store.js';
 import {trackedPerformance} from '../scouting.js';
+import {personalLineupBadge} from './warStatus.js';
 
 const matchupHistory=war=>[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
 const th=m=>m?.townhallLevel??m?.townHallLevel??m?.th;
@@ -25,31 +26,19 @@ export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,no
         '<p class="note matchup-evidence">'+(attack?tr('Actual attack result'):tr('Forecast · not a binding target'))+' · '+tr('Opponent history')+': '+(enemyHistory?.used?tr('{0} attacks',enemyHistory.used):tr('No history'))+'</p>';
 }
 
-/** Shared mirrored identity; detailed views can add evidence below instead of
- * changing the positions, images or profile controls. */
-export function matchupIdentityHtml({own,enemy,ownPosition,enemyPosition,profileAttributes=''}){
-    const player=(m,pos,opponent=false)=>{
-        const name=esc(m?.name||m?.tag||'—');
-        const link=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="'+tr('Open opponent profile')+'">'+name+'</button>':'';
-        return warPlayerCell(m,pos,{personal:true,enemy:opponent,link});
-    };
-    return '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>';
-}
-
-// Shared personal dashboard layout; mirror the war scoreboard (own on left,
-// opponent on right). Profile links remain real buttons, not extra rows.
+// Personal views use the exact same three-track matchup row as CW/CWL
+// comparisons and planners. Keep the opponent history as contextual evidence,
+// not as a separate KPI strip or a second calculation.
 export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label='',attack=null}){
-    const wars=matchupHistory(war);
-    const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
-    const metric=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
-    return '<div class="dashboard-compact-matchup">'+(label?'<p class="note dashboard-matchup-status">'+esc(label)+'</p>':'')+
-        matchupIdentityHtml({own,enemy,ownPosition,enemyPosition,profileAttributes})+
-        '<div class="dashboard-matchup-kpis">'+(attack?metric(tr('Achieved'),value(attack.stars,0,' ★'))+metric(tr('Destruction'),value(attack.destructionPercentage,1,'%'))+metric(tr('Expected · reconstr.'),value(fit?.mu,2,' ★')):metric(tr('3★ chance'),value(fit?.pct,0,'%'))+metric(tr('Expected stars'),value(fit?.mu,2,' ★'))+metric(tr('Opponent avg stars'),history?.used?value(history.avgStars,2,' ★'):'—'))+'</div></div>';
+    const history=opponentTag?trackedPerformance(matchupHistory(war),opponentTag).get(enemy?.tag):null;
+    const link=profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="'+tr('Open opponent profile')+'">'+esc(enemy?.name||enemy?.tag||'—')+'</button>':'';
+    const evidence='<small class="note">'+tr('Opponent avg stars')+' · '+(history?.used?value(history.avgStars,2,' ★'):'—')+'</small>';
+    const center=warMatchupMetric({fit,attack,label,empty:tr('No forecast')})+
+        (!attack&&!Number.isFinite(fit?.pct)&&label?'<small class="note">'+esc(label)+'</small>':'')+evidence;
+    return warMatchupRow({own:warPlayerCell(own,ownPosition),enemy:warPlayerCell(enemy,enemyPosition,{enemy:true,link}),center,quality:attack?'unknown':warMatchupQuality(fit),done:!!attack,attributes:'data-personal-matchup'});
 }
-
 
 // Both dashboard war formats use the same card; only CWL assigns a round grid slot.
 export function dashboardPersonalMatchupHtml({round=false,status,selected,content='',empty=tr('No fixed target available.')}){
-    const tone=selected?((status==='Vorläufig'||status===uiText("Vorläufig"))?'prep':'win'):'draw';
-    return '<section class="card dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">' +tr('My matchup')+'</h2><span class="badge '+tone+'">'+esc(uiText(status))+'</span></div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(uiText(empty))+'</p>')+'</section>';
+    return '<section class="card dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">' +tr('My matchup')+'</h2>'+personalLineupBadge(status,selected)+'</div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(uiText(empty))+'</p>')+'</section>';
 }

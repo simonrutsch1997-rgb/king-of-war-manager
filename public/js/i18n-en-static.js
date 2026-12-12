@@ -483,6 +483,7 @@ export default {
     "Erw. Zerstörung": "Exp. destruction",
     "Erwartete Liga-Sterne": "Expected league stars",
     "Erwartete Sterne": "Expected stars",
+    "Sternprognose": "Star forecast",
     "Erwartete Sterne gegen gleiches TH bei ausgeführtem Angriff": "Expected stars vs same TH if attack is used",
     "Erwartete Zielsterne": "Expected target stars",
     "Erwarteter Platz": "Expected place",

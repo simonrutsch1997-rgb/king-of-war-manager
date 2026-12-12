@@ -1,3 +1,4 @@
+import {warPhaseStatusBadge} from './warStatus.js';
 import {playerCardHtml} from './playerCard.js';
 import {uiText,locale} from '../i18n.js';
 import {cwMatchupListHtml} from './cwMatchupList.js';
@@ -18,13 +19,7 @@ import {roundComparison} from './cwlLineups.js';
 
 export function phaseBadge(phase, kind, round, dashboard=false) {
     const cwl = kind === 'cwl' ? `<span class="badge gold">${tr("CWL")}${round ? tr(" · Round {0}", round) : ''}</span>` : dashboard?'<span class="badge gold">CW</span>':'';
-    const map = {
-        preparation: ("<span class=\"badge prep\">" + tr("Preparation day") + "</span>"),
-        inWar: ("<span class=\"badge live\"><span class=\"dot live\" aria-hidden=\"true\"></span>" + tr("Battle day") + "</span>"),
-        ended: ("<span class=\"badge\">" + tr("Ended") + "</span>"),
-        unconfirmed: ("<span class=\"badge warn\" title=\"" + tr("The last snapshot was taken before the war ended.") + "\">" + tr("Final not captured") + "</span>")
-    };
-    return `<span class="row-wrap">${cwl}${map[phase] || ''}</span>`;
+    return `<span class="row-wrap">${cwl}${warPhaseStatusBadge(phase)}</span>`;
 }
 
 export function resultBadge(result) {
@@ -92,7 +87,7 @@ function unifiedWarHero({war,phase,roundData=null,forecast=undefined,forecastSou
     const probability='<div class="prob" '+(future?'data-cwl-hero-prob="'+war.round+'"':resolved?'':'data-prediction="'+esc(war.id)+'"')+'>'+dashboardForecastHtml(resolved?fixedForecast:null,forecast===undefined?uiText("Prognose wird berechnet …"):source,true,result,upcoming)+'</div>';
     const target=phase==='preparation'&&war.startTime?+parseCoc(war.startTime):phase==='inWar'&&war.endTime?+parseCoc(war.endTime):null;
     const time=Number.isFinite(target)?(phase==='preparation'?tr('Battle starts in'):tr('Ends in'))+' <span data-countdown="'+target+'">'+countdown(target)+'</span>':future?tr('Not started'):war.endTime?fmtDate(parseCoc(war.endTime)):'—';
-    const badge=future?'<span class="row-wrap"><span class="badge gold">CWL · '+tr('Round {0}',war.round)+("</span><span class=\"badge prep\">"+uiText("Planung")+"</span></span>"):phaseBadge(phase,war.kind,war.round,true);
+    const badge=phaseBadge(future?'future':phase,war.kind,war.round,true);
     const size=war.teamSize?war.teamSize+' v '+war.teamSize:'—';
     const scoreLabel=upcoming?tr('Expected final score'):phase==='ended'?resultBadge(result):phase==='unconfirmed'?uiText("Endstand unbestätigt"):uiText("Aktueller Stand");
     return '<section class="card war-hero'+(future?' cwl-future-hero':'')+' dashboard-unified-war'+'" aria-label="'+esc(title||tr('War against {0}',enemy?.name||'—'))+'">'+
