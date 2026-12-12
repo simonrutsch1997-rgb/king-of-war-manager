@@ -303,6 +303,19 @@ async function checkKpis(){
     if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
     if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
     if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
+    if(route==='members/assessment'&&shared){
+      const player=page.locator('.assessment-player').first();
+      await player.waitFor();
+      const editor=player.locator('.rule-violation-editor');
+      assert.equal(await editor.count(),1);
+      assert.equal(await editor.isVisible(),false);
+      await player.locator('summary').click();
+      await editor.waitFor({state:'visible'});
+      assert.equal(await page.locator('[data-violation-management]').count(),await page.locator('.assessment-player').count());
+      assert.ok(await player.evaluate(e=>e.scrollWidth<=e.clientWidth+3&&e.getBoundingClientRect().right<=innerWidth+1),'expanded assessment player overflow '+width);
+      await player.locator('summary').click();
+      assert.equal(await editor.isVisible(),false);
+    }
     if(process.env.UI_SCOPE==='summary-frame'){
       const frame=page.locator('.summary-frame:visible').first();
       await frame.waitFor({timeout:20000});
@@ -325,7 +338,7 @@ async function checkKpis(){
         }
         await page.locator('[data-profile-tab="history"]').click();
         await page.locator('#playerLeagueHistory:visible').waitFor();
-        if(shared){await page.locator('[data-profile-tab="management"]').click();await page.locator('#playerManagementAssessment:visible').waitFor();}
+        if(shared){await page.locator('[data-profile-tab="management"]').click();await page.locator('#playerManagementAssessment:visible').waitFor();await page.locator('#playerManagementAssessment .rule-violation-editor').waitFor({state:'visible'});}
         await page.locator('[data-profile-tab="overview"]').click();
       }else{
        const ids=({'members':['#memberGrid','#memberSummary'],'members/matrix':['.matrix-kpis','.matrix-quadrants'],'members/assessment':['.assessment-kpis','.summary-frame-detail .assessment-kpis'],'members/composition':['#rosterTopKpis','#rosterPlots','#rosterQuality'],'members/donations':['#donationKpis','#donationTrend'],'members/rules':['.summary-frame-kpis','#activityRuleForm'],'members/value':['.summary-frame-kpis','#valueForm'],'games/history':['.summary-frame-kpis','[data-cg-chart]']})[route]||[];
