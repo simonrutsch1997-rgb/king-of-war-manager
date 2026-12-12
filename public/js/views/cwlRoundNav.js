@@ -17,7 +17,7 @@ export function cwlRoundStatus({war,seasonEnded=false,now=Date.now()}={}){
 }
 
 export function cwlRoundReleaseLabel(status){
-    return ({confirmed:uiText('Bestätigt'),'tactics-review':uiText('Prüfen'),'lineup-review':uiText('Kader prüfen'),'missing-tactics':uiText('Ziele fehlen'),provisional:uiText('Vorläufig'),lineup:uiText('Kader frei'),draft:uiText('Entwurf'),ended:uiText('Abgeschlossen')})[status]||'';
+    return ({confirmed:uiText('Bestätigt'),'tactics-review':uiText('Ziele prüfen'),'lineup-review':uiText('Kader prüfen'),'missing-tactics':uiText('Ziele fehlen'),provisional:uiText('Plan vorl.'),lineup:uiText('Kader vorl.'),draft:uiText('Entwurf'),ended:uiText('Abgeschlossen')})[status]||'';
 }
 
 const hooks={dashboard:'data-dashboard-round',overview:'data-overview-round',planner:'data-focus-round'};

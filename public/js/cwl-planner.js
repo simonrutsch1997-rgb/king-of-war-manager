@@ -295,18 +295,45 @@ export function competitiveBaseline(players,round,teamSize,rating){
 }
 // Evaluate a substitution against the complete lineup rather than comparing
 // two raw TH values. Offensive expectation and defensive margin remain distinct.
-export function assessCwlSwap({lineup,out,incoming,round,teamSize,rating,protection,progress={}}){
+export function assessCwlSwap({lineup,out,incoming,round,teamSize,rating,protection,progress={},tactical=null}){
     const targets=round.targets||[];
     const next=out?lineup.map(m=>m.tag===out.tag?incoming:m):[...lineup,incoming].slice(0,teamSize);
-    const before=bestTargets(lineup,targets,rating).stars,after=bestTargets(next,targets,rating).stars;
-    const enemyScore=opponentScoreModel(round,teamSize,rating);
-    const marginDelta=enemyScore&&lineup.length===teamSize&&next.length===teamSize?after-before-(enemyScore(next)-enemyScore(lineup)):null;
-    const gain=marginDelta??after-before, rewardLeft=Math.max(0,REWARD_STARS-(progress[incoming.tag]?.stars||0));
+    // The roster protection budget deliberately remains independent of the
+    // tactical plan. A poor manual assignment must not weaken that safeguard.
+    const strength=protection?.score?.(next);
+    const before=tactical?tactical.before:bestTargets(lineup,targets,rating).stars;
+    const after=tactical?tactical.score(next):strength?.stars??bestTargets(next,targets,rating).stars;
+    const enemyScore=opponentScoreModel(tactical?.round||round,teamSize,rating);
+    const starDelta=Number.isFinite(before)&&Number.isFinite(after)?after-before:null;
+    const marginDelta=starDelta!==null&&enemyScore&&lineup.length===teamSize&&next.length===teamSize?starDelta-(enemyScore(next)-enemyScore(lineup)):null;
+    const gain=marginDelta??starDelta, rewardLeft=Math.max(0,REWARD_STARS-(progress[incoming.tag]?.stars||0));
     const removedCore=!!out&&protection?.core?.includes(out.tag);
-    const weakened=!!protection&&((protection.benchmark.margin!=null&&protection.score(next).margin<protection.benchmark.margin-protection.limits.stars-1e-8)||after<protection.benchmark.stars-protection.limits.stars-1e-8||sum(next.map(m=>m.th))<protection.benchmark.th-protection.limits.th-1e-8);
-    const grade=removedCore||weakened||gain<-.65?'risk':gain>.15?'better':gain>=-.15?'neutral':'tradeoff';
-    return {grade,starDelta:after-before,marginDelta,rewardLeft,removedCore,weakened};
+    const rosterStars=protection?(strength?.stars??bestTargets(next,targets,rating).stars):null;
+    const weakened=!!protection&&next.length===teamSize&&((protection.benchmark.margin!=null&&strength?.margin<protection.benchmark.margin-protection.limits.stars-1e-8)||rosterStars<protection.benchmark.stars-protection.limits.stars-1e-8||sum(next.map(m=>m.th))<protection.benchmark.th-protection.limits.th-1e-8);
+    const grade=removedCore||weakened?'risk':gain===null?'unknown':gain<-.65?'risk':gain>.15?'better':gain>=-.15?'neutral':'tradeoff';
+    return {grade,starDelta,marginDelta,rewardLeft,removedCore,weakened};
 }
+
+// Repair missing slots only; never silently replace a valid existing lineup.
+// Preserve the season-wide opportunity budget when all rounds are new.
+export function completeCwlLineups(options,existing){
+    const {rounds,teamSize}=options;
+    const incomplete=rounds.filter(r=>!r.fixed&&(existing[r.round]||[]).length<teamSize);
+    if(!incomplete.length)return existing;
+    const open=rounds.filter(r=>!r.fixed);
+    if(open.every(r=>!(existing[r.round]||[]).length))return optimizeCwl(options).lineups;
+    let result={...existing};
+    for(const r of incomplete){
+        const prior=result[r.round]||[];
+        const locks={...options.lineupLocks,[r.round]:[...new Set([...(options.lineupLocks?.[r.round]||[]),...prior])]};
+        const next=optimizeCwl({...options,lineupLocks:locks,onlyRound:r.round,existingLineups:result}).lineups[r.round]||[];
+        // In case of impossible availability, preserve the remaining valid
+        // members and leave open places rather than pretend the roster is full.
+        result[r.round]=[...new Set([...prior,...next])].slice(0,teamSize);
+    }
+    return result;
+}
+
 export function optimizeCwl({roster,selected,unavailable={},teamSize,minRounds=3,rounds,rating,progress={},missedRounds={},reinstatedMisses={},lineupLocks={},excludeMissed=true,onlyRound=null,existingLineups={}}){
     const players=roster.filter(m=>selected.includes(m.tag)&&(!excludeMissed||!isAutoBlocked(m.tag,missedRounds,reinstatedMisses))).sort((a,b)=>a.tag.localeCompare(b.tag));
     const byTag=new Map(roster.map(m=>[m.tag,m]));

@@ -59,7 +59,11 @@ export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=
         const clan=w?.opponent||group?.clans?.find(c=>c.tag===t.opponentTag);
         if(t.opponentTag&&(t.opponentTag===ownTag||expected&&t.opponentTag!==expected))fail('Invalid CWL opponent.');
         if(t.opponentTag!==null&&(!clan||clan.tag!==t.opponentTag))fail('Invalid CWL opponent.');
-        const enemy=new Set((clan?.members||[]).map(m=>m.tag)),ours=new Set(clean[r]),targets={};
+        // Before battle, a partially known game roster may still be supplemented
+        // by the registered opponent roster. These targets remain provisional.
+        const registeredEnemy=group?.clans?.find(c=>c.tag===t.opponentTag);
+        const incompleteOpponent=w?.state==='preparation'&&w.opponent?.members?.length!==teamSize;
+        const enemy=new Set([...(clan?.members||[]),...(incompleteOpponent?registeredEnemy?.members||[]:[])].map(m=>m.tag)),ours=new Set(clean[r]),targets={};
         for(const [tag,target] of Object.entries(t.targets)){
             if(!ours.has(tag)||!enemy.has(target))fail('Invalid CWL attack target.');
             const member=w?.clan?.members?.find(m=>m.tag===tag);

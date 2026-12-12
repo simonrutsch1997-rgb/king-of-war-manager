@@ -449,8 +449,68 @@ async function checkWarCards(){
  }
  assert.deepEqual(errors,[],'war card browser errors');
 }
+// Narrow integration check for the CWL planner follow-up: reproduce a partial
+// saved season, publish all three unknown rounds, and exercise real dialogs.
+async function checkCwlPlannerFollowup(){
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ const headers={Origin:base,'X-Requested-With':'fetch'};
+ await context.request.get(base+'/api/auth/me');
+ assert.equal((await context.request.post(base+'/api/auth/login',{headers,data:{password:'admin'}})).status(),200);
+ const league=(await (await context.request.get(base+'/api/cwl')).json()).find(s=>s.state!=='ended');
+ assert.ok(league);
+ const wars=await (await context.request.get(base+'/api/wars')).json();
+ const teamSize=wars.find(w=>w.kind==='cwl'&&w.season===league.season).teamSize,selected=league.group.clans.find(c=>c.tag===env.CLAN_TAG).members.map(p=>p.tag);
+ const url=base+'/api/cwl-plans/'+encodeURIComponent(league.season);
+ const initial=await (await context.request.get(url)).json();
+ const saved=await context.request.put(url,{headers,data:{expectedRevision:initial.revision,teamSize,selected,minRounds:3,unavailable:{},lineups:{4:selected.slice(0,teamSize)},lineupLocks:{},tactics:{}}});
+ assert.equal(saved.status(),200,await saved.text());
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/#/cwl/rounds/'+league.season+'/5');
+ await page.locator('[data-focus-round="5"]').waitFor();
+ await page.locator('[data-focus-round="5"]').click();
+ const comparison=page.locator('#cwlRosterComparison');
+ assert.equal(await comparison.evaluate(d=>d.open),true);
+ const swap=page.locator('[data-cwl-open-choice][data-swap]:visible').first();
+ await swap.click();
+ const menu=page.locator('dialog[open]');
+ assert.ok(await menu.locator('[data-swap-choice]').count()>0);
+ await menu.locator('[data-cwl-close-choice]').click();
+ const target=page.locator('[data-cwl-open-choice][data-cwl-target]:visible').first();
+ await target.click();
+ assert.ok(await menu.locator('[data-cwl-target-choice]').count()>1);
+ await menu.locator('[data-cwl-close-choice]').click();
+ for(const round of [5,6,7]){
+  await page.locator('[data-focus-round="'+round+'"]').click();
+  const lineup=page.locator('#cwlReleaseLineup'),plan=page.locator('#cwlReleaseTactics');
+  assert.equal(await lineup.isEnabled(),true,'future lineup enabled R'+round);
+  if(round===5){
+   await Promise.all([page.waitForResponse(r=>r.url()===url&&r.request().method()==='PUT'&&r.status()===200),lineup.click()]);
+   await page.waitForFunction(()=>document.querySelector('#cwlReleaseLineup')?.disabled&&!document.querySelector('#cwlReleaseTactics')?.disabled);
+  }
+  assert.equal(await plan.isEnabled(),true,'future tactic enabled R'+round);
+  await Promise.all([page.waitForResponse(r=>r.url()===url&&r.request().method()==='PUT'&&r.status()===200),plan.click()]);
+  await page.waitForFunction(({round,label})=>document.querySelector('[data-focus-round="'+round+'"] .cwl-round-release-state')?.textContent===label,{round,label:uiLanguage==='en'?'Prov. plan':'Plan vorl.'});
+  const stored=await (await context.request.get(url)).json();
+  assert.equal(stored.plan.published.lineups[round].length,teamSize);
+  assert.equal(stored.plan.published.tactics[round].confirmed,false);
+ }
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:900});
+  const geometry=await comparison.evaluate(d=>{const {left,right}=d.getBoundingClientRect();return {left,right,width:innerWidth,scroll:d.scrollWidth,client:d.clientWidth};});
+  assert.ok(geometry.left>=-1&&geometry.right<=geometry.width+1&&geometry.scroll<=geometry.client+2,JSON.stringify(geometry));
+ }
+ await comparison.locator('summary').click();
+ await page.locator('[data-focus-round="6"]').click();
+ assert.equal(await comparison.evaluate(d=>d.open),false);
+ assert.deepEqual(errors,[]);
+ await context.close();
+ console.log('CWL planner follow-up OK',uiLanguage);
+}
 try{
- if(process.env.UI_SCOPE==='warcards'){
+ if(process.env.UI_SCOPE==='planner-fix'){
+  await checkCwlPlannerFollowup();
+ }else if(process.env.UI_SCOPE==='warcards'){
   await checkWarCards();
  }else if(['kpi','rewards'].includes(process.env.UI_SCOPE)){
   await checkKpis();

@@ -3627,3 +3627,14 @@ select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
     .dashboard-detail-identity small,.dashboard-lineup-center .note{font-size:11px}
     .dashboard-lineup-center strong{font-size:13px}
 }
+
+/* CWL planner: keep the full roster comparison visible and grouped. */
+.cwl-roster-comparison {border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-width:0;display:grid;gap:12px}
+.cwl-roster-comparison .cwl-comparison-head {margin:0;align-items:center}
+.cwl-roster-comparison > details {min-width:0}
+.cwl-roster-comparison > details > summary {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);font-weight:650;cursor:pointer;list-style:none}
+.cwl-roster-comparison > details > summary::-webkit-details-marker {display:none}
+.cwl-roster-comparison > details > summary::after {content:'+';color:var(--muted);font-size:20px;line-height:1}
+.cwl-roster-comparison > details[open] > summary::after {content:'−'}
+.cwl-roster-comparison .cwl-round-summary {margin:12px 0}
+@media(max-width:600px){.cwl-roster-comparison{padding:10px}.cwl-roster-comparison .cwl-summary-metrics{gap:6px}}
