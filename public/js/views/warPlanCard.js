@@ -476,7 +476,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
             const tag=t.dataset.slotTarget||t.dataset.slotLock,m=member.get(tag),i=Number(t.dataset.index);
             if(!m)return;
             draft.slots=attackSlots(war,draft);
-{if(departedWarMembers(war,store.clan).has(tag)||!slotEditable(war,draft,m,i,warPhase(war)))return;const slot=draft.slots[tag][i];if(t.dataset.slotTarget){const problem=cwTargetProblem(war,m,i,t.value,draft.slots[tag],draft.rules,{phase:warPhase(war),known:warAttackSlots(war,war.clan).players!==null});if(problem){t.value=slot.target||'';setStatus(uiText(problem),'down');return;}slot.target=t.value||null;slot.manual=!!slot.target;slot.locked=!!slot.target&&slot.locked;}else slot.locked=t.checked;}
+{if(departedWarMembers(war,store.clan).has(tag)||!slotEditable(war,draft,m,i,warPhase(war)))return;const slot=draft.slots[tag][i];if(t.dataset.slotTarget){const problem=cwTargetProblem(war,m,i,t.value,draft.slots[tag],draft.rules,{phase:warPhase(war),known:warAttackSlots(war,war.clan).players!==null});if(problem){t.value=slot.target||'';setStatus(uiText(problem),'down');return;}slot.target=t.value||null;slot.manual=!!slot.target;slot.locked=!!slot.target;}else slot.locked=t.checked;}
             message=null;commit();return;
         }
         if(t.dataset.cwRule==='current'){
