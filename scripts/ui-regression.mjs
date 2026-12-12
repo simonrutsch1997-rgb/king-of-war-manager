@@ -814,11 +814,13 @@ async function checkCwlDetailLinks(){
   const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(res.status(),200,role);
   const league=(await (await context.request.get(base+'/api/cwl')).json())[0],season=league.season;
-  const war=league.wars.find(w=>w.ours&&w.round===3);
+  const wars=await (await context.request.get(base+'/api/wars')).json();
+  const war=wars.find(w=>w.kind==='cwl'&&w.season===season&&w.round===3);
   assert.ok(war?.id,role+' recorded war');
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
-  await page.goto(base+'/#/cwl/'+season);
-  await page.locator('[data-overview-round="3"]').click();
+  await page.goto(base+'/#/cwl/'+season+'/round-3');
+  await page.locator('[data-overview-round="3"][aria-pressed="true"]').waitFor();
+  await page.locator('#cwlSelectedRound .war-hero').waitFor();
   const link=page.locator('[data-round-details]');
   await link.waitFor();
   assert.equal(await page.locator('.cwl-overview-layout a[href="#/wars/'+encodeURIComponent(war.id)+'"]').count(),1,role+' single detail link');
