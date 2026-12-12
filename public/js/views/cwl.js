@@ -6,7 +6,7 @@ import {viewState,navigation} from '../navigation-state.js';
 import {dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {warMatchupRow,warPlayerCell} from './warMatchupRow.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
-import {cwlMatchupListHtml} from './cwlMatchupList.js';
+import {cwlMatchupListHtml,bindCwlLineupFilters,setCwlComparisonMode,setCwlComparisonFilter} from './cwlMatchupList.js';
 import {roundSimulationHtml,rankDistributionHtml} from './cwlSimulation.js';
 import {mountMemberCwl,memberCwlComparison,bindCwlOpponentProfiles} from './memberCwl.js';
 import {seasonHistoryHtml} from './cwlHistory.js';
@@ -132,7 +132,9 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const played=ourWars.filter(w=>['ended','inWar'].includes(warPhase(w)));
         const used=played.reduce((n,w)=>n+(w.clan.attacks||0),0),possible=played.reduce((n,w)=>n+w.teamSize,0);
         const total=season.group.rounds?.length||7;
-        const remembered=viewState("cwl-round:"+season.season,()=>({round:null}));
+        const remembered=viewState("cwl-round:"+season.season,()=>({round:null,comparison:{}}));
+        remembered.comparison??={};
+        bindCwlLineupFilters(body);
         let selectedRound=selectCwlOverviewRound({requested:detailRound,remembered:remembered.round,total,live:live[0]?.round,completed:completed.at(-1)?.round});
         remembered.round=selectedRound;
         const personal=store.session?.role!=='guest'&&store.session?.tag?.startsWith('#');
@@ -140,10 +142,15 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
             const round=i+1,data=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast});
             return {round,war:data.war,opponent:data.opponent};
         }),{selected:selectedRound,context:'overview',clans:season.group.clans,seasonEnded:season.state==='ended'});
+        let drawnRound=null;
         const drawRound=()=>{
             const w=ourWars.find(w=>w.round===selectedRound);
             const panel=body.querySelector('#cwlSelectedRound');
             if(!panel)return;
+            const old=panel.querySelector('[data-cwl-comparison]');
+            if(old&&drawnRound!==null)remembered.comparison[drawnRound]={mode:old.querySelector('[data-cwl-mode][aria-pressed="true"]')?.dataset.cwlMode,filter:old.querySelector('[data-cwl-filter][aria-pressed="true"]')?.dataset.cwlFilter,open:panel.querySelector('details.dashboard-war-details')?.open};
+            drawnRound=selectedRound;
+            const restoreComparison=()=>{const prior=remembered.comparison[selectedRound],box=panel.querySelector('[data-cwl-comparison]');if(!prior||!box)return;setCwlComparisonMode(box,prior.mode);setCwlComparisonFilter(box.querySelector('[data-cwl-mode-panel="attack"]'),prior.filter);const details=panel.querySelector('details.dashboard-war-details');if(details&&typeof prior.open==='boolean')details.open=prior.open;};
             const actions=body.querySelector('#cwlRoundActions');
             if(actions){
                 // One entry point for recorded wars, after the shared and
@@ -164,7 +171,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                 panel.innerHTML=(w?warHero(w,{overview:true,roundDashboard:true,roundData:data,title:(uiText("Runde")+" ")+selectedRound,link:false}):("<section class=\"card\"><h2>"+uiText("Runde")+" ")+selectedRound+("</h2><p>"+uiText("Rundendaten fehlen.")+"</p></section>"))+
                     (personal?dashboardPersonalMatchupHtml({status,selected:!!own,content:cards?.personal,empty:status}):'')+(cards?("<details class=\"card dashboard-war-details\"><summary>"+uiText("Aufstellungen &amp; Angriffsergebnisse")+"</summary>")+cards.comparison+'</details>':'')+
                     (archivePlan?("<details class=\"card dashboard-war-details\"><summary>"+uiText("Damaliger Rundenplan")+"</summary><p class=\"note\">"+uiText("Archivierte Freigabe · keine tatsächlichen Angriffe.")+"</p><div class=\"dashboard-detail-matchups\">")+archivePlan.map(t=>{const target=published.tactics?.[selectedRound]?.targets?.[t],a=actual?.find(m=>m.tag===t)||players.get(t)||{tag:t},b=w?.opponent?.members?.find(m=>m.tag===target)||players.get(target)||(target?{tag:target}:null);return warMatchupRow({own:warPlayerCell(a,a.mapPosition),enemy:warPlayerCell(b,b?.mapPosition,{enemy:true,empty:uiText("Kein Ziel zugeordnet")}),center:("<span class=\"note\">"+uiText("Damaliges Ziel")+"</span>")});}).join('')+'</div></details>':'');
-                fillPredictions(panel);return;
+                restoreComparison();fillPredictions(panel);return;
             }
             const roster=new Map([...(store.clan.memberList||[]),...(season.group.clans.find(c=>c.tag===ourTag)?.members||[])].map(m=>[m.tag,m]));
             const lineup=data.lineup;
@@ -176,7 +183,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                 summary.textContent=(uiText('Aufstellung:')+' ')+(data.released&&!data.fixed?uiText("vorläufig freigegeben"):({actual:uiText("Spielaufstellung"),released:uiText("vorläufig freigegeben"),forecast:uiText("Prognose"),partial:uiText("teilweise erfasst"),unknown:uiText("offen")}[data.ownSource]))+(" "+uiText("· Angriffsplan:")+" ")+(data.tactic?(data.confirmed?uiText("bestätigt"):uiText("vorläufig freigegeben")):uiText("offen"));
                 panel.prepend(summary);
             }
-            fillPredictions(panel);
+            restoreComparison();fillPredictions(panel);
         };
         body.innerHTML = `<div class="stack cwl-overview-layout">
             ${season.group.previewReplay?("<p class=\"note\">"+uiText("Testsimulation · Kampftag 3 · historische Saison")+"</p>"):''}
