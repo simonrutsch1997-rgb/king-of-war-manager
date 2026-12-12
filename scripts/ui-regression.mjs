@@ -600,7 +600,7 @@ async function checkCwPersonalTasks(){
    const cards=page.locator('[data-cw-task-slot]');
    assert.equal(await cards.count(),2);
    assert.equal(await cards.locator('[data-cw-dismiss]').count(),2-fixed);
-   const geometry=()=>cards.evaluateAll(cs=>cs.map(c=>{const r=c.getBoundingClientRect(),footer=c.querySelector('.dashboard-task-footer').getBoundingClientRect(),btn=c.querySelector('[data-dashboard-task-war]').getBoundingClientRect(),body=c.querySelector('[data-personal-matchup]').getBoundingClientRect();return {height:r.height,footerTop:footer.top-r.top,buttonTop:btn.top-r.top,buttonHeight:btn.height,bodyTop:body.top-r.top,bodyHeight:body.height,overflow:c.scrollWidth-c.clientWidth};}));
+   const geometry=()=>cards.evaluateAll(cs=>cs.map(c=>{const r=c.getBoundingClientRect(),footer=c.querySelector('.dashboard-task-footer').getBoundingClientRect(),btn=c.querySelector('[data-dashboard-task-war]').getBoundingClientRect(),body=c.querySelector('[data-personal-matchup]').getBoundingClientRect();return {height:r.height,footerTop:footer.top-r.top,buttonTop:btn.top-r.top,buttonHeight:btn.height,buttonRight:footer.right-btn.right,bodyTop:body.top-r.top,bodyHeight:body.height,overflow:c.scrollWidth-c.clientWidth};}));
    const before=await geometry();
    assert.deepEqual(before[0],before[1],'equal fixed/free task layout '+width+' '+JSON.stringify(before));
    if(baseline.has(width))assert.deepEqual(before[0],baseline.get(width),'same layout between plan variants');else baseline.set(width,before[0]);
@@ -663,7 +663,7 @@ async function checkCwPersonalTasks(){
   await cards.first().waitFor({timeout:20000});
   const scopes=await cards.locator('[data-member-target-changes]').evaluateAll(es=>es.map(e=>e.dataset.memberTargetChanges));
   assert.ok(scopes.length);
-  const measure=()=>cards.evaluateAll(cs=>cs.map(c=>{const r=c.getBoundingClientRect(),footer=c.querySelector('.dashboard-task-footer').getBoundingClientRect(),btn=c.querySelector('[data-dashboard-task-war]').getBoundingClientRect(),body=c.querySelector('[data-personal-matchup]').getBoundingClientRect();return {height:r.height,footerTop:footer.top-r.top,buttonTop:btn.top-r.top,buttonHeight:btn.height,bodyTop:body.top-r.top,bodyHeight:body.height,overflow:c.scrollWidth-c.clientWidth};}));
+  const measure=()=>cards.evaluateAll(cs=>cs.map(c=>{const r=c.getBoundingClientRect(),footer=c.querySelector('.dashboard-task-footer').getBoundingClientRect(),btn=c.querySelector('[data-dashboard-task-war]').getBoundingClientRect(),body=c.querySelector('[data-personal-matchup]').getBoundingClientRect();return {height:r.height,footerTop:footer.top-r.top,buttonTop:btn.top-r.top,buttonHeight:btn.height,buttonRight:footer.right-btn.right,bodyTop:body.top-r.top,bodyHeight:body.height,overflow:c.scrollWidth-c.clientWidth};}));
   const before=await measure();
   assert.ok(before.every(g=>JSON.stringify(g)===JSON.stringify(baseline.get(width))),'CW/CWL task geometry '+width+' '+JSON.stringify(before));
   release(scopes.map((scope,i)=>{const [,season,round]=scope.split(':');return {type:'CWL',season,round:Number(round),target:i%2?null:'#DEMO'};}));
