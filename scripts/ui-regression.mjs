@@ -471,7 +471,7 @@ async function checkWarCards(){
  const comparison=async(box,page)=>{
   const details=box.locator('details.dashboard-war-details').first();
   await details.waitFor({timeout:20000});
-  if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+  if(!await details.evaluate(d=>d.open))await details.locator(':scope > summary').click();
   const panel=box.locator('[data-cwl-comparison]').first();
   await panel.waitFor({timeout:20000});
   await panel.locator('[data-cwl-mode="roster"]').click();
