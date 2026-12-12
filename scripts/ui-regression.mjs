@@ -285,7 +285,7 @@ async function checkKpis(){
   const {user}=await response.json(),clan=await (await context.request.get(base+'/api/clan')).json();
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
-  const tag=(user.tag||clan.memberList[0].tag).slice(1);
+  const tag=(shared?clan.memberList[0].tag:user.tag).slice(1);
   const routes=shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
