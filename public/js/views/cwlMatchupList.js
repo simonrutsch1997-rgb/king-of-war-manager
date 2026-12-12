@@ -43,11 +43,12 @@ export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSourc
         const historical=phase==='ended'||!!hit;
         const fit=fitFor(a,b,historical?history:odds),pct=fit?.pct;
         const quality=Number.isFinite(pct)&&!hit&&phase!=='ended'&&phase!=='unconfirmed'?warMatchupQuality(fit):'unknown';
-        const done=!!hit||known&&phase==='ended';
-        const open=known&&phase==='inWar'&&!hit;
+        const uncertain=mode==='attack'&&!!a?.attacks?.length&&!hit;
+        const done=!!hit||known&&phase==='ended'&&!uncertain;
+        const open=known&&phase==='inWar'&&!hit&&!uncertain;
         const reverse=mode==='roster'&&a&&b&&phase!=='ended'&&phase!=='unconfirmed'?fitFor(b,a,odds):null;
         const targetLabel=hit?uiText("Tatsächliches Ziel"):mode==='roster'?uiText("Positionsvergleich"):tactic?.strategy==='free'?uiText("Freie Zielwahl"):tactic?.confirmed&&tactic.targets?.[a?.tag]?(tactic.binding?uiText("Bestätigtes Ziel"):uiText("Bestätigte Empfehlung")):tactic?uiText("Vorläufiges Ziel"):uiText("Spiegel · Vorschlag");
-        const empty=phase==='ended'&&mode==='attack'?(known?uiText("Kein Angriff"):uiText("Angriff nicht erfasst")):mode==='roster'&&phase==='ended'?uiText("Aufstellung"):phase==='unconfirmed'?uiText("Daten unbestätigt"):tactic?.strategy==='free'&&mode==='attack'?uiText("Freie Zielwahl"):uiText("Keine Prognose");
+        const empty=uncertain?uiText("Angriff nicht erfasst"):phase==='ended'&&mode==='attack'?(known?uiText("Kein Angriff"):uiText("Angriff nicht erfasst")):mode==='roster'&&phase==='ended'?uiText("Aufstellung"):phase==='unconfirmed'?uiText("Daten unbestätigt"):tactic?.strategy==='free'&&mode==='attack'?uiText("Freie Zielwahl"):uiText("Keine Prognose");
         const middle=warMatchupMetric({fit,attack:hit,label:targetLabel,empty,historical:phase==='ended'||phase==='unconfirmed',reverse});
         return {quality,done,open,html:warMatchupRow({own:cell(a,r.position,false),enemy:cell(b,positions.get(b?.tag),true,a),center:middle,quality,open,done,ownMatchup:a?.tag===tag})};
     });
