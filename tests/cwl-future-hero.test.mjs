@@ -16,7 +16,7 @@ test('future CWL scoreboard uses the shared hero UI without fake live data',()=>
 
 test('future comparison displays planned TH and simulated per-attack stars on both sides',()=>{
  const html=futureCwlHero({round:5,clan:{tag:'#AAA',name:'Our clan'},opponent:{tag:'#BBB',name:'Opponent'},teamSize:2,season:'2026-12',ownRoster:[{tag:'#P',townHallLevel:16},{tag:'#Q',townHallLevel:15}],enemyRoster:[{tag:'#R',townHallLevel:14},{tag:'#S',townHallLevel:16}],forecast:{available:true,us:{mean:5.6,avgStars:2.8,tripleRate:.8},them:{mean:4.4,avgStars:2.2,tripleRate:.4}}});
- assert.match(html,/Ø Rathaus/);
+ assert.match(html,/Ø TH/);
  assert.match(html,/Offensivausbau/);
  assert.match(html,/Ø Sterne \/ Angriff · Prognose/);
  assert.match(html,/15[,.]5/);

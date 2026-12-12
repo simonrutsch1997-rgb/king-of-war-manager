@@ -15,7 +15,7 @@ test('CWL comparison pairs verified map positions and shows the CW difficulty an
  const m={tag:'#PYP',name:'Own',townhallLevel:15,mapPosition:1},e={tag:'#QQQ',name:'Enemy',townhallLevel:16,mapPosition:1};
  const war={id:'w',teamSize:1,clan:{tag:'#AAA',members:[m]},opponent:{tag:'#BBB',members:[e]}};
  const html=memberCwlComparison({season:{wars:[war]},clan:war.clan,war,opponent:war.opponent,roster:new Map(),round:1,tag:m.tag,oddsFor:()=>()=>({p3:.65,mu:2.7})});
- assert.match(html,/Gegner 1\/1 · Bestätigt/);assert.match(html,/Own · Du/);assert.match(html,/Enemy/);assert.match(html,/RH 16/);assert.match(html,/65%/);assert.match(html,/data-cwl-enemy="#QQQ"/);
+ assert.match(html,/Gegner 1\/1 · Bestätigt/);assert.match(html,/Own · Du/);assert.match(html,/Enemy/);assert.match(html,/TH 16/);assert.match(html,/65%/);assert.match(html,/data-cwl-enemy="#QQQ"/);
 });
 test('future comparison displays estimated enemy roster without inventing own assignment',async()=>{
  const {memberCwlComparison}=await import('../public/js/views/memberCwl.js');

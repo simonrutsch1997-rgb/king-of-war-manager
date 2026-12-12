@@ -106,15 +106,15 @@ export function raidMembershipOrder(tags,raid) {
 function raidIdentity(m,raid,status) {
     const th=raidTownHall(m,raid);
     const hasHall=Number.isInteger(th)&&th>0;
-    const icon=hasHall?`<img class="th-img" src="${thImg(th)}" alt="RH ${th}">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`;
-    return `<div class="member-identity">${icon}<div class="li-main"><p class="li-title">${esc(m.name)}</p><p class="li-sub">${[hasHall?'RH '+th:'',status].filter(Boolean).map(esc).join(' · ')}</p></div></div>`;
+    const icon=hasHall?`<img class="th-img" src="${thImg(th)}" alt="TH ${th}">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`;
+    return `<div class="member-identity">${icon}<div class="li-main"><p class="li-title">${esc(m.name)}</p><p class="li-sub">${[hasHall?'TH '+th:'',status].filter(Boolean).map(esc).join(' · ')}</p></div></div>`;
 }
 
 export function raidMemberCard(m,raid,status) {
     const eventTh=m.townHallLevel??m.townhallLevel??raid.rosterTownHalls?.[m.tag];
     const th=raidTownHall(m,raid);
     const membership=raidMembershipLabel(m.tag,raid);
-    const label=[eventTh?'RH '+th:th?'Zuletzt RH '+th:'',status!=='Erfasst'&&status!==membership?status:''].filter(Boolean).join(' · ');
+    const label=[eventTh?'TH '+th:th?'Zuletzt TH '+th:'',status!=='Erfasst'&&status!==membership?status:''].filter(Boolean).join(' · ');
     return `<a class="raid-participant" href="#/members/${encodeURIComponent(m.tag.slice(1))}">
         ${th?`<img class="th-img" src="${thImg(th)}" alt="">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`}
         <span class="raid-participant-id"><strong>${esc(m.name)}</strong><small>${raidMembershipBadge(membership)}${label?' · '+esc(label):''}</small></span>
@@ -136,7 +136,7 @@ function districtDetails(district,raid,defense) {
     const hits=Array.isArray(attacks)&&attacks.length ? '<ul class="raid-hit-list">'+attacks.map(hit=>{
         const player=hit.attacker||{};
         const th=defense?playerHall(player):raidTownHall(player,raid);
-        const icon=Number.isInteger(th)&&th>0?`<img class="th-sm" src="${thImg(th)}" alt="RH ${th}">`:icons.user;
+        const icon=Number.isInteger(th)&&th>0?`<img class="th-sm" src="${thImg(th)}" alt="TH ${th}">`:icons.user;
         const name=esc(player.name||player.tag||'Unbekannt');
         const membership=defense?'':raidMembershipLabel(player.tag,raid);
         const identity=!defense&&raid.rosterTownHalls?.[player.tag]?`<a class="player-link" href="#/members/${encodeURIComponent(player.tag.slice(1))}">${name}</a>`:name;
@@ -227,7 +227,7 @@ export function render(root, { start, tab='current' }) {
         ${metrics}${progress}</section>${myStatus}${participants}</div>`);
 
     const playerCols = [
-        { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,raidMembershipLabel(r.tag,raid)].filter(Boolean).join(' · '), render: r => `<div class="cell-player">${r.th ? `<img src="${thImg(r.th)}" alt="TH${r.th}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a>${raidMembershipBadge(raidMembershipLabel(r.tag,raid))}</div>` },
+        { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,raidMembershipLabel(r.tag,raid)].filter(Boolean).join(' · '), render: r => `<div class="cell-player">${r.th ? `<img src="${thImg(r.th)}" alt="TH ${r.th}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a>${raidMembershipBadge(raidMembershipLabel(r.tag,raid))}</div>` },
         { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => r.limit==null?`${num(r.attacks)}/—`:`${r.attacks}/${r.limit}${r.minimum?' (+Bonus möglich)':''}` },
         { key: 'gold', label: tr("Capital gold"), num: true, value: r => r.capitalResourcesLooted, render: r => `<b>${num(r.capitalResourcesLooted)}</b>` },
         { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars },

@@ -24,9 +24,9 @@ import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js
 function memberOptions() {
     const current = new Map(members().map(m => [m.tag, m]));
     const all = new Map();
-    for (const m of current.values()) all.set(m.tag, { value: m.tag, label: m.name, sub: `TH${m.townHallLevel}` });
+    for (const m of current.values()) all.set(m.tag, { value: m.tag, label: m.name, sub: `TH ${m.townHallLevel}` });
     for (const w of store.wars.filter(x => x.kind !== 'cwl')) for (const m of w.clan.members || []) {
-        if (!all.has(m.tag)) all.set(m.tag, { value: m.tag, label: m.name, sub: `TH${m.townhallLevel} · former` });
+        if (!all.has(m.tag)) all.set(m.tag, { value: m.tag, label: m.name, sub: `TH ${m.townhallLevel} · former` });
     }
     return [...all.values()].sort((a, b) => a.label.localeCompare(b.label));
 }

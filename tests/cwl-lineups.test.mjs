@@ -92,7 +92,7 @@ test('historical CWL war detail shows compacted positions on both sides',async()
  const m={tag:'#A',name:'Own',mapPosition:19,townhallLevel:15},e={tag:'#B',name:'Enemy',mapPosition:7,townhallLevel:15};
  const html=matchupRow(m,e,null,{phase:'ended',position:7,compacted:true});
  assert.match(html,/Kadervergleich|Aufstellung/);
- assert.equal((html.match(/#7 · RH 15/g)||[]).length,2);
+ assert.equal((html.match(/#7 · TH 15/g)||[]).length,2);
  assert.doesNotMatch(html,/#19/);
  assert.match(html,/Own/);
  assert.doesNotMatch(html,/Basis nicht erfasst/);

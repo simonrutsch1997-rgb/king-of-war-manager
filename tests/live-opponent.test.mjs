@@ -18,7 +18,7 @@ test('dashboard target cards appear only for assigned open targets',async()=>{
  const war={id:'w',teamSize:1,clan:{members:[own]},opponent:{members:[enemy]}};
  assert.equal(dashboardTargetsHtml([{id:'w',targets:[]}],[war],own.tag),'');
  const html=dashboardTargetsHtml([{id:'w',type:'CW',targets:[enemy]}],[war],own.tag);
- assert.match(html,/Meine Angriffsziele/);assert.match(html,/data-live-opponent="#QQQ"/);assert.match(html,/RH 16/);
+ assert.match(html,/Meine Angriffsziele/);assert.match(html,/data-live-opponent="#QQQ"/);assert.match(html,/TH 16/);
 });
 test('overview renders personal target inside each war group, not as detached list',async()=>{
  const {readFile}=await import('node:fs/promises');

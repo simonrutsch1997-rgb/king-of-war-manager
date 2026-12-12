@@ -50,7 +50,7 @@ export function mountPlayerDashboard(root,data){
         <div class="kpis" id="profileDashboardKpis" data-profile-section="overview"><div id="profileCoreKpis" style="display:contents"></div></div>
         <div class="grid-2 profile-overview-grid" id="pd-overview-grid" data-profile-section="overview">
             ${panel('pd-overview-stars','Leistungsentwicklung','Ø Sterne pro Monat · erfasste Angriffe')}
-            ${foreign?panel('pd-overview-match','TH-Matchups','Ø Sterne nach tatsächlichem Rathausunterschied'):'<section class="card ps-card" id="pd-overview-activity"></section>'}
+            ${foreign?panel('pd-overview-match','TH-Matchups','Ø Sterne nach tatsächlicher TH-Differenz'):'<section class="card ps-card" id="pd-overview-activity"></section>'}
             <section class="card ps-card" id="pd-overview-development"></section>
             ${!showValue?(ownProfile?panel('pd-overview-donations','Spendenentwicklung','Erfasste Änderungen pro Monat · keine Hochrechnung'):'<section class="card ps-card" id="pd-overview-league"></section>'):''}
         </div>
@@ -112,12 +112,12 @@ export function mountPlayerDashboard(root,data){
         const prof=data.profile;
         el('pd-overview-development').innerHTML='<div class="card-head"><h2 class="card-title">Ausbaustand</h2><button class="btn" type="button" data-overview-tab="development">Details</button></div><p class="note">'+(prof?.target?tr('Reference: previous TH {0}',prof.target):tr('No data'))+'</p>'+Object.entries(categoryLabels).map(([key,label])=>{const n=prof?.categories?.[key]?.score;return `<div class="profile-summary-metric"><div><b>${tr(key==='equipment'?'Equipment':key==='troops'?'Troops':label)}</b><span>${metric(n,'%',0)}</span></div><div class="ps-bar" role="img" aria-label="${metric(n,'%',0)}"><i style="width:${Number.isFinite(n)?Math.min(100,Math.max(0,n)):0}%;background:${offenseScoreColor(n)}"></i></div></div>`;}).join('');
         const monthly=monthlyPerformance(d.attacks,d.peerByWar);
-        set('pd-overview-stars',line(monthly.map(r=>fmtMonth(r.month)),monthly.map(r=>r.stars),{label:tr('Avg stars'),yMax:3,second:{label:'Clan · gleiches RH (Ø je Krieg)',color:p.b,data:monthly.map(r=>r.peer)}}),monthly.some(r=>r.stars!=null),text(tr('{0} attacks',d.attacks.length))+' <button class="btn" type="button" data-overview-tab="combat">Details</button>');
+        set('pd-overview-stars',line(monthly.map(r=>fmtMonth(r.month)),monthly.map(r=>r.stars),{label:tr('Avg stars'),yMax:3,second:{label:'Clan · gleiches TH (Ø je Krieg)',color:p.b,data:monthly.map(r=>r.peer)}}),monthly.some(r=>r.stars!=null),text(tr('{0} attacks',d.attacks.length))+' <button class="btn" type="button" data-overview-tab="combat">Details</button>');
         if(data.showActivity)el('pd-activity').innerHTML=activityPanelHtml(data.activity);
         const groups=new Map();
         for(const a of d.attacks){const k=[a.date,a.clan,a.enemy].join('|');const g=groups.get(k)||{date:a.date,clan:a.clan,enemy:a.enemy,attacks:[]};g.attacks.push(a);groups.set(k,g);}
         const trend=[...groups.values()].sort((a,b)=>dateMs(a.date)-dateMs(b.date));
-        set('pd-stars',line(trend.map(r=>labelDate(r.date)),trend.map(r=>avg(r.attacks,'stars')),{label:tr('Avg stars'),yMax:3,tooltipTitle:title(trend),second:{label:'Clan · gleiches RH',color:p.b,data:trend.map(r=>d.peerByWar.get([dateMs(r.date),r.clan,r.enemy].join('|'))??null)}}),trend.length,
+        set('pd-stars',line(trend.map(r=>labelDate(r.date)),trend.map(r=>avg(r.attacks,'stars')),{label:tr('Avg stars'),yMax:3,tooltipTitle:title(trend),second:{label:'Clan · gleiches TH',color:p.b,data:trend.map(r=>d.peerByWar.get([dateMs(r.date),r.clan,r.enemy].join('|'))??null)}}),trend.length,
             text(tr('Clan peers: {0} · same TH: {1}',metric(d.peerAvg,' ★',2),metric(d.sameThAvg,' ★',2)))+' '+text(tr('Comparison uses shared own-clan wars only.')));
 
         const gapLabel=r=>(r.gap===0?tr('Same TH'):'TH '+(r.gap>0?'+':'')+r.gap)+' · '+r.n+'×';

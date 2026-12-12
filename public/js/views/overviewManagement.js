@@ -47,7 +47,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         ${feedRoot?'':card('Clanaktivitätsverlauf','Letzte 30 Tage','ovFeed','#/members/history','Details')}
     </div>`;
     if(historyRoot)historyRoot.innerHTML=historyHtml;else root.insertAdjacentHTML('beforeend',historyHtml);
-    if(feedRoot)feedRoot.innerHTML=card('Clanaktivitätsverlauf','Joins, Austritte, Rathaus-Upgrades und Kriege · letzte 30 Tage','ovFeed','#/members/history','Details');
+    if(feedRoot)feedRoot.innerHTML=card('Clanaktivitätsverlauf','Joins, Austritte, TH-Upgrades und Kriege · letzte 30 Tage','ovFeed','#/members/history','Details');
     const el=id=>root.querySelector('#'+id)||historyRoot?.querySelector('#'+id)||feedRoot?.querySelector('#'+id);
     function drawComparison(){
         const rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);

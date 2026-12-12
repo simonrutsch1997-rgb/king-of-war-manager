@@ -9,7 +9,7 @@ export function villageHistoryHtml({snapshots=[]}={}){
     if(!snapshots.length)return `<p class="note">${tr('No village exports yet.')}</p>`;
     const current=snapshots[0],profile=current.progress;
     const score=profile?.score;
-    const dates=snapshots.map(s=>`<tr><td>${fmtDate(new Date(s.exportedAt))}</td><td>TH${esc(s.th??'—')}</td><td class="num">${valueHtml(s.progress?.score)}</td>${Object.keys(labels).map(key=>`<td class="num">${valueHtml(s.progress?.categories?.[key]?.score)}</td>`).join('')}</tr>`).join('');
+    const dates=snapshots.map(s=>`<tr><td>${fmtDate(new Date(s.exportedAt))}</td><td>TH ${esc(s.th??'—')}</td><td class="num">${valueHtml(s.progress?.score)}</td>${Object.keys(labels).map(key=>`<td class="num">${valueHtml(s.progress?.categories?.[key]?.score)}</td>`).join('')}</tr>`).join('');
     return `<div class="stack">
         <div class="row-wrap"><span class="badge ${offenseColors[profile?.status]||''}">${tr('Village progress')} ${scoreText(score)}</span>
         <span class="note">${profile?tr('Reference: previous TH {0}',profile.target)+' · ':''}${esc(new Date(current.exportedAt).toLocaleString())}</span></div>

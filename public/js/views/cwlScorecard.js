@@ -65,7 +65,7 @@ export function mountScorecard(root, season, { summaryFirst = false, bonusRoot =
 
     const columns = () => {
         const cols = [
-            { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player"><span class="rank" title="${tr("Rank by score")}">${r.rank}</span><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
+            { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => `<div class="cell-player"><span class="rank" title="${tr("Rank by score")}">${r.rank}</span><img src="${thImg(r.th)}" alt="TH ${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>` },
             ...Array.from({ length: rounds }, (_, i) => ({
                 key: `r${i + 1}`, label: `R${i + 1}`, value: r => r.rounds[i + 1]?.score ?? null,
                 render: r => {
@@ -75,7 +75,7 @@ export function mountScorecard(root, season, { summaryFirst = false, bonusRoot =
                     if (x.missed) return ("<span class=\"badge loss\">" + tr("Missed") + "</span>");
                     if (x.pending) return ("<span class=\"badge prep\">" + tr("To attack") + "</span>");
                     const exp = x.expected == null ? '' : ` title="Expected ${round1(x.expected)} stars in this matchup (${signed1(x.vsExpected)} vs expected)"`;
-                    return `<div class="cwl-cell"${exp}>${starsHtml(x.stars)} ${x.destruction}%<div class="meta">#${x.defPos} TH${x.defTh}${x.thDiff ? ` (${x.thDiff > 0 ? '+' : ''}${x.thDiff})` : ''} · ${round2(x.score)} pts${x.vsExpected == null ? '' : ` · ${signed1(x.vsExpected)} vs TH`}</div></div>`;
+                    return `<div class="cwl-cell"${exp}>${starsHtml(x.stars)} ${x.destruction}%<div class="meta">#${x.defPos} TH ${x.defTh}${x.thDiff ? ` (${x.thDiff > 0 ? '+' : ''}${x.thDiff})` : ''} · ${round2(x.score)} pts${x.vsExpected == null ? '' : ` · ${signed1(x.vsExpected)} vs TH`}</div></div>`;
                 }
             })),
             { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks, render: r => `${r.attacks}/${r.wars}` },

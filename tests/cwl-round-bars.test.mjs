@@ -19,6 +19,6 @@ test('round details distinguish recorded war and future planning route',async()=
 test('future comparison reuses live matchup cards with two directional odds, no false battle status',async()=>{
   const {futureMatchupCards}=await import('../public/js/views/cwl.js');
   const html=futureMatchupCards({rows:[{position:1,ours:{tag:'#A',name:'Own',th:18},enemy:{tag:'#B',name:'Rival',th:17}}]},{'#A|#B':{mu:2.7,p3:.75},'#B|#A':{mu:1.9,p3:.2}});
-  assert.match(html,/dashboard-detail-matchup/);assert.match(html,/#1 · RH 18/);assert.match(html,/75%/);assert.match(html,/Gegner 20% 3★/);assert.match(html,/Positionsvergleich/);
+  assert.match(html,/dashboard-detail-matchup/);assert.match(html,/#1 · TH 18/);assert.match(html,/75%/);assert.match(html,/Gegner 20% 3★/);assert.match(html,/Positionsvergleich/);
   assert.doesNotMatch(html,/Nicht angegriffen|data-enemy-profile/);
 });

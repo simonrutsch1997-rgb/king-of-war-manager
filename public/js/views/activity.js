@@ -119,7 +119,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             </section>`;
         columns = [
             {key:'status',label:tr("Status"),value:r=>rank[r.status],render:statusCell,exportValue:statusText},
-            {key:'name',label:tr("Player"),sticky:true,value:r=>r.name,render:r=>`<div class="cell-player"><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a></div>`},
+            {key:'name',label:tr("Player"),sticky:true,value:r=>r.name,render:r=>`<div class="cell-player"><img src="${thImg(r.th)}" alt="TH ${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a></div>`},
             {key:'role',label:tr("Role"),value:r=>roleNames[r.role]||''},
             {key:'joined',label:tr("Member since"),value:r=>r.joined,render:r=>r.joined ? esc(r.beforeTracking?tr("Before {0}",fmtDate(r.joined)):fmtDate(r.joined)):'—',exportValue:r=>r.joined?(r.beforeTracking?tr("Before {0}",r.joined):r.joined):''},
             {key:'games',label:tr("Clan Games"),num:true,value:r=>r.currentPoints,render:pointsCell},

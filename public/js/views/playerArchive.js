@@ -8,7 +8,7 @@ import {clanHref,categoryLabels,scoreText} from '../scouting.js';
 const displayDate=value=>fmtDate(value.length===10?value:new Date(value));
 const dateCol={key:'date',label:tr('Date'),value:r=>r.date,render:r=>displayDate(r.date)};
 const clanLink=(tag,name)=>tag?`<a class="player-link" href="${clanHref(tag)}">${esc(name||tag)}</a>`:'—';
-const th=n=>Number.isFinite(n)?'TH'+n:'—';
+const th=n=>Number.isFinite(n)?'TH '+n:'—';
 const avg=(rows,key)=>rows.length?num(rows.reduce((sum,r)=>sum+r[key],0)/rows.length,2):'—';
 function note(source){
     if(source?.unavailable)return tr('Archive unavailable. Please try again later.');

@@ -39,7 +39,7 @@ export function cwlRosterStats(members=[],usage=new Map()){
     }
     return {...th,used,available,usageKnown:known,rate:available?used/available:null};
 }
-const distribution=stats=>stats.levels.length?`<div class="th-summary-levels cwl-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH${th}</span><strong>${count}<span>×</span></strong></div>`).join('')}</div>`:'';
+const distribution=stats=>stats.levels.length?`<div class="th-summary-levels cwl-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong></div>`).join('')}</div>`:'';
 
 function statsHtml(label,stats,limit){
     if(!stats)return `<div class="cwl-summary-block"><div class="cwl-summary-metrics"><div><p class="card-sub">${esc(label)}</p><strong>—</strong></div><div><p class="card-sub">${tr('Avg Town Hall')}</p><strong>—</strong></div><div><p class="card-sub">${tr('Attack usage')}</p><strong>—</strong></div></div><p class="note">${tr('No roster available.')}</p></div>`;

@@ -44,7 +44,7 @@ export function dashboardDepartedPlayersHtml(players,{season=false}={}){
         '<p class="card-sub">'+(season?'CWL-Kader · gesamte Saison':'Offene Angriffe bleiben verpflichtend.')+'</p></div><span class="badge loss">'+rows.length+' Spieler</span></div>'+
         '<div class="dashboard-departed-players">'+rows.map(m=>'<article class="dashboard-departed-player">'+
         (Number.isInteger(m.hall)&&m.hall>0?'<img src="'+thImg(m.hall)+'" alt="">':'')+
-        '<div><strong>'+esc(m.name)+'</strong>'+(Number.isInteger(m.hall)&&m.hall>0?'<small class="note">Rathaus '+m.hall+'</small>':'')+'</div>'+
+        '<div><strong>'+esc(m.name)+'</strong>'+(Number.isInteger(m.hall)&&m.hall>0?'<small class="note">TH '+m.hall+'</small>':'')+'</div>'+
         '<span class="badge loss">Ausgetreten</span></article>').join('')+'</div></section>';
 }
 
@@ -426,7 +426,7 @@ export function overviewWarComparison(war,phase,forecast=null,dashboard=false){
     });
     const metrics=upcoming?[forecast?.us,forecast?.them]:stats.map((stat,i)=>Number.isInteger(sides[i].attacks)&&stat.used===sides[i].attacks?stat:null);
     return '<div class="dashboard-war-comparison'+(dashboard?' dashboard-round-comparison-slot':'')+'"><div class="dashboard-war-metric-label">Kadervergleich</div>'+
-        row('Ø Rathaus',...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+
+        row('Ø TH',...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+
         row('Offensivausbau',...offense)+
         row(upcoming?'Ø Sterne / Angriff · Prognose':'Ø Sterne / Angriff',...metrics.map(t=>format(t?.avgStars)))+
         row(upcoming?'Dreierquote · Prognose':'Dreierquote',...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'))+'</div>';

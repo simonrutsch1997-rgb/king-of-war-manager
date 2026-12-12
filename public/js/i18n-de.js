@@ -34,7 +34,7 @@ export default {
 
     "Performance matrix": "Leistungsmatrix",
     "Detail table": "Detailtabelle",
-    "Expected stars vs same TH": "Ø Prognose gegen gleiches RH",
+    "Expected stars vs same TH": "Ø Prognose gegen gleiches TH",
     "Expected stars including usage": "Erwartete Sterne inkl. Teilnahme",
     "Attack reliability": "Angriffszuverlässigkeit",
     "Matchup samples": "Angriffsdaten",
@@ -90,7 +90,7 @@ export default {
     "Member has not signed in with a village export yet": "Member hat sich noch nicht mit Dorf-Export angemeldet.",
     "Member sign-in status unavailable": "Anmeldestatus nicht verfügbar.",
     "Overall": "Gesamt",
-    "Completed levels relative to the previous TH. Merged defenses are taken into account. Equal category weighting. Reference data: Goblins Farm, build {0}.": "Abgeschlossener Ausbau im Vergleich zur vorherigen Rathausstufe. Fusionierte Verteidigungen werden berücksichtigt. Alle Kategorien zählen gleich. Referenzdaten: Goblins Farm, Build {0}.",
+    "Completed levels relative to the previous TH. Merged defenses are taken into account. Equal category weighting. Reference data: Goblins Farm, build {0}.": "Abgeschlossener Ausbau im Vergleich zur vorherigen TH-Stufe. Fusionierte Verteidigungen werden berücksichtigt. Alle Kategorien zählen gleich. Referenzdaten: Goblins Farm, Build {0}.",
 
     "Use the administrator or guest password. Guest access is read-only.": "Hier kannst du das Admin- oder Gastpasswort eingeben. Gäste haben nur Lesezugriff.",
     "Member access": "Member-Zugang",
@@ -156,7 +156,7 @@ export default {
     "Performance trend": "Leistungsverlauf",
     "Weekly averages · last 12 weeks": "Wochendurchschnitt · letzte 12 Wochen",
     "Up to 30 completed CW": "Bis zu 30 abgeschlossene CW",
-    "All recorded completed attacks; separate historical TH and CW/CWL.": "Alle erfassten abgeschlossenen Angriffe, getrennt nach damaligem RH und CW/CWL.",
+    "All recorded completed attacks; separate historical TH and CW/CWL.": "Alle erfassten abgeschlossenen Angriffe, getrennt nach damaligem TH und CW/CWL.",
     "All tracked wars": "Alle erfassten Kriege",
     "Individual target: 4,000 bonus points": "Individuelles Ziel: 4.000 Bonuspunkte",
     "War tasks": "Offene Kriegsaufgaben",
@@ -232,14 +232,14 @@ export default {
     "Only completed events with confirmed totals; each recorded event has equal weight. Gaps indicate missing data.": "Nur abgeschlossene Events mit bestätigten Daten. Jedes Event zählt gleich viel. Lücken bedeuten fehlende Daten.",
     "Raid participation unavailable": "Überfallbeteiligung nicht verfügbar.",
     "{0} against {1}": "{0} gegen {1}",
-    "{0}: TH{1} → TH{2}": "{0}: TH{1} → TH{2}",
+    "{0}: TH{1} → TH{2}": "{0}: TH {1} → TH {2}",
     "{0} joined": "{0} beigetreten",
     "{0} left": "{0} ausgetreten",
-    "Observed Town Hall upgrade": "Erfasster Rathausaufstieg",
+    "Observed Town Hall upgrade": "Erfasster TH-Aufstieg",
     "Join": "Eintritt",
     "Leave": "Austritt",
     "No recorded events in the last 30 days": "Keine erfassten Ereignisse in den letzten 30 Tagen.",
-    "Town Hall history unavailable": "Rathausverlauf nicht verfügbar.",
+    "Town Hall history unavailable": "TH-Verlauf nicht verfügbar.",
     "Details": "Details",
 
     "Member dashboard": "Member-Dashboard",
@@ -253,8 +253,8 @@ export default {
     "Average stars per completed war; known attacks only.": "Ø Sterne pro abgeschlossenem Krieg, nur erfasste Angriffe.",
     "Star distribution": "Sterneverteilung",
     "Distribution of recorded attack results.": "Verteilung der erfassten Angriffsergebnisse.",
-    "TH matchup performance": "Angriffsstärke nach TH-Abstand",
-    "Average stars by actual target TH difference.": "Ø Sterne nach tatsächlichem Rathausabstand.",
+    "TH matchup performance": "Angriffsstärke nach TH-Differenz",
+    "Average stars by actual target TH difference.": "Ø Sterne nach tatsächlicher TH-Differenz.",
     "Defense results": "Verteidigung",
     "Stars received in recorded defenses.": "Erhaltene Sterne bei erfassten Verteidigungen.",
     "Clan activity": "Clan-Aktivität",
@@ -276,7 +276,7 @@ export default {
     "Detailed tracking data": "Detaillierte Tracking-Daten",
     "Clan peers: {0} · same TH: {1}": "Andere Member: {0} · gleiches TH: {1}",
     "Comparison uses shared own-clan wars only.": "Vergleich nur aus gemeinsamen Kriegen im eigenen Clan.",
-    "Historical attacker and target TH, not current TH.": "Historische Rathausstufen von Angreifer und Ziel, nicht das aktuelle TH.",
+    "Historical attacker and target TH, not current TH.": "Historische TH-Stufen von Angreifer und Ziel, nicht das aktuelle TH.",
     "Unused attacks": "Ungenutzte Angriffe",
     "No participation": "Nicht teilgenommen",
     "Recorded points": "Erfasste Punkte",
@@ -338,7 +338,7 @@ export default {
     "Initial estimate:": "Ausgangsbewertung:",
     "The starting strength comes from the clan’s CW log and recorded individual attacks. If the opponent’s CW log is not accessible, its war record or the performance of comparable past opponents provides a baseline; if nothing is available, a league-average estimate is used.": "Die Grundstärke des Clans wird anhand des CW-Logs und bereits erfasster Einzelangriffe geschätzt. Ist der CW-Log des Gegners nicht zugänglich, nutzt das Modell dessen CW-Bilanz oder die Leistung vergleichbarer früherer Gegner. Fehlen diese Daten ebenfalls, dient ein Ligadurchschnitt als Ausgangswert.",
     "Individual TH matchups:": "Individuelle TH-Matchups:",
-    "For each player on both sides, the model uses individual attacks from fully recorded CW and CWL that ended before this battle began, including recorded CWL battles between other clans. Verified historic ClashKing attacks supplement personal records without double counting. It learns the chances of 0, 1, 2 and 3 stars for the exact TH difference, as well as destruction for each star result. For example, a TH16 player who regularly earns two stars against TH18 receives a different estimate from a TH16 player who rarely succeeds at that matchup.": "Für die Spieler beider Clans werden Einzelangriffe aus vollständig erfassten CW und CWL ausgewertet, die vor dem aktuellen Kampftag beendet waren. Verifizierte historische Angriffe aus ClashKing ergänzen die persönlichen Daten ohne Doppelzählung. Dazu zählen auch erfasste CWL-Begegnungen anderer Clans. Das Modell ermittelt für den jeweiligen TH-Abstand die Wahrscheinlichkeiten für 0, 1, 2 und 3 Sterne sowie die Zerstörung je Sternergebnis. Ein TH16-Spieler, der regelmäßig zwei Sterne gegen TH18 holt, wird dadurch anders bewertet als ein TH16-Spieler, dem das selten gelingt.",
+    "For each player on both sides, the model uses individual attacks from fully recorded CW and CWL that ended before this battle began, including recorded CWL battles between other clans. Verified historic ClashKing attacks supplement personal records without double counting. It learns the chances of 0, 1, 2 and 3 stars for the exact TH difference, as well as destruction for each star result. For example, a TH16 player who regularly earns two stars against TH18 receives a different estimate from a TH16 player who rarely succeeds at that matchup.": "Für die Spieler beider Clans werden Einzelangriffe aus vollständig erfassten CW und CWL ausgewertet, die vor dem aktuellen Kampftag beendet waren. Verifizierte historische Angriffe aus ClashKing ergänzen die persönlichen Daten ohne Doppelzählung. Dazu zählen auch erfasste CWL-Begegnungen anderer Clans. Das Modell ermittelt für den jeweiligen TH-Differenz die Wahrscheinlichkeiten für 0, 1, 2 und 3 Sterne sowie die Zerstörung je Sternergebnis. Ein TH16-Spieler, der regelmäßig zwei Sterne gegen TH18 holt, wird dadurch anders bewertet als ein TH16-Spieler, dem das selten gelingt.",
     "Weighting and missing data:": "Gewichtung und fehlende Daten:",
     "Matchup evidence loses half its weight every 90 days. Attacks in the other war format count for 35% and each level of difference from the player’s current TH halves the weight again. Attacks from more than two TH levels away are excluded from matchup evidence. Personal results are combined with comparable attacks by clanmates and the baseline estimate; the more relevant data is available, the more it influences the result. A new player is not automatically rated poorly.": "Das Gewicht eines historischen Matchups halbiert sich alle 90 Tage. Angriffe aus dem jeweils anderen Kriegsformat zählen zu 35 %. Für jede Stufe Unterschied zum aktuellen eigenen TH halbiert sich das Gewicht erneut; bei mehr als zwei TH-Stufen Unterschied wird der Angriff für das Matchup nicht berücksichtigt. Eigene Ergebnisse werden mit vergleichbaren Angriffen anderer Clan-Member und der Grundschätzung kombiniert. Je mehr passende Daten vorliegen, desto stärker prägen sie die Prognose. Neue Spieler werden nicht automatisch schlechter bewertet.",
     "Attack participation:": "Angriffsteilnahme:",
@@ -377,9 +377,9 @@ export default {
     "The remaining war is simulated {0} times. Each attack is based on the attacker’s strength, the TH matchup and the chance that the attack will be used. Both clans’ form varies between simulations, including strong and weak days. Stars and destruction already achieved are retained.": "Der weitere Kriegsverlauf wird {0}-mal simuliert. Für jeden verbleibenden Angriff fließen die Spielerstärke, das TH-Matchup und die Wahrscheinlichkeit ein, dass der Angriff genutzt wird. Die Tagesform beider Clans variiert zwischen den Simulationen. Bereits erzielte Sterne und Zerstörung bleiben erhalten.",
     "The forecast updates after each recorded attack. The model adjusts both clans’ form and individual players’ strength based on their performance so far. The less time remains, the lower the chance of unused attacks being made. A late offensive remains possible: the model also simulates clans that attack towards the end of battle day.": "Mit jedem erfassten Angriff wird die Prognose aktualisiert. Die bisherige Leistung beeinflusst sowohl die Tagesform des Clans als auch die Bewertung der einzelnen Spieler. Je näher das Kriegsende rückt, desto geringer wird die Wahrscheinlichkeit, dass offene Angriffe noch genutzt werden. Das Modell berücksichtigt aber auch mögliche Aufholjagden durch Angriffe kurz vor Kriegsende.",
 
-    "Personal matchup attacks: {0}": "Eigene Angriffe bei diesem TH-Abstand: {0}",
+    "Personal matchup attacks: {0}": "Eigene Angriffe bei diesem TH-Differenz: {0}",
     "Players with personal matchup data": "Spieler mit eigenen Matchup-Daten",
-    "Historical stars and destruction are evaluated by player and TH gap. Recent attacks, matching TH levels and the same war format receive more weight. Small samples are combined with clan data and the previous estimate.": "Historische Sterne und Zerstörung werden pro Spieler und TH-Abstand ausgewertet. Aktuelle Angriffe, passende TH-Stufen und dasselbe Kriegsformat zählen stärker. Wenige Daten werden mit Clanwerten und der bisherigen Schätzung kombiniert.",
+    "Historical stars and destruction are evaluated by player and TH gap. Recent attacks, matching TH levels and the same war format receive more weight. Small samples are combined with clan data and the previous estimate.": "Historische Sterne und Zerstörung werden pro Spieler und TH-Differenz ausgewertet. Aktuelle Angriffe, passende TH-Stufen und dasselbe Kriegsformat zählen stärker. Wenige Daten werden mit Clanwerten und der bisherigen Schätzung kombiniert.",
     "Historical TH matchups": "TH-Matchups",
     "Completed attacks only, separate historical TH and CW/CWL.": "Nur vollständig erfasste, abgeschlossene Kriege · getrennt nach damaligen TH-Stufen und CW/CWL.",
     "Attacker TH": "Eigenes TH",
@@ -393,10 +393,10 @@ export default {
     "Small comparison sample": "Noch wenige Kriege: daraus lässt sich keine zuverlässige Überlegenheit eines Modells ableiten.",
     "Retrospective predictions for tracked CW and CWL, compared with actual results.": "Rückgerechnete Prognosen erfasster CW und CWL im Vergleich zum tatsächlichen Ergebnis.",
 
-    "Town Hall unknown for {0} members": "Rathauslevel bei {0} Membern unbekannt",
+    "Town Hall unknown for {0} members": "TH bei {0} Membern unbekannt",
     "CW lineup R{0}": "CW-Aufstellung R{0}",
     "Open clan profile": "Clanprofil öffnen",
-    "TH-appropriate": "RH-gerecht",
+    "TH-appropriate": "TH-gerecht",
     "Slightly rushed": "Leichter Rush-Verdacht",
     "Rushed": "Rush-Verdacht",
     "Heavily rushed": "Starker Rush-Verdacht",
@@ -407,10 +407,10 @@ export default {
     "Pets": "Begleiter",
     "Hero equipment": "Heldenausrüstung",
     "Offense: no data": "Offensive: keine Daten",
-    "Offense compared with TH {0}": "Offensive im Vergleich zu RH {0}",
+    "Offense compared with TH {0}": "Offensive im Vergleich zu TH {0}",
     "Outdated": "Älterer Datenstand",
     "No offense data available.": "Keine Daten zum Offensivstand verfügbar.",
-    "Reference: previous TH {0}": "Referenz: vorheriges RH {0}",
+    "Reference: previous TH {0}": "Referenz: vorheriges TH {0}",
     "Owned equipment only; not included in the rush rating.": "Nur vorhandene Ausrüstung; fließt nicht in die Rush-Bewertung ein.",
     "Not applicable": "Nicht relevant",
     "Current max: {0}": "Aktuelles Maximum: {0}",
@@ -427,7 +427,7 @@ export default {
     "Offense": "Offensivstand",
     "Three-star rate": "Dreisternequote",
     "Win streak": "Siegesserie",
-    "Avg Town Hall": "Ø Rathaus",
+    "Avg Town Hall": "Ø TH",
     "Rush indicators": "Rush",
     "{0} of {1} evaluated": "{0} von {1} bewertet",
     "Last {0} available CW": "Letzte {0} verfügbare CW",
@@ -435,10 +435,10 @@ export default {
     "Live clan profile unavailable. Recorded lineups are still available.": "Aktuelles Clanprofil nicht verfügbar. Erfasste Aufstellungen bleiben verfügbar.",
     "{0} of {1} profiles loaded": "{0} von {1} Spielerprofilen geladen",
     "No roster available.": "Kein Roster verfügbar.",
-    "Current TH differs from the recorded lineup.": "Aktuelles Rathaus weicht von der erfassten Aufstellung ab.",
-    "Higher TH": "Höheres RH",
-    "Same TH": "Gleiches RH",
-    "Lower TH": "Niedrigeres RH",
+    "Current TH differs from the recorded lineup.": "Aktuelles TH weicht von der erfassten Aufstellung ab.",
+    "Higher TH": "Höheres TH",
+    "Same TH": "Gleiches TH",
+    "Lower TH": "Niedrigeres TH",
     "Demo roster": "Beispiel-Roster",
     "Player statistics: selected CWL season {0}": "Spielerstatistik: ausgewählte CWL-Saison {0}",
     "Player statistics: all recorded CW and CWL": "Spielerstatistik: alle erfassten CW und CWL",
@@ -492,11 +492,11 @@ export default {
     "Attacks used and missed, stars, three-star rate and defense for every member.": "Genutzte und verpasste Angriffe, Sterne, Dreisternequote und Verteidigung für jeden Member.",
     "Available": "Verfügbar",
     "Average": "Durchschnitt",
-    "Average Town Hall": "Durchschnittliche Rathausstufe",
-    "Average Town Hall difference of targets (+ = attacked up)": "Durchschnittlicher Rathausunterschied zum Angriffsziel (+ = höheres Rathaus)",
+    "Average Town Hall": "Ø TH",
+    "Average Town Hall difference of targets (+ = attacked up)": "Durchschnittliche TH-Differenz zum Angriffsziel (+ = höheres TH)",
     "Average stars expected for this member on this base": "Erwartete durchschnittliche Sterne dieses Members auf dieser Basis",
     "Avg %": "Ø %",
-    "Avg TH hit": "Ø Rathausstufe der Angriffsziele",
+    "Avg TH hit": "Ø TH der Angriffsziele",
     "Avg destruction": "Ø Zerstörung",
     "Avg destruction %": "Ø Zerstörung in %",
     "Avg participants": "Ø Teilnehmer",
@@ -505,7 +505,7 @@ export default {
     "Avg stars / attack": "Ø Sterne pro Angriff",
     "Avg ★": "Ø ★",
     "Base matchups": "Basisvergleich",
-    "Based on the Town Hall gap only.": "Nur anhand der Rathausdifferenz.",
+    "Based on the Town Hall gap only.": "Nur anhand der TH-Differenz.",
     "Bases to clean up": "Offene Basen zum Abräumen",
     "Battle day": "Kampftag",
     "Battle starts in": "Kampf beginnt in",
@@ -602,7 +602,7 @@ export default {
     "Draw certain": "Unentschieden steht fest",
     "Draws": "Unentschieden",
     "Duration (s)": "Dauer (s)",
-    "Each attack scores: stars × points + destruction × points + three-star bonus + TH levels attacked up × points. A missed attack (war ended, attack unused) adds the missed-attack value. Defense adds points per star conceded on the member's own base. Changes are saved in this browser and carried into the Excel export.": "Die Angriffsleistung ergibt sich aus den erzielten Sternen und der Zerstörung, jeweils multipliziert mit deinen Punktwerten. Hinzu kommen der Bonus für drei Sterne und Punkte pro höherer Rathausstufe des Angriffsziels. Ungenutzte Angriffe in beendeten Kriegen werden mit dem dafür eingestellten Wert bewertet. Für die Verteidigung zählt der eingestellte Punktwert pro Stern, den der Gegner auf der eigenen Basis erzielt hat. Deine Einstellungen werden im Browser gespeichert und beim Excel-Export übernommen.",
+    "Each attack scores: stars × points + destruction × points + three-star bonus + TH levels attacked up × points. A missed attack (war ended, attack unused) adds the missed-attack value. Defense adds points per star conceded on the member's own base. Changes are saved in this browser and carried into the Excel export.": "Die Angriffsleistung ergibt sich aus den erzielten Sternen und der Zerstörung, jeweils multipliziert mit deinen Punktwerten. Hinzu kommen der Bonus für drei Sterne und Punkte pro höherer TH-Stufe des Angriffsziels. Ungenutzte Angriffe in beendeten Kriegen werden mit dem dafür eingestellten Wert bewertet. Für die Verteidigung zählt der eingestellte Punktwert pro Stern, den der Gegner auf der eigenen Basis erzielt hat. Deine Einstellungen werden im Browser gespeichert und beim Excel-Export übernommen.",
     "Easy": "Leicht",
     "Edit": "Bearbeiten",
     "Edit targets": "Ziele bearbeiten",
@@ -723,7 +723,7 @@ export default {
     "Membership": "Clan-Zugehörigkeit",
     "Message copied. Paste it into the clan chat.": "Nachricht kopiert. Füge sie in den Clanchat ein.",
     "Message for the clan chat": "Nachricht für den Clanchat",
-    "Min. Town Hall": "Min. Rathaus",
+    "Min. Town Hall": "Min. TH",
     "Mirror": "Spiegel",
     "Missed": "Verpasst",
     "Missed at least (attacks)": "Mindestens so viele Angriffe verpasst",
@@ -808,7 +808,7 @@ export default {
     "Paste": "Einfügen",
     "Paste a tag and look it up": "Tag einfügen und suchen",
     "Paste your API token from the game.": "Füge deinen API-Token aus dem Spiel ein.",
-    "Per TH level attacked up": "Pro höherer Rathausstufe des Ziels",
+    "Per TH level attacked up": "Pro höherer TH-Stufe des Ziels",
     "Per star conceded on defense": "Pro in der Verteidigung verlorenem Stern",
     "Per week": "Pro Woche",
     "Pick a report to view it and export to Excel or PDF.": "Wähle einen Bericht aus. Du kannst ihn auch als Excel-Datei oder PDF exportieren.",
@@ -960,7 +960,7 @@ export default {
     "Highest recorded league": "Höchste erfasste Liga",
     "Change across displayed tournaments": "Veränderung im dargestellten Zeitraum",
     "Source: ClashKing · recorded Ranked players, not all accounts.": "Quelle: ClashKing · erfasste Ranked-Spieler, nicht alle Accounts.",
-    "Scores use the previous TH reference, not completion of the current TH.": "Ausbaureferenz: vorherige Rathausstufe, nicht Maximalstand der aktuellen Stufe.",
+    "Scores use the previous TH reference, not completion of the current TH.": "Ausbaureferenz: vorherige TH-Stufe, nicht Maximalstand der aktuellen Stufe.",
     "Clan history": "Clanhistorie",
     "Last 12 months · observed join and leave events": "Letzte 12 Monate · erfasste Beitritte und Austritte",
     "No confirmed membership intervals.": "Keine bestätigten Mitgliedschaftszeiträume.",
@@ -976,34 +976,34 @@ export default {
     "Activity unknown": "Aktivität unbekannt",
     "League history": "Ligaentwicklung",
     "Observed ranked tiers in our clan snapshots; gaps are not inferred.": "Erfasste Ranked-Ligen in unseren Clan-Snapshots; Datenlücken werden nicht geschätzt.",
-    "Global TH league percentile is unavailable without a verified distribution.": "Ein globales Liga-Perzentil nach Rathausstufe ist ohne verifizierte Verteilung nicht verfügbar.",
+    "Global TH league percentile is unavailable without a verified distribution.": "Ein globales Liga-Perzentil nach TH-Stufe ist ohne verifizierte Verteilung nicht verfügbar.",
     "Account quality": "Accountqualität",
     "Local raw records": "Lokale Rohdaten",
     "First observation": "Erste Beobachtung",
     "Last observation": "Letzte Beobachtung",
     "Historical war performance": "Historische Kriegsleistung",
     "All recorded clans · completed CW and CWL · all time": "Alle erfassten Clans · abgeschlossene CW und CWL · gesamter Zeitraum",
-    "Attack rate and missed attacks use only recorded wars with known attack limits. TH difference is target minus attacker. Source: own war records and ClashKing (Creator Code: ClashKing).": "Angriffsquote und verpasste Angriffe basieren nur auf erfassten Kriegen mit bekannten Angriffslimits. RH-Abstand = Ziel minus Angreifer. Quelle: eigene Kriegsdaten und ClashKing (Creator Code: ClashKing).",
+    "Attack rate and missed attacks use only recorded wars with known attack limits. TH difference is target minus attacker. Source: own war records and ClashKing (Creator Code: ClashKing).": "Angriffsquote und verpasste Angriffe basieren nur auf erfassten Kriegen mit bekannten Angriffslimits. TH-Differenz = Ziel minus Angreifer. Quelle: eigene Kriegsdaten und ClashKing (Creator Code: ClashKing).",
     "Wars with known limits": "Kriege mit bekannten Limits",
     "Dates are war end dates, not exact attack times.": "Datumsangaben sind Kriegsenden, keine exakten Angriffszeitpunkte.",
     "Standings": "Tabelle",
     "Standings & rounds": "Tabelle & Runden",
     "Star rate": "Sternquote",
     "Stars": "Sterne",
-    "Stars above or below what an average attacker gets in the same Town Hall matchups": "Sterne über oder unter dem Durchschnitt bei vergleichbaren Rathausstufen",
+    "Stars above or below what an average attacker gets in the same Town Hall matchups": "Sterne über oder unter dem Durchschnitt bei vergleichbaren TH-Stufen",
     "Stars conceded": "Verlorene Sterne",
     "Stars conceded on own base": "Sterne, die der Gegner auf der eigenen Basis erzielt hat",
     "Stars include the +10 bonus for each war won; ties break on total destruction.": "Pro gewonnenem Krieg kommen 10 Bonussterne hinzu. Bei Punktgleichstand entscheidet die Gesamtzerstörung.",
-    "Stars vs TH expected": "Sterne im Vergleich zum Erwartungswert (Rathausstufe)",
+    "Stars vs TH expected": "Sterne im Vergleich zum Erwartungswert (TH-Stufe)",
     "Stars vs expected": "Sterne im Vergleich zum Erwartungswert",
     "Stars won": "Erzielte Sterne",
     "Stars won per war": "Erzielte Sterne je Krieg",
     "Summary": "Zusammenfassung",
     "Supercell's Fan Content Policy": "Supercells Fan-Content-Richtlinie",
     "Switch language and reload? Unsaved war plan changes will be lost.": "Sprache wechseln und neu laden? Nicht gespeicherte Kriegsplanänderungen gehen verloren.",
-    "TH diff": "RH-Differenz",
+    "TH diff": "TH-Differenz",
     "Target": "Ziel",
-    "Target TH": "Ziel-RH",
+    "Target TH": "Ziel-TH",
     "Target clan": "Zielclan",
     "Target pos": "Zielposition",
     "Targets": "Ziele",
@@ -1024,7 +1024,7 @@ export default {
     "The result was not the most likely one before battle": "Das Ergebnis war vor Kampfbeginn nicht am wahrscheinlichsten",
     "The result was the most likely one before battle": "Das Ergebnis war vor Kampfbeginn am wahrscheinlichsten",
     "The scorecard fills in from the next league week.": "Die Spielerbewertung ist ab der nächsten Ligawoche verfügbar.",
-    "Their TH": "Gegner-RH",
+    "Their TH": "Gegner-TH",
     "Their attacks": "Gegnerische Angriffe",
     "Their destruction %": "Zerstörung des Gegners in %",
     "Their stars": "Gegnerische Sterne",
@@ -1052,11 +1052,11 @@ export default {
     "Total": "Gesamt",
     "Total score": "Gesamtpunktzahl",
     "Tough": "Schwer",
-    "Town Hall": "Rathaus",
-    "Town Hall levels": "Rathausstufen",
-    "Town Hall levels, roles and leagues across the current roster.": "Rathauslevel, Ränge und Ligen aller aktuellen Member.",
-    "Town Hall {0}": "Rathaus {0}",
-    "Town Halls": "Rathausstufen",
+    "Town Hall": "TH",
+    "Town Hall levels": "TH-Stufen",
+    "Town Hall levels, roles and leagues across the current roster.": "TH, Ränge und Ligen aller aktuellen Member.",
+    "Town Hall {0}": "TH {0}",
+    "Town Halls": "TH-Stufen",
     "Track record": "Bisherige Bilanz",
     "Troops donated and received this season, with ratios, for any snapshot date.": "Gespendete und erhaltene Truppen der Saison sowie ihr Verhältnis zu einem beliebigen erfassten Datum.",
     "Trophies": "Trophäen",
@@ -1078,7 +1078,7 @@ export default {
     "View": "Ansicht",
     "View plan": "Plan ansehen",
     "Violations": "Verstöße",
-    "Vs TH": "ggü. RH",
+    "Vs TH": "ggü. TH",
     "W-L-D": "S-N-U",
     "Waiting for first update": "Warten auf erste Aktualisierung",
     "War": "Krieg",
@@ -1379,7 +1379,7 @@ export default {
     "Minimum reached": "Mindesteinsätze erreicht",
     "Fixed rounds": "Feststehende Runden",
     "Round lineups": "Aufstellungen nach Runde",
-    "Target allocation is a unique TH matchup estimate, not an actual base assignment in the game.": "Zielvorschläge verteilen die Rathausstufen ohne doppelte Ziele; sie sind keine verbindliche Basiszuweisung im Spiel.",
+    "Target allocation is a unique TH matchup estimate, not an actual base assignment in the game.": "Zielvorschläge verteilen die TH-Stufen ohne doppelte Ziele; sie sind keine verbindliche Basiszuweisung im Spiel.",
     "Opponent not yet known": "Gegner noch unbekannt",
     "Lineup comparison": "Aufstellungen im Vergleich",
     "Registered CWL roster": "Gemeldeter CWL-Kader",
@@ -1535,14 +1535,14 @@ export default {
     ,"Select the saved HTML file below.": "Gespeicherte HTML-Datei unten auswählen."
     ,"Browse": "Auswählen"
     ,"Only aggregate statistics are stored.": "Es werden nur zusammengefasste Statistiken gespeichert."
-    ,"Rank within TH {0}": "Platzierung auf RH {0}"
+    ,"Rank within TH {0}": "Platzierung auf TH {0}"
     ,"Top {0}": "Top {0}"
     ,"{0} ranked players": "{0} Spieler mit Liga"
-    ,"Share of TH {0}": "Anteil auf RH {0}"
+    ,"Share of TH {0}": "Anteil auf TH {0}"
     ,"Top share includes players in the same or higher league.": "Top-Anteil umfasst Spieler in derselben oder einer höheren Liga."
     ,"All {0} league tiers": "Alle {0} Ligastufen"
     ,"{0} displayed league tiers": "{0} angezeigte Ligastufen"
-    ,"Current league is outside the observed range for this TH.": "Die aktuelle Liga liegt außerhalb des erfassten Bereichs dieser Rathausstufe."
+    ,"Current league is outside the observed range for this TH.": "Die aktuelle Liga liegt außerhalb des erfassten Bereichs dieser TH-Stufe."
 
     ,"Activity monitoring": "Aktivitätsmonitoring"
     ,"Clan rules, inactivity, donations and clan value in one report.": "Clanregeln, Inaktivität, Spenden und Mitgliederwert in einem Bericht."
@@ -1581,9 +1581,9 @@ export default {
     ,"Whole clan": "Gesamter Clan"
     ,"CWL lineup": "CWL-Aufstellung"
     ,"Global league placement": "Globale Ligaplatzierung"
-    ,"Average Town Hall": "Ø Rathaus"
-    ,"League average TH": "Liga-Ø Rathaus"
-    ,"Closest league by TH average": "Ähnliche Liga nach Rathaus-Ø"
+    ,"Average Town Hall": "Ø TH"
+    ,"League average TH": "Liga-Ø TH"
+    ,"Closest league by TH average": "Ähnliche Liga nach Ø TH"
     ,"Compared with current league": "gegenüber aktueller Liga"
     ,"Roster comparison, not a performance percentile.": "Kadervergleich, kein Leistungsperzentil."
     ,"Different cohort or season; descriptive comparison only.": "Andere Vergleichsgruppe oder Saison; nur orientierende Einordnung."
@@ -1603,11 +1603,11 @@ export default {
     ,"Group-based rank, not exact clan percentile.": "Einordnung nach Gruppenanzahl, keine exakte Clan-Platzierung."
     ,"League attack reference": "Liga-Referenz: Angriffe"
     ,"Missed attack rate": "Nicht ausgeführte Angriffe"
-    ,"Season snapshot; all tracked participants in this league, not adjusted for TH matchups.": "Saisonmomentaufnahme aller erfassten Teilnehmer dieser Liga, ohne Anpassung an Rathaus-Matchups."
+    ,"Season snapshot; all tracked participants in this league, not adjusted for TH matchups.": "Saisonmomentaufnahme aller erfassten Teilnehmer dieser Liga, ohne Anpassung an TH-Matchups."
     ,"Select the desired CWL season (e.g. December 2026).": "Gewünschte CWL-Saison auswählen (z. B. Dezember 2026)."
     ,"Select Teams of 15 (15 vs 15) and chart view.": "Teams of 15 (15 gegen 15) und Diagrammansicht auswählen."
     ,"Open page source with Ctrl+U, save with Ctrl+S, then upload the HTML below.": "Seitenquelltext mit Strg+U öffnen, mit Strg+S speichern und die HTML-Datei unten hochladen."
-    ,"Average Town Hall by league": "Rathausdurchschnitt nach Liga"
+    ,"Average Town Hall by league": "Ø TH nach Liga"
     ,"Selected roster": "Ausgewählter Kader"
     ,"Recorded CWL attacks": "Erfasste CWL-Angriffe"
     ,"League reference": "Liga-Referenz"
@@ -1638,4 +1638,31 @@ export default {
     "Confirmed season result": "Bestätigtes Saisonergebnis",
     "Wars with missed attacks": "Kriege mit verpassten Angriffen",
     "Maximum wars with missed attacks in period": "Max. Kriege mit verpassten Angriffen im Zeitraum"
+
+    ,"TH distribution": "TH-Verteilung"
+    ,"Roster by TH": "Kader nach TH"
+    ,"Avg attack rate · last 30 CW": "Ø Angriffsquote · letzte 30 CW"
+    ,"Not recorded": "Nicht erfasst"
+    ,"You": "Du"
+    ,"No forecast": "Keine Prognose"
+    ,"Actual target": "Tatsächliches Ziel"
+    ,"Reconstructed {0}% · {1} ★": "Rekonstr. {0}% · {1} ★"
+    ,"{0} ★ exp.": "{0} ★ erw."
+    ,"Opponent {0}% 3★": "Gegner {0}% 3★"
+    ,"Offensive progress": "Offensive"
+    ,"Equal": "Gleich"
+    ,"Stars earned": "Erreichte Sterne"
+    ,"3★ chance": "3★-Chance"
+    ,"Expected": "Erwartet"
+    ,"Base status": "Basisstatus"
+    ,"Actual attack result": "Tatsächliches Angriffsergebnis"
+    ,"Forecast · not a binding target": "Prognose · keine verbindliche Zielzuweisung"
+    ,"Opponent history": "Gegnerhistorie"
+    ,"No history": "Keine Historie"
+    ,"Open opponent profile": "Gegnerprofil öffnen"
+    ,"Achieved": "Erreicht"
+    ,"Expected · reconstr.": "Erwartet · rekonstr."
+    ,"Opponent avg stars": "Gegner Ø Sterne"
+    ,"My matchup": "Mein Matchup"
+    ,"No fixed target available.": "Kein festes Angriffsziel verfügbar."
 };

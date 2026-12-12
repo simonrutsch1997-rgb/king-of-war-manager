@@ -2,6 +2,22 @@
  * charts and export definitions. No clan data, credentials or URLs are translated. */
 import de from './i18n-de.js';
 
+// Preserve the existing English message keys while standardising compact UI labels.
+const englishLabels = {
+    'Town Hall': 'TH',
+    'Town Hall {0}': 'TH {0}',
+    'Town Hall levels': 'TH levels',
+    'Town Halls': 'TH levels',
+    'Avg Town Hall': 'Avg TH',
+    'Average Town Hall': 'Avg TH',
+    'Average Town Hall by league': 'Avg TH by league',
+    'Min. Town Hall': 'Min. TH',
+    'Town Hall unknown for {0} members': 'TH unknown for {0} members',
+    'Observed Town Hall upgrade': 'TH upgrade',
+    'Town Hall history unavailable': 'TH history unavailable',
+    '{0}: TH{1} → TH{2}': '{0}: TH {1} → TH {2}'
+};
+
 const key = 'cocstats:language';
 function readLanguage() {
     try { return localStorage.getItem(key) === 'en' ? 'en' : 'de'; }
@@ -34,7 +50,7 @@ const singularDe = {
 export function t(message, ...args) {
     const translated = language === 'de' && Object.hasOwn(de, message)
         ? (Number(args[0]) === 1 && Object.hasOwn(singularDe, message) ? singularDe[message] : de[message])
-        : message.replace(/clan value|member value/gi, match => /^[A-Z]/.test(match) ? 'Score' : 'score');
+        : (Object.hasOwn(englishLabels, message) ? englishLabels[message] : message).replace(/clan value|member value/gi, match => /^[A-Z]/.test(match) ? 'Score' : 'score');
     return translated.replace(/\{(\d+)\}/g, (match, pos) => pos < args.length ? String(args[pos]) : match);
 }
 

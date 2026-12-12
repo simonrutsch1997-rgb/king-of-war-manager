@@ -43,7 +43,7 @@ export function lineupPlayerHtml(m,{own=false,core=false,showPosition=false,posi
     const name=esc(m.name||m.tag||tr('Unknown'));
     const label=own&&m.tag?'<a class="player-link" href="#/members/'+encodeURIComponent(m.tag.replace(/^#/,''))+'">'+name+'</a>':name;
     return '<div class="cwl-lineup-player">'+(validTh(m.th)?'<img src="'+thImg(m.th)+'" alt="">':'')+
-        '<div class="min-w-0"><span class="cwl-lineup-name">'+label+'</span><span class="li-sub">'+(validTh(m.th)?'TH'+m.th:tr('Unknown'))+
+        '<div class="min-w-0"><span class="cwl-lineup-name">'+label+'</span><span class="li-sub">'+(validTh(m.th)?'TH '+m.th:tr('Unknown'))+
         '</span>'+(showPosition&&validPosition(position)?'<span class="li-sub">#'+position+'</span>':'')+(core?'<span class="badge win">'+tr('Protected core')+'</span>':'')+'</div></div>';
 }
 

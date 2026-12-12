@@ -20,7 +20,7 @@ const avgTh=rows=>{
 };
 const distribution=rows=>{
     const counts={};for(const m of rows)if(m.townHallLevel)counts[m.townHallLevel]=(counts[m.townHallLevel]||0)+1;
-    return Object.entries(counts).reverse().map(([th,n])=>`<div class="scout-distribution"><img class="th-sm" src="${thImg(+th)}" alt="TH${th}"><b>TH${th}</b><div class="atk-bar"><span style="width:${100*n/rows.length}%;background:var(--accent-solid)"></span></div><b>${n}</b></div>`).join('')||'<p class="note">'+tr('No data')+'</p>';
+    return Object.entries(counts).reverse().map(([th,n])=>`<div class="scout-distribution"><img class="th-sm" src="${thImg(+th)}" alt="TH ${th}"><b>TH ${th}</b><div class="atk-bar"><span style="width:${100*n/rows.length}%;background:var(--accent-solid)"></span></div><b>${n}</b></div>`).join('')||'<p class="note">'+tr('No data')+'</p>';
 };
 export function render(root,{tag,context,openProfile=openLiveOpponent}){
     let alive=true, profiles={}, status='loading', scope='clan', sort='position', filter='all', selected=null, generation=0;
@@ -61,7 +61,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
             <div id="scoutWar"></div><section class="card"><h2 class="card-title">Taktische Einschätzung</h2><div id="scoutInsights"></div></section>
             <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Roster')}</h2><p class="card-sub">${tr('Live offense levels; historical war lineups are shown separately.')}</p><p class="card-sub">${eligible?'Spielerleistung: letzte 90 Tage (CW und CWL, clanübergreifend); lokale Daten als Rückfall.':season?tr('Player statistics: selected CWL season {0}',esc(season.season)):tr('Player statistics: all recorded CW and CWL')}</p></div></div>
                 <div id="scoutScopeControls">${seg('scoutScope',tr('Roster'),[{value:'clan',label:tr('Clan members')},...(warRoster.length?[{value:'war',label:war?tr('War lineup'):'Letzter erfasster Kriegskader'}]:[]),...(cwlRoster.length?[{value:'cwl',label:tr(registered?.members?.length?'CWL registered roster':'Observed CWL roster')}]:[])],scope,{submenu:true})}</div>
-                <div class="scout-structure"><div><h3 class="card-title">Rathausverteilung</h3><div id="scoutDistribution" class="scout-ths"></div></div><div><h3 class="card-title">Offensiver Ausbauzustand</h3><div id="scoutRush"></div></div></div><div class="controls">${seg('scoutFilter','Spielerfilter',[{value:'all',label:'Alle'},{value:'strong',label:'Starke Angreifer'},{value:'rush',label:'Rush-Verdacht'}],'all')}${select('scoutSort','Sortierung',[{value:'position',label:'Kartenposition / Rathaus'},{value:'stars',label:'Ø Sterne'},{value:'triples',label:'Dreisternequote'},{value:'usage',label:'Angriffsquote'},{value:'offense',label:'Offensiver Ausbaugrad'}],sort)}</div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutDetails"></div><div id="scoutTable" class="scout-roster-cards"></div>
+                <div class="scout-structure"><div><h3 class="card-title">TH-Verteilung</h3><div id="scoutDistribution" class="scout-ths"></div></div><div><h3 class="card-title">Offensiver Ausbauzustand</h3><div id="scoutRush"></div></div></div><div class="controls">${seg('scoutFilter','Spielerfilter',[{value:'all',label:'Alle'},{value:'strong',label:'Starke Angreifer'},{value:'rush',label:'Rush-Verdacht'}],'all')}${select('scoutSort','Sortierung',[{value:'position',label:'Kartenposition / TH'},{value:'stars',label:'Ø Sterne'},{value:'triples',label:'Dreisternequote'},{value:'usage',label:'Angriffsquote'},{value:'offense',label:'Offensiver Ausbaugrad'}],sort)}</div><p id="scoutProgress" class="note" aria-live="polite"></p><div id="scoutDetails"></div><div id="scoutTable" class="scout-roster-cards"></div>
                 <p class="note">${'Bestätigte Angriffe auch aus unvollständigen Kriegsdaten. Teilnahme und verpasste Angriffe nur bei vollständiger Angriffserfassung.'}</p>
             </section>
 
@@ -113,8 +113,8 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
             ${compareBar('Ø Zerstörung pro Angriff',a.destruction,b.destruction,100,destructionPercent)}
             <p class="card-sub">Aktuelle Kriegskader · ${us.roster.length} : ${them.roster.length} Spieler</p>
             ${compareBar('Ø offensiver Ausbaugrad',oa.value,ob.value,100,destructionPercent,oa.n+'/'+us.roster.length+' · '+ob.n+'/'+them.roster.length+' bewertet')}
-            ${compareBar('Ø Rathausstufe',th(us.roster),th(them.roster),Math.max(1,...[...us.roster,...them.roster].map(m=>m.townHallLevel||0)),fmt)}
-            <details class="scout-more"><summary>Rathausverteilung beider Kader</summary><div class="scout-compare-distributions"><div><h3 class="card-title">${esc(enemySide.name||'Eigener Clan')}</h3>${distribution(us.roster)}</div><div><h3 class="card-title">${esc(ownSide.name||'Gegner')}</h3>${distribution(them.roster)}</div></div></details></section></div>`;
+            ${compareBar('Ø TH',th(us.roster),th(them.roster),Math.max(1,...[...us.roster,...them.roster].map(m=>m.townHallLevel||0)),fmt)}
+            <details class="scout-more"><summary>TH-Verteilung beider Kader</summary><div class="scout-compare-distributions"><div><h3 class="card-title">${esc(enemySide.name||'Eigener Clan')}</h3>${distribution(us.roster)}</div><div><h3 class="card-title">${esc(ownSide.name||'Gegner')}</h3>${distribution(them.roster)}</div></div></details></section></div>`;
         })():'';
 
 
@@ -159,7 +159,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         el('scoutTable').innerHTML=tableRows.map(r=>{
             const s=r.stats, c=scope==='war'?current.get(r.tag):null, defense=defenseFor(r);
             return `<button type="button" class="scout-roster-card" data-player="${esc(r.tag)}" aria-pressed="${selected===r.tag}">
-                <div class="scout-card-top"><img class="th-img" src="${thImg(r.townHallLevel)}" alt=""><div><strong>${scope==='war'&&r.mapPosition?'#'+r.mapPosition+' · ':''}${esc(r.name)}</strong><small>TH${r.townHallLevel} · ${s?s.wars+' Kriege · '+s.used+' Angriffe'+(external.get(r.tag)?.stats?' · '+historyLabel(r.tag):' · lokal'):historyLabel(r.tag)}</small></div>${rushBadge(profiles[r.tag],r.townHallLevel).replace('>Rush ', '>Ausbau ')}</div>
+                <div class="scout-card-top"><img class="th-img" src="${thImg(r.townHallLevel)}" alt=""><div><strong>${scope==='war'&&r.mapPosition?'#'+r.mapPosition+' · ':''}${esc(r.name)}</strong><small>TH ${r.townHallLevel} · ${s?s.wars+' Kriege · '+s.used+' Angriffe'+(external.get(r.tag)?.stats?' · '+historyLabel(r.tag):' · lokal'):historyLabel(r.tag)}</small></div>${rushBadge(profiles[r.tag],r.townHallLevel).replace('>Rush ', '>Ausbau ')}</div>
                 <div class="row-wrap"><span class="note">Defensivrisiko</span>${riskBadge(defense)}<b>${defense.score==null?'—':defense.score+'/100'}</b></div><div class="scout-card-metrics"><span><small>Ø Sterne</small><b>${s?.used?num(s.stars/s.used,2):'—'}</b></span><span><small>3-Sterne</small><b>${percent(s?.used?s.triples/s.used:null)}</b></span><span><small>Angriffsquote</small><b>${s?.available?percent(s.knownUsed/s.available):'—'}</b></span></div>
                 ${c?`<div class="scout-card-live"><span>${c.used} Angriffe genutzt</span><span>${c.remaining===null?'Daten unvollständig':c.remaining+' '+(war.state==='warEnded'?'verpasst':'offen')}</span></div>`:''}
             </button>`;

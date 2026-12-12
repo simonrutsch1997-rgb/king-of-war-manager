@@ -1,3 +1,4 @@
+import {t as tr} from '../i18n.js';
 import {warPlayerCell} from './warMatchupRow.js';
 import {esc,num,thImg,parseCoc} from '../util.js';
 import {store} from '../store.js';
@@ -14,12 +15,12 @@ export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,no
     const line=(label,a,b)=>'<div class="matchup-compare-line"><strong>'+a+'</strong><span class="note">'+label+'</span><strong>'+b+'</strong></div>';
     const tile=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
     const best=enemy?.bestOpponentAttack;
-    return '<div class="matchup-comparison">'+line('Offensive',value(profile(own)?.score,1,'%'),value(profile(enemy)?.score,1,'%'))+line('Ø Sterne',ownHistory?.used?value(ownHistory.avgStars,2,' ★'):'—',enemyHistory?.used?value(enemyHistory.avgStars,2,' ★'):'—')+'</div>'+
-        '<div class="matchup-result-strip">'+tile('RH-Differenz',gap==null?'—':gap===0?'Gleich':(gap>0?'+':'−')+Math.abs(gap)+' RH')+
-        tile(attack?'Erreichte Sterne':'3★-Chance',attack?value(attack.stars,0,' ★'):value(fit?.pct,0,'%'))+
-        tile(attack?'Zerstörung':'Erwartet',attack?value(attack.destructionPercentage,1,'%'):value(fit?.mu,2,' ★'))+
-        tile('Basisstatus',best?value(best.stars,0,' ★')+' · '+value(best.destructionPercentage,0,'%'):'—')+'</div>'+
-        '<p class="note matchup-evidence">'+(attack?'Tatsächliches Angriffsergebnis':'Prognose · keine verbindliche Zielzuweisung')+' · Gegnerhistorie: '+(enemyHistory?.used?enemyHistory.used+' Angriffe':'Keine Historie')+'</p>';
+    return '<div class="matchup-comparison">'+line(tr('Offensive progress'),value(profile(own)?.score,1,'%'),value(profile(enemy)?.score,1,'%'))+line(tr('Avg stars'),ownHistory?.used?value(ownHistory.avgStars,2,' ★'):'—',enemyHistory?.used?value(enemyHistory.avgStars,2,' ★'):'—')+'</div>'+
+        '<div class="matchup-result-strip">'+tile(tr('TH diff'),gap==null?'—':gap===0?tr('Equal'):(gap>0?'+':'−')+Math.abs(gap)+' TH')+
+        tile(attack?tr('Stars earned'):tr('3★ chance'),attack?value(attack.stars,0,' ★'):value(fit?.pct,0,'%'))+
+        tile(attack?tr('Destruction'):tr('Expected'),attack?value(attack.destructionPercentage,1,'%'):value(fit?.mu,2,' ★'))+
+        tile(tr('Base status'),best?value(best.stars,0,' ★')+' · '+value(best.destructionPercentage,0,'%'):'—')+'</div>'+
+        '<p class="note matchup-evidence">'+(attack?tr('Actual attack result'):tr('Forecast · not a binding target'))+' · '+tr('Opponent history')+': '+(enemyHistory?.used?tr('{0} attacks',enemyHistory.used):tr('No history'))+'</p>';
 }
 
 // Shared personal dashboard layout; mirror the war scoreboard (own on left,
@@ -29,18 +30,18 @@ export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,en
     const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
     const player=(m,pos,opponent=false)=>{
         const name=esc(m?.name||m?.tag||'—');
-        const link=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="Gegnerprofil öffnen">'+name+'</button>':'';
+        const link=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="'+tr('Open opponent profile')+'">'+name+'</button>':'';
         return warPlayerCell(m,pos,{personal:true,enemy:opponent,link});
     };
     const metric=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
     return '<div class="dashboard-compact-matchup">'+(label?'<p class="note dashboard-matchup-status">'+esc(label)+'</p>':'')+
         '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>'+
-        '<div class="dashboard-matchup-kpis">'+(attack?metric('Erreicht',value(attack.stars,0,' ★'))+metric('Zerstörung',value(attack.destructionPercentage,1,'%'))+metric('Erwartet · rekonstr.',value(fit?.mu,2,' ★')):metric('3★-Chance',value(fit?.pct,0,'%'))+metric('Erwartete Sterne',value(fit?.mu,2,' ★'))+metric('Gegner Ø Sterne',history?.used?value(history.avgStars,2,' ★'):'—'))+'</div></div>';
+        '<div class="dashboard-matchup-kpis">'+(attack?metric(tr('Achieved'),value(attack.stars,0,' ★'))+metric(tr('Destruction'),value(attack.destructionPercentage,1,'%'))+metric(tr('Expected · reconstr.'),value(fit?.mu,2,' ★')):metric(tr('3★ chance'),value(fit?.pct,0,'%'))+metric(tr('Expected stars'),value(fit?.mu,2,' ★'))+metric(tr('Opponent avg stars'),history?.used?value(history.avgStars,2,' ★'):'—'))+'</div></div>';
 }
 
 
 // Both dashboard war formats use the same card; only CWL assigns a round grid slot.
-export function dashboardPersonalMatchupHtml({round=false,status,selected,content='',empty='Kein festes Angriffsziel verfügbar.'}){
+export function dashboardPersonalMatchupHtml({round=false,status,selected,content='',empty=tr('No fixed target available.')}){
     const tone=selected?(status==='Vorläufig'?'prep':'win'):'draw';
-    return '<section class="card dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">Mein Matchup</h2><span class="badge '+tone+'">'+esc(status)+'</span></div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(empty)+'</p>')+'</section>';
+    return '<section class="card dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">' +tr('My matchup')+'</h2><span class="badge '+tone+'">'+esc(status)+'</span></div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(empty)+'</p>')+'</section>';
 }

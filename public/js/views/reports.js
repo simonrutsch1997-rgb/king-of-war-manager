@@ -299,7 +299,7 @@ function renderRaidPlayers(body, state) {
             const th=raidTownHall({tag});
             const membership=raidMembershipLabel(tag);
             content+='<section class="card"><div class="raid-week-heading"><div class="member-identity">'+(th?'<img class="th-img" src="'+thImg(th)+'" alt="">':'')+
-                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?raidMembershipBadge(membership)+' · ':'')+(th?(member?'Rathaus ':'Zuletzt erfasst: RH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
+                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?raidMembershipBadge(membership)+' · ':'')+(th?(member?'TH ':'Zuletzt erfasst: TH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
                 select('raidPlayer','Spieler',orderedNames.map(([value,label])=>({value,label:[label,raidMembershipLabel(value)].filter(Boolean).join(' · ')})),tag)+'</div>'+
                 '<div class="raid-week-kpis raid-player-kpis">'+kpi('Teilnahme',eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—','Belegte Kaderwochenenden')+
                 kpi('Angriffe genutzt',usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—','Einsätze mit bekanntem Limit')+
@@ -335,7 +335,7 @@ function renderRaidPlayers(body, state) {
 const pctCell = (v, digits = 0) => v == null ? '—' : `${(v * 100).toFixed(digits)}%`;
 const fix = (v, d = 2) => v == null ? '—' : num(v, d);
 const rangeLabel = (r) => rangeOptions.find(o => o.value === r)?.label || tr("All time");
-const playerCell = (r) => `<div class="cell-player"><img src="${thImg(r.th)}" alt="TH${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>`;
+const playerCell = (r) => `<div class="cell-player"><img src="${thImg(r.th)}" alt="TH ${r.th}"><a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a></div>`;
 // Use the original stored API badges; never substitute another clan's emblem.
 export function reportClanCell(clan, id, fallback='—', prefix='') {
     const name=clan?.name||clan?.tag||fallback;
@@ -344,7 +344,7 @@ export function reportClanCell(clan, id, fallback='—', prefix='') {
     return `<span class="cw-report-identity">${badge?`<img src="${esc(badge)}" alt="" loading="lazy">`:`<span class="cw-report-icon-placeholder" aria-hidden="true">${icons.shield}</span>`}${id?`<a class="player-link" href="#/wars/${encodeURIComponent(id)}" title="${text}">${text}</a>`:`<span title="${text}">${text}</span>`}</span>`;
 }
 function reportTargetCell(member, name) {
-    return `<span class="cw-report-identity">${member?.townhallLevel?`<img src="${esc(thImg(member.townhallLevel))}" alt="TH${esc(member.townhallLevel)}" loading="lazy">`:''}<span>${esc(name)}</span></span>`;
+    return `<span class="cw-report-identity">${member?.townhallLevel?`<img src="${esc(thImg(member.townhallLevel))}" alt="TH ${esc(member.townhallLevel)}" loading="lazy">`:''}<span>${esc(name)}</span></span>`;
 }
 const warKinds = [{ value: 'all', label: tr("All wars") }, { value: 'regular', label: tr("Regular") }, { value: 'cwl', label: tr("CWL") }];
 const kindLabel = (k) => k === 'all' ? tr("all wars") : k === 'cwl' ? tr("CWL wars") : tr("regular wars");
@@ -573,7 +573,7 @@ const REPORTS = [
             body.innerHTML = `<div class="controls">${chips('limit', tr("Wars"), [{ value: '10', label: tr("Last 10") }, { value: '25', label: tr("Last 25") }, { value: 'all', label: tr("All tracked") }], s.limit)} ${chips('kind',tr("Wars"),warKinds,s.kind)}</div>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">Unser aktuelles Prognosemodell</h2><p class="card-sub">Rückrechnung vor Kampfbeginn · keine gespeicherten damaligen Prognosen</p></div><span class="badge gold">Matchup-Modell</span></div>
                     <div class="cw-report-data-grid cw-forecast-method">
-                        <div class="cw-report-metric"><strong>1 · Matchups</strong><span class="note">Rathausstufen, individuelle Stern- und Zerstörungsleistung gegen vergleichbare Ziele; Clanwerte als Rückfall bei wenig Daten.</span></div>
+                        <div class="cw-report-metric"><strong>1 · Matchups</strong><span class="note">TH-Stufen, individuelle Stern- und Zerstörungsleistung gegen vergleichbare Ziele; Clanwerte als Rückfall bei wenig Daten.</span></div>
                         <div class="cw-report-metric"><strong>2 · Ausbau &amp; Teilnahme</strong><span class="note">Rush-Korrektur aus ausreichend datierten lokalen Messungen; erwartete Angriffsquote und Kriegsformat.</span></div>
                         <div class="cw-report-metric"><strong>3 · Simulation</strong><span class="note">2.000 simulierte Verläufe, bestes Ergebnis jeder Basis zählt; bei Sterngleichheit entscheidet Zerstörung.</span></div>
                         <div class="cw-report-metric"><strong>4 · Kalibrierung</strong><span class="note">Bis zu 20 frühere vollständig erfasste Kriege korrigieren die Ausgangsstärke; nach Kampfbeginn fließen tatsächliche Angriffe ein.</span></div>

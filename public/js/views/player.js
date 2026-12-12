@@ -68,7 +68,7 @@ export function render(root, { tag }) {
                 <div class="player-profile-identity">
                     <div class="player-profile-townhall"><img id="playerTownHall" src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}"></div>
                     <div class="player-profile-copy"><h1 class="page-title" id="playerName">${esc(name)}</h1>
-                    <p class="page-sub" id="playerIdentity">${esc(tag)} · TH${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
+                    <p class="page-sub" id="playerIdentity">${esc(tag)} · TH ${th ?? '?'} · ${roleNames[role] || (last?tr("Former member"):tr("Player"))}${current ? ` · XP ${current.expLevel}` : ''}</p>
                     <p class="page-sub ${current ? '' : 'down'}">${tenure}</p><div id="plStatus" class="row-wrap">${current?newMemberBadge(joined):''}<span id="plRuleStatus" class="row-wrap"></span>${current&&showValue?`<span id="plRecommendation" class="row-wrap"></span><span id="plActivityStatus" class="row-wrap">${activityBadge(null,true)}</span>`:""}</div></div>
                 </div>
                 ${exportButtons()}
@@ -214,21 +214,21 @@ export function render(root, { tag }) {
             if(!current&&p?.name){
                 root.querySelector('#playerName').textContent=p.name;
                 if(p.th){const image=root.querySelector('#playerTownHall');image.src=thImg(p.th);image.alt=tr('Town Hall {0}',p.th);}
-                root.querySelector('#playerIdentity').textContent=tag+' · TH'+(p.th??'?')+(p.clan?.name?' · '+p.clan.name:'');
+                root.querySelector('#playerIdentity').textContent=tag+' · TH '+(p.th??'?')+(p.clan?.name?' · '+p.clan.name:'');
             }
         },()=>!cancelled);
         const atkCols = [
             { key: 'date', label: tr("Date"), value: r => r.date.getTime(), render: r => `${fmtDay(r.date)}${r.kind === 'cwl' ? (" <span class=\"badge gold\">" + tr("CWL") + "</span>") : ''}`, exportValue: r => r.date.toISOString().slice(0, 10) },
             { key: 'opp', label: tr("Opponent"), value: r => r.opponent, render: r => esc(r.opponent||"—") },
-            { key: 'target', label: tr("Target"), value: r => r.defPos, render: r => `${esc(r.defPos ?? '?')} · TH${r.defTh ?? '?'}`, exportValue: r => `#${r.defPos} TH${r.defTh}` },
+            { key: 'target', label: tr("Target"), value: r => r.defPos, render: r => `${esc(r.defPos ?? '?')} · TH ${r.defTh ?? '?'}`, exportValue: r => `#${r.defPos} TH ${r.defTh}` },
             { key: 'diff', label: tr("TH diff"), num: true, value: r => r.defTh != null && r.myTh != null ? r.defTh - r.myTh : null, render: r => r.defTh != null && r.myTh != null ? (r.defTh - r.myTh > 0 ? `+${r.defTh - r.myTh}` : `${r.defTh - r.myTh}`) : '—' },
             { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars, render: r => starsHtml(r.stars) },
             { key: 'dest', label: tr("Destruction"), num: true, value: r => r.dest, render: r => `${r.dest}%` }
         ];
         const matchCols=[
             {key:'kind',label:tr('Wars'),value:r=>r.kind==='cwl'?'CWL':'CW'},
-            {key:'th',label:tr('Attacker TH'),num:true,value:r=>r.th,render:r=>'TH'+r.th},
-            {key:'target',label:tr('Target'),num:true,value:r=>r.targetTh,render:r=>'TH'+r.targetTh+' ('+(r.targetTh===r.th?'±0':r.targetTh-r.th>0?'+'+(r.targetTh-r.th):r.targetTh-r.th)+')'},
+            {key:'th',label:tr('Attacker TH'),num:true,value:r=>r.th,render:r=>'TH '+r.th},
+            {key:'target',label:tr('Target'),num:true,value:r=>r.targetTh,render:r=>'TH '+r.targetTh+' ('+(r.targetTh===r.th?'±0':r.targetTh-r.th>0?'+'+(r.targetTh-r.th):r.targetTh-r.th)+')'},
             {key:'n',label:tr('Attacks'),num:true,value:r=>r.n},
             {key:'avg',label:tr('Avg stars'),num:true,value:r=>r.stars/r.n,render:r=>num(r.stars/r.n,2)},
             {key:'dest',label:tr('Avg destruction'),num:true,value:r=>r.dest/r.n,render:r=>num(r.dest/r.n,1)+'%'},
@@ -252,7 +252,7 @@ export function render(root, { tag }) {
                 { name: tr("Raids"), ...tableData(raidCols, raids) },
                 ...(showValue||ownProfile?[{ name: "Spendenzähler je Tagesstand", header: [tr("Date"), tr("Donated"), tr("Received")], body: (donation||[]).map(d => d.slice(0,3)) }]:[])
             ]),
-            pdf: () => exportPdf(title, `${tag} · TH${th}`, [
+            pdf: () => exportPdf(title, `${tag} · TH ${th}`, [
                 { title: tr("War attacks"), ...tableData(atkCols, attacks) },
                 { title: tr("Raid Weekends"), ...tableData(raidCols, raids) }
             ])

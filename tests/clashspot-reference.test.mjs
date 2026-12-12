@@ -10,7 +10,7 @@ const canvas=(labels,data,chart='CS.Charts.ChartBar')=>'<canvas height="400" dat
 function html(f=fixture){
     return '<html>'+canvas(f.towns.map((_,i)=>i+6),[{values:f.towns}])+canvas(leagueNames,[{values:f.leagues}])+canvas(leagueNames,f.rows.map((values,i)=>({label:String(i+7),values})))+canvas(leagueNames,[],'CS.Charts.ChartBarPercent')+'</html>';
 }
-test('ClashSpot uploaded snapshot: exact counts, all 36 leagues and RH17 comparison',()=>{
+test('ClashSpot uploaded snapshot: exact counts, all 36 leagues and TH17 comparison',()=>{
     const r=parseClashSpot(html(),now),d=distributionForTH(r,17,105000031);
     assert.equal(r.total,19501468);assert.equal(r.activeTotal,25567920);assert.equal(r.tiers.length,36);assert.equal(r.minorDiscrepancies,2);
     assert.equal(d.total,1909211);assert.equal(d.lower.toFixed(2),'91.63');assert.equal(d.equal.toFixed(2),'5.25');assert.equal(d.higher.toFixed(2),'3.12');assert.equal(d.mean.toFixed(2),'26.35');assert.equal(d.median,105000026);
