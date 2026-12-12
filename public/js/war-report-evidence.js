@@ -1,4 +1,4 @@
-import {normalizedDate} from './combat-evidence.js';
+import {normalizedDate,warKey} from './combat-evidence.js';
 
 /** This report consumes the current management observation; it never invents
  * a separate management policy or infers decisions from raw violation totals. */
@@ -10,10 +10,14 @@ export function reportManagementEvidence(results,members,assessment,now=Date.now
         const r=current.get(m.tag);
         const applicable=results.filter(x=>x.members.some(p=>p.tag===m.tag)&&x.confirmed&&
             Date.parse(normalizedDate(x.war.endTime))>=cutoff&&Date.parse(normalizedDate(x.war.endTime))<=now);
-        const actual=new Set(r?.observation?.events?.map(e=>e.key)||[]);
-        const events=applicable.filter(x=>actual.has('war:regular:'+normalizedDate(x.war.endTime))).length;
+        const actual=new Map((r?.ruleEvents||[]).filter(e=>e.rule==='missed').map(e=>[e.event_key,e]));
+        const matched=applicable.map(({war})=>actual.get('war:'+warKey({
+            tag:m.tag, date:war.endTime, clan:war.clan?.tag??null,
+            enemy:war.opponent?.tag??war.id, kind:'CW'
+        }))).filter(Boolean);
+        const events=matched.filter(e=>!e.waived).length;
         const rule=r?.assessments?.find(a=>a.rule==='missed');
-        const known=!!r&&!!settings&&applicable.length>0&&(events>0||!settings.rules?.missed?.enabled||['pass','fail','grace'].includes(rule?.status));
+        const known=!!r&&!!settings&&applicable.length>0&&(matched.length>0||!settings.rules?.missed?.enabled||['pass','fail','grace'].includes(rule?.status));
         return {...m,managementEvents:known?events:null,managementRecommendation:r?.recommendation??null,managementKnownWars:applicable.length};
     });
 }
