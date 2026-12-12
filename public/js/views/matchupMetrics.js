@@ -39,6 +39,7 @@ export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,en
 }
 
 // Both dashboard war formats use the same card; only CWL assigns a round grid slot.
+export function personalMatchupSurfaceClass(){return 'war-personal-surface';}
 export function dashboardPersonalMatchupHtml({round=false,status,selected,content='',empty=tr('No fixed target available.')}){
-    return '<section class="card dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">' +tr('My matchup')+'</h2>'+personalLineupBadge(status,selected)+'</div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(uiText(empty))+'</p>')+'</section>';
+    return '<section class="card war-personal-surface dashboard-war-personal'+(round?' dashboard-round-personal':'')+'"><div class="card-head"><h2 class="card-title">' +tr('My matchup')+'</h2>'+personalLineupBadge(status,selected)+'</div>'+(content||'<p class="note dashboard-matchup-empty">'+esc(uiText(empty))+'</p>')+'</section>';
 }

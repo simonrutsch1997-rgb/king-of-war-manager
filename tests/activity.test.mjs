@@ -288,6 +288,7 @@ test('archived own-clan CWL counts in current roster statistics and minimum part
 
 test('one missed event per CW regardless of missed attack count; CWL stays separate',()=>{
     const data=fixture(),settings=defaultRules();
+    data.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
     settings.graceDays=0;
     settings.rules.missed={enabled:true,value:2};
     data.wars[0].clan.members[1].attacks=[{stars:2}];
@@ -389,6 +390,7 @@ test('donation rule and management metrics use the same valid days across season
 
 test('each of the eight rules independently passes at its threshold, fails beyond it and ignores disabled rules',()=>{
  const f=fixture();
+ f.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
  f.donations={players:{A:Array.from({length:31},(_,i)=>[date(30-i),5*i,10*i,'season'])}};
  f.wars[0].clan.members[0].attacks=[{stars:2}];
  f.raids.forEach(r=>Object.assign(r.members[0],{attackLimit:5,bonusAttackLimit:1})); f.raids[0].members[0].attacks=5; f.raids[0].totalAttacks=5;
@@ -418,4 +420,42 @@ test('all covered Clan Games in the rules window count, rather than only the lat
  {tag:'B',startAt:at(47),valueAt:at(39),startValue:10000,value:14000}]});
  const a=byTag(activityRows(data,rules,NOW)).A;
  assert.equal(a.assessments.find(x=>x.rule==='games').status,'fail');
+});
+
+test('optional second attack is excused only with evidence, first still required',async()=>{
+ const {cwMissedAttackDecision}=await import('../public/js/warPlan.js');
+ const m={tag:'A'}, w={kind:'regular',state:'warEnded',teamSize:5,startTime:'20261201T100000.000Z',clan:{stars:15,destructionPercentage:100},opponent:{stars:15,destructionPercentage:100}};
+ assert.equal(cwMissedAttackDecision(w,m,null,2),'excused');
+ assert.equal(cwMissedAttackDecision(w,m,null,1),'missed');
+ const loss={...w,clan:{stars:13,destructionPercentage:94}};
+ assert.equal(cwMissedAttackDecision(loss,m,null,2),'missed');
+ assert.equal(cwMissedAttackDecision({...loss,opponent:{stars:12,destructionPercentage:90}},m,null,2),'excused');
+ assert.equal(cwMissedAttackDecision({...loss,opponent:{}},m,null,2),'unclear');
+ assert.equal(cwMissedAttackDecision(w,m,{slots:{A:[{}, {target:'B'}]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T09:00:00Z'},2),'missed');
+});
+
+test('waiving a confirmed war event changes rule score but not actual attacks and stars',()=>{
+ const data=fixture(),settings=defaultRules();settings.graceDays=0;settings.rules.missed={enabled:true,value:0};
+ data.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
+ data.wars[0].clan.members[0].attacks=[{stars:2}];
+ const before=byTag(activityRows(data,settings,NOW)).A;
+ const events=before.ruleEvents.filter(e=>e.rule==='missed');assert.ok(events.length);
+ data.ruleOverrides=events.map(e=>({tag:'A',rule:e.rule,event_key:e.event_key,action:'waive'}));
+ const after=byTag(activityRows(data,settings,NOW)).A;
+ assert.equal(after.assessments.find(a=>a.rule==='missed').status,'pass');
+ assert.equal(after.missed,before.missed);assert.equal(after.avgStars,before.avgStars);assert.equal(after.attackCount,before.attackCount);
+ assert.ok(after.ruleEvents.filter(e=>e.rule==='missed').every(e=>e.waived));
+});
+
+test('live full clear removes only optional second tasks and preserves physical slots',async()=>{
+ const {cwOpenAttackCount,cwMissedAttackDecision}=await import('../public/js/warPlan.js');
+ const w={kind:'regular',state:'inWar',teamSize:2,startTime:'20261201T100000.000Z',clan:{stars:6,destructionPercentage:100},opponent:{stars:5,destructionPercentage:95}};
+ const m={tag:'A'};
+ assert.equal(cwOpenAttackCount(w,m,null,2),1);
+ assert.equal(cwOpenAttackCount(w,m,null,1),0);
+ assert.equal(cwOpenAttackCount({...w,kind:'cwl'},m,null,1),1);
+ assert.equal(cwOpenAttackCount({...w,clan:{stars:5,destructionPercentage:95}},m,null,1),1);
+ const binding={slots:{A:[{}, {target:'B'}]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T09:00:00Z'};
+ assert.equal(cwOpenAttackCount(w,m,binding,1),1);
+ assert.equal(cwMissedAttackDecision({...w,state:'warEnded'},m,{...binding,updatedAt:'2026-12-01T11:00:00Z'},2),'unclear');
 });

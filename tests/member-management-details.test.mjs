@@ -14,7 +14,7 @@ test('profile lists confirmed breaches first, exact eligible war and unknown val
     rules.rules.missed={enabled:true,value:0};
     rules.rules.games={enabled:true,value:4000};
     const m={tag:'#P0Y',name:'Player',townHallLevel:17};
-    const war={id:'war-test',kind:'regular',state:'warEnded',startTime:'2026-12-07T12:00:00Z',endTime:'2026-12-08T12:00:00Z',attacksPerMember:2,teamSize:1,clan:{attacks:1,members:[{tag:m.tag,attacks:[{stars:3,destructionPercentage:100}]}]},opponent:{name:'Rival <Clan>'}};
+    const war={id:'war-test',kind:'regular',state:'warEnded',startTime:'2026-12-07T12:00:00Z',endTime:'2026-12-08T12:00:00Z',attacksPerMember:2,teamSize:1,clan:{attacks:1,stars:1,destructionPercentage:50,members:[{tag:m.tag,attacks:[{stars:3,destructionPercentage:100}]}]},opponent:{name:'Rival <Clan>',stars:2,destructionPercentage:75}};
     const [row]=activityRows({members:[m],wars:[war,{...war,id:'old',startTime:'2026-11-01T12:00:00Z',endTime:'2026-11-02T12:00:00Z'}],history:{joinedAt:{[m.tag]:{date:'2026-12-01'}}}},rules,now);
     assert.equal(row.missedWars.length,1);
     assert.equal(row.missedWars[0].missing,1);
@@ -44,4 +44,11 @@ test('regular members see no management tab or recommendation badge',()=>{
         store.session={shared:true};
         assert.match(memberNav('roster'),/members\/assessment/);
     }finally{store.session=previous;}
+});
+
+test('shared player violation editor renders scoped actions and preserves waived event state',async()=>{
+ const {ruleViolationEditorHtml}=await import('../public/js/views/managementDetails.js');
+ const settings=defaultRules();settings.rules.missed.enabled=true;
+ const html=ruleViolationEditorHtml({tag:'#P0Y',ruleEvents:[{rule:'missed',event_key:'war:<test>',label:'<Rival>',waived:false},{rule:'missed',event_key:'war:old',label:'Old',waived:true}]},settings);
+ assert.match(html,/data-rule-tag="#P0Y"/);assert.match(html,/data-rule-event="war:&lt;test&gt;"/);assert.match(html,/data-waived="true"/);assert.doesNotMatch(html,/<Rival>/);
 });

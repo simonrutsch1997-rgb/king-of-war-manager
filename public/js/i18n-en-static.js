@@ -1,5 +1,11 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Kriegsregeln": "War rules",
+    "Strategie und Zielabdeckung": "Strategy and target coverage",
+    "Angriffsziele": "Attack targets",
+
+    "Freier Platz": "Empty slot",
+
     "Rekonstruktion": "Reconstruction",
     "Kriegsdaten": "War data",
     "Kriegslog": "War log",
@@ -1671,4 +1677,14 @@ export default {
     "★ erwartet · verbindliche Ziele berücksichtigt": "★ expected · binding targets included",
     "★ gegenüber aktuellem Stand": "★ vs current score",
     "★ · vorher": "★ · previous"
+,
+    "Regelverstöße verwalten":"Manage rule violations",
+    "Aufhebungen ändern keine tatsächlichen Statistiken.":"Waivers do not change actual statistics.",
+    "Aufgehoben":"Waived",
+    "Gewertet":"Counted",
+    "Aufheben":"Waive",
+    "Wiederherstellen":"Restore",
+    "Keine Regelverstöße":"No rule violations",
+    "Änderung konnte nicht gespeichert werden.":"Change could not be saved.",
+    "Bei Bedarf.":"When needed."
 };

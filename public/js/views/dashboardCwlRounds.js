@@ -1,3 +1,5 @@
+import {taskCard} from './operational.js';
+import {warTasks} from '../operational.js';
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
 import {cwlPersonalLineupStatus} from './warStatus.js';
@@ -69,7 +71,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         const match=selectedPersonal?memberCwlComparison({season,clan,war:r.war,opponent:data.opponent,lineup,roster:rosterMap,round,tag:personal.tag,tactic,roundData:data,withPersonal:true}).personal:'';
         const personalStatus=personal?cwlPersonalLineupStatus(data,personal.tag):'';
         const personalHtml=personal?dashboardPersonalMatchupHtml({round:true,status:personalStatus,selected:!!selectedPersonal,content:match,empty:selectedPersonal?uiText("Kein festes Angriffsziel verfügbar."):lineup?.length?uiText("Für diese Runde ist kein Angriff vorgesehen."):uiText("Die Aufstellung ist noch nicht freigegeben.")}):'';
-        panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:forecast===undefined?undefined:f??null,roundData:data,title:(uiText("Runde")+" ")+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,roundData:data,forecast:forecast===undefined?undefined:f??null}))+personalHtml+
+        panel.innerHTML=(r.war?warHero(r.war,{overview:true,combatDetail:true,roundDashboard:true,forecast:forecast===undefined?undefined:f??null,roundData:data,title:(uiText("Runde")+" ")+round,link:false}):futureCwlHero({round:round,clan,opponent,teamSize:size,season:season.season,ownRoster,enemyRoster:roster,roundData:data,forecast:forecast===undefined?undefined:f??null}))+personalHtml+(r.war?taskCard(warTasks(r.war),{title:'War tasks',metric:'Open attacks',unit:'attacks',admin:store.session?.shared===true,link:store.session?.shared===true?'#/cwl/rounds/'+encodeURIComponent(season.season)+'/'+round:null,label:'War plan'}):'')+
             (r.war?dashboardWarDetailsHtml(r.war,{comparison,roundData:data,season:season.season,round}):dashboardWarDetailsHtml({clan:{...clan,members:ownRoster},opponent:{...opponent,name:opponent?.name||uiText("Gegner offen"),members:roster},kind:'cwl',teamSize:size,id:'dashboard-'+season.season+'-'+round,startTime:new Date(now).toISOString().replace(/[-:]/g,''),state:'preparation'},{projected:true,comparison,roundData:data,season:season.season,round}))+departureCard+
             dashboardOpponentRosterHtml({opponent,warId:r.war?.id||season.season,roster,subtitle:actual?.length?uiText("Spielaufstellung"):enemySource==='partial'?uiText("Teilweise erfasst"):estimated.length?uiText("Voraussichtliche Aufstellung")+(!r.opponent&&candidate?(" "+uiText("· Gegnerchance")+" ")+num(candidate.p*100,0)+'%':''):uiText("Keine Aufstellung verfügbar")});
         // A shared set of grid tracks, not just a shared outer height. Each

@@ -75,12 +75,12 @@ export function render(root, { tab = 'activity', status } = {}) {
     let alive = true;
     const content = root.querySelector('#activityContent');
     let documentData = null;
-    let rows = [], donationHistory=null;
+    let rows = [], donationHistory=null,ruleOverrides=[];
     let columns = [];
     let loading = false;
     let saving = false;
     const enabled = () => Object.values(documentData?.settings?.rules || {}).filter(r=>r.enabled).length;
-    const buildRows = () => currentActivityRows(documentData.settings,donationHistory);
+    const buildRows = () => currentActivityRows(documentData.settings,donationHistory,ruleOverrides);
     const latestSeason = () => store.dataAvailability.games !== false ? store.games?.seasons?.[0] : null;
     const show = () => {
         if (!alive || !documentData) return;
@@ -202,7 +202,7 @@ export function render(root, { tab = 'activity', status } = {}) {
         if (loading || saving) return;
         loading=true;
         content.innerHTML=`<p class="note">${tr("Loading clan rules…")}</p>`;
-        try { const data=await readRules();if(selectedTab!=='rules'&&data.settings.rules.donations.enabled)donationHistory=await fetchDonations(new Date(Date.now()-(data.settings.periodDays+1)*86400000).toISOString().slice(0,10)).catch(()=>null);if(alive){documentData=data;show();} }
+        try { const data=await readRules();if(store.session?.shared===true&&selectedTab!=='rules'){const response=await fetch('api/activity-monitor',{cache:'no-store'});if(response.ok)ruleOverrides=(await response.json()).ruleOverrides||[];}if(selectedTab!=='rules'&&data.settings.rules.donations.enabled)donationHistory=await fetchDonations(new Date(Date.now()-(data.settings.periodDays+1)*86400000).toISOString().slice(0,10)).catch(()=>null);if(alive){documentData=data;show();} }
         catch {if(alive){content.innerHTML=`<section class="card"><p class="note">${tr("Could not load clan rules.")}</p><button class="btn" id="activityRetry">${tr("Retry")}</button></section>`;content.querySelector('#activityRetry').addEventListener('click',load);}}
         finally {loading=false;}
     }

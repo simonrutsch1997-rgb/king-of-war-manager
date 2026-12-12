@@ -27,7 +27,7 @@ export function assessmentRows(data,rules,{settings,profiles={},evidence,donatio
     const roster=new Map(data.members.map(m=>[m.tag,m]));
     const recruitment=recruitmentAssessments(data,recruitmentReference,now,history);
     const date=new Date(now).toISOString().slice(0,10);
-    return activityRows({...data,donations},rules,now).map(r=>{
+    return activityRows({...data,donations,ruleOverrides:monitor?.ruleOverrides??data.ruleOverrides},rules,now).map(r=>{
         const a=activityAssessment(r.tag,evidence?.[r.tag],{...data,wars:data.activityWars||data.wars},now);
         const m=roster.get(r.tag),level=m?.townHallLevel??m?.townhallLevel;
         const defense=context?.defenses.get(r.tag)??defenseRisk(history,r.tag,level);

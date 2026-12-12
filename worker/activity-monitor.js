@@ -17,6 +17,10 @@ import {normalizeTag} from './coc.js';
 
 const decode=x=>x instanceof api.RawJson?JSON.parse(x.text):x;
 const response=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
+async function ruleOverrides(db){
+ const {results}=await db.prepare('SELECT * FROM rule_violation_overrides ORDER BY id').all();
+ return [...new Map(results.map(r=>[JSON.stringify([r.tag,r.rule,r.event_key]),r])).values()];
+}
 export async function saveMonitorSnapshot(env,now=Date.now()){
     const db=env.DB, date=new Date(now).toISOString().slice(0,10);
     if(await db.prepare('SELECT date FROM activity_monitor_daily WHERE date=?').bind(date).first())return;
@@ -30,7 +34,7 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const settings=valueDoc?validateValueSettings(JSON.parse(valueDoc.data)):defaultValueSettings();
     if(!rules||!settings)return;
     const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');
-    const data={clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,matchupProfiles:datedProfiles,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
+    const data={ruleOverrides:await ruleOverrides(db),clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,matchupProfiles:datedProfiles,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
     if(!data.available.clan)return;
     const profileMap=profiles;
     const donations=rules.rules.donations.enabled?await api.getDonations(db,new Date(now-(rules.periodDays+1)*86400000).toISOString().slice(0,10),date):null;
@@ -75,11 +79,20 @@ export async function handleActivityMonitor(req,env,user){
                 FROM activity_monitor_daily d JOIN json_each(d.data,'$.rows') r
                 WHERE d.date>=date('now','-359 days') AND json_extract(d.data,'$.scoreComparable')=1 GROUP BY d.date ORDER BY d.date`).all()
         ]);
-        return response({history:history.results.reverse().map(r=>({date:r.date,...JSON.parse(r.data)})),notes:notes.results,scoreHistory:scoreHistory.results});
+        return response({ruleOverrides:await ruleOverrides(db),history:history.results.reverse().map(r=>({date:r.date,...JSON.parse(r.data)})),notes:notes.results,scoreHistory:scoreHistory.results});
     }
     if(req.method!=='POST')return response({error:'Method not allowed'},405);
     checkCsrf(req);
     const b=await readJson(req);
+    if(b.action==='waive-violation'||b.action==='restore-violation'){
+        const tag=normalizeTag(b.tag),rule=b.rule,key=b.event_key,reason=typeof b.reason==='string'?b.reason.trim():'';
+        if(!tag||tag!==b.tag||!['missed','missedCwl','games','raids','raidAttacks','cw','stars','donations'].includes(rule)||typeof key!=='string'||key.length>500||!key.startsWith(rule==='games'?'games:':['raids','raidAttacks'].includes(rule)?'raid:':['cw','stars','donations'].includes(rule)?'assessment:'+rule+':':'war:')||reason.length>1000)return response({error:'Invalid violation'},400);
+        const previous=await db.prepare('SELECT action FROM rule_violation_overrides WHERE tag=? AND rule=? AND event_key=? ORDER BY id DESC LIMIT 1').bind(tag,rule,key).first();
+        const action=b.action==='waive-violation'?'waive':'restore';
+        if(previous?.action===action||action==='restore'&&previous?.action!=='waive')return response({ok:true});
+        await db.prepare('INSERT INTO rule_violation_overrides(tag,rule,event_key,action,reason,actor,created_at) VALUES(?,?,?,?,?,?,?)').bind(tag,rule,key,action,reason,user.name||user.tag||'Admin',new Date().toISOString()).run();
+        return response({ok:true});
+    }
     if(b.action==='delete'){
         if(!Number.isSafeInteger(b.id)||b.id<1)return response({error:'Invalid entry'},400);
         const result=await db.prepare('DELETE FROM activity_monitor_notes WHERE id=? AND kind<>\'warning\'').bind(b.id).run();

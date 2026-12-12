@@ -1,3 +1,4 @@
+import {warComparisonMetricHtml} from './warMatchupRow.js';
 import {clanBadgeHtml,clanIdentityHtml} from './clanCard.js';
 import {preBattlePlan} from '../warPlan.js';
 import {warPhaseStatusBadge} from './warStatus.js';
@@ -92,7 +93,7 @@ function unifiedWarHero({war,phase,roundData=null,forecast=undefined,forecastSou
     const badge=phaseBadge(future?'future':phase,war.kind,war.round,true);
     const size=war.teamSize?war.teamSize+' v '+war.teamSize:'—';
     const scoreLabel=upcoming?tr('Expected final score'):phase==='ended'?resultBadge(result):phase==='unconfirmed'?uiText("Endstand unbestätigt"):uiText("Aktueller Stand");
-    return '<section class="card war-hero'+(future?' cwl-future-hero':'')+' dashboard-unified-war'+'" aria-label="'+esc(title||tr('War against {0}',enemy?.name||'—'))+'">'+
+    return '<section class="card war-hero'+(future?' cwl-future-hero':'')+' dashboard-unified-war'+'"'+(!future&&war.id?' data-war-hero-id="'+esc(war.id)+'"':'')+' aria-label="'+esc(title||tr('War against {0}',enemy?.name||'—'))+'">'+
         '<div class="war-hero-top"><div class="row-wrap">'+badge+'</div><span class="countdown">'+time+'</span></div>'+
         '<div class="scoreboard">'+team(own)+'<div class="score"><p class="score-num '+(result==='win'?'up':result==='loss'?'down':'')+'"'+(future?' data-cwl-hero-score="'+war.round+'"':'')+'>'+score(own,'us')+'<span class="muted"> – </span>'+score(enemy,'them')+'</p>'+
         '<div class="score-sub">'+scoreLabel+'</div><p class="score-sub"'+(phase==='preparation'?' data-prep-dest':future?' data-cwl-hero-dest="'+war.round+'"':'')+'>'+dest(own,'us')+' · '+dest(enemy,'them')+'</p><p class="score-sub">'+size+'</p></div>'+team(enemy,true)+'</div>'+
@@ -150,21 +151,25 @@ function dashboardForecastHtml(p,source,bar=true,result=null,upcoming=false){
 // scoreboard geometry. Replays are explicitly reconstructed and lazy.
 function mountOverviewWarAnalysis(root){
     if(store.session?.shared!==true)return;
-    for(const box of root.querySelectorAll('[data-war-analysis-id]')){
+    const mounted=new Set();
+    for(const box of [...root.querySelectorAll('[data-war-analysis-id]'),...root.querySelectorAll('[data-war-hero-id]')]){
         if(box.querySelector('[data-shared-war-analysis]'))continue;
-        const id=box.dataset.warAnalysisId;
+        const id=box.dataset.warAnalysisId||box.dataset.warHeroId;
+        if(mounted.has(id))continue;
+        mounted.add(id);
+        if([...root.querySelectorAll('[data-shared-war-analysis]')].some(e=>e.dataset.sharedWarAnalysis===id))continue;
         const war=store.wars.find(w=>w.id===id)??store.cwl.flatMap(s=>s.wars||[]).find(w=>w.id===id);
         if(!war||!['inWar','ended','unconfirmed'].includes(warPhase(war)))continue;
         const disclosure=document.createElement('details');
         disclosure.className='war-analysis-detail';
-        disclosure.dataset.sharedWarAnalysis='';
+        disclosure.dataset.sharedWarAnalysis=id;
         disclosure.innerHTML='<summary>'+uiText("Prognoseverlauf")+' · '+uiText("Rekonstruktion")+'</summary><div data-timeline></div>';
         disclosure.addEventListener('toggle',()=>{if(disclosure.open&&!disclosure.dataset.loaded){disclosure.dataset.loaded='true';drawTimeline(disclosure,war);}});
-        box.append(disclosure);
+        if(box.dataset.warHeroId){disclosure.classList.add('card');box.after(disclosure);}else box.append(disclosure);
     }
 }
 export function fillPredictions(root, { detailed = false } = {}) {
-    if(!detailed)mountOverviewWarAnalysis(root);
+    mountOverviewWarAnalysis(root);
     const slots = root.querySelectorAll('[data-prediction]');
     if (!slots.length) return;
     setTimeout(() => {
@@ -191,7 +196,6 @@ export function fillPredictions(root, { detailed = false } = {}) {
                 if(detailed&&dashboard&&(live||pre)){
                     const detail=live||pre;
                     if(detail.inputs)slot.closest('.war-hero').insertAdjacentHTML('afterend','<section class="card war-analysis-detail">'+explainHtml(detail,war)+'</section>');
-                    if(phase!=='preparation'){const hero=slot.closest('.war-hero');hero.insertAdjacentHTML('afterend',("<details class=\"card war-analysis-detail\"><summary>"+uiText("Prognoseverlauf")+"</summary><div data-timeline></div></details>"));drawTimeline(hero.nextElementSibling,war);}
                 }else if (detailed && phase !== 'preparation') drawTimeline(slot, war);
             } catch (e) {
                 console.error(tr("Prediction failed"), e);
@@ -437,7 +441,7 @@ export function overviewWarComparison(war,phase,forecast=null,dashboard=false){
     const sides=[war.clan,war.opponent],th=sides.map(s=>townHallStats(s.members||[]));
     const stats=sides.map(s=>attackStatistics((s.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     const format=v=>v==null?'—':num(v,1);
-    const row=dashboardMetricRow;
+    const row=(label,a,b,x,y)=>warComparisonMetricHtml(label,a,b,x,y,'dashboard-war-metric');
     const upcoming=['future','preparation'].includes(phase);
     const now=Date.now(),cutoff=phase==='ended'?+parseCoc(war.startTime):now;
     const profiles=store.matchupProfiles||[];
@@ -447,8 +451,8 @@ export function overviewWarComparison(war,phase,forecast=null,dashboard=false){
     });
     const metrics=upcoming?[forecast?.us,forecast?.them]:stats.map((stat,i)=>Number.isInteger(sides[i].attacks)&&stat.used===sides[i].attacks?stat:null);
     return '<div class="dashboard-war-comparison'+(dashboard?' dashboard-round-comparison-slot':'')+("\"><div class=\"dashboard-war-metric-label\">"+uiText("Kadervergleich")+"</div>")+
-        row(uiText("Ø TH"),...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'))+
-        row(uiText("Offensivausbau"),...offense)+
-        row(upcoming?uiText("Ø Sterne / Angriff · Prognose"):uiText("Ø Sterne / Angriff"),...metrics.map(t=>format(t?.avgStars)))+
-        row(upcoming?uiText("Dreierquote · Prognose"):uiText("Dreierquote"),...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'))+'</div>';
+        row(uiText("Ø TH"),...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'),...th.map(t=>war.teamSize&&t.known===war.teamSize?t.average/18:null))+
+        row(uiText("Offensivausbau"),...offense,...offense.map(v=>v==='—'?null:parseFloat(v.replace(',','.'))/100))+
+        row(upcoming?uiText("Ø Sterne / Angriff · Prognose"):uiText("Ø Sterne / Angriff"),...metrics.map(t=>format(t?.avgStars)),...metrics.map(t=>Number.isFinite(t?.avgStars)?t.avgStars/3:null))+
+        row(upcoming?uiText("Dreierquote · Prognose"):uiText("Dreierquote"),...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'),...metrics.map(t=>t?.tripleRate))+'</div>';
 }

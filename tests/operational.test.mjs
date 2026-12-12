@@ -63,3 +63,18 @@ test('all current raid members have open tasks before anyone attacks',()=>{
     assert.match(html,/#\/members\/P49/);
     assert.equal(raidTasks({...raid,totalAttacks:1},roster,now).players,null);
 });
+
+test('tactical message distinguishes released targets, conditional suggestions, free and unknown slots',async()=>{
+ const {tacticalWarMessage}=await import('../public/js/operational.js');
+ const w={id:'chat',kind:'regular',state:'inWar',startTime,endTime,teamSize:3,attacksPerMember:2,clan:{attacks:1,members:[{tag:'#A',name:'Alpha',mapPosition:1,attacks:[{}]},{tag:'#B',name:'Beta',mapPosition:2},{tag:'#C',name:'Gamma',mapPosition:3}]},opponent:{members:[{tag:'#X',mapPosition:1},{tag:'#Y',mapPosition:2}]}};
+ const resolve=(m,i)=>m.tag==='#A'?{id:'#X',binding:true}:m.tag==='#B'?i===0?{id:'#Y',provisional:true}:{free:true}:{departed:true};
+ const msg=tacticalWarMessage(w,resolve,{now});
+ assert.match(msg,/@Alpha – A2: #1 \(assigned\)/);
+ assert.match(msg,/@Beta – A1: #2 \(conditional suggestion\), A2: free target/);
+ assert.doesNotMatch(msg,/@Gamma|A1: #1/);
+ assert.match(tacticalWarMessage(w,()=>({id:'#UNKNOWN'}),{now}),/target not confirmed/);
+ assert.equal(tacticalWarMessage({...w,state:'warEnded'},resolve,{now}),null);
+ const prep={...w,state:'preparation',startTime:'20261210T130000.000Z',clan:{...w.clan,attacks:0,members:w.clan.members.map(m=>({...m,attacks:[]}))}};
+ assert.equal(tacticalWarMessage(prep,resolve,{now}),null);
+ assert.match(tacticalWarMessage(prep,resolve,{now,preparation:true}),/@Alpha – A1:/);
+});

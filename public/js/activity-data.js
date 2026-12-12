@@ -21,9 +21,9 @@ export async function readRules() {
     return {...data,settings};
 }
 
-export function currentActivityRows(settings,donations) {
+export function currentActivityRows(settings,donations,ruleOverrides=[]) {
     return activityRows({
-        donations,clan:store.clan, archiveWars:store.archiveWars,warPlans:store.warPlans, members: members(), wars: store.wars, raids: store.raids, games: store.games,
+        donations,ruleOverrides,clan:store.clan, archiveWars:store.archiveWars,warPlans:store.warPlans, members: members(), wars: store.wars, raids: store.raids, games: store.games,
         history: store.history, memberDates: store.memberDates, status:store.status, available: store.dataAvailability
     }, settings);
 }

@@ -22,3 +22,12 @@ test('malformed actual CWL attack never becomes a suggested mirror target',async
  assert.equal(cwlTargetFor({tag:'#A',attacks:[{defenderTag:'#E',stars:3,destructionPercentage:90}]},1,slots,null,'#R'),null);
  assert.equal(cwlTargetFor({tag:'#A',attacks:[{defenderTag:'#E',stars:3,destructionPercentage:100}]},1,slots,null,'#R'),enemy);
 });
+
+test('incomplete attack coverage retains all four bilateral metrics and unknown values',()=>{
+ const partial={...war,clan:{...war.clan,attacks:4},opponent:{name:'Enemy',attacks:2}};
+ const html=warBilateralAttackStatisticsHtml(partial,'inWar',{omitShared:true});
+ assert.equal((html.match(/class="dashboard-detail-metric[^"]*"/g)||[]).length,4);
+ assert.match(html,/2 \/ 4/);
+ assert.match(html,/—/);
+});
+
