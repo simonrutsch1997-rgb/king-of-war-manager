@@ -19,3 +19,7 @@ Das öffentliche Repository enthält den Workflow [D1 analysis access check](../
 ## Verifizierter Stand
 
 Am 12.12.2026 um 20:02 Uhr (Europe/Berlin) hat der Workflow nach Einrichtung der Repository-Variable `CLOUDFLARE_ACCOUNT_ID` den festen SELECT gegen `coc-stats` erfolgreich ausgeführt. [Prüflauf und Job](https://github.com/simonrutsch1997-rgb/king-of-war-manager/actions/runs/49012968089/job/150758235590).
+
+## Privater CW-Bericht
+
+Die [Workflow-Vorlage](templates/d1-war-report.yml) gehört als `.github/workflows/d1-war-report.yml` in `simonrutsch1997-rgb/king-of-war-analysis`. Der Job setzt ein privates Repository und den Branch `main` voraus. Hinterlege dort `CLOUDFLARE_D1_TOKEN` als Repository Secret und `CLOUDFLARE_ACCOUNT_ID` als Repository-Variable. Der Bericht steht im privaten Job-Protokoll. Begrenze den Lesezugriff auf das Analyse-Repository und die Aufbewahrungsdauer für Actions-Protokolle entsprechend dem Bedarf.
