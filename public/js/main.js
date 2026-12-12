@@ -1,3 +1,4 @@
+import {clanBadgeUrl} from './views/clanCard.js';
 import {frameSectionHeader} from './section-header.js';
 import {installDropdowns,closeDropdown} from './dropdown.js';
 import {navigation,restoreRouteScroll} from './navigation-state.js';
@@ -7,7 +8,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
  * Routes are hash-based (#/wars/war_2026...) so the static site needs no server routing.
  */
 import { store, loadAll, loadSession, collectError, canViewMemberValue, canViewMemberSettings, apiPost } from './store.js';
-import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
+import { icons, timeAgo, esc, BLANK_IMG, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
 import { NAV, navigationLink, renderBottomNav, accountIdentity } from './mobile-nav.js';
 import * as overview from './views/overview.js';
@@ -121,7 +122,7 @@ function renderHeader() {
         document.getElementById('clanName').textContent = c.name;
         document.getElementById('clanSub').textContent = tr("{0} · Level {1} · {2} members", c.tag, c.clanLevel, (c.memberList || []).length);
         const badge = document.getElementById('clanBadge');
-        badge.src = assetUrl(c.badgeUrls?.small);
+        badge.src = clanBadgeUrl(c)||BLANK_IMG;
         badge.alt = '';
     }
     else { document.getElementById('clanName').textContent=tr("King of War Manager"); document.getElementById('clanSub').textContent=''; document.getElementById('clanBadge').removeAttribute('src'); }

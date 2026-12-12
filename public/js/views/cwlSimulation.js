@@ -1,6 +1,7 @@
+import {clanBadgeHtml,clanIdentityHtml} from './clanCard.js';
 import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
-import {esc,num,chance,assetUrl} from '../util.js';
+import {esc,num,chance} from '../util.js';
 import {clanHref} from '../scouting.js';
 import {kpi} from '../ui.js';
 
@@ -36,7 +37,7 @@ export function progressionPlot(standings,ownTag,rounds=[],clans=[]){
     const ownPoints=own?points(own):[];
     const ownLine=own?poly(ownPoints.slice(0,observed+1),'var(--series-1)',3.5)+poly(ownPoints.slice(observed),'var(--series-1)',3.5,'7 5')+ownPoints.slice(1).map(([px,py],i)=>`<circle cx="${px}" cy="${py}" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="1.5"><title>R${i+1} · ${num(own.progress[i].mean,1)} ★ · ${i<observed?uiText("Ergebnis"):uiText("Prognose")}</title></circle>`).join(''):'';
     const grid=Array.from({length:max/step+1},(_,i)=>i*step).map(v=>`<line x1="${left}" y1="${y(v)}" x2="${w-right}" y2="${y(v)}" stroke="var(--chart-grid)"/><text x="${left-12}" y="${y(v)+4}" text-anchor="end" fill="var(--muted)" font-size="12">${num(v)}</text>`).join('');
-    const badge=c=>clans.find(x=>x.tag===c.tag)?.badgeUrls?.small;
+    const badge=c=>clanBadgeHtml(c,{registered:clans,variant:'round'});
     return `<div class="cwl-progression"><div class="cwl-progression-frame"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${uiText("Kumulierte Ligasterne nach Kriegstag, eigener Clan hervorgehoben")}">
         <text x="${left}" y="15" fill="var(--muted)" font-size="12">${uiText("Ligasterne inkl. Siegbonus")}</text>
         ${observed<n?`<rect x="${x(observed)}" y="${top}" width="${x(n)-x(observed)}" height="${h-top-bottom}" fill="var(--series-1)" opacity=".035"/>`:''}
@@ -44,7 +45,7 @@ export function progressionPlot(standings,ownTag,rounds=[],clans=[]){
         ${band}${lines}${ownLine}
         ${observed>0&&observed<n?`<line x1="${x(observed)}" y1="${top}" x2="${x(observed)}" y2="${h-bottom}" stroke="var(--muted)" stroke-dasharray="4 4"/>`:''}
     </svg></div><div class="cwl-progression-key"><span><i class="cwl-key-line"></i> Eigener Clan · Ergebnis</span><span><i class="cwl-key-line dashed"></i> Eigener Clan · Prognose</span><span><i class="cwl-key-band"></i> ${uiText("80-%-Prognoseintervall")}</span></div>
-    <div class="cwl-progression-legend">${series.map(c=>`<div class="cwl-progression-clan ${c.tag===ownTag?'is-own':''}"><i style="background:${c.color}"></i>${badge(c)?`<img src="${esc(assetUrl(badge(c)))}" alt="">`:''}<span title="${esc(c.name||c.tag)}">${esc(c.name||c.tag)}</span><b>${num(c.progress.at(-1)?.mean,1)} ★</b></div>`).join('')}</div></div>`;
+    <div class="cwl-progression-legend">${series.map(c=>`<div class="cwl-progression-clan ${c.tag===ownTag?'is-own':''}"><i style="background:${c.color}"></i>${badge(c)}<span title="${esc(c.name||c.tag)}">${esc(c.name||c.tag)}</span><b>${num(c.progress.at(-1)?.mean,1)} ★</b></div>`).join('')}</div></div>`;
 }
 export function rankDistributionHtml(probabilities=[],known=false){
     if(!probabilities.length)return '';
@@ -59,7 +60,7 @@ export function leagueSimulationHtml(sim,ownTag,clans=[],season=''){
     const clanCell=c=>{
         const clan=byTag.get(c.tag)||c;
         const name=clan.name||c.name||c.tag;
-        return `<a class="cell-player scout-clan-link" href="${esc(clanHref(c.tag,season))}"><img src="${esc(assetUrl(clan.badgeUrls?.small))}" alt=""><span class="${c.tag===ownTag?'strong':''}" title="${esc(name)}">${esc(name)}</span></a>`;
+        return clanIdentityHtml({...clan,name},{variant:'table',href:clanHref(c.tag,season),className:'scout-clan-link',emphasis:c.tag===ownTag,registered:clans});
     };
     const known=sim.observedMatches===sim.possibleMatches;
     const chanceCell=p=>`<div class="cwl-forecast-chance"><b>${esc(pct(p,known))}</b><div class="scout-bar-track"><i class="scout-own" style="width:${Math.max(0,Math.min(100,p*100))}%"></i></div></div>`;

@@ -3770,3 +3770,30 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
  .section-page-header .section-header-actions .field{flex:1 1 115px}
  .dashboard-hero .page-title{font-size:20px}
 }
+
+/* 6.3.6.3 — shared clan identities: fixed badge slots, semantic size variants. */
+.clan-card-identity{min-width:0}
+.clan-card-copy{min-width:0;overflow:hidden}
+.clan-card-copy>span{display:block}
+.clan-card-copy>.card-title,.clan-card-copy>.strong{overflow-wrap:anywhere}
+.clan-card-identity .clan-badge{flex:none}
+.clan-badge.clan-badge-standard{--clan-badge-size:42px}
+.clan-badge.clan-badge-compact{--clan-badge-size:32px}
+.clan-badge.clan-badge-table{--clan-badge-size:28px}
+.clan-badge.clan-badge-team{--clan-badge-size:44px}
+.clan-badge.clan-badge-round{--clan-badge-size:24px}
+.clan-badge.clan-badge-header{--clan-badge-size:52px}
+.clan-badge[class]{width:var(--clan-badge-size);height:var(--clan-badge-size);flex:0 0 var(--clan-badge-size);object-fit:contain}
+.clan-badge.clan-card-placeholder{display:grid;place-items:center;color:var(--muted)}
+.clan-badge.clan-card-placeholder svg{width:60%;height:60%}
+.report-clan-stat .clan-badge.clan-badge-standard{--clan-badge-size:32px}
+.raid-encounter .clan-badge-standard{--clan-badge-size:42px}
+.cwl-progression-clan>.clan-badge{flex:0 0 var(--clan-badge-size)}
+.cell-player>.clan-badge{max-width:none}
+.dashboard-hero-identity>.clan-badge-header{flex-basis:var(--clan-badge-size)}
+@media(max-width:600px){
+ .clan-badge.clan-badge-team{--clan-badge-size:34px}
+ .clan-badge.clan-badge-table{--clan-badge-size:24px}
+ .clan-badge.clan-badge-header{--clan-badge-size:44px}
+ .table .cell-player .clan-badge-table{width:24px;height:24px}
+}

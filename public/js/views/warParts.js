@@ -1,3 +1,4 @@
+import {clanBadgeHtml,clanIdentityHtml} from './clanCard.js';
 import {preBattlePlan} from '../warPlan.js';
 import {warPhaseStatusBadge} from './warStatus.js';
 import {playerCardHtml} from './playerCard.js';
@@ -8,7 +9,7 @@ import { t as tr } from "../i18n.js";
 /**
  * War building blocks shared by Overview, Wars and War detail.
  */
-import { esc, assetUrl, parseCoc, warPhase, countdown, fmtDate, num, resultLabel, scoreResult, warResult, chance, thImg, starsHtml } from '../util.js';
+import { esc,  parseCoc, warPhase, countdown, fmtDate, num, resultLabel, scoreResult, warResult, chance, thImg, starsHtml } from '../util.js';
 import { memberOdds, predictWar, prewarPrediction, predictionTimeline, yieldToPage } from '../predict.js';
 import { completeWar } from '../matchup-history.js';
 import { chart, cssVar } from '../charts.js';
@@ -78,11 +79,11 @@ function unifiedWarHero({war,phase,roundData=null,forecast=undefined,forecastSou
     const score=(side,key)=>upcoming?Number.isFinite(fixedForecast?.[key]?.mean)?num(fixedForecast[key].mean,1):'—':Number.isFinite(side?.stars)?num(side.stars):'—';
     const dest=(side,key)=>{const n=upcoming?fixedForecast?.[key]?.dest:side?.destructionPercentage;return Number.isFinite(n)?num(n,1)+'%':'—';};
     const source=forecastSource||(future?(forecast?.opponents?.length>1?uiText("Planung · mehrere Gegnerszenarien"):uiText("Planung · voraussichtliche Aufstellungen")):phase==='inWar'?uiText("Live-Prognose"):(uiText("Vorbereitung ·")+" ")+(roundData?.ownSource==='released'?uiText("freigegebener Kader"):uiText("Spielaufstellung")));
+    const registered=(store.cwl||[]).find(s=>s.season===(war.season||season))?.group?.clans||[];
     const team=(side,right=false)=>{
         const type=right?roundData?.enemySource:roundData?.ownSource;
         const sub=type==='released'?uiText("Freigegebener Kader"):future||upcoming&&type==='forecast'?tr('Estimated lineup'):type==='partial'?uiText("Teilweise erfasst"):type==='unknown'?uiText("Aufstellung offen"):war.teamSize?war.teamSize+(" "+uiText("Spieler")):'';
-        const body='<img src="'+esc(assetUrl(side?.badgeUrls?.small))+'" alt="">'+'<div class="min-w-0"><p class="team-name">'+esc(side?.name||tr('Opponent not yet known'))+'</p><p class="team-sub">'+esc(side?.tag?sub:'')+'</p></div>';
-        return right&&side?.tag?'<a class="team right scout-clan-link" href="'+esc(clanHref(side.tag,war.id||season))+'" title="'+esc(tr('Open clan profile'))+'">'+body+'</a>':'<div class="team'+(right?' right':'')+'">'+body+'</div>';
+        return clanIdentityHtml(side,{variant:'team',className:right?(side?.tag?'right scout-clan-link':'right'):'',registered,href:right&&side?.tag?clanHref(side.tag,war.id||season):null,linkTitle:right&&side?.tag?tr('Open clan profile'):'',fallback:tr('Opponent not yet known'),subtitle:side?.tag?sub:''});
     };
     const resolved=future||roundData&&['preparation','inWar'].includes(phase);
     const probability='<div class="prob" '+(future?'data-cwl-hero-prob="'+war.round+'"':resolved?'':'data-prediction="'+esc(war.id)+'"')+'>'+dashboardForecastHtml(resolved?fixedForecast:null,forecast===undefined?uiText("Prognose wird berechnet …"):source,true,result,upcoming)+'</div>';
@@ -392,7 +393,7 @@ export function warRow(e,{visual=false}={}) {
     const status = e.phase === 'preparation' || e.phase === 'inWar' ? phaseBadge(e.phase) : resultBadge(e.result) || (e.phase === 'unconfirmed' ? ("<span class=\"badge warn\">" + tr("Unconfirmed") + "</span>") : '');
     const scoreBars=visual&&Number.isFinite(e.teamSize)&&e.teamSize>0?`<div class="cw-history-bars"><div><span>${uiText("Wir")}</span><div class="scout-bar-track"><i class="scout-own" style="width:${Number.isFinite(e.clanStars)?Math.min(100,100*e.clanStars/(e.teamSize*3)):0}%"></i></div><b>${e.clanStars??'—'} ★</b></div><div><span>${uiText("Gegner")}</span><div class="scout-bar-track"><i class="scout-enemy" style="width:${Number.isFinite(e.oppStars)?Math.min(100,100*e.oppStars/(e.teamSize*3)):0}%"></i></div><b>${e.oppStars??'—'} ★</b></div><p class="note">${uiText("Zerstörung:")} ${Number.isFinite(e.clanDest)?num(e.clanDest,1)+'%':'—'} : ${Number.isFinite(e.oppDest)?num(e.oppDest,1)+'%':'—'} · ${e.id?uiText("Kriegsdetails"):uiText("Öffentliches Kriegslog")}</p></div>`:'';
     const inner = `
-        <img class="th-sm" src="${esc(assetUrl(e.opponent?.badgeUrls?.small))}" alt="" ${e.opponent?.badgeUrls?.small ? '' : 'style="visibility:hidden"'}>
+        ${clanBadgeHtml(e.opponent,{variant:'compact',className:'th-sm'})}
         <div class="li-main">
             <p class="li-title">${opp}</p>
             <p class="li-sub">${date} · ${e.teamSize} v ${e.teamSize}${e.kind === 'cwl' ? (e.id ? ` · CWL${e.round ? ` R${e.round}` : ''}` : ' · all 7 rounds') : ''}</p>

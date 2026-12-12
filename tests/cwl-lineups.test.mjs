@@ -44,7 +44,7 @@ test('league projection shares the standard clan badge, link, table and highligh
     const sim={sims:1200,observedMatches:2,possibleMatches:28,scheduleScenarios:5,complete:true,standings:[{tag:'#A',name:'Old',rank:stats,stars:stats,pFirst:.4,pTop3:.9,progress:[stats]},{tag:'#B',name:'Other',rank:stats,stars:stats,pFirst:.6,pTop3:1,progress:[stats]}]};
     const html=leagueSimulationHtml(sim,'#A',[{tag:'#A',name:'King & War',badgeUrls:{small:'https://api-assets.clashofclans.com/badges/70.png'}},{tag:'#B',name:'Other',badgeUrls:{small:'javascript:bad'}}],'2026-12');
     assert.equal((html.match(/class="table"/g)||[]).length,2);
-    assert.equal((html.match(/class="cell-player scout-clan-link"/g)||[]).length,4);
+    assert.equal((html.match(/class="cell-player clan-card-identity scout-clan-link"/g)||[]).length,4);
     assert.match(html,/King &amp; War/);
     assert.match(html,/api-assets\.clashofclans\.com\/badges\/70\.png/);
     assert.match(html,/#\/clans\/A\/2026-12/);

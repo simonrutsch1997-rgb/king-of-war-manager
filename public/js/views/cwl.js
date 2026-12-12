@@ -1,3 +1,4 @@
+import {clanIdentityHtml} from './clanCard.js';
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
 import {cwlPersonalLineupStatus} from './warStatus.js';
@@ -20,7 +21,7 @@ import { t as tr, language } from "../i18n.js";
  */
 import { store,loadCwlPublished } from '../store.js';
 import { clanHref } from '../scouting.js';
-import { esc, assetUrl, fmtSeason, fmtDay, parseCoc, warPhase, warResult, num, chance } from '../util.js';
+import { esc,  fmtSeason, fmtDay, parseCoc, warPhase, warResult, num, chance } from '../util.js';
 import { seg, bindToggle, select, bindSelect, exportButtons, noDataMessage, mountTable, kpi } from '../ui.js';
 import { cwlStandings, warHistory } from '../stats.js';
 import { bindExports, exportExcel, exportPdf } from '../export.js';
@@ -198,7 +199,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         </div>`;
         const columns = [
             { key: 'rank', label: '#', num: true, value: r => r.rank, sortable: false },
-            { key: 'name', label: 'Clan', value: r => r.name, render: r => `<a class="cell-player scout-clan-link" href="${clanHref(r.tag,season.season)}"><img src="${esc(assetUrl(r.badgeUrls?.small))}" alt=""><span class="${r.tag === ourTag ? 'strong' : ''}" title="${esc(r.name)}">${esc(r.name)}</span></a>` },
+            { key: 'name', label: 'Clan', value: r => r.name, render: r => clanIdentityHtml(r,{variant:'table',href:clanHref(r.tag,season.season),className:'scout-clan-link',emphasis:r.tag===ourTag,registered:season.group?.clans||[]}) },
             { key: 'level', label: 'Level', num: true, value: r => r.clanLevel },
             { key: 'wld', label: tr("W-L-D"), num: true, value: r => r.win, render: r => `${r.win}-${r.loss}-${r.draw}`, exportValue: r => `${r.win}-${r.loss}-${r.draw}` },
             { key: 'stars', label: tr("Stars"), num: true, value: r => r.stars, render: r => `<b>${r.stars}</b>` },

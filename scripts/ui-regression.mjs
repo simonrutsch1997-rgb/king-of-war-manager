@@ -803,6 +803,30 @@ async function checkCwPersonalTasks(){
  await context.close();
  console.log('CW personal task parity OK',uiLanguage);
 }
+async function checkClanCards(){
+ const context=await browser.newContext({ignoreHTTPSErrors:true});
+ await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ const response=await context.request.post(base+'/api/auth/login',{headers:{Origin:base,'X-Requested-With':'fetch'},data:{password:'admin'}});
+ assert.equal(response.status(),200);
+ const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+ const page=await context.newPage();
+ page.on('pageerror',e=>errors.push(e.message));
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  for(const route of ['','cwl/rounds/'+season+'/3','cwl/forecast/'+season,'wars/history','raids/combat']){
+   await page.goto(base+'/?clan-cards='+width+'#/'+route);
+   await page.waitForFunction(()=>[...document.querySelectorAll('main .clan-badge')].some(b=>b.getBoundingClientRect().width>0),{},{timeout:20000});
+   const issues=await page.evaluate(()=>[...document.querySelectorAll('main .clan-badge')].filter(b=>b.getClientRects().length).flatMap(b=>{
+    const r=b.getBoundingClientRect();
+    return Math.abs(r.width-r.height)>1||r.width<20||r.width>54?[{cls:b.className,width:r.width,height:r.height}]:[];
+   }));
+   assert.deepEqual(issues,[],route+' '+width+' badge dimensions');
+  }
+ }
+ await context.close();
+ assert.deepEqual(errors,[]);
+}
+
 async function checkPlayerCards(){
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
@@ -1066,7 +1090,9 @@ async function checkSectionHeaders(){
  assert.deepEqual(errors,[]);
 }
 try{
- if(process.env.UI_SCOPE==='section-header'){
+ if(process.env.UI_SCOPE==='clan-cards'){
+  await checkClanCards();
+ }else if(process.env.UI_SCOPE==='section-header'){
   await checkSectionHeaders();
  }else if(process.env.UI_SCOPE==='cw-analysis'){
   await checkCwAnalysis();

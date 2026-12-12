@@ -252,3 +252,8 @@ Chronologisch bearbeitet:
 10. Vorhandene KPI-Raster, Statistikkarten, Matchup-Renderer, Dropdowns und Rahmen weiterverwendet; Zusatzwerte und Planvergleich in DE/EN und Export. Keine neue UI-Familie oder Datenbankmigration.
 
 Offen: produktive D1-Datenabdeckung und tatsächlich gespeicherte Prognose-Snapshots, vollständige Rollen-/Geräteabnahme; reguläre Fortsetzung bei 6.3.6.3 (Clankarten), dann 6.3.7–6.3.15.
+
+### 6.3.6.3 – Clankarten
+- Gemeinsame Clanidentität und Wappenauflösung aus dem bestehenden Kadervergleich, mit festen Standard-, Kompakt-, Tabellen-, Team-, Runden- und Headergrößen.
+- Dashboard, CW/CWL-Kriegskarten, Ligenstand, Saisonprognose, Rundenleiste, persönliche CWL-Ansicht, Kadervergleich, Clanprofil, Kriegshistorie und Überfallgegner auf die gemeinsamen Renderer umgestellt. Fehlende Wappen behalten den vorgesehenen Platz; CWL-Ersatzwappen nur bei identischem Clan-Tag. Keine Änderungen an Prognosen, Freigaben, Rollen oder Datenbank.
+- 6.3.7 ff. bleiben offen; separate Abnahme der Darstellung in der Vorschau.

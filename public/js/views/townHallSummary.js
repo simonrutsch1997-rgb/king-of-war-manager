@@ -1,6 +1,7 @@
+import {clanIdentityHtml} from './clanCard.js';
 import {viewState} from '../navigation-state.js';
 import { t as tr } from '../i18n.js';
-import { esc, assetUrl, thImg, num } from '../util.js';
+import { esc,  thImg, num } from '../util.js';
 import { fetchClanProfile } from '../scouting.js';
 import {memberTh} from '../cwl-planner.js';
 
@@ -39,10 +40,7 @@ export function townHallSummaryHtml({clan, href, options, selected, status='', r
     const levels=stats.known&&allLevels.length?Array.from({length:Math.max(...allLevels)-Math.min(...allLevels)+1},(_,i)=>{const th=Math.max(...allLevels)-i;return {th,count:stats.levels.find(l=>l.th===th)?.count||0};}):stats.levels;
     return `<section class="card overview-th-summary${dashboard?' dashboard-roster':''}">
         <div class="th-summary-head">
-            <a class="th-summary-clan row scout-clan-link" href="${esc(href)}" title="${esc(tr(dashboard?'Roster composition':'Open clan profile'))}">
-                ${dashboard?'':`<img class="th-summary-badge" src="${esc(assetUrl(clan.badgeUrls?.small))}" alt="">`}
-                <div class="min-w-0"><h2 class="card-title">${dashboard?tr('TH distribution'):esc(clan.name||clan.tag)}</h2><p class="card-sub">${status==='loading'?tr('Loading…'):stats.total?(dashboard?tr('Roster by TH'):tr('{0} members',stats.total)):tr('No roster available.')}${sample?' · '+tr('Demo roster'):''}</p></div>
-            </a>
+            ${clanIdentityHtml(dashboard?{name:tr('TH distribution')}:clan,{href,className:'scout-clan-link',linkTitle:tr(dashboard?'Roster composition':'Open clan profile'),showBadge:!dashboard,headingLevel:2,subtitle:(status==='loading'?tr('Loading…'):stats.total?(dashboard?tr('Roster by TH'):tr('{0} members',stats.total)):tr('No roster available.'))+(sample?' · '+tr('Demo roster'):'')})}
             <div class="th-summary-metrics"><div class="th-summary-avg"><span class="card-sub">${tr('Avg Town Hall')}</span><strong>${stats.average==null?'—':num(stats.average,1)}</strong></div>
             ${dashboard?`<div class="th-summary-avg"><span class="card-sub">${tr('Players')}</span><strong>${stats.total}</strong></div>`:`<div class="th-summary-avg" title="${esc(tr('Average usage across up to 30 completed CW with known attack totals.'))}"><span class="card-sub">${tr('Avg attack rate · last 30 CW')}</span><strong>${usage?.rate==null?'—':num(usage.rate*100,1)+' %'}</strong><span class="card-sub">${usage?.count?tr('{0} CW',usage.count):tr('No data')}</span></div>`}</div>
         </div>
