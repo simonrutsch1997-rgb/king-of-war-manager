@@ -301,3 +301,8 @@ Die vorangegangene Einstufung als abgeschlossen war verfrüht. Die tatsächliche
 - Noch zu bestätigen: abschließende Browserprüfungen in DE/EN (auch reale Rahmenwerte, Zielauswahl, Phasenmaße), visuelle Prüfung sämtlicher Zielansichten. Die Vorschau verlangt nach Aktualisierung erneut eine Anmeldung. Keine neue Produktivfreigabe.
 
 Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche Einzelangriffsänderung über das gemeinsame Dropdown.
+
+#### Abschluss der Korrekturprüfung
+- 641/641 lokale Tests erfolgreich; vollständige Browserregression DE/EN (49000461288) und gezielte Planerprüfung DE/EN (49000629868) erfolgreich. Geometrie- und Rahmenassertionen auf 4e15384 in DE/EN (49000769807) erfolgreich: 1440, 390 und 320 px; Admin und Member; sechs Runden mit unterschiedlichen Phasen und Freigaben; identische tatsächliche Kartenmaße. Abschließender Screenshotlauf 49001248370 auf f06f6728: test (en): success, test (de): success.
+- Deutsche CW/CWL-Spielerkarten bei 1440 und 390 px aus dem Browser-Artefakt tatsächlich gesichtet: identische neutrale Fläche, Kopf- und Zielzeilen, Auswahl und Fixierung; CW zwei Slots, CWL ein Slot mit saisonbezogener Zusatzinformation. Keine zusätzliche Rahmenverschachtelung in den Slots. Die Anwendung deklariert ausschließlich Dark Mode; Light Mode existiert nicht und kann deshalb nicht abgenommen werden.
+- Die Umsetzung und automatisierte Regression des Blocks sind abgeschlossen. Vollständige manuelle Live-Sichtprüfung sämtlicher historischer/analytischer Ansichten wurde nicht durchgeführt; die Vorschau ist anmeldegeschützt. Nutzer hat den laufenden CW live geprüft. Keine neue Produktivfreigabe. Nächster Roadmap-Punkt: 6.3.6.5.
