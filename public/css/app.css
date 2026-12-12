@@ -3905,3 +3905,10 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 /* Chat editors are intentionally bounded, independently of message length. */
 .plan-msg-text{width:100%;max-width:100%;height:144px;min-height:144px;max-height:144px;resize:none;overflow-y:auto;box-sizing:border-box}
 .plan-msg{display:grid;gap:8px;min-width:0}
+
+/* Match parent grid tracks to the new metric row height, avoiding overlap. */
+.dashboard-unified-war .dashboard-war-comparison{grid-template-rows:20px repeat(4,52px)}
+@media(max-width:600px){.dashboard-unified-war .dashboard-war-comparison{grid-template-rows:20px repeat(4,64px)}.dashboard-unified-war .dashboard-war-comparison .war-compare-metric{height:64px;min-height:64px}}
+[data-violation-management] .management-rule-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto auto;gap:8px;align-items:center}
+[data-violation-management] .management-rule-row>span{overflow-wrap:anywhere;min-width:0}
+@media(max-width:600px){[data-violation-management] .management-rule-row{grid-template-columns:1fr auto}[data-violation-management] .management-rule-row>span:first-of-type{grid-column:1/-1;grid-row:2}}
