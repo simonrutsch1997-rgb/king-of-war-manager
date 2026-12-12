@@ -105,14 +105,19 @@ export function mirrorSelected(war,owners,selected){
  */
 export function attackWindow(war, order) {
     const tl = war.timeline || [];
-    if (!tl.length) return null;
-    let from = parseCoc(war.startTime).getTime(), to = parseCoc(war.endTime).getTime();
-    for (const s of tl) {
-        const t = Date.parse(s.at);
-        if (s.order < order) from = Math.max(from, t);
-        else { to = Math.min(to, t); break; }
+    const start=+parseCoc(war.startTime),end=+parseCoc(war.endTime);
+    if(!tl.length||!Number.isInteger(order)||order<1||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return null;
+    let from=start,to=end,lastTime=start,lastOrder=0;
+    // Regressing counters, contradictory times or invalid snapshots cannot
+    // establish a narrower legal window for a historical sanction.
+    for(const snap of tl){
+        const t=Date.parse(snap.at),n=snap.order;
+        if(!Number.isFinite(t)||t<lastTime||!Number.isInteger(n)||n<lastOrder)return null;
+        lastTime=t;lastOrder=n;
+        if(t>end)continue;
+        if(n<order)from=Math.max(from,t);else to=Math.min(to,t);
     }
-    return { from, to: Math.max(from, to) };
+    return from<=to?{from,to}:null;
 }
 
 export const VERDICTS = {
@@ -150,7 +155,9 @@ export function attackEligibility(raw,own,tag,nth,prior,enemyTags,reliable=true)
  * { verdict, reason }; members: per-member counts in map order.
  */
 export function revisionForAttack(war,plan,attack){
-    const versions=[...plan.revisions,{at:plan.updatedAt,slots:plan.slots,rules:plan.rules}];
+    const versions=[...(plan.revisions||[]),{at:plan.updatedAt,slots:plan.slots,rules:plan.rules}];
+    const times=versions.map(v=>Date.parse(v.at));
+    if(times.some((t,i)=>!Number.isFinite(t)||i>0&&t<=times[i-1]))return null;
     const start=+parseCoc(war.startTime),window=attackWindow(war,attack.order);
     let selected=null;
     for(const v of versions){
@@ -193,6 +200,7 @@ export function classifyWar(war, plan, { now = Date.now() } = {}) {
         const version=plan.revisions?.length?revisionForAttack(war,plan,a):plan;
         if(!version)return {verdict:'unclear',reason:'Zeitpunkt der Zieländerung nicht eindeutig.'};
         const own=slotOwn(version,m.tag,nth);
+        if(own.some(t=>!enemy.has(t)))return {verdict:"unclear",reason:"Historisches Ziel nicht im bestätigten Gegnerkader."};
         const rules=slotBinding(version,m.tag,nth)&&own.length?{...version.rules,...(nth===1?{firstAttack:'assigned'}:{secondAttack:'assigned'})}:version.rules;
         const allowed=attackEligibility(rules,own,m.tag,nth,all.filter(x=>x.order<a.order),[...enemy.keys()],reliable);
         if(allowed.free)return {verdict:'free',reason:allowed.reason};

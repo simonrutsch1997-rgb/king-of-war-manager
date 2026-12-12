@@ -15,17 +15,21 @@ export function registeredCwlRoster(clanTag,group){
 }
 export function cwlPlanningGate({clanTag,group,selected=[],teamSize,manualRoster=null}){
     const registered=registeredCwlRoster(clanTag,group);
-    const manual=manualRoster?.teamSize===teamSize&&manualRoster.tags?.length===selected.length&&selected.every(t=>manualRoster.tags.includes(t))&&selected.length>=teamSize;
+    const manual=manualRoster?.teamSize===teamSize&&manualRoster.tags?.length===selected.length&&new Set(selected).size===selected.length&&selected.every(t=>manualRoster.tags.includes(t))&&selected.length>=teamSize;
     const api=registered.length>=teamSize&&Number.isInteger(teamSize)&&teamSize>0;
     return {open:api||!!manual,source:api?'api':manual?'manual':'none',registered};
 }
 // The first official roster supersedes a manually confirmed roster. Keep
 // metadata for eligible players, but never silently add them to a daily lineup.
-export function reconcileRegisteredRoster(plan,clanTag,group){
+export function reconcileRegisteredRoster(plan,clanTag,group,roundWars={}){
     const registered=registeredCwlRoster(clanTag,group);
-    if(!plan?.manualRoster||registered.length<(plan.teamSize||plan.manualRoster.teamSize))return plan;
+    if(!plan||registered.length<(plan.teamSize||plan.manualRoster?.teamSize||Infinity))return plan;
+    const selectedSet=new Set(plan.selected||[]);
+    const invalid=(plan.selected||[]).some(t=>!registered.includes(t))||selectedSet.size!==(plan.selected||[]).length;
+    if(!plan.manualRoster&&!invalid)return plan;
     const valid=new Set(registered),filterMap=map=>Object.fromEntries(Object.entries(map||{}).filter(([tag])=>valid.has(tag)));
-    const lineups=Object.fromEntries(Object.entries(plan.lineups||{}).map(([r,tags])=>[r,tags.filter(t=>valid.has(t))]));
+    const fixed=r=>['inWar','warEnded'].includes(roundWars[r]?.state);
+    const lineups=Object.fromEntries(Object.entries(plan.lineups||{}).map(([r,tags])=>[r,fixed(r)?tags:tags.filter(t=>valid.has(t))]));
     const tactics=Object.fromEntries(Object.entries(plan.tactics||{}).map(([r,t])=>{
         const active=new Set(lineups[r]||[]),targets=Object.fromEntries(Object.entries(t.targets||{}).filter(([tag])=>active.has(tag)));
         return [r,{...t,targets,locks:(t.locks||[]).filter(tag=>targets[tag])}];
@@ -40,15 +44,18 @@ export function reconcilePublishedRoster(published,registered,teamSize,roundWars
     let changed=false;
     for(const [r,players] of Object.entries(lineups)){
         if(roundWars[r]?.state==='warEnded')continue;
-        if(players.length!==teamSize||players.some(t=>!valid.has(t))){
+        const actual=roundWars[r]?.clan?.members||[];
+        if(roundWars[r]?.state==='inWar'&&players.length===teamSize&&new Set(players).size===teamSize&&actual.length===teamSize&&new Set(actual.map(m=>m.tag)).size===teamSize&&actual.every(m=>players.includes(m.tag)))continue;
+        if(players.length!==teamSize||new Set(players).size!==teamSize||players.some(t=>!valid.has(t))){
             delete lineups[r];delete tactics[r];delete rounds[r];changed=true;
         }
     }
-    return changed?{...published,lineups,tactics,rounds,teamSize}:published;
+    return changed||published.teamSize&&published.teamSize!==teamSize?{...published,lineups,tactics,rounds,teamSize}:published;
 }
 export function seasonRoster(clan,season){
     const registered=season?.group?.clans?.find(c=>c.tag===clan?.tag)?.members;
-    return (registered?.length>=15?registered:clan?.memberList||[]).map(m=>({tag:m.tag,name:m.name||m.tag,th:memberTh(m),role:m.role})).filter(m=>m.tag&&validTh(m.th));
+    const size=season?.wars?.find(w=>w.clan?.tag===clan?.tag&&[15,30].includes(w.teamSize))?.teamSize||15;
+    return [...new Map((registeredCwlRoster(clan?.tag,season?.group).length>=size?registered:clan?.memberList||[]).map(m=>[m.tag,m])).values()].map(m=>({tag:m.tag,name:m.name||m.tag,th:memberTh(m),role:m.role})).filter(m=>m.tag&&validTh(m.th));
 }
 // The clan overview is broader than the roster eligible for CWL planning.
 export function plannerDisplayRoster(clan,season){
@@ -61,13 +68,15 @@ export function plannerDisplayRoster(clan,season){
 }
 export const REWARD_STARS=8;
 export function seasonProgress(season,clanTag){
-    const progress={};
-    for(const w of season?.wars||[]){
+    const progress={},seen=new Set();
+    for(const w of [...(season?.wars||[])].sort((a,b)=>Number(b.state==='warEnded')-Number(a.state==='warEnded'))){
         if(!w.ours||w.clan?.tag!==clanTag)continue;
-        for(const m of w.clan.members||[]){
+        const key=w.round||w.id;if(key&&seen.has(key))continue;if(key)seen.add(key);
+        for(const m of new Map((w.clan.members||[]).map(m=>[m.tag,m])).values()){
             const p=progress[m.tag]??={stars:0,attacks:0,pending:0,appearances:0};
             p.appearances++;
-            for(const a of m.attacks||[]){p.stars+=Number(a.stars)||0;p.attacks++;}
+            const attack=(m.attacks||[]).find(a=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3);
+            if(attack){p.stars+=attack.stars;p.attacks++;}
             if(w.state==='inWar'&&!m.attacks?.length)p.pending++;
         }
     }

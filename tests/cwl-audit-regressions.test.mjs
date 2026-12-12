@@ -55,3 +55,10 @@ test('confirmed enemy roster changes invalidate a previously binding release',()
     assert.equal(cwlReleaseStatus(changed,release),'tactics-review');
     assert.equal(cwlPublishedDecision(changed,'A0',{defenderTag:'B1',order:1},[{...release,at:'2026-12-01T10:00:00Z'}]),null);
 });
+
+test('expired unconfirmed battle is not forecast as if attacks are still available',()=>{
+ const live={...war,state:'inWar'};
+ const result=simulateCwl({season:{...season,wars:[live]},ownTag:'A',roster:a,teamSize:15,lineups:{1:a.map(m=>m.tag)},sims:25,now:Date.UTC(2026,11,3)});
+ assert.equal(result.complete,false);
+ assert.equal(result.rounds[0].available,false);
+});

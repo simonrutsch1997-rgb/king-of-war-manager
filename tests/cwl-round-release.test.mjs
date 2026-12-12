@@ -39,3 +39,11 @@ test('preparation allows provisional tactics for published planned lineup; live 
  assert.deepEqual(r.lineups[4],next);assert.equal(r.tactics[4].confirmed,false);
  assert.throws(()=>releaseCwlRound(draft,r,{round:4,kind:'round'},{4:{...w,state:'inWar'}},at),/confirmed/);
 });
+
+test('battle release validates complete actual opponent rather than trusting a draft flag',()=>{
+ const enemy=players.map((_,i)=>({tag:'e'+i}));
+ const w={state:'inWar',round:3,teamSize,clan:{members:old.map(tag=>({tag}))},opponent:{tag:'#E',members:enemy}};
+ assert.equal(releaseCwlRound(plan,prior,{round:3,kind:'round'},{3:w},at).tactics[3].confirmed,true);
+ assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'round'},{3:{...w,opponent:{...w.opponent,members:[...enemy.slice(1),enemy[1]]}}},at),/confirmed/);
+ assert.throws(()=>releaseCwlRound(plan,prior,{round:3,kind:'lineup'},{3:{...w,endTime:'20261210T000000.000Z'}},at),/Completed/);
+});

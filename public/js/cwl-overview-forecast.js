@@ -1,6 +1,6 @@
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {roundComparison} from './views/cwlLineups.js';
-import {seasonRoster,seasonRounds,makeCwlRating,competitiveBaseline} from './cwl-planner.js';
+import {seasonRoster,seasonRounds,makeCwlRating,competitiveBaseline,reconcilePublishedRoster,registeredCwlRoster} from './cwl-planner.js';
 import {simulateCwl} from './cwl-simulation.js';
 
 // Overview does not depend on private planner access or an existing saved plan.
@@ -8,6 +8,7 @@ export function forecastCwlOverview({season,clan,historyWars=[],archiveWars=[],m
     const ownTag=clan.tag;
     const teamSize=season.wars.find(w=>w.ours&&[15,30].includes(w.teamSize))?.teamSize;
     if(!teamSize)return {reason:'No confirmed CWL team size yet.'};
+    published=reconcilePublishedRoster(published,registeredCwlRoster(ownTag,season.group),teamSize,Object.fromEntries(season.wars.filter(w=>w.clan?.tag===ownTag).map(w=>[w.round,w])));
     const roster=seasonRoster(clan,season);
     const cutoff=new Date(now).toISOString().replace(/[-:]/g,'');
     const {rating}=makeCwlRating([...historyWars,...(season.wars||[])],ownTag,cutoff,roster,archiveWars,{matchupProfiles,clanForm:true});

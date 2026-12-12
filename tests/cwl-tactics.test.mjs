@@ -99,3 +99,17 @@ test('CWL plan reminders are unique per round and stop when all attacks are fini
  assert.equal(cwlReviewReminders([{...season,wars:[done]}],{},'#OUR',null,now).length,0);
  assert.equal(cwlReviewReminders([{...season,wars:[{...w,clan:{...w.clan,members:[players[0],players[0]]}}]}],{},'#OUR',null,now).length,0);
 });
+
+test('historical CWL verdict ignores unrelated revisions but never a changed personal target',()=>{
+ const war={kind:'cwl',round:1,teamSize:2,clan:{members:players},startTime:'20261211T120000.000Z',endTime:'20261212T120000.000Z',opponent:{tag:'#C',members:bases}};
+ const t={binding:true,confirmed:true,strategy:'manual',opponentTag:'#C',targets:{'#A':'#X','#B':'#Y'}};
+ const first={at:'2026-12-11T11:00:00Z',tactics:{1:t},lineups:{1:players.map(p=>p.tag)}};
+ const second={...first,at:'2026-12-11T13:00:00Z',tactics:{1:{...t,targets:{...t.targets,'#B':'#X'}}}};
+ const attack={order:1,defenderTag:'#Y'};
+ assert.equal(cwlPublishedVerdict(war,'#A',attack,[first,second]),'violation');
+ assert.equal(cwlPublishedVerdict(war,'#A',attack,[first,{...second,tactics:{1:{...t,targets:{'#A':'#Y'}}}}]),null);
+ assert.equal(cwlPublishedVerdict(war,'#A',attack,[second,first]),null);
+});
+test('missing matchup model is not a zero-star tactical forecast',()=>{
+ assert.equal(cwlProjectedStars(players,bases,{'#A':'#X'},()=>null),null);
+});

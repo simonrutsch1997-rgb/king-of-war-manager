@@ -248,3 +248,14 @@ test('official API roster replaces manual roster and preserves only eligible pla
  assert.deepEqual(next.lineupLocks,{1:['a']});assert.deepEqual(next.tactics[1].targets,{a:'x'});
  assert.deepEqual(next.tactics[1].locks,[]);assert.equal(reconcileRegisteredRoster(next,'#OWN',group),next);
 });
+
+test('later official roster changes reconcile drafts without disturbing completed rounds or valid subsets',async()=>{
+ const {reconcileRegisteredRoster}=await import('../public/js/cwl-planner.js');
+ const plan={teamSize:2,selected:['a','b'],lineups:{1:['a','b'],2:['a','b']},tactics:{2:{targets:{b:'x'},locks:['b']}}};
+ const group={clans:[{tag:'C',members:[{tag:'a'},{tag:'c'},{tag:'d'}]}]};
+ const next=reconcileRegisteredRoster(plan,'C',group,{1:{state:'warEnded'}});
+ assert.deepEqual(next.selected,['a','c','d']);assert.deepEqual(next.lineups,{1:['a','b'],2:['a']});
+ assert.deepEqual(next.tactics[2].targets,{});
+ const subset={...next,selected:['a','c']};
+ assert.equal(reconcileRegisteredRoster(subset,'C',group),subset);
+});

@@ -1,5 +1,6 @@
 import {cwlPlanningGate,reconcileRegisteredRoster,reconcilePublishedRoster,registeredCwlRoster} from '../public/js/cwl-planner.js';
-import {CWL_STRATEGIES} from '../public/js/cwl-tactics.js';
+import {CWL_STRATEGIES,cwlReleaseConfirmed} from '../public/js/cwl-tactics.js';
+import {parseCoc} from '../public/js/util.js';
 import {isSnapshotPreview} from './preview.js';
 import {replayWar,replaySeason} from './snapshot-cwl.js';
 import {getMeta} from './store.js';
@@ -7,12 +8,12 @@ import {getClan} from './api.js';
 import {HttpError,checkCsrf} from './auth.js';
 import {readJson} from './plans.js';
 const ROUND_COUNT=7;
-const seasonRoster=(clan,season)=>{const registered=season?.group?.clans?.find(c=>c.tag===clan.tag)?.members;return registered?.length>=15?registered:clan.memberList||[];};
+const seasonRoster=(clan,group,size)=>registeredCwlRoster(clan.tag,group).length>=(size||15)?group.clans.find(c=>c.tag===clan.tag).members:clan.memberList||[];
 
 const fail=message=>{throw new HttpError(400,message);};
 const validSeason=s=>/^20\d\d-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.test(s);
 const own=(o,k)=>Object.hasOwn(o,k);
-export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=null,prior={}){
+export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=null,prior={},ownTag=null){
     if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid CWL plan.');
     const {teamSize,minRounds,selected,unavailable,lineups,reinstatedMisses={},excludeMissed=true}=body;
     if(typeof excludeMissed!=='boolean')fail('Invalid missed-attack policy.');
@@ -53,7 +54,10 @@ export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=
         const w=roundWars[r];
         if(w?.state==='warEnded'){if(prior[r])tactics[r]=prior[r];continue;}
         if(!t||!CWL_STRATEGIES.includes(t.strategy)||typeof t.binding!=='boolean'||!t.targets||typeof t.targets!=='object'||Array.isArray(t.targets)||!Array.isArray(t.locks))fail('Invalid CWL tactics.');
+        const scheduled=group?.schedule?.find(m=>m.round===Number(r)&&[m.clanTag,m.opponentTag].includes(ownTag));
+        const expected=scheduled&&(scheduled.clanTag===ownTag?scheduled.opponentTag:scheduled.clanTag);
         const clan=w?.opponent||group?.clans?.find(c=>c.tag===t.opponentTag);
+        if(t.opponentTag&&(t.opponentTag===ownTag||expected&&t.opponentTag!==expected))fail('Invalid CWL opponent.');
         if(t.opponentTag!==null&&(!clan||clan.tag!==t.opponentTag))fail('Invalid CWL opponent.');
         const enemy=new Set((clan?.members||[]).map(m=>m.tag)),ours=new Set(clean[r]),targets={};
         for(const [tag,target] of Object.entries(t.targets)){
@@ -64,7 +68,8 @@ export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=
         }
         for(const m of w?.clan?.members||[])if(m.attacks?.length&&prior[r]?.targets?.[m.tag]&&enemy.has(prior[r].targets[m.tag]))targets[m.tag]=prior[r].targets[m.tag];
         if(t.locks.some(tag=>!targets[tag]))fail('Invalid CWL target lock.');
-        tactics[r]={strategy:t.strategy,binding:t.binding,updateMode:t.updateMode==='static'?'static':'suggest',opponentTag:t.opponentTag,confirmed:!!w&&t.opponentTag===w.opponent?.tag&&clean[r].length===teamSize&&w.clan?.members?.length===teamSize&&w.opponent?.members?.length===teamSize&&clean[r].every(tag=>w.clan.members.some(m=>m.tag===tag)),targets,locks:[...new Set(t.locks)]};
+        tactics[r]={strategy:t.strategy,binding:t.binding,updateMode:t.updateMode==='static'?'static':'suggest',opponentTag:t.opponentTag,confirmed:true,targets,locks:[...new Set(t.locks)]};
+        tactics[r].confirmed=cwlReleaseConfirmed(w&&{...w,round:Number(r),teamSize},{tactics,lineups:clean});
         if(tactics[r].confirmed)tactics[r].enemyTags=w.opponent.members.map(m=>m.tag).sort();
     }
     for(const [r,t] of Object.entries(prior))if(roundWars[r]?.state==='warEnded')tactics[r]=t;
@@ -75,8 +80,8 @@ export function validateCwlPlan(body,roster,fixed,actualSize,roundWars={},group=
 export function releaseCwlRound(plan,prior,release,roundWars,at){
     if(!release||!Number.isInteger(release.round)||release.round<1||release.round>7||!['lineup','tactics','round'].includes(release.kind))fail('Invalid CWL round release.');
     const r=release.round,w=roundWars[r];
-    if(w?.state==='warEnded')fail('Completed CWL rounds cannot be released.');
-    if(plan.lineups[r]?.length!==plan.teamSize)fail('Complete the round lineup before releasing.');
+    if(w?.state==='warEnded'||w?.endTime&&+parseCoc(w.endTime)<=Date.parse(at))fail('Completed CWL rounds cannot be released.');
+    if(plan.lineups[r]?.length!==plan.teamSize||new Set(plan.lineups[r]).size!==plan.teamSize)fail('Complete the round lineup before releasing.');
     const result={lineups:{...prior?.lineups},tactics:{...prior?.tactics},rounds:{...prior?.rounds},teamSize:plan.teamSize,at};
     const old=result.lineups[r]||[],next=plan.lineups[r];
     const same=old.length===next.length&&old.every(t=>next.includes(t));
@@ -87,9 +92,11 @@ export function releaseCwlRound(plan,prior,release,roundWars,at){
     }else{
         const t=plan.tactics[r];
         if(release.kind==='tactics'&&!same)fail('Release the current lineup before releasing attack targets.');
-        if(!t||w?.state==='inWar'&&!t.confirmed)fail('Attack targets require confirmed own lineup on battle day.');
+        const confirmed=cwlReleaseConfirmed(w&&{...w,round:r,teamSize:plan.teamSize},{lineups:{[r]:next},tactics:{[r]:t}});
+        if(!t||w?.state==='inWar'&&!confirmed)fail('Attack targets require confirmed own lineup on battle day.');
+        for(const m of w?.clan?.members||[])if(m.attacks?.length&&prior?.tactics?.[r]?.targets?.[m.tag]&&t.targets?.[m.tag]!==prior.tactics[r].targets[m.tag])fail('Completed CWL attacks cannot be edited.');
         if(release.kind==='round'){result.lineups[r]=next.slice();if(!same)status.lineupAt=at;}
-        result.tactics[r]=w?.opponent?.members?.length===plan.teamSize?t:{...t,confirmed:false};status.tacticsAt=at;
+        result.tactics[r]={...t,confirmed};status.tacticsAt=at;
     }
     result.rounds[r]=status;
     return result;
@@ -111,7 +118,7 @@ async function context(db,season,env){
         if(w.state!=='preparation')fixed[row.round]=(w.clan?.members||[]).map(m=>m.tag);
         if([15,30].includes(w.teamSize))actualSize=w.teamSize;
     }
-    return {roster:seasonRoster(clan,{group}),fixed,actualSize,roundWars,group,clanTag:clan.tag};
+    return {roster:seasonRoster(clan,group,actualSize),fixed,actualSize,roundWars,group,clanTag:clan.tag};
 }
 export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOnly=false){
     if(!validSeason(season))throw new HttpError(400,'Invalid CWL season.');
@@ -139,10 +146,10 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const ctx=await context(sourceDb,season,env);
     const old=row?JSON.parse(row.data):{};
     const resized=ctx.actualSize&&ctx.actualSize!==body.teamSize;
-    const reconciled=reconcileRegisteredRoster({...body,...(resized?{teamSize:ctx.actualSize,lineups:{},tactics:{},lineupLocks:{}}:{}),manualRoster:old.manualRoster},ctx.clanTag,ctx.group);
+    const reconciled=reconcileRegisteredRoster({...body,...(resized?{teamSize:ctx.actualSize,lineups:{},tactics:{},lineupLocks:{}}:{}),manualRoster:old.manualRoster},ctx.clanTag,ctx.group,ctx.roundWars);
     // A round release validates the selected strategy independently. Unrelated
     // tactical drafts keep their last saved version if game data has changed.
-    const validate=input=>validateCwlPlan(input,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{});
+    const validate=input=>validateCwlPlan(input,ctx.roster,ctx.fixed,ctx.actualSize,ctx.roundWars,ctx.group,old.tactics||{},ctx.clanTag);
     let plan;
     const deferredRounds=[];
     if(body.release){
@@ -170,7 +177,7 @@ export async function handleCwlPlan(req,env,season,user,sourceDb=env.DB,publicOn
     const prior=reconcilePublishedRoster(old.published,registeredCwlRoster(ctx.clanTag,ctx.group),ctx.actualSize||plan.teamSize,ctx.roundWars);
     plan.published=body.release?releaseCwlRound(plan,prior,body.release,ctx.roundWars,updatedAt):prior||null;
     if(body.publish===true&&!body.release){
-        for(const [round,lineup] of Object.entries(plan.lineups))if(lineup.length===plan.teamSize&&ctx.roundWars[round]?.state!=='warEnded'){
+        for(const [round,lineup] of Object.entries(plan.lineups))if(lineup.length===plan.teamSize&&ctx.roundWars[round]?.state!=='warEnded'&&(!ctx.roundWars[round]?.endTime||+parseCoc(ctx.roundWars[round].endTime)>Date.parse(updatedAt))){
             const tactic=plan.tactics[round];
             plan.published=releaseCwlRound(plan,plan.published,{round:Number(round),kind:tactic&&(ctx.roundWars[round]?.state!=='inWar'||tactic.confirmed)?'round':'lineup'},ctx.roundWars,updatedAt);
         }

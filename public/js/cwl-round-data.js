@@ -1,4 +1,4 @@
-import {forecastOpponent,seasonRoster,memberTh} from './cwl-planner.js';
+import {forecastOpponent,seasonRoster,memberTh,reconcilePublishedRoster,registeredCwlRoster} from './cwl-planner.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {roundComparison} from './views/cwlLineups.js';
 import {warPhase} from './util.js';
@@ -7,6 +7,7 @@ const full=(list,size)=>Number.isInteger(size)&&size>0&&Array.isArray(list)&&lis
 export function resolveCwlRound({season,clan,round,published=null,forecast=null,now=Date.now()}){
     const war=season.wars.find(w=>w.clan?.tag===clan.tag&&w.round===round);
     const size=war?.teamSize||season.wars.find(w=>w.clan?.tag===clan.tag&&[15,30].includes(w.teamSize))?.teamSize||published?.teamSize||([15,30].includes(published?.lineups?.[round]?.length)?published.lineups[round].length:null);
+    if(size)published=reconcilePublishedRoster(published,registeredCwlRoster(clan.tag,season.group),size,Object.fromEntries(season.wars.filter(w=>w.clan?.tag===clan.tag).map(w=>[w.round,w])));
     const phase=war?warPhase(war,now):season.state==='ended'?'unconfirmed':'future';
     const fixed=phase==='ended'||phase==='inWar'||phase==='unconfirmed';
     const actual=war?.clan?.members||[],actualEnemy=war?.opponent?.members||[];

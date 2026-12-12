@@ -120,3 +120,15 @@ test('server rejects a closed or unopened next cleanup target even if it was man
  assert.equal((await putWarPlan(db,w.id,req(changed),user,new Date('2026-12-01T12:00:00Z'))).slots.A[1].target,'Y');
  sql.close();
 });
+
+test('contradictory observations cannot establish when an attack occurred',async()=>{
+ const {attackWindow}=await import('../public/js/warPlan.js');
+ const w=make();w.timeline.reverse();
+ assert.equal(attackWindow(w,2),null);
+ assert.equal(lossPlanPenalties(w,plan).size,0);
+});
+test('live comparison counts observed best stars and ignores repeated own targets',()=>{
+ const w=make();w.state='inWar';
+ const slots={A:[slot('X'),slot('Y')],B:[slot('Y'),slot('X')]};
+ assert.equal(slotExpectedStars(w,slots,()=>({distribution:[0,0,0,1]})),5);
+});

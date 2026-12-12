@@ -1,5 +1,5 @@
 import {cwlTacticalOdds} from './cwl-matchup.js';
-import {effectivePlan,attackEligibility} from './warPlan.js';
+import {effectivePlan,attackEligibility,validAttackOrder} from './warPlan.js';
 import {slotOwn,slotBinding} from './war-slots.js';
 import {cwlReleaseConfirmed} from './cwl-tactics.js';
 import {departedWarMembers} from './war-availability.js';
@@ -598,7 +598,9 @@ function prewarSnapshot(war) {
     return snapshot;
 }
 
-export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog = store.history?.warlog || EMPTY_LOG, calibrate = true, model='learned', foreignWars=foreignHistory(), historical=false, cwPlan=null } = {}) {
+export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog = store.history?.warlog || EMPTY_LOG, calibrate = true, model='learned', foreignWars=foreignHistory(), historical=false, replay=false, cwPlan=null } = {}) {
+    if(replay&&war.opponentProfile&&!(Date.parse(war.opponentProfile.fetchedAt)<=now))war={...war,opponentProfile:null};
+    const asOfHistory=historical||replay;
     const phase = warPhase(war, now);
     if (phase === 'ended' || phase === 'unconfirmed') return null;
     const apm = war.attacksPerMember || (war.kind==='cwl'?1:2);
@@ -606,7 +608,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const prior = allWars.filter(w => w.id !== war.id && w.startTime < war.startTime && w.state==='warEnded' && w.endTime<war.startTime);
     const log = ourWarLogSummary(warlog.filter(e => e.endTime < war.startTime));
     const ours = ourMemberModel(model==='learned'?prior.filter(completeWar):prior, log);
-    const oppClan = opponentClanModel(war, log, historical ? null : store.clan?.warLeague?.name);
+    const oppClan = opponentClanModel(war, log, asOfHistory ? null : store.clan?.warLeague?.name);
     const cal = calibrate ? calibrationFor(war, allWars, warlog, oppClan.kind, model, foreignWars) : null;
 
     const ourMembers = war.clan.members || [];
@@ -647,14 +649,14 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
     const start = parseCoc(war.startTime).getTime(), end = parseCoc(war.endTime).getTime();
     const tau = phase === 'inWar' ? Math.min(1, Math.max(0, (now - start) / (end - start))) : 0;
     const curve = attackCurve(prior);
-    const departed=historical?new Set():departedWarMembers(war,store.clan,now);
+    const departed=asOfHistory?new Set():departedWarMembers(war,store.clan,now);
     const ourUse = paceScenarios(ourMembers, m => (departed.has(m.tag)?0.2:1)*(history?learnedUsage(history,war,m.tag,ours.clanUsage):ours.usage(m.tag)), apm, curve(tau), LATE_CURVE(tau), OUR_LATE);
     const theirUse = paceScenarios(theirMembers, m => history?learnedUsage(history,war,m.tag,oppClan.usage):oppClan.usage, apm, curve(tau), LATE_CURVE(tau), THEIR_LATE);
 
-    const release=!historical&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published:null;
+    const release=!asOfHistory&&war.kind==='cwl'?store.warPlans?.cwlPublished?.[String(war.season).slice(0,7)]?.published:null;
     const tactic=release?.tactics?.[war.round],releasedLineup=release?.lineups?.[war.round];
     const targets=cwlReleaseConfirmed(war,release)&&tactic.strategy!=='free'?tactic.targets:{};
-    const plan=!historical&&war.kind==='regular'&&cwPlan?.slots&&!cwPlan.frozen?effectivePlan(cwPlan):null;
+    const plan=!asOfHistory&&war.kind==='regular'&&cwPlan?.slots&&!cwPlan.frozen?effectivePlan(cwPlan):null;
     const priorHits=plan?ourMembers.flatMap(m=>(m.attacks||[]).map(a=>({...a,attackerTag:m.tag}))):null;
     const enemyTags=theirMembers.map(m=>m.tag);
     const ourAttackersFor = (L) => ourMembers.map((m, i) => ({
@@ -794,7 +796,9 @@ export function yieldToPage() {
  * Yields to the page between points; returns null if `cancelled()` turns true.
  */
 export async function predictionTimeline(war, allWars, { sims = 400, maxPoints = 40, cancelled = () => false, onProgress = () => {}, warlog = store.history?.warlog || EMPTY_LOG } = {}) {
-    const orders = attacksOf(war).map(a => a.order);
+    const attacks=attacksOf(war);
+    if(!validAttackOrder(attacks))return null;
+    const orders = attacks.map(a => a.order);
     const total = orders.length;
     const start = parseCoc(war.startTime).getTime();
     const pre = prewarPrediction(war, allWars, { sims: 2000, warlog });
@@ -807,7 +811,7 @@ export async function predictionTimeline(war, allWars, { sims = 400, maxPoints =
         await yieldToPage();
         if (cancelled()) return null;
         const t = attackTime(war, orders, k, curve, pre.expectedAttacks);
-        const p = predictWar(warAt(war, k), allWars, { sims, warlog, now: t });
+        const p = predictWar(warAt(war, k), allWars, { sims, warlog, now: t, replay:true });
         if (p) points.push({ k, t, p });
     }
     await yieldToPage();

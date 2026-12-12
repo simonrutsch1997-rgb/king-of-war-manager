@@ -40,3 +40,11 @@ test('all round cards use forecast passed in rather than independently predictin
  const future=futureCwlHero({round:2,clan,opponent,teamSize:15,season:'2026-12',forecast});
  for(const html of [prep,future]){assert.match(html,/71%/);assert.match(html,/30–38/);assert.match(html,/Angriffsnutzung/);assert.doesNotMatch(html,/data-prediction=/);}
 });
+
+test('a corrected official CWL roster withdraws stale provisional releases in every round view',()=>{
+ const us=roster('A',16),them=roster('B',15),clan={tag:'#US',memberList:us},enemy={tag:'#THEM',members:them};
+ const season={season:'2026-12',group:{clans:[{tag:clan.tag,members:us.slice(1)},enemy],schedule:[{round:1,clanTag:clan.tag,opponentTag:enemy.tag}]},wars:[]};
+ const published={teamSize:15,lineups:{1:us.slice(0,15).map(m=>m.tag)},tactics:{1:{confirmed:false,opponentTag:enemy.tag,targets:{[us[0].tag]:them[0].tag}}}};
+ const d=resolveCwlRound({season,clan,round:1,published,now});
+ assert.equal(d.released,false);assert.equal(d.tactic,null);assert.ok(!d.lineup.includes(us[0].tag));
+});

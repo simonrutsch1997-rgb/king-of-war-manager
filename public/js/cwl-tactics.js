@@ -1,4 +1,5 @@
 import {parseCoc,warPhase} from './util.js';
+import {attackWindow} from './warPlan.js';
 // One attack per player, independent of lineup selection. Shared CW marginal
 // star model; only the additional best score on a base counts.
 import {bestTargets,memberTh} from './cwl-planner.js';
@@ -51,15 +52,16 @@ export function cwlTacticPlan({players,bases,odds,settings={},opponentTag,confir
         let score=cwlProjectedStars(players,bases,plan.targets,odds);
         for(let pass=0;pass<2;pass++)for(const p of pending){
             const old=plan.targets[p.tag];let best=old;
-            for(const b of bases){plan.targets[p.tag]=b.tag;const value=cwlProjectedStars(players,bases,plan.targets,odds);if(value>score+1e-8){score=value;best=b.tag;}}
+            for(const b of bases){plan.targets[p.tag]=b.tag;const value=cwlProjectedStars(players,bases,plan.targets,odds);if(value!==null&&(score===null||value>score+1e-8)){score=value;best=b.tag;}}
             if(best)plan.targets[p.tag]=best;else delete plan.targets[p.tag];
         }
     }
     return plan;
 }
 export function cwlProjectedStars(players,bases,targets,odds){
+    if(!bases.length||new Set(bases.map(b=>b.tag)).size!==bases.length||new Set(players.map(p=>p.tag)).size!==players.length)return null;
     const board=new Map(bases.map(b=>[b.tag,point(Math.max(b.bestOpponentAttack?.stars||0,...players.flatMap(p=>(p.attacks||[]).filter(a=>a.defenderTag===b.tag).map(a=>a.stars||0))))]));
-    for(const p of players){if(p.attacks?.length)continue;const b=bases.find(b=>b.tag===targets[p.tag]);if(!b)continue;const o=odds(p.tag,memberTh(p),memberTh(b),b.tag),d=valid(o?.distribution)?o.distribution.map((v,i)=>v*(o.usage??1)+(i===0?1-(o.usage??1):0)):null;if(valid(d))board.set(b.tag,combineStars(board.get(b.tag),d));}
+    for(const p of players){if(p.attacks?.length)continue;const b=bases.find(b=>b.tag===targets[p.tag]);if(!b)continue;const o=odds(p.tag,memberTh(p),memberTh(b),b.tag),d=valid(o?.distribution)?o.distribution.map((v,i)=>v*(o.usage??1)+(i===0?1-(o.usage??1):0)):null;if(!valid(d))return null;board.set(b.tag,combineStars(board.get(b.tag),d));}
     return [...board.values()].reduce((s,d)=>s+d.reduce((n,p,i)=>n+p*i,0),0);
 }
 
@@ -75,10 +77,10 @@ export function assessCwlTargets({players,bases,targets,odds,attacker,departed=n
         const o=odds(attacker.tag,memberTh(attacker),memberTh(b),b.tag);
         const known=valid(o?.distribution);
         const score=known?cwlProjectedStars(available,bases,{...targets,[attacker.tag]:b.tag},odds):null;
-        return {base:b,score,delta:known?score-baseline:null,p3:known?o.distribution[3]:null,mu:known?o.distribution.reduce((sum,v,i)=>sum+i*v,0):null};
+        return {base:b,score,delta:score!==null&&baseline!==null?score-baseline:null,p3:known?o.distribution[3]:null,mu:known?o.distribution.reduce((sum,v,i)=>sum+i*v,0):null};
     });
     const best=Math.max(-Infinity,...choices.filter(c=>c.score!==null).map(c=>c.score));
-    return choices.map(c=>({...c,grade:c.score===null?'unknown':c.score-noAttack<.05||best-c.score>.65||c.mu<1.8?'risk':best-c.score>.15||c.p3<.3?'tradeoff':c.p3>=.6?'better':'neutral'}));
+    return choices.map(c=>({...c,grade:c.score===null||noAttack===null?'unknown':c.score-noAttack<.05||best-c.score>.65||c.mu<1.8?'risk':best-c.score>.15||c.p3<.3?'tradeoff':c.p3>=.6?'better':'neutral'}));
 }
 
 // Compare the published targets against the same board and attendance odds.
@@ -88,30 +90,37 @@ export function cwlDynamicSuggestion({players,bases,odds,published,departed=new 
     const candidate=cwlTacticPlan({players,bases,odds,settings:{...published,strategy:'max'},opponentTag:published.opponentTag,confirmed:true,departed});
     const before=cwlProjectedStars(available,bases,published.targets,odds),after=cwlProjectedStars(available,bases,candidate.targets,odds);
     const changes=available.filter(p=>!p.attacks?.length&&!(published.locks||[]).includes(p.tag)&&(published.targets[p.tag]||null)!==(candidate.targets[p.tag]||null)).map(p=>({tag:p.tag,from:published.targets[p.tag]||null,to:candidate.targets[p.tag]||null}));
-    if(!changes.length||after-before<threshold)return null;
+    if(before===null||after===null||!changes.length||after-before<threshold)return null;
     return {before,after,changes,plan:{...candidate,updateMode:published.updateMode||'suggest'}};
 }
 
 /** Only a confirmed, published target in force over the entire observed attack
  * window is enforceable. A later/uncertain revision never penalizes a player. */
 export function cwlPublishedDecision(war,tag,attack,history=[]){
-    if(war.kind!=='cwl'||!attack)return null;
-    const parse=s=>Date.parse(String(s).replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/,'$1-$2-$3T$4:$5:$6'));
-    let from=parse(war.startTime),to=parse(war.endTime);
-    if(!Number.isFinite(from)||!Number.isFinite(to))return null;
-    for(const s of war.timeline||[]){const t=Date.parse(s.at);if(!Number.isFinite(t))continue;if(s.order<attack.order)from=Math.max(from,t);else{to=Math.min(to,t);break;}}
-    let selected=null,lineup=null,penalty='loss';
-    for(const revision of history){
-        const t=Date.parse(revision.at),next=revision.tactics?.[war.round],nextLineup=revision.lineups?.[war.round],mode=revision.roundPenalties?.[war.round]||revision.penalty||'loss';
-        if(t<=from){selected=next;lineup=nextLineup;penalty=mode;}
-        else if(t<=to){if(JSON.stringify(next??null)!==JSON.stringify(selected??null)||JSON.stringify(nextLineup??null)!==JSON.stringify(lineup??null)||mode!==penalty)return null;}
+    if(war.kind!=='cwl'||!attack||!Number.isInteger(attack.order)||attack.order<1||!war.clan?.members?.some(m=>m.tag===tag)||!war.opponent?.members?.some(m=>m.tag===attack.defenderTag))return null;
+    const start=+parseCoc(war.startTime),end=+parseCoc(war.endTime);
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return null;
+    const window=attackWindow(war,attack.order);
+    if(war.timeline?.length&&!window)return null;
+    const {from,to}=window||{from:start,to:end};
+    const decision=revision=>{
+        if(!revision||!cwlReleaseConfirmed(war,revision))return null;
+        const tactic=revision.tactics[war.round],target=tactic.targets?.[tag];
+        if(!tactic.binding||tactic.strategy==='free'||!target)return null;
+        const penalty=revision.roundPenalties?.[war.round]||revision.penalty||'loss';
+        return {target,penalty};
+    };
+    const times=history.map(v=>Date.parse(v.at));
+    if(times.some((t,i)=>!Number.isFinite(t)||i>0&&t<=times[i-1]))return null;
+    let selected=null;
+    for(let i=0;i<history.length;i++){
+        const t=times[i],next=decision(history[i]);
+        if(t<=from)selected=next;
+        else if(t<=to){if(!selected||!next||selected.target!==next.target||selected.penalty!==next.penalty)return null;}
         else break;
     }
-    // Old releases without recorded lineup evidence cannot prove a violation.
-    if(!cwlReleaseConfirmed(war,{tactics:{[war.round]:selected},lineups:{[war.round]:lineup}}))return null;
-    const target=selected?.targets?.[tag];
-    if(!selected?.binding||!selected.confirmed||selected.strategy==='free'||selected.opponentTag!==war.opponent?.tag||!target||!war.opponent.members?.some(m=>m.tag===target))return null;
-    return {verdict:target===attack.defenderTag?'onTarget':'violation',penalty};
+    if(!selected)return null;
+    return {verdict:selected.target===attack.defenderTag?'onTarget':'violation',penalty:selected.penalty};
 }
 
 export const cwlPublishedVerdict=(...args)=>cwlPublishedDecision(...args)?.verdict??null;

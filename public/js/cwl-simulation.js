@@ -54,7 +54,7 @@ function unitMembers(list){return (list||[]).filter(safeTh).map((m,i)=>({...m,to
  * attacks from recorded attacks. Refuse to treat inconsistent data as zero. */
 function board(side,other){
     const members=unitMembers(side.members),defenders=unitMembers(other.members);
-    if(!members.length||!defenders.length)return null;
+    if(!members.length||!defenders.length||new Set(members.map(m=>m.tag)).size!==members.length||new Set(defenders.map(m=>m.tag)).size!==defenders.length||members.some(m=>m.attacks.length>1))return null;
     const best=new Map(defenders.map(m=>[m.tag,{tag:m.tag,th:m.townhallLevel,best:0,bestDest:0}]));
     for(const m of members)for(const a of m.attacks){
         const b=best.get(a.defenderTag);
@@ -129,7 +129,7 @@ export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[
         if(actual?.state==='warEnded'){
             const x=actual.clan.tag===a?actual.clan:actual.opponent,y=actual.clan.tag===a?actual.opponent:actual.clan;
             if([x.stars,y.stars,x.destructionPercentage,y.destructionPercentage].every(Number.isFinite)){const [s,d]=score(x),[t,e]=score(y);f=()=>({s,t,d,e,observed:true});}
-        }else if((!actual&&season.state!=='ended')||(actual&&['inWar','preparation'].includes(actual.state))){
+        }else if((!actual&&season.state!=='ended')||(actual&&['inWar','preparation'].includes(actual.state)&&(!actual.endTime||!Number.isFinite(+parseCoc(actual.endTime))||+parseCoc(actual.endTime)>now))){
             const side=tag=>({tag,members:membersFor(tag,rd),stars:0,destructionPercentage:0,attacks:0});
             const planned=tag=>{
                 const observed=actual&&(actual.clan.tag===tag?actual.clan:actual.opponent);

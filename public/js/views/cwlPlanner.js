@@ -145,7 +145,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
     const reinstate=t=>{draft.reinstatedMisses={...draft.reinstatedMisses,[t]:missed()[t]||[]};};
     const editable=()=>edit&&doc?.canEdit===true&&!saving&&league?.state!=='ended';
     const progress=()=>seasonProgress(league,identity);
-    const syncOfficialRoster=()=>{const registered=registeredCwlRoster(identity,league?.group),roundWars=Object.fromEntries((league?.wars||[]).filter(w=>w.ours).map(w=>[w.round,w]));if(doc?.plan?.published)doc.plan.published=reconcilePublishedRoster(doc.plan.published,registered,draft.teamSize,roundWars);const next=reconcileRegisteredRoster(draft,identity,league?.group);if(next===draft)return false;draft=next;rosterSynced=true;dirty=edit;solution=null;generated=Object.values(draft.lineups).some(a=>a.length);return true;};
+    const syncOfficialRoster=()=>{const registered=registeredCwlRoster(identity,league?.group),roundWars=Object.fromEntries((league?.wars||[]).filter(w=>w.ours).map(w=>[w.round,w]));if(doc?.plan?.published)doc.plan.published=reconcilePublishedRoster(doc.plan.published,registered,draft.teamSize,roundWars);const next=reconcileRegisteredRoster(draft,identity,league?.group,roundWars);if(next===draft)return false;draft=next;rosterSynced=true;dirty=edit;solution=null;generated=Object.values(draft.lineups).some(a=>a.length);return true;};
     const planningGate=()=>cwlPlanningGate({clanTag:identity,group:league?.group,...draft});
     const recalculate=()=>{if(!planningGate().open)return;solution=optimizeCwl({...draft,roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed()});draft.lineups=solution.lineups;generated=true;};
     const refreshAffected=(affected)=>{
