@@ -71,12 +71,13 @@ test('latest completed CWL round appears in feed and alters planner evidence sig
 
 test('CWL round with equal stars and lower destruction is a loss even when the anonymous log says win',()=>{
     const saved={wars:store.wars,history:store.history};
-    const round={...war,id:'cwl_W60',kind:'cwl',round:7,ours:true,
+    const round={...war,id:'cwl_W60',kind:'cwl',round:7,ours:true,teamSize:15,
         clan:{...war.clan,stars:34,destructionPercentage:84.6},
         opponent:{...war.opponent,stars:34,destructionPercentage:91.2}};
     try{
         store.wars=[round];store.history={warlog:[{endTime:'20261209T122141.000Z',teamSize:15,result:'win',clan:{stars:34},opponent:{}}]};
-        assert.equal(warHistory()[0].result,'loss');
+        assert.equal(warHistory().find(e=>e.id===round.id).result,'loss');
+        assert.equal(warHistory().find(e=>e.aggregate).result,'win');
     } finally {Object.assign(store,saved);}
 });
 
