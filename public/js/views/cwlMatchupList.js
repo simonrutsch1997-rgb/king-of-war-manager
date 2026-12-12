@@ -3,7 +3,7 @@ import {warMatchupRow,warPlayerCell,warMatchupMetric,warMatchupQuality,warCompar
 // Read-only round comparison shared by dashboard and CWL standings.
 import {memberOdds,prewarMemberOdds} from '../predict.js';
 import {memberTh} from '../cwl-planner.js';
-import {warAttackSlots} from '../combat-statistics.js';
+import {warAttackSlots,validCombatAttack} from '../combat-statistics.js';
 import {targetDifficulty} from './warPlanCard.js';
 import {esc,num,thImg,warPhase} from '../util.js';
 import {store} from '../store.js';
@@ -13,10 +13,11 @@ export function cwlRoundOdds({war,clan,opponent,own,enemy,round,season},oddsFor=
     const normalize=m=>({...m,townhallLevel:memberTh(m)});
     try{return oddsFor(war?{...war,clan:{...war.clan,members:own.map(normalize)},opponent:{...war.opponent,members:enemy.map(normalize)}}:{id:'cwl-round-'+season+'-'+round,state:'future',kind:'cwl',clan:{tag:clan.tag,members:own.map(normalize)},opponent:{tag:opponent.tag,members:enemy.map(normalize)}});}catch{return null;}
 }
+const observedAttack=player=>(player?.attacks||[]).find(a=>validCombatAttack({stars:a.stars,destruction:a.destructionPercentage}));
 export function cwlTargetFor(player,position,slots,tactic,opponentTag){
     if(!player)return null;
-    const target=player.attacks?.[0]?.defenderTag;
-    if(target)return slots.find(r=>r.enemy?.tag===target)?.enemy||null;
+    const target=observedAttack(player)?.defenderTag;
+    if(player.attacks?.length)return target?slots.find(r=>r.enemy?.tag===target)?.enemy||null:null;
     if(tactic&&tactic.opponentTag===opponentTag){
         if(tactic.strategy==='free')return null;
         return slots.find(r=>r.enemy?.tag===tactic.targets?.[player.tag])?.enemy||(tactic.strategy==='mirror'?slots.find(r=>r.position===position)?.enemy:null);
@@ -37,7 +38,7 @@ export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSourc
     const fitFor=(a,b,provider)=>a&&b?targetDifficulty(a,b,provider):null;
     const history=phase==='ended'||phase==='unconfirmed'||slots.some(r=>r.ours?.attacks?.length)?(war?prewarMemberOdds(war):null):null;
     const rows=(mode)=>slots.filter(r=>mode==='roster'?(r.ours||r.enemy):r.ours).map(r=>{
-        const a=r.ours,hit=mode==='attack'?a?.attacks?.find(x=>Number.isInteger(x.stars)&&Number.isFinite(x.destructionPercentage)):null;
+        const a=r.ours,hit=mode==='attack'?observedAttack(a):null;
         const b=mode==='roster'?r.enemy:(phase==='ended'||phase==='unconfirmed')&&!hit?null:!suggestMirror&&!tactic&&!a?.attacks?.length?null:cwlTargetFor(a,r.position,slots,tactic,opponent?.tag);
         const historical=phase==='ended'||!!hit;
         const fit=fitFor(a,b,historical?history:odds),pct=fit?.pct;
