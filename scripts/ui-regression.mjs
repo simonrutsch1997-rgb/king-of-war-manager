@@ -274,8 +274,59 @@ async function checkFilters(){
  }
  assert.deepEqual(errors,[],'filter browser errors');
 }
+// KPI family check: only relevant views and the chart overflow constraint.
+async function checkKpis(){
+ for(const role of ['admin','member']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json(),shared=role==='admin';
+  const response=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(response.status(),200);
+  const {user}=await response.json(),clan=await (await context.request.get(base+'/api/clan')).json();
+  const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  const tag=(user.tag||clan.memberList[0].tag).slice(1);
+  const routes=shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  for(const width of [1440,390,320]){
+   await page.setViewportSize({width,height:900});
+   for(const route of routes){
+    await page.goto(base+'/?kpi-audit='+width+'#/'+route);
+    await page.locator('main h1').first().waitFor({timeout:20000});
+    await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.match(/Laden|Loading/));
+    if(route==='raids/players')await page.locator('[data-seg=raidMode] [data-value=history]').click();
+    if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
+    if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
+    if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
+    const result=await page.evaluate(()=>{
+      const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+      const bad=[];
+      for(const el of document.querySelectorAll('main :is(.kpi,.compact-kpi,.dashboard-comparison-pair>div)')){
+       if(!visible(el))continue;
+       const label=el.querySelector(':scope>.kpi-label'),value=el.querySelector(':scope>.kpi-value');
+       if(!label||!value)continue;
+       const r=el.getBoundingClientRect(),l=label.getBoundingClientRect(),v=value.getBoundingClientRect();
+       if(el.scrollWidth>el.clientWidth+3||r.right>innerWidth+1||r.left<-1||l.bottom>v.top+1||v.right>r.right+1||l.right>r.right+1)bad.push({type:'metric',label:label.textContent,width:r.width,scroll:el.scrollWidth,client:el.clientWidth,value:value.textContent});
+      }
+      for(const el of document.querySelectorAll('main :is(.chart-box,.cwl-progression-frame,.cwl-history-chart-scroll,.cw-trend-plot,.league-histogram)')){
+       if(!visible(el))continue;
+       const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+       if(el.scrollWidth>el.clientWidth+3||r.right>innerWidth+1||['auto','scroll'].includes(style.overflowX))bad.push({type:'chart',className:el.className,width:r.width,scroll:el.scrollWidth,client:el.clientWidth,overflow:style.overflowX});
+      }
+      return {bad};
+    });
+    assert.deepEqual(result.bad,[],'KPI and chart geometry '+role+' '+route+' '+width);
+    if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+browserType.name()+'-kpi-'+role+'-'+(route||'dashboard').replaceAll('/','-')+'.png'});
+    console.log('kpis OK',uiLanguage,role,width,route);
+   }
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[],'KPI browser errors');
+}
 try{
- if(process.env.UI_SCOPE==='shell'){
+ if(process.env.UI_SCOPE==='kpi'){
+  await checkKpis();
+ }else if(process.env.UI_SCOPE==='shell'){
   await checkShell();
  }else if(['filters','event-player'].includes(process.env.UI_SCOPE)){
   await checkFilters();

@@ -157,3 +157,9 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Nachprüfung: Die geschlossene Auswahl übernimmt keine Statusfarbe mehr. Alle Selects (auch CG-/Raid-Spielerwahl, Statusfilter und Events) behalten neutralen Hintergrund und Text; die Statusbezeichnung bleibt lesbar. Farbpunkte und Statusbadges erscheinen ausschließlich in der geöffneten gemeinsamen Optionsliste. Browserprüfung kontrolliert auch den Zustand nach einem tatsächlichen Spielerwechsel.
 
 - Nachtrag 6.3.3: Gemeinsamer Spielerkopf in Überfälle → Spielerstatistik → Verlauf und Clanspiele → Spielerstatistik: identischer TH-/Namens-/Statusbereich, Select und Profillink, passende 3-/4-KPI-Anordnung. Gemeinsame TH-Auflösung aus aktuellem Kader und datierter Historie (CW/CWL, Raid, CG, Mitgliedshistorie); aktuelle Mitglieder zuerst, TH absteigend, Ausgetretene zuletzt. Eventleistungsberechnungen und Routen unverändert.
+
+### 6.3.4 – KPI-Kacheln und Statistikmodule
+
+- Ein gemeinsamer Metric-Renderer für Standard-, klickbare und kompakte KPIs: Label, Wert (inklusive HTML-Einheiten/Icons), Vergleich/Trend, Zusatztext. Null/fehlende Werte bleiben getrennt von beobachteten Nullen. Bestehende Aktionen, Filter und Datenquellen bleiben erhalten.
+- Mit Dashboard, Profil, Bewertung, CWL-Kadervergleich, Liga-KPIs, Benchmark und Zeitraumvergleich abgeglichen; kompakte Slot- und Headline-Varianten bewusst erhalten. Die bestehenden Event-Spielerköpfe bleiben unverändert und übernehmen die gemeinsame Metric-Typografie.
+- Diagramme dürfen nicht horizontal scrollen. CW-Historie, CWL-Ligaentwicklung und Ligaverlauf-Prognose passen in die verfügbare Breite; die Ligaverteilung nutzt bei dichtem oder schmalem Raster vertikal angeordnete horizontale Balken mit allen Ligaeinträgen und Anteilen. Tabellenüberlauf bleibt davon getrennt. Spezifische Achsen-/Tooltip-/Legendenverfeinerung folgt in 6.3.8.

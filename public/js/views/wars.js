@@ -43,7 +43,7 @@ export function historyTrendChart(rows){
     const lookup=new Map(rows.map(r=>[monthIndex(r.month),r]));
     const months=Array.from({length:end-start+1},(_,i)=>({index:start+i,...lookup.get(start+i)}));
     const label=m=>new Intl.DateTimeFormat(locale,{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(Date.UTC(Math.floor(m.index/12),m.index%12,1)));
-    const width=Math.max(560,months.length*76+80),height=250,left=50,right=width-24,top=16,bottom=206;
+    const width=Math.min(760,Math.max(520,months.length*60+80)),height=250,left=50,right=width-24,top=16,bottom=206;
     const x=i=>months.length===1?(left+right)/2:left+(right-left)*i/(months.length-1);
     const y=v=>bottom-(bottom-top)*v;
     const ticks=[0,.25,.5,.75,1].map(v=>`<line class="cw-trend-grid" x1="${left}" y1="${y(v)}" x2="${right}" y2="${y(v)}"/><text x="${left-9}" y="${y(v)+4}" text-anchor="end">${v*100}%</text>`).join('');
@@ -58,7 +58,7 @@ export function historyTrendChart(rows){
         if(path)paths.push(path);
         return `<g class="cw-trend-${key}">${paths.map(d=>`<path class="cw-trend-line" d="${d}"/>`).join('')}${points}</g>`;
     }).join('');
-    return `<div class="cw-trend-legend">${trendSeries.map(([key,name])=>`<span><i class="cw-trend-${key}"></i>${name}</span>`).join('')}</div><div class="cw-trend-scroll"><svg class="cw-trend-chart" viewBox="0 0 ${width} ${height}" style="min-width:${width}px" role="img" aria-label="${uiText("Monatliche Sieg-, Stern- und Angriffsquote auf einer Zeitachse von 0 bis 100 Prozent")}">${ticks}${lines}${months.map((m,i)=>`<text x="${x(i)}" y="228" text-anchor="middle">${esc(label(m))}</text>`).join('')}</svg></div><details class="cw-trend-details"><summary>${uiText("Monatswerte anzeigen")}</summary><div class="cw-trend-scroll"><table class="table"><thead><tr><th>${uiText("Monat")}</th><th>${uiText("Kriege")}</th>${trendSeries.map(([,name])=>`<th>${name}</th>`).join('')}</tr></thead><tbody>${months.map(m=>`<tr><td>${esc(label(m))}</td><td>${m.count??0}</td>${trendSeries.map(([key])=>`<td>${Number.isFinite(m[key])?num(m[key]*100,1)+'%':'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+    return `<div class="cw-trend-legend">${trendSeries.map(([key,name])=>`<span><i class="cw-trend-${key}"></i>${name}</span>`).join('')}</div><div class="cw-trend-plot"><svg class="cw-trend-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${uiText("Monatliche Sieg-, Stern- und Angriffsquote auf einer Zeitachse von 0 bis 100 Prozent")}">${ticks}${lines}${months.map((m,i)=>`<text x="${x(i)}" y="228" text-anchor="middle">${esc(label(m))}</text>`).join('')}</svg></div><details class="cw-trend-details"><summary>${uiText("Monatswerte anzeigen")}</summary><div class="cw-trend-scroll"><table class="table"><thead><tr><th>${uiText("Monat")}</th><th>${uiText("Kriege")}</th>${trendSeries.map(([,name])=>`<th>${name}</th>`).join('')}</tr></thead><tbody>${months.map(m=>`<tr><td>${esc(label(m))}</td><td>${m.count??0}</td>${trendSeries.map(([key])=>`<td>${Number.isFinite(m[key])?num(m[key]*100,1)+'%':'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 }
 
 export function historyOverview(entries,usageRows=[]){

@@ -25,7 +25,7 @@ import { t as tr } from "../i18n.js";
  */
 import { store, members,canViewMemberValue } from '../store.js';
 import { esc, assetUrl, num, signed, fmtDay, fmtSeason, leagueName, countdown } from '../util.js';
-import { kpi, noDataMessage } from '../ui.js';
+import { kpi, compactKpi, noDataMessage } from '../ui.js';
 import { warHistory, record, membershipDelta } from '../stats.js';
 import { chart, lineConfig, cssVar } from '../charts.js';
 import { warHero, resultBadge, fillPredictions, startCountdowns } from './warParts.js';
@@ -91,7 +91,7 @@ export function render(root) {
             ${personal?memberPerformanceHtml(personal,now):''}
             <section class="dashboard-clan-kpi-section"><h2 class="card-title">${uiText("Clan-KPIs")}</h2><div class="kpis dashboard-kpis${showScore?'':' dashboard-kpis-three'}">
                 ${kpi(tr("Members"), `${members().length}<span class="muted" style="font-size:16px;font-weight:600"> / 50</span>`, md && md.since!==c.snapshotDate ? signed(md.delta)+(" "+uiText("· seit")+" ")+fmtDay(md.since) : '—', md?.delta < 0 ? 'down' : md?.delta > 0 ? 'up' : '')}
-                ${showScore?`<a class="kpi" id="overviewScore" href="#/members/value"><p class="kpi-label">${uiText("Score")}</p><p class="kpi-value">—</p><p class="kpi-sub">${tr('Loading…')}</p></a>`:''}
+                ${showScore?kpi(uiText("Score"),"—",tr("Loading…"),"",{tag:"a",attrs:'id="overviewScore" href="#/members/value"'}):''}
                 ${kpi(uiText("CW-Angriffsquote"),rates.cw.rate==null?'—':num(rates.cw.rate*100,1)+'%',rates.cw.rate!=null&&oldRate!=null?signed(Math.round((rates.cw.rate-oldRate)*1000)/10)+(" "+uiText("PP · 30 T.")):rates.cw.count+(" "+uiText("CW · 30 T.")),rates.cw.rate!=null&&oldRate!=null?(rates.cw.rate>oldRate?'up':rates.cw.rate<oldRate?'down':''):'')}
                 ${kpi(uiText("CW-Siegquote"),form.winRate==null?'—':num(form.winRate*100,1)+'%',form.winRate!=null&&oldForm.winRate!=null?signed(Math.round((form.winRate-oldForm.winRate)*1000)/10)+(" "+uiText("PP · 30 T.")):form.total+(" "+uiText("CW · 30 T.")),form.winRate!=null&&oldForm.winRate!=null?(form.winRate>oldForm.winRate?'up':form.winRate<oldForm.winRate?'down':''):'')}
             </div></section>
@@ -224,14 +224,14 @@ export function leagueDistribution(roster){
     const display=l=>l?leagueDisplay(l,'player',28):'—';
     const medianLeague=median?{id:median,name:leagueAssets.get(median)?.name}:null;
     const mode=ranked.slice().sort((a,b)=>b.n-a.n||leagueRank(b.l)-leagueRank(a.l))[0];
-    const metrics=`<div class="league-kpi-grid"><div><span class="note">${uiText("Rangspieler")}</span><strong>${known}<small> / ${total}</small></strong></div><div><span class="note">Median</span><strong>${display(medianLeague)}</strong></div><div><span class="note">${uiText("Höchste Liga")}</span><strong>${display(peak)}</strong></div></div>`;
+    const metrics=`<div class="league-kpi-grid">${compactKpi(uiText("Rangspieler"),known+'<small> / '+total+'</small>')}${compactKpi("Median",display(medianLeague))}${compactKpi(uiText("Höchste Liga"),display(peak))}</div>`;
     const low=levels.at(-1),high=levels[0];
     const axis=low?Array.from({length:high-low+1},(_,i)=>{const id=low+i;return {l:{id,name:leagueAssets.get(id)?.name},n:ranked.find(r=>r.l.id===id)?.n||0};}):[];
     const other=rows.filter(r=>!ranked.includes(r));
     const share=n=>num(total?100*n/total:0,1)+'%';
     const chartMax=Math.max(4,Math.ceil(max/4)*4);
     const medianId=medianLeague?.id;
-    const chart=axis.length?`<div class="league-chart-heading"><strong>${uiText("Spieler je Liga")}</strong><span class="note">${uiText("Niedriger Rang → höherer Rang")}</span></div><div class="league-chart-plot"><div class="league-chart-scale" aria-hidden="true">${[chartMax,chartMax*.75,chartMax*.5,chartMax*.25,0].map(n=>`<span>${n}</span>`).join('')}</div><div class="league-histogram" style="--league-columns:${axis.length}">${axis.map(({l,n})=>`<div class="league-histogram-column" data-median="${l.id===medianId}" data-mode="${l.id===mode?.l.id}" title="${label(l)} · ${n} ${uiText("Spieler ·")} ${share(n)}"><strong>${n}<small>${share(n)}</small></strong><div class="league-histogram-track"><i style="height:${100*n/chartMax}%"></i></div>${leagueIconHtml(l,'player',28)}<small class="league-rank-label">${label(l)}</small></div>`).join('')}</div></div><div class="league-chart-legend"><span><i class="league-median-key"></i>Median</span><span><i class="league-mode-key"></i>${uiText("Häufigste Liga")}</span></div>`:("<p class=\"note\">"+uiText("Keine bestätigten aktuellen Rangligen verfügbar. Weitere Ligaangaben siehe unten.")+"</p>");
+    const chart=axis.length?`<div class="league-chart-heading"><strong>${uiText("Spieler je Liga")}</strong><span class="note">${uiText("Niedriger Rang → höherer Rang")}</span></div><div class="league-chart-plot" data-dense="${axis.length>12}"><div class="league-chart-scale" aria-hidden="true">${[chartMax,chartMax*.75,chartMax*.5,chartMax*.25,0].map(n=>`<span>${n}</span>`).join('')}</div><div class="league-histogram" style="--league-columns:${axis.length}">${axis.map(({l,n})=>`<div class="league-histogram-column" data-median="${l.id===medianId}" data-mode="${l.id===mode?.l.id}" title="${label(l)} · ${n} ${uiText("Spieler ·")} ${share(n)}"><strong>${n}<small>${share(n)}</small></strong><div class="league-histogram-track"><i style="--league-bar:${100*n/chartMax}%"></i></div>${leagueIconHtml(l,'player',28)}<small class="league-rank-label">${label(l)}</small></div>`).join('')}</div></div><div class="league-chart-legend"><span><i class="league-median-key"></i>Median</span><span><i class="league-mode-key"></i>${uiText("Häufigste Liga")}</span></div>`:("<p class=\"note\">"+uiText("Keine bestätigten aktuellen Rangligen verfügbar. Weitere Ligaangaben siehe unten.")+"</p>");
     return `<section class="card dashboard-roster dashboard-league-card"><div class="card-head"><div><h2 class="card-title">${uiText("Ligaverteilung")}</h2><p class="card-sub">${uiText("Rangstruktur des Kaders · Anzahl und Anteil")}</p></div><a class="btn" href="#/members/composition">Details</a></div>${metrics}${chart}${other.length?`<div class="league-unranked"><p class="note">${uiText("Andere / nicht bestätigte Rangligen")}</p>${other.map(({l,n})=>`<div class="dashboard-league-other-row"><span>${leagueIconHtml(l,'player',24)} ${label(l)}</span><div class="overview-meter"><i style="width:${total?100*n/total:0}%"></i></div><strong>${n} · ${share(n)}</strong></div>`).join('')}</div>`:''}<p class="note">${uiText("Ligen nach Rang, einschließlich unbesetzter Stufen. Anteile am gesamten Kader; Median aus bekannten Rangspielern.")}</p></section>`;
 
 }

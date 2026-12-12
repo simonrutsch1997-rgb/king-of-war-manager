@@ -1,7 +1,7 @@
 import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,leagueName,assetUrl,BLANK_IMG} from '../util.js';
-import {seg,bindToggle} from '../ui.js';
+import {seg,bindToggle,compactKpi} from '../ui.js';
 import {categoryLabels,clanHref,offenseScoreColor} from '../scouting.js';
 import {distributionForTH,rankedTier,comparisonTier,visibleLeagueRows} from '../league-reference.js';
 import {leagueAssets} from '../league-assets.js';
@@ -97,7 +97,7 @@ export function renderLeagueRankKpi(root,{reference,current,th,isCurrent=true,ca
     if(!root)return;
     const d=isCurrent?distributionForTH(reference,th,current?.id):null;
     const top=topShareLabel(d);
-    root.innerHTML=`<div class="player-league-rank-copy"><span class="note">${tr('Rank within TH {0}',esc(th??'—'))}</span><strong class="player-league-rank-value ${d&&d.top>0&&d.top<=25?'up':''}">${top==='—'?'—':esc(tr('Top {0}',top))}</strong><span class="note">${d?tr('{0} ranked players',num(d.total)):reference===undefined?tr('Loading…'):tr('Ranked comparison not available for this league.')}</span></div><div class="player-league-rank-current"><span class="note">${tr(isCurrent?'Current league':'Last observation')}</span><strong>${current?.id||current?.name?leagueMark(current.id,current.name,catalog):'—'}</strong></div>`;
+    root.innerHTML=compactKpi(tr('Rank within TH {0}',esc(th??'—')),top==='—'?'—':esc(tr('Top {0}',top)),d?tr('{0} ranked players',num(d.total)):reference===undefined?tr('Loading…'):tr('Ranked comparison not available for this league.'),'',{className:'player-league-rank-copy',valueClass:'player-league-rank-value'+(d&&d.top>0&&d.top<=25?' up':'')})+compactKpi(tr(isCurrent?'Current league':'Last observation'),current?.id||current?.name?leagueMark(current.id,current.name,catalog):'—','','',{className:'player-league-rank-current'});
 }
 function trendSvg(rows,catalog){
     if(!rows.length)return note(tr('No data'));

@@ -5,7 +5,7 @@ import {comparisonTile} from '../public/js/views/overviewComparison.js';
 test('league chart retains unoccupied ranks between actual league tiers',()=>{
  const html=leagueDistribution([{leagueTier:{id:105000014,name:'Valkyrie 14'}},{leagueTier:{id:105000016,name:'Witch 16'}}]);
  assert.equal((html.match(/class="league-histogram-column"/g)||[]).length,3);
- assert.match(html,/height:0%/);
+ assert.match(html,/--league-bar:0%/);
  assert.match(html,/Häufigste Liga/);
 });
 test('period tile shows current and previous values and both observations',()=>{

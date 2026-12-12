@@ -9,7 +9,7 @@ import { t as tr } from "../i18n.js";
  */
 import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue, canSeeSignins } from '../store.js';
 import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
-import { select, bindSelect, noDataMessage } from '../ui.js';
+import { select, bindSelect, noDataMessage, kpiContent } from '../ui.js';
 import { statuses } from '../activity-data.js';
 import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels,recommendationTones,recommendationPriority} from '../management-assessment.js';
@@ -142,7 +142,7 @@ export function matrixHtml(roster,profiles){
     for(const list of groups.values())list.sort(matrixSort(profiles));
     const unknown=groups.get('unknown'),provisional=groups.get('provisional');
     return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">${uiText("Leistungsfelder")}</h2><p class="card-sub">${uiText("Kampfstärke und bestätigte Teilnahme")}</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
-    <div class="kpis matrix-kpis">${[['all',uiText("Kader"),roster.length],['rated',uiText("Bewertet"),roster.length-unknown.length-provisional.length],['provisional',uiText("Vorläufig"),provisional.length],['unknown',uiText("Keine Daten"),unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false"><span class="kpi-label">${label}</span><strong class="kpi-value">${n}</strong></button>`).join('')}</div>
+    <div class="kpis matrix-kpis">${[['all',uiText("Kader"),roster.length],['rated',uiText("Bewertet"),roster.length-unknown.length-provisional.length],['provisional',uiText("Vorläufig"),provisional.length],['unknown',uiText("Keine Daten"),unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false">${kpiContent(label,n)}</button>`).join('')}</div>
     <div class="matrix-axis-heading">${uiText("Angriffsquote ↑")}</div>
     <div class="matrix-quadrants">${matrixZones.map(z=>{const list=groups.get(z.id);return `<button type="button" class="matrix-cell matrix-cell-${z.tone}" data-matrix-zone="${z.id}" aria-pressed="false"><span class="matrix-cell-head"><strong>${z.title}</strong><b>${list.length}</b></span><span class="matrix-cell-desc">${z.description}</span><span class="matrix-cell-criteria">${esc(z.criteria)}</span><span class="matrix-cell-preview">${list.length?list.slice(0,3).map(m=>`<span>${esc(m.name)}</span>`).join('')+(list.length>3?`<span>+${list.length-3}</span>`:''):("<span>"+uiText("Keine Spieler")+"</span>")}</span><span class="matrix-cell-action">${uiText("Spieler ansehen →")}</span></button>`;}).join('')}</div>
     <div class="matrix-axis-heading matrix-axis-bottom">${uiText("Kampfstärke gegen gleiches TH →")}</div>
@@ -215,7 +215,7 @@ export function render(root,params={}) {
     const draw = () => {
 
         const all = roster();
-        summary.innerHTML=showValue&&state.date===latest?`<div class="kpis member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="kpi member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span class="kpi-label">${esc(({all:uiText("Mitglieder"),active:uiText("Aktiv"),review:uiText("Auffällig"),violation:uiText("Verstöße"),unknown:uiText("Unklar"),grace:uiText("Schonfrist"),unrated:uiText("Unbewertet")})[k]||tr(label))}</span><strong class="kpi-value">${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
+        summary.innerHTML=showValue&&state.date===latest?`<div class="kpis member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="kpi member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}">${kpiContent(esc(({all:uiText("Mitglieder"),active:uiText("Aktiv"),review:uiText("Auffällig"),violation:uiText("Verstöße"),unknown:uiText("Unklar"),grace:uiText("Schonfrist"),unrated:uiText("Unbewertet")})[k]||tr(label)),k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—')}</button>`).join('')}</div>`:'';
 
         const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
         const current=state.date===latest, values=current&&showValue?new Map([...assessments].map(([tag,r])=>[tag,r.value])):new Map();

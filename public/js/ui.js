@@ -95,8 +95,19 @@ export function mountMultiSelect(container, { label, placeholder = label, option
     };
 }
 
-export function kpi(label, value, sub = '', subClass = '') {
-    return `<div class="kpi"><p class="kpi-label">${label}</p><p class="kpi-value">${value}</p>${sub ? `<p class="kpi-sub ${subClass}">${sub}</p>` : ''}</div>`;
+/** Shared metric anatomy, also for interactive cards and inset comparisons.
+ * Inputs are trusted view markup (league icons, formatted units); use esc for user text.
+ * Missing values remain distinct from a measured zero. */
+export function kpiContent(label,value,sub='',subClass='',{valueClass='',labelClass='',beforeSub='',afterSub=''}={}){
+    return `<span class="kpi-label${labelClass?' '+labelClass:''}">${label}</span><strong class="kpi-value${valueClass?' '+valueClass:''}">${value??'—'}</strong>${beforeSub}${sub!==''&&sub!=null?`<span class="kpi-sub${subClass?' '+subClass:''}">${sub}</span>`:''}${afterSub}`;
+}
+export function kpi(label,value,sub='',subClass='',{tag='div',className='',attrs='',...content}={}){
+    const element=['div','a','button'].includes(tag)?tag:'div';
+    return `<${element} class="kpi${className?' '+className:''}"${attrs?' '+attrs:''}>${kpiContent(label,value,sub,subClass,content)}</${element}>`;
+}
+/** Compact statistics inside an existing panel: no nested standalone card. */
+export function compactKpi(label,value,sub='',subClass='',{className='',...content}={}){
+    return `<div class="compact-kpi${className?' '+className:''}">${kpiContent(label,value,sub,subClass,content)}</div>`;
 }
 
 export function empty(title, text = '') {

@@ -7,7 +7,7 @@ import {donationMetrics,recommendationTones,recommendationLabels,recommendationP
 export {donationMetrics};
 import {addDays,daysBetween} from '../stats.js';
 import {esc,num,thImg,fmtDate} from '../util.js';
-import {select,bindSelect,tableData} from '../ui.js';
+import {select,bindSelect,tableData,kpiContent} from '../ui.js';
 import {exportExcel,exportPdf} from '../export.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
 import {ruleDetailsHtml} from './managementDetails.js';
@@ -45,7 +45,7 @@ export function renderActivityMonitor(body,s){
         rows=assessment.build(monitor);period=assessment.doc.settings.periodDays;
         const count=fn=>rows.filter(fn).length;
         const rosterKnown=rows.length>0;
-        const tile=(key,label,n,tone,sub='')=>`<button type="button" class="kpi member-status-button assessment-tile ${tone}" data-assessment-filter="${key}" aria-pressed="${filter===key}"><span class="kpi-label">${label}</span><strong class="kpi-value">${rosterKnown?n:'—'}</strong><small class="note">${sub}</small></button>`;
+        const tile=(key,label,n,tone,sub='')=>`<button type="button" class="kpi member-status-button assessment-tile ${tone}" data-assessment-filter="${key}" aria-pressed="${filter===key}">${kpiContent(label,rosterKnown?n:'—',sub)}</button>`;
         const rules=Object.entries(assessment.doc.settings.rules).filter(([,v])=>v.enabled);
         body.innerHTML=`<div class="assessment-context"><span class="note">Regeln: ${period} ${uiText("Tage · Aktivität: 7 Tage · Score:")} ${assessment.valueDoc?.settings.periodDays??'—'} ${uiText("Tage")}</span>${assessment.errors.length?`<span class="badge warn">${uiText("Daten eingeschränkt")}</span><p class="note">${assessment.errors.map(e=>esc(tr(e))).join(' · ')}</p>`:''}</div>
         <div class="kpis matrix-kpis assessment-kpis">${tile('active',uiText("Regelkonform"),count(r=>r.status==='active'),'win')}${tile('review',uiText("Auffällig"),count(r=>r.status==='review'),'warn')}${tile('violation',uiText("Regelverstöße"),count(r=>r.status==='violation'),'loss')}${tile('unratedGroup',uiText("Keine Bewertung"),count(r=>['unknown','grace','unrated'].includes(r.status)),'draw',uiText("Schonfrist / fehlende Daten"))}</div>

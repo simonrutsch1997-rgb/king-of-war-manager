@@ -219,10 +219,14 @@ a.card:hover { border-color: var(--line-strong); }
 @media (min-width: 760px) { .kpis.five-md { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 759px) { .kpis.five-md > .kpi:last-child:nth-child(odd), .kpis.five-md > #trackRecord:nth-child(odd) > .kpi { grid-column: 1 / -1; } }
 #trackRecord { display: contents; }
-.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; }
-.kpi-label { font-size: 13px; color: var(--muted); font-weight: 500; }
-.kpi-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin-top: 2px; line-height: 1.2; overflow-wrap: anywhere; }
-.kpi-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+/* Shared KPI title, value and context slots. Inset statistics omit the outer
+   card, and intentional headline/compact variants use the same type scale. */
+.kpi { background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--kpi-padding,14px 16px);min-width:0;box-shadow:none;display:grid;align-content:start;gap:var(--kpi-gap,4px);text-align:start; }
+.compact-kpi {display:grid;align-content:start;gap:var(--kpi-gap,4px);min-width:0;--kpi-value-size:22px}
+.kpi-label,.kpi-value,.kpi-sub {display:block;min-width:0;max-width:100%;margin:0;overflow-wrap:anywhere}
+.kpi-label {font-size:var(--kpi-label-size,13px);color:var(--muted);font-weight:500;line-height:1.4}
+.kpi-value {font-size:var(--kpi-value-size,26px);font-weight:750;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi-sub {font-size:var(--kpi-sub-size,12px);color:var(--muted);line-height:1.4}
 .up { color: var(--good); }
 .down { color: var(--bad); }
 
@@ -846,7 +850,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .cwl-round-summary-card { box-shadow:none; display:flex; flex-direction:column; gap:12px; }
 .cwl-summary-block { border-top:1px solid var(--line); padding-top:12px; }
 .cwl-summary-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.cwl-summary-metrics strong { display:block; font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.2; margin-top:3px; }
+.cwl-summary-metrics .compact-kpi {--kpi-value-size:22px}
 .cwl-summary-levels { border-top:0; margin-top:8px; padding-top:0; grid-template-columns:repeat(auto-fit,minmax(48px,1fr)); }
 .cwl-summary-levels .th-summary-level img { width:32px; height:32px; }
 .cwl-summary-levels .th-summary-level strong { font-size:16px; }
@@ -983,9 +987,7 @@ details.disclosure > div { padding-bottom: 14px; }
     .row-wrap { gap:6px; }
     .back-link { min-height:44px; }
     .kpis { gap:8px; }
-    .kpi { padding:12px; }
-    .kpi-value { font-size:23px; }
-    .kpi-label, .kpi-sub { font-size:12px; overflow-wrap:anywhere; }
+    .kpi {--kpi-padding:12px;--kpi-value-size:23px;--kpi-label-size:12px}
     .kpis.five > .kpi:last-child:nth-child(odd) { grid-column:1/-1; }
 
     /* Wrap instead of hiding choices beyond the edge. */
@@ -1100,7 +1102,7 @@ details.disclosure > div { padding-bottom: 14px; }
     main { padding-inline:10px; }
     .card { padding:10px; }
     .war-hero { padding:0; }
-    .kpi { padding:10px; }
+    .kpi {--kpi-padding:10px}
     .member-offense-stat span { font-size:10px; }
     .pager-btns { gap:2px; }
     .pager-btns .pager-num, .pager-btns .pager-gap { font-size:12px; }
@@ -1339,7 +1341,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .dashboard-hero-identity > .dashboard-clan-badge { width:76px; height:76px; object-fit:contain; }
 .dashboard-hero .page-title { font-size:clamp(25px,3vw,36px); letter-spacing:-.04em; }
 .dashboard-eyebrow,.benchmark-eyebrow { font-size:11px; letter-spacing:.09em; text-transform:uppercase; }
-.dashboard-kpis .kpi { padding:16px; border-radius:12px; }
+.dashboard-kpis {--kpi-padding:16px;--kpi-value-size:clamp(24px,3vw,34px);--kpi-gap:7px}
 .overview-dashboard { gap:20px; }
 .clan-benchmark-card { padding:20px; }
 .benchmark-head { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
@@ -1451,9 +1453,9 @@ details.disclosure > div { padding-bottom: 14px; }
 .dashboard-hero { padding:12px 0; margin-bottom:8px; }
 .dashboard-hero .dashboard-eyebrow { font-weight:650; letter-spacing:.06em; }
 .dashboard-kpis { gap:12px; }
-.dashboard-kpis .kpi { padding:18px; box-shadow:none; display:flex; flex-direction:column; gap:5px; }
-.dashboard-kpis .kpi-value { font-size:clamp(23px,3vw,34px); font-weight:720; font-variant-numeric:tabular-nums; }
-.dashboard-kpis .kpi-sub { font-size:12px; line-height:1.4; }
+
+
+
 .overview-dashboard .card { box-shadow:none; border-radius:14px; }
 .overview-dashboard .card-title { font-size:16px; font-weight:650; letter-spacing:-.015em; }
 .overview-dashboard .card-sub { line-height:1.45; }
@@ -1514,7 +1516,7 @@ details.disclosure > div { padding-bottom: 14px; }
 
 /* Roster management: responsive, compact cards and a shared performance view. */
 .kpis.member-status-summary {grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
-.member-status-button {display:block;text-align:left;cursor:pointer;font:inherit;color:var(--text);width:100%}
+.member-status-button {text-align:start;cursor:pointer;font:inherit;color:var(--text);width:100%}
 .member-status-button[aria-pressed=true] {outline:1px solid var(--accent);outline-offset:-1px;background:var(--surface-2)}
 .member-status-button .kpi-value {display:block;font-variant-numeric:tabular-nums}
 .member-performance-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1567,7 +1569,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .profile-filter-grid .seg button {flex:1 1 auto;padding-inline:8px}
 .player-profile-sections .kpis {grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
 .player-profile-sections .profile-kpis-three {grid-template-columns:repeat(3,minmax(0,1fr))}
-.player-profile-sections .kpi-value {font-size:clamp(20px,2.4vw,27px);line-height:1.2}
+
 .player-profile-sections .kpi-label,.player-profile-sections .kpi-sub {overflow-wrap:anywhere}
 .profile-development-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .player-profile-sections .ps-category {grid-template-columns:minmax(0,1fr) minmax(30px,1fr) 43px}
@@ -1643,7 +1645,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .player-profile-sections .card-sub {margin-top:4px}
 .player-profile-sections .card > .kpis {margin:0}
 .player-profile-sections .kpis {gap:var(--profile-row-gap)}
-.player-profile-sections .kpi {display:flex;flex-direction:column;gap:5px;min-width:0}
+
 .player-profile-sections :is(.kpi-label,.kpi-value,.kpi-sub) {margin:0;overflow-wrap:anywhere}
 .player-profile-sections .player-chart-summary {min-height:0;margin:0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:5px 12px}
 .player-profile-sections .player-chart-summary:empty {display:none}
@@ -1737,7 +1739,7 @@ main .seg.submenu > :is(a,button) {display:flex;align-items:center;justify-conte
 main .seg.submenu > :is([aria-current="page"],[aria-pressed="true"]) {background:var(--accent-bg);color:var(--accent);outline:1px solid var(--accent-solid);}
 main .kpi-label,main .kpi-sub {line-height:1.4;}
 main .kpi-value {font-variant-numeric:tabular-nums;}
-main a.kpi {display:block;text-decoration:none;}
+main a.kpi {text-decoration:none;color:var(--text);}
 main a.kpi:hover {border-color:var(--accent);}
 main .table-wrap {overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) var(--surface-2);}
 main .table-wrap:focus-visible {outline-offset:-2px;}
@@ -2394,8 +2396,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 
 /* League progression: spacious chart and a directly associated clan legend. */
 .cwl-progression {display:grid;gap:12px;min-width:0}
-.cwl-progression-frame {background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;overflow-x:auto}
-.cwl-progression-frame svg {display:block;width:100%;height:auto;min-width:540px}
+.cwl-progression-frame {background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;min-width:0;max-width:100%}
+.cwl-progression-frame svg {display:block;width:100%;height:auto;min-width:0;max-width:100%}
 .cwl-progression-key {display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted)}
 .cwl-progression-key > span {display:flex;align-items:center;gap:6px}
 .cwl-key-line {width:23px;border-top:3px solid var(--series-1)}
@@ -2432,7 +2434,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-history-section>.card-head{margin-bottom:12px}
 @media(max-width:850px){.cwl-history-dashboard .cwl-history-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.cwl-history-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.cwl-history-chart-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;background:var(--surface-2)}
+.cwl-history-chart-scroll{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;background:var(--surface-2)}
 .cwl-history-chart-scroll svg{display:block;width:100%;height:auto;max-height:430px}
 .cwl-history-chart-key{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:12px}
 .cwl-history-table td,.cwl-history-table th{white-space:nowrap;vertical-align:middle}
@@ -2458,7 +2460,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cw-trend-stars{color:var(--accent-solid)}
 .cw-trend-usage{color:var(--info)}
 .cw-trend-scroll{overflow-x:auto;max-width:100%;margin:8px 0}
-.cw-trend-chart{display:block;width:100%;height:auto;max-height:350px}
+.cw-trend-plot{min-width:0;max-width:100%;margin:8px 0}
+.cw-trend-chart{display:block;width:100%;min-width:0;max-width:100%;height:auto;max-height:350px}
 .cw-trend-chart text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .cw-trend-grid{stroke:var(--line);stroke-width:1}
 .cw-trend-line{stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -2607,10 +2610,10 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 
 /* Main overview: same compact dashboard surfaces and visual metrics as CW/CWL. */
 .overview-dashboard{gap:20px}
-.dashboard-kpis .kpi{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0;min-height:110px}
-.dashboard-kpis .kpi-value{font-size:clamp(23px,3vw,34px);font-variant-numeric:tabular-nums;line-height:1.15}
-.dashboard-kpis .kpi-label{font-size:13px;font-weight:600}
-.dashboard-kpis .kpi-sub{font-size:12px;line-height:1.25}
+.dashboard-kpis .kpi{min-height:110px}
+
+
+
 .dashboard-kpi-visual{display:flex;gap:8px;align-items:center;font-size:11px;white-space:nowrap;margin-top:3px}
 .dashboard-kpi-visual .overview-meter{flex:1}
 .overview-dashboard .overview-war-group{padding:0;border:0;background:transparent;gap:12px}
@@ -2793,7 +2796,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:500px){.dashboard-detail-matchup{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:5px;padding:7px}.dashboard-detail-identity{flex-wrap:wrap}.dashboard-detail-player-metrics{grid-template-columns:1fr}}
 .dashboard-target-matchup.is-preview{padding:8px;gap:4px}
 .dashboard-target-matchup.is-preview .dashboard-task-opponent img{width:30px;height:30px}
-.league-histogram{display:grid;grid-template-columns:repeat(var(--league-columns),minmax(32px,1fr));gap:5px;overflow-x:auto;padding:12px 0}
+.league-histogram{display:grid;grid-template-columns:repeat(var(--league-columns),minmax(0,1fr));gap:5px;padding:12px 0}
 .league-histogram-column{display:grid;grid-template-rows:20px 112px 30px 16px;justify-items:center;align-items:end;gap:4px;min-width:0}
 .league-histogram-column strong{font-size:12px;font-variant-numeric:tabular-nums}
 .league-histogram-track{display:flex;align-items:flex-end;width:65%;height:100%;border-bottom:1px solid var(--line)}
@@ -2894,9 +2897,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:500px){.dashboard-benchmark-focus{grid-template-columns:1fr}}
 
 /* Dashboard refinement: distinct headline, evidence and comparison levels. */
-.overview-dashboard .dashboard-kpis .kpi{display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;min-width:0;padding:16px;border-top:2px solid var(--series-1)}
-.overview-dashboard .dashboard-kpis .kpi-value{font-size:clamp(24px,3vw,34px);line-height:1.15;font-variant-numeric:tabular-nums}
-.overview-dashboard .dashboard-kpis .kpi-sub{font-size:11px;line-height:1.4;margin:0}
+
+
+
 .overview-dashboard .dashboard-kpis .dashboard-kpi-visual{align-self:end}
 .activity-participation-grid{display:grid;grid-template-columns:1fr;gap:0}
 .activity-participation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none}
@@ -2952,12 +2955,12 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .league-chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 0 8px;flex-wrap:wrap}
 .league-chart-plot{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;min-width:0}
 .league-chart-scale{height:144px;margin-top:39px;display:flex;flex-direction:column;justify-content:space-between;align-items:end;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
-.dashboard-league-card .league-histogram{grid-template-columns:repeat(var(--league-columns),minmax(54px,1fr));gap:4px;padding:0 0 8px;min-width:0;max-width:100%;overflow-x:auto}
+.dashboard-league-card .league-histogram{grid-template-columns:repeat(var(--league-columns),minmax(0,1fr));gap:4px;padding:0 0 8px;min-width:0;max-width:100%}
 .dashboard-league-card .league-histogram-column{grid-template-rows:35px 144px 32px minmax(28px,auto);gap:4px;align-items:end}
 .dashboard-league-card .league-histogram-column strong{display:grid;gap:2px;text-align:center;font-size:15px}
 .dashboard-league-card .league-histogram-column strong small{font-size:10px;font-weight:400}
 .dashboard-league-card .league-histogram-track{width:100%;justify-content:center;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%);border-bottom:1px solid var(--line)}
-.dashboard-league-card .league-histogram-track i{width:65%;background:var(--series-1)}
+.dashboard-league-card .league-histogram-track i{height:var(--league-bar);width:65%;background:var(--series-1)}
 .dashboard-league-card [data-mode="true"] .league-histogram-track i{background:var(--good)}
 .dashboard-league-card [data-median="true"] .league-rank-label{color:var(--text);font-weight:700;border-bottom:2px solid var(--warn)}
 .dashboard-league-card .league-rank-label{text-align:center;line-height:1.2;overflow-wrap:anywhere;align-self:start;padding:2px}
@@ -3021,7 +3024,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .overview-dashboard .dashboard-roster .th-summary-level{background:transparent;border-radius:0;padding:8px 4px}
 .overview-dashboard .dashboard-roster .th-summary-levels{min-height:110px}
 .overview-dashboard .dashboard-roster .th-summary-metrics{gap:20px}
-.overview-dashboard .dashboard-kpis .kpi{grid-template-rows:auto auto 1fr;border-top:1px solid var(--line);align-content:start}
+
 .overview-dashboard .dashboard-comparison-league{margin:12px 0}
 .dashboard-league-card .league-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:500px){.dashboard-league-card .league-kpi-grid>div{padding:7px}.dashboard-league-card .league-kpi-grid strong{font-size:15px}.dashboard-league-card .league-kpi-grid .league-display{font-size:12px}}
@@ -3228,8 +3231,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-week-layout { gap:16px; }
 .raid-week-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .raid-week-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0; }
-.raid-week-kpis .kpi { min-width:0; padding:12px 14px; background:var(--surface-2); }
-.raid-week-kpis .kpi-value { font-size:clamp(20px,2vw,28px); font-variant-numeric:tabular-nums; }
+.raid-week-kpis .kpi {background:var(--surface-2)}
 .raid-week-participation,.raid-week-roster .raid-participants { border-top:1px solid var(--line); padding-top:12px; }
 .raid-week-participation .prob-bar { margin:12px 0 8px; height:8px; }
 .raid-week-own { display:grid; grid-template-columns:minmax(0,1fr) repeat(2,minmax(7rem,auto)); align-items:center; gap:16px; }
@@ -3530,3 +3532,35 @@ select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
     .event-player-kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
 }
 @media(max-width:480px){.event-player-kpis .kpi{padding:8px}}
+
+/* Explicit metric variants, not per-view copies of the standard KPI. */
+.overview-event-metrics .kpi{--kpi-value-size:20px;--kpi-padding:8px 0}
+.dashboard-kpis .kpi{--kpi-value-size:clamp(24px,3vw,34px);--kpi-gap:7px}
+.player-league-rank-copy{--kpi-value-size:clamp(22px,2.4vw,30px)}
+.player-league-rank-current{--kpi-value-size:16px}
+.benchmark-league-pair .compact-kpi{--kpi-value-size:15px}
+.benchmark-delta{--kpi-value-size:21px}
+@media(max-width:599px){.dashboard-kpis .kpi{--kpi-padding:12px;--kpi-value-size:24px}.compact-kpi{--kpi-value-size:20px}}
+/* When the distribution is too dense for readable columns, keep all ranks
+   and percentages as horizontal bars in the same rank order, no scrollbar. */
+.dashboard-league-card{container-type:inline-size;container-name:league-chart}
+.league-chart-plot[data-dense="true"]{display:block}
+.league-chart-plot[data-dense="true"] .league-chart-scale{display:none}
+.dashboard-league-card .league-chart-plot[data-dense="true"] .league-histogram{grid-template-columns:minmax(0,1fr);gap:6px}
+.dashboard-league-card .league-chart-plot[data-dense="true"] .league-histogram-column{grid-template-columns:28px minmax(0,120px) minmax(0,1fr) 54px;grid-template-rows:auto;align-items:center;justify-items:stretch;gap:8px}
+.league-chart-plot[data-dense="true"] .league-histogram-column img{grid-column:1;grid-row:1}
+.league-chart-plot[data-dense="true"] .league-rank-label{grid-column:2;grid-row:1;text-align:start;align-self:center}
+.league-chart-plot[data-dense="true"] .league-histogram-track{grid-column:3;grid-row:1;height:10px;align-items:center;justify-content:start;background:var(--surface-3);border:0;border-radius:5px}
+.dashboard-league-card .league-chart-plot[data-dense="true"] .league-histogram-track i{height:100%;width:var(--league-bar);border-radius:5px}
+.league-chart-plot[data-dense="true"] .league-histogram-column strong{grid-column:4;grid-row:1;text-align:end}
+@container league-chart (max-width:780px){
+ .league-chart-plot{display:block}
+ .league-chart-scale{display:none}
+ .dashboard-league-card .league-histogram{grid-template-columns:minmax(0,1fr);gap:6px}
+ .dashboard-league-card .league-histogram-column{grid-template-columns:24px minmax(0,100px) minmax(0,1fr) 46px;grid-template-rows:auto;align-items:center;justify-items:stretch;gap:6px}
+ .league-histogram-column img{grid-column:1;grid-row:1}
+ .dashboard-league-card .league-rank-label{grid-column:2;grid-row:1;text-align:start;align-self:center}
+ .dashboard-league-card .league-histogram-track{grid-column:3;grid-row:1;height:10px;align-items:center;justify-content:start;background:var(--surface-3);border:0;border-radius:5px}
+ .dashboard-league-card .league-histogram-track i{height:100%;width:var(--league-bar);border-radius:5px}
+ .dashboard-league-card .league-histogram-column strong{grid-column:4;grid-row:1;text-align:end}
+}

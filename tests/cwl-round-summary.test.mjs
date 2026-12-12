@@ -32,12 +32,12 @@ test('round summary switches actual/predicted lineups and opponent group roster,
     assert.match(html,/badges\/our\.png/);
     assert.match(html,/80%/);
     assert.match(html,/60%/);
-    assert.match(html,/<strong>16<\/strong>/);
-    assert.match(html,/<strong>1\/15<\/strong>/);
+    assert.match(html,/<strong class="kpi-value">16<\/strong>/);
+    assert.match(html,/<strong class="kpi-value">1\/15<\/strong>/);
     const changed=roundSummaryHtml({...opts,comparison:roundComparison(round,[{...own[1],th:15}],15,'#OTHER')});
     assert.match(changed,/Other/);
     assert.doesNotMatch(changed,/Rival/);
-    assert.match(changed,/<strong>14[,.]0<\/strong>/);
+    assert.match(changed,/<strong class="kpi-value">14[,.]0<\/strong>/);
     const unknown=roundSummaryHtml({...opts,comparison:roundComparison({fixed:false,scenarios:[]},[],15)});
-    assert.match(unknown,/<strong>—<\/strong>/);
+    assert.match(unknown,/<strong class="kpi-value">—<\/strong>/);
 });

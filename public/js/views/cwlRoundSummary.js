@@ -1,3 +1,4 @@
+import {compactKpi} from '../ui.js';
 import {t as tr} from '../i18n.js';
 import {assetUrl,esc,num,thImg} from '../util.js';
 import {clanHref} from '../scouting.js';
@@ -42,8 +43,9 @@ export function cwlRosterStats(members=[],usage=new Map()){
 const distribution=stats=>stats.levels.length?`<div class="th-summary-levels cwl-summary-levels">${stats.levels.map(({th,count})=>`<div class="th-summary-level"><img src="${thImg(th)}" alt=""><span class="th-summary-label">TH ${th}</span><strong>${count}<span>×</span></strong></div>`).join('')}</div>`:'';
 
 function statsHtml(label,stats,limit){
-    if(!stats)return `<div class="cwl-summary-block"><div class="cwl-summary-metrics"><div><p class="card-sub">${esc(label)}</p><strong>—</strong></div><div><p class="card-sub">${tr('Avg Town Hall')}</p><strong>—</strong></div><div><p class="card-sub">${tr('Attack usage')}</p><strong>—</strong></div></div><p class="note">${tr('No roster available.')}</p></div>`;
-    return `<div class="cwl-summary-block"><div class="cwl-summary-metrics"><div><p class="card-sub">${esc(label)}</p><strong>${stats.total}${limit?'/'+limit:''}</strong></div><div><p class="card-sub">${tr('Avg Town Hall')}</p><strong>${stats.average==null?'—':num(stats.average,1)}</strong></div><div><p class="card-sub">${tr('Attack usage')}</p><strong>${stats.rate==null?'—':num(stats.rate*100,0)+'%'}</strong></div></div>
+    const metrics=`<div class="cwl-summary-metrics">${compactKpi(esc(label),stats?stats.total+(limit?'/'+limit:''):'—')}${compactKpi(tr('Avg Town Hall'),stats?.average==null?'—':num(stats.average,1))}${compactKpi(tr('Attack usage'),stats?.rate==null?'—':num(stats.rate*100,0)+'%')}</div>`;
+    if(!stats)return `<div class="cwl-summary-block">${metrics}<p class="note">${tr('No roster available.')}</p></div>`;
+    return `<div class="cwl-summary-block">${metrics}
         ${distribution(stats)}${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}${stats.available?`<p class="note">${tr('{0}/{1} attacks used · {2}/{3} players with data',stats.used,stats.available,stats.usageKnown,stats.total)}</p>`:stats.total?`<p class="note">${tr('No completed CWL attack data.')}</p>`:''}</div>`;
 }
 
