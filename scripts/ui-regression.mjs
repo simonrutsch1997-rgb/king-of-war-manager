@@ -587,16 +587,27 @@ async function checkCwPersonalTasks(){
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const slot=target=>({target,locked:!!target,manual:!!target});
  const targets=w.opponent.members.slice(0,2).map(m=>m.tag);
+ const baseline=new Map();
  for(const fixed of [2,1,0]){
   const stamp=new Date().toISOString();
   const plan={slots:Object.fromEntries(w.clan.members.map(m=>[m.tag,[slot(m.tag===tag&&fixed>=1?targets[0]:null),slot(m.tag===tag&&fixed>=2?targets[1]:null)]])),rules:{firstAttack:'assigned',secondAttack:fixed===2?'assigned':'free'},updatedAt:stamp};
   sqlite.prepare(previewSql('INSERT OR REPLACE INTO war_plans(war_id,data,updated_at) VALUES(?,?,?)')).run(w.id,JSON.stringify(plan),stamp);
   for(const width of [1440,320]){
+   let releaseNotice;const noticeReady=new Promise(resolve=>{releaseNotice=resolve;});
+   await page.route('**/api/my-target-changes',async route=>{await noticeReady;await route.fulfill({json:{changes:[{type:'CW',warId:w.id,slot:1,target:targets[0]},{type:'CW',warId:w.id,slot:2,target:null}]}});});
    await page.setViewportSize({width,height:900});await page.goto(base+'/?cw-tasks='+fixed+'-'+width+'#/');
    await page.locator('[data-cw-task-slot="1"]').waitFor({state:'visible',timeout:20000});
    const cards=page.locator('[data-cw-task-slot]');
    assert.equal(await cards.count(),2);
    assert.equal(await cards.locator('[data-cw-dismiss]').count(),2-fixed);
+   const geometry=()=>cards.evaluateAll(cs=>cs.map(c=>{const r=c.getBoundingClientRect(),footer=c.querySelector('.dashboard-task-footer').getBoundingClientRect(),btn=c.querySelector('[data-dashboard-task-war]').getBoundingClientRect(),body=c.querySelector('[data-personal-matchup]').getBoundingClientRect();return {height:r.height,footerTop:footer.top-r.top,buttonTop:btn.top-r.top,buttonHeight:btn.height,bodyTop:body.top-r.top,bodyHeight:body.height,overflow:c.scrollWidth-c.clientWidth};}));
+   const before=await geometry();
+   assert.deepEqual(before[0],before[1],'equal fixed/free task layout '+width+' '+JSON.stringify(before));
+   if(baseline.has(width))assert.deepEqual(before[0],baseline.get(width),'same layout between plan variants');else baseline.set(width,before[0]);
+   releaseNotice();
+   await cards.locator('[data-member-target-changes] .badge').last().waitFor();
+   assert.deepEqual(await geometry(),before,'target-change badges do not resize cards');
+   await page.unroute('**/api/my-target-changes');
    const rows=await cards.evaluateAll(cs=>cs.map(c=>({target:c.querySelector('[data-dashboard-enemy]')?.dataset.dashboardEnemy,overflow:c.scrollWidth-c.clientWidth,buttonRight:Math.abs(c.querySelector('.dashboard-task-footer').getBoundingClientRect().right-c.querySelector('[data-dashboard-task-war]').getBoundingClientRect().right)})));
    assert.ok(rows.every(r=>r.target&&r.overflow<=2&&r.buttonRight<=1),JSON.stringify(rows));assert.notEqual(rows[0].target,rows[1].target);
    const details=page.locator('.overview-war-group details.dashboard-war-details').first();
@@ -615,6 +626,52 @@ async function checkCwPersonalTasks(){
    assert.equal(await page.locator('.overview-war-group .dashboard-war-personal [data-personal-matchup]').count(),2);
   }
  }
+ // Complete the first slot on an unrelated target, then the second.
+ await page.setViewportSize({width:1440,height:900});
+ await page.evaluate(tag=>localStorage.removeItem('cocstats:cw-suggestion-dismissals:'+tag),tag);
+ await page.goto(base+'/?cw-before-attack=1#/');
+ await page.locator('[data-cw-task-slot="1"]').waitFor();
+ const secondCard=page.locator('[data-cw-task-slot="2"]');
+ await secondCard.waitFor();
+ const previousTarget=await secondCard.locator('[data-dashboard-enemy]').getAttribute('data-dashboard-enemy');
+ const firstSuggested=await page.locator('[data-cw-task-slot="1"] [data-dashboard-enemy]').getAttribute('data-dashboard-enemy');
+ const firstTarget=w.opponent.members.find(m=>m.tag!==previousTarget&&m.tag!==firstSuggested).tag;
+ w.state='inWar';w.startTime=new Date(Date.now()-3600000).toISOString().replace(/[-:]/g,'');
+ const own=w.clan.members.find(m=>m.tag===tag);
+ own.attacks=[{order:1,attackerTag:tag,defenderTag:firstTarget,stars:2,destructionPercentage:90}];w.clan.attacks=1;
+ const saveWar=()=>sqlite.prepare(previewSql('UPDATE wars SET state=?,start_time=?,data=? WHERE id=?')).run(w.state,w.startTime,JSON.stringify(w),w.id);
+ saveWar();await page.reload();await page.locator('.overview-war-group [data-matchup-done="true"]').first().waitFor();
+ assert.equal(await page.locator('[data-cw-task-slot="1"]').count(),0);
+ assert.equal(await page.locator('[data-cw-task-slot="2"]').count(),1);
+ const personalRows=page.locator('.overview-war-group .dashboard-war-personal [data-personal-matchup]');
+ assert.equal(await personalRows.count(),2);
+ assert.equal(await personalRows.locator('[data-dashboard-enemy]').first().getAttribute('data-dashboard-enemy'),firstTarget);
+ const secondTarget=await page.locator('[data-cw-task-slot="2"] [data-dashboard-enemy]').getAttribute('data-dashboard-enemy');
+ assert.notEqual(secondTarget,firstTarget);
+ own.attacks.push({order:2,attackerTag:tag,defenderTag:secondTarget,stars:3,destructionPercentage:100});w.clan.attacks=2;
+ saveWar();await page.reload();await page.locator('.overview-war-group .dashboard-war-personal [data-matchup-done="true"]').last().waitFor();
+ assert.equal(await page.locator('[data-cw-task-slot]').count(),0);
+ assert.equal(await page.locator('.overview-war-group .dashboard-war-personal [data-matchup-done="true"]').count(),2);
+ // The same badge geometry is exercised on real CWL tasks, where no dismiss
+ // control is available and the phase may differ between cards.
+ env.PREVIEW_SCENARIO='cwl';
+ for(const width of [1440,320]){
+  let release;const notice=new Promise(resolve=>{release=resolve;});
+  await page.route('**/api/my-target-changes',async route=>{await route.fulfill({json:{changes:await notice}});});
+  await page.setViewportSize({width,height:900});await page.goto(base+'/?cwl-task-geometry='+width+'#/');
+  const cards=page.locator('.dashboard-personal-task.is-war-task:not([data-cw-task-slot])');
+  await cards.first().waitFor({timeout:20000});
+  const scopes=await cards.locator('[data-member-target-changes]').evaluateAll(es=>es.map(e=>e.dataset.memberTargetChanges));
+  assert.ok(scopes.length);
+  const measure=()=>cards.evaluateAll(cs=>cs.map(c=>{const r=c.getBoundingClientRect(),footer=c.querySelector('.dashboard-task-footer').getBoundingClientRect(),btn=c.querySelector('[data-dashboard-task-war]').getBoundingClientRect(),body=c.querySelector('[data-personal-matchup]').getBoundingClientRect();return {height:r.height,footerTop:footer.top-r.top,buttonTop:btn.top-r.top,buttonHeight:btn.height,bodyTop:body.top-r.top,bodyHeight:body.height,overflow:c.scrollWidth-c.clientWidth};}));
+  const before=await measure();
+  assert.ok(before.every(g=>JSON.stringify(g)===JSON.stringify(baseline.get(width))),'CW/CWL task geometry '+width+' '+JSON.stringify(before));
+  release(scopes.map((scope,i)=>{const [,season,round]=scope.split(':');return {type:'CWL',season,round:Number(round),target:i%2?null:'#DEMO'};}));
+  await cards.locator('[data-member-target-changes] .badge').last().waitFor();
+  assert.deepEqual(await measure(),before,'CWL badge has no layout effect');
+  await page.unroute('**/api/my-target-changes');
+ }
+
  assert.deepEqual(errors,[]);
  await context.close();
  console.log('CW personal task parity OK',uiLanguage);

@@ -27,7 +27,7 @@ const deadline=t=>Number.isFinite(t)?("<span class=\"note\">"+uiText("Noch")+" <
 export function splitMemberTasks(tasks){
     return tasks.flatMap(t=>t.type==='CW'&&Number.isInteger(t.remaining)&&t.remaining>0&&Number.isInteger(t.limit)?
         Array.from({length:t.remaining},(_,i)=>{
-            const n=t.limit-t.remaining+i+1,slot=t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null};
+            const n=t.limit-t.remaining+i+1,slot=t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null,unknown:true};
             return {...t,taskSlot:slot,remaining:1,targetSlots:[slot],targets:(t.targets||[]).filter(e=>e.tag===slot.tag)};
         }):[t]);
 }
@@ -46,22 +46,28 @@ export function taskHtml(t,{odds=null,member=null,insideWar=false,now=Date.now()
     const tone={unknown:'draw',complete:'win',upcoming:'prep',urgent:'loss',open:'warn'}[memberTaskStatus(t,now)];
     const own=t.own||member;
     if(t.roundData){const d=t.roundData;odds=cwlRoundOdds({war:d.war,clan:store.clan,opponent:d.opponent,own:d.own,enemy:d.enemy,round:t.round,season:t.season})||odds;}
-    const completed=(t.remaining===0||insideWar)?(own?.attacks||[]).slice().sort((a,b)=>a.order-b.order).map((attack,i)=>({attack,attackNumber:i+1,enemy:t.war?.opponent?.members?.find(m=>m.tag===attack.defenderTag)})).filter(x=>x.enemy):[];
-    const targets=[...completed,...(t.remaining===0?(completed.length?[]:(t.actualTargets||[]).map(enemy=>({enemy,attack:null}))):(t.targetSlots?.length?t.targetSlots.map(slot=>({enemy:t.targets.find(e=>e.tag===slot.tag),attack:null,slot})):(t.targets||[]).map(enemy=>({enemy,attack:null}))))];
+    const completed=(t.remaining===0||insideWar)?(own?.attacks||[]).slice().sort((a,b)=>a.order-b.order).map((attack,i)=>({attack,attackNumber:i+1,enemy:t.war?.opponent?.members?.find(m=>m.tag===attack.defenderTag)|| (attack.defenderTag?{tag:attack.defenderTag}:null)})):[];
+    const openSlots=t.type==='CW'&&Number.isInteger(t.remaining)&&t.remaining>0&&Number.isInteger(t.limit)?
+        Array.from({length:t.remaining},(_,i)=>{const n=t.taskSlot?.slot??t.limit-t.remaining+i+1;return t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null,unknown:!t.targetSlots?.length};}):t.targetSlots||[];
+    const pending=t.remaining===0?[]:openSlots.length?openSlots.map(slot=>({enemy:t.targets?.find(e=>e.tag===slot.tag),attack:null,slot})):(t.targets||[]).map(enemy=>({enemy,attack:null}));
+    // Even without a target, keep the same matchup structure and show the
+    // known own lineup. Do not manufacture an opponent or an attack count.
+    const targets=[...completed,...pending];
+    if(war&&t.selected===true&&!targets.length&&t.remaining!==0)targets.push({enemy:null,attack:null,slot:null});
     const label=t.remaining===0?uiText("Angegriffener Gegner"):t.suggested?uiText("Voraussichtlicher Gegner"):t.cwlBinding?uiText("Bestätigter Gegner · verbindlich"):t.planKnown?(t.type==='CWL'?uiText("Bestätigter Gegner · Empfehlung"):uiText("Angriffsziel")):uiText("Voraussichtlicher Gegner");
     const targetHtml=war&&t.selected===true?(targets?.length?'<div class="dashboard-task-targets">'+targets.map(({enemy:e,attack,attackNumber,slot})=>{
         const th=e?.townhallLevel??e?.townHallLevel??e?.th,ownTH=own?.townhallLevel??own?.townHallLevel??own?.th;
         const normalOwn=own?{...own,townhallLevel:ownTH,mapPosition:t.position}:null;
         const normalEnemy=e?{...e,townhallLevel:th}:null;
         const fit=normalOwn&&Number.isFinite(ownTH)&&Number.isFinite(th)?targetDifficulty(normalOwn,normalEnemy,attack?prewarMemberOdds(t.war):odds):null;
-        return compactMatchupHtml({own:normalOwn,enemy:normalEnemy,fit,attack,label:attack?(t.type==='CW'?uiText("Angriff")+" "+attackNumber+" · ":"")+uiText("Tatsächlicher Angriff"):t.type==='CW'&&slot?((t.taskSlot?"":uiText("Angriff")+" "+slot.slot+" · ")+(slot.confirmed?uiText("Verbindliches Ziel"):slot.assigned?uiText("Geplantes Ziel"):slot.provisional?uiText("Vorläufiger Folgevorschlag"):slot.suggested?uiText("Dynamischer Vorschlag"):slot.invalidTarget?uiText("Ziel neu zuweisen"):uiText("Freie Zielwahl"))):completed.length?uiText("Offenes Angriffsziel"):label,war:t.war,opponentTag:t.roundData?.opponent?.tag??t.war?.opponent?.tag,ownPosition:t.position,enemyPosition:e?.mapPosition,profileAttributes:e&&t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'"':''});
+        return compactMatchupHtml({own:normalOwn,enemy:normalEnemy,fit,attack,label:attack?(t.type==='CW'?uiText("Angriff")+" "+attackNumber+" · ":"")+uiText("Tatsächlicher Angriff"):t.type==='CW'&&slot?((t.taskSlot?"":uiText("Angriff")+" "+slot.slot+" · ")+(slot.confirmed?uiText("Verbindliches Ziel"):slot.assigned?uiText("Geplantes Ziel"):slot.provisional?uiText("Vorläufiger Folgevorschlag"):slot.suggested?uiText("Dynamischer Vorschlag"):slot.invalidTarget?uiText("Ziel neu zuweisen"):slot.unknown?uiText("Gegner noch nicht zugeordnet"):uiText("Freie Zielwahl"))):!e&&!attack?(t.remaining==null?uiText("Angriffe unbekannt"):uiText("Gegner noch nicht zugeordnet")):completed.length?uiText("Offenes Angriffsziel"):label,war:t.war,opponentTag:t.roundData?.opponent?.tag??t.war?.opponent?.tag,ownPosition:t.position,enemyPosition:e?.mapPosition,profileAttributes:e&&t.war?.opponent?.members?.some(m=>m.tag===e.tag)?'data-dashboard-enemy="'+esc(e.tag)+'" data-dashboard-enemy-war="'+esc(t.id)+'"':''});
     }).join('')+'</div>':'<p class="note">'+(t.remaining===0?uiText("Alle Angriffe erledigt"):t.targetSlots?.some(s=>s.invalidTarget)?uiText("Ziel neu zuweisen · bereits selbst angegriffen"):t.planKnown?uiText("Freie Zielwahl / kein festes Ziel"):uiText("Gegner noch nicht zugeordnet"))+'</p>'):'';
     if(insideWar)return targetHtml||'<p class="note">'+desc+'</p>';
     const changeScope=war?targetChangeScope(t):null;
     const phaseBadge=war&&t.selected===true?warPhaseStatusBadge(t.phase,{suffix:t.phase==='inWar'?desc:''}):'';
     const stateBadge=phaseBadge||`<span class="badge ${tone}">${desc}</span>`;
     const dismissal=cwSuggestionKey(t);
-    return `<article class="dashboard-personal-task ${war?'is-war-task':''}" ${t.taskSlot?'data-cw-task-slot="'+t.taskSlot.slot+'"':''}><div class="dashboard-task-head"><strong>${title}</strong>${stateBadge}</div>${changeScope?`<div class="dashboard-task-change" data-member-target-changes="${esc(changeScope)}" aria-live="polite"></div>`:''}${war&&t.selected===true&&!targets?.length?`<div class="dashboard-task-position"><span class="note">${uiText("Meine Position")}</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}${t.type==='games'?("<p class=\"note\">"+uiText("Persönlicher Bonus ·")+" ")+(t.partial?uiText("Erfassung unvollständig"):uiText("erfasster Fortschritt"))+'</p>':''}<div class="dashboard-task-footer">${deadline(t.end)}<div class="dashboard-task-actions">${dismissal?`<button type="button" class="btn dashboard-decision-button is-reject cw-suggestion-dismiss" data-cw-dismiss="${esc(dismissal)}" data-cw-dismiss-target="${esc(t.taskSlot.tag)}" title="${esc(uiText("Vorschlag ausblenden"))}" aria-label="${esc(uiText("Vorschlag ausblenden"))}">×</button>`:''}${war&&!insideWar?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" data-dashboard-task-season="${esc(t.season||'')}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>${uiText("Krieg ansehen")}</button>`:t.type==='raid'?("<a class=\"btn btn-sm\" href=\"#/raids\">"+uiText("Überfälle ansehen")+"</a>"):t.type==='games'?("<a class=\"btn btn-sm\" href=\"#/games\">"+uiText("Clanspiele ansehen")+"</a>"):''}</div></div></article>`;
+    return `<article class="dashboard-personal-task ${war?'is-war-task':''}" ${t.taskSlot?'data-cw-task-slot="'+t.taskSlot.slot+'"':''}><div class="dashboard-task-head"><strong title="${title}">${title}</strong>${war?`<div class="dashboard-task-state">${changeScope?`<div class="dashboard-task-change" data-member-target-changes="${esc(changeScope)}" aria-live="polite"></div>`:''}${stateBadge}</div>`:stateBadge}</div>${war&&t.selected===true&&!targets?.length?`<div class="dashboard-task-position"><span class="note">${uiText("Meine Position")}</span><strong>#${t.position??'—'}</strong></div>`:''}${targetHtml}${t.type==='games'?("<p class=\"note\">"+uiText("Persönlicher Bonus ·")+" ")+(t.partial?uiText("Erfassung unvollständig"):uiText("erfasster Fortschritt"))+'</p>':''}<div class="dashboard-task-footer">${deadline(t.end)}<div class="dashboard-task-actions">${dismissal?`<button type="button" class="btn dashboard-decision-button is-reject cw-suggestion-dismiss" data-cw-dismiss="${esc(dismissal)}" data-cw-dismiss-target="${esc(t.taskSlot.tag)}" title="${esc(uiText("Vorschlag ausblenden"))}" aria-label="${esc(uiText("Vorschlag ausblenden"))}">×</button>`:''}${war&&!insideWar?`<button type="button" class="btn btn-sm" data-dashboard-task-war="${esc(t.id)}" data-dashboard-task-season="${esc(t.season||'')}" ${t.round?'data-dashboard-task-round="'+t.round+'"':''}>${uiText("Krieg ansehen")}</button>`:t.type==='raid'?("<a class=\"btn btn-sm\" href=\"#/raids\">"+uiText("Überfälle ansehen")+"</a>"):t.type==='games'?("<a class=\"btn btn-sm\" href=\"#/games\">"+uiText("Clanspiele ansehen")+"</a>"):''}</div></div></article>`;
 }
 export function memberTasksHtml(member,now=Date.now(),{compact=false}={}){
     if(!member)return '';
@@ -94,7 +100,7 @@ export function dashboardTargetsHtml(tasks,wars,tag,oddsFor=()=>null){
 }
 export function personalWarHtml(war,member,now=Date.now()){if(!member||!['preparation','inWar'].includes(warPhase(war,now)))return '';
  const task=memberLiveTasks({tag:member.tag,clanTag:store.clan.tag,wars:[war],seasons:store.cwl,plans:store.warPlans.plans,cwlPublished:store.warPlans.cwlPublished,plansState:store.warPlansState,now}).find(t=>t.id===war.id);
- const status=task?.selected===true?(task.remaining===0?uiText("Erledigt"):task.phase==='preparation'?uiText("Vorläufig"):uiText("Aufgestellt")):task?.selected===false?uiText("Nicht aufgestellt"):uiText("Aufstellung offen");
+ const status=task?.selected===true?(task.remaining===0?uiText("Erledigt"):task.type==='CWL'&&task.phase==='preparation'?uiText("Vorläufig"):uiText("Aufgestellt")):task?.selected===false?uiText("Nicht aufgestellt"):uiText("Aufstellung offen");
  return dashboardPersonalMatchupHtml({status,selected:task?.selected===true,content:task?.selected===true?taskHtml(task,{odds:oddsFor(war),member,insideWar:true}):'',empty:task?.selected===false?uiText("Für diesen Krieg ist kein Angriff vorgesehen."):uiText("Die Aufstellung ist noch nicht freigegeben.")});
 }
 const oddsFor=war=>{try{return memberOdds(war);}catch{return null;}};
@@ -143,7 +149,7 @@ export function mountPersonalPerformance(root,member,now=Date.now()){
 // Notice is part of its war task; a completed or withdrawn task removes the
 // notice with it. No client-side acknowledgement or mutation is possible.
 export function targetChangeNoticeHtml(changes){
-    return changes.map(c=>'<span class="badge warn">'+(c.type==='CW'?esc(uiText('Angriff')+' '+c.slot+' · '):'')+esc(c.target?uiText('Angriffsziel geändert'):uiText('Zielzuweisung aufgehoben'))+'</span>').join('');
+    return changes.slice(0,1).map(c=>'<span class="badge warn" title="'+esc(c.target?uiText('Angriffsziel geändert'):uiText('Zielzuweisung aufgehoben'))+'">'+esc(c.target?uiText('Neues Ziel'):uiText('Ziel aufgehoben'))+'</span>').join('');
 }
 export function mountMemberTargetChanges(root,member){
     const boxes=[...root.querySelectorAll('[data-member-target-changes]')];
@@ -152,7 +158,7 @@ export function mountMemberTargetChanges(root,member){
     fetch('api/my-target-changes',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Could not load target changes');return r.json();}).then(data=>{
         if(!alive)return;
         for(const box of boxes)box.innerHTML=targetChangeNoticeHtml((data.changes||[]).filter(c=>targetChangeScope(c)===box.dataset.memberTargetChanges||(c.type==='CW'&&box.dataset.memberTargetChanges==='cw:'+c.warId)));
-    }).catch(()=>{if(alive)boxes[0].innerHTML='<span class="note">'+esc(uiText('Zieländerungen momentan nicht verfügbar.'))+'</span>';});
+    }).catch(()=>{if(alive)boxes[0].innerHTML='<span class="badge draw" title="'+esc(uiText('Zieländerungen momentan nicht verfügbar.'))+'">'+esc(uiText('Zieländerung unklar'))+'</span>';});
     return ()=>{alive=false;};
 }
 

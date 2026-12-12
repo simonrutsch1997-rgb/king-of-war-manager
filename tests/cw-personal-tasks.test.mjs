@@ -52,3 +52,31 @@ test('published nonbinding target remains a fixed notification without creating 
  assert.deepEqual(cards.map(c=>c.taskSlot.tag),['#A','#B']);
  assert.ok(cards.every(c=>c.taskSlot.assigned&&!c.taskSlot.confirmed&&!cwSuggestionKey(c)));
 });
+
+test('a free-slot task disappears even when the player attacks a different target',()=>{
+ for(const stored of [null,plan('#A',null),{...plan(null,'#B'),rules:{firstAttack:'free',secondAttack:'assigned'}}]){
+  const w=make('inWar'),before=splitMemberTasks([task(w,stored)]);
+  const different=w.opponent.members.find(m=>m.tag!==before[0].taskSlot.tag);
+  w.clan.members[0].attacks=[{order:1,defenderTag:different.tag,stars:2,destructionPercentage:90}];w.clan.attacks=1;
+  const t=task(w,stored),cards=splitMemberTasks([t]);
+  assert.deepEqual(cards.map(c=>c.taskSlot.slot),[2]);
+  assert.notEqual(cards[0].taskSlot.tag,different.tag);
+  const matchup=taskHtml(t,{odds,insideWar:true,now});
+  assert.equal((matchup.match(/data-personal-matchup/g)||[]).length,2);
+  assert.ok(matchup.includes('data-matchup-done="true"'));
+  assert.ok(matchup.includes('data-dashboard-enemy="'+different.tag+'"'));
+  const second=w.opponent.members.find(m=>m.tag!==different.tag);
+  w.clan.members[0].attacks.push({order:2,defenderTag:second.tag,stars:3,destructionPercentage:100});w.clan.attacks=2;
+  const finished=task(w,stored);
+  assert.equal(visibleMemberTasks([finished],now).length,0);
+  assert.equal((taskHtml(finished,{odds,insideWar:true,now}).match(/data-matchup-done="true"/g)||[]).length,2);
+ }
+});
+test('when plan data is missing, known slots retain the common matchup layout without invented targets',()=>{
+ const w=make('preparation'),t=memberLiveTasks({tag:'#P',clanTag:'#OWN',wars:[w],plansState:'error',now})[0];
+ assert.equal(t.remaining,2);
+ assert.equal((taskHtml(t,{odds,insideWar:true,now}).match(/data-personal-matchup/g)||[]).length,2);
+ const cards=splitMemberTasks([t]);
+ assert.equal(cards.length,2);
+ assert.ok(cards.every(c=>taskHtml(c,{odds,now}).includes('data-personal-matchup')&&!cwSuggestionKey(c)&&!c.taskSlot.tag));
+});

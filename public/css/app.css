@@ -3684,3 +3684,21 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .member-live-card .dashboard-task-actions .btn{margin-inline-start:0}
 .member-live-card .dashboard-task-actions .cw-suggestion-dismiss{min-height:34px;padding:0}
 @media(max-width:899px){.member-live-card .dashboard-task-actions .cw-suggestion-dismiss{min-height:44px;min-width:44px}}
+
+/* War tasks share three stable tracks. The change notice occupies the existing
+   status area; optional dismissal never adds height or moves the navigation. */
+.member-live-card .is-war-task .dashboard-task-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:24px}
+.member-live-card .is-war-task .dashboard-task-head>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member-live-card .is-war-task .dashboard-task-state{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;min-height:24px}
+.member-live-card .is-war-task .dashboard-task-state .badge{white-space:nowrap;font-size:11px;line-height:1.2}
+.member-live-card .is-war-task .dashboard-task-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.member-live-card .is-war-task .dashboard-task-footer .btn{min-height:34px;height:34px}
+.member-live-card .is-war-task [data-personal-matchup]{min-height:122px}
+.member-live-card .is-war-task .dashboard-detail-identity :is(strong,button){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:650px){
+    .member-live-card .is-war-task .dashboard-task-head{grid-template-columns:minmax(0,1fr);grid-template-rows:18px 24px;gap:4px}
+}
+@media(max-width:420px){
+    .member-live-card .is-war-task [data-personal-matchup]{min-height:148px;grid-template-columns:minmax(0,1fr) minmax(88px,1.3fr) minmax(0,1fr)}
+}
+@media(max-width:899px){.member-live-card .is-war-task .dashboard-task-footer .btn{min-height:44px;height:44px}}
