@@ -3711,3 +3711,27 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .report-clan-stat .player-stat-footer .badge{max-width:100%;white-space:normal}
 
 .dashboard-detail-matchup[data-report-violation]{border-color:var(--bad)}
+
+/* Shared specialist page chrome. Title and page-wide selectors/exports share
+   an action row; local data filters belong to the card they affect. */
+.section-page-header{display:grid;gap:12px;margin-bottom:var(--ui-gap);min-width:0}
+.section-page-header>.section-page-head{margin:0;align-items:center;gap:12px}
+.section-page-header>.back-link{margin:0;justify-self:start}
+.section-page-header .section-header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin:0;min-width:0;margin-inline-start:auto}
+.section-page-header .section-header-actions .field{margin:0;min-width:0}
+.section-page-header .section-header-actions .row.no-print{flex:none;margin:0}
+.section-page-header .section-header-actions .btn{min-height:var(--ui-control-height)}
+main[data-framed-page] .seg.submenu{width:100%;max-width:100%;margin-inline:0}
+main[data-framed-page] .stack>.seg.submenu{align-self:stretch}
+main[data-framed-page] .seg.submenu>:is(a,button){flex:1 1 0;min-width:0}
+main[data-framed-page] .section-page-header>.section-page-nav{margin:0}
+main[data-framed-page] .section-page-header>.section-page-nav+.section-page-nav{margin:0}
+.profile-summary-frame>.player-dashboard-controls,.profile-chart-full .player-dashboard-controls,.member-roster-frame>.section-filters{margin:0 0 12px}
+@media(max-width:899px){
+ .section-page-header .section-header-actions .btn{min-height:44px}
+}
+@media(max-width:599px){
+ .section-page-header>.section-page-head{align-items:stretch}
+ .section-page-header .section-header-actions{width:100%;justify-content:flex-end}
+ .section-page-header .section-header-actions .field{flex:1 1 130px}
+}

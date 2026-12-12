@@ -1,3 +1,4 @@
+import {frameSectionHeader} from '../section-header.js';
 import {subnav} from '../subnav.js';
 import {uiText} from '../i18n.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
@@ -128,6 +129,7 @@ export function render(root, { tag }) {
                 }catch{if(!cancelled)roleBox.textContent=tr('Could not load administrator role.');}
             };void loadRole();
         }
+        frameSectionHeader(root);
         const dashboard=mountPlayerDashboard(root.querySelector('#playerDashboard'),{
             tag,archiveWars:store.session?.tag===tag?(store.personalCombatWars??store.archiveWars):store.archiveWars,ownProfile,performance:showValue?performanceProfiles([...warMap.values()],store.clan?.tag,new Date().toISOString().replace(/[-:]/g,''),[{tag,th}],store.archiveWars,{matchupProfiles:store.matchupProfiles}).get(tag):null,showValue,showActivity:!!current&&showValue,clan:store.clan?.tag,defaultScope:current&&joined?.beforeTracking===false?'all':'own',daily,donation,wars:[...warMap.values()],raids:store.raids,games:store.games,memberDates:store.memberDates
         });
@@ -140,6 +142,12 @@ export function render(root, { tag }) {
         const activateTab=id=>{
             if(!root.querySelector('[data-profile-tab="'+id+'"]'))id="overview";
             profileView.tab=id;
+            const filter=dashboardRoot.querySelector('.player-dashboard-controls');
+            const target=dashboardRoot.querySelector('.profile-summary-frame[data-profile-section="'+id+'"]')||(id==='development'?dashboardRoot.querySelector('#pd-rush')?.closest('.card'):null);
+            if(filter&&target){
+                const heading=target.querySelector(':scope > .card-head');
+                if(heading)heading.after(filter);else target.prepend(filter);
+            }
             for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);
             for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
             dashboard.update({tab:id});

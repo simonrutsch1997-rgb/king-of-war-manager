@@ -1,3 +1,4 @@
+import {frameSectionHeader} from './section-header.js';
 import {installDropdowns,closeDropdown} from './dropdown.js';
 import {navigation,restoreRouteScroll} from './navigation-state.js';
 import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.js";
@@ -102,8 +103,11 @@ function render({ keepScroll = false } = {}) {
     destroyCharts();
     document.documentElement.classList.toggle('shared-signed-out', !store.session);
     renderNav(section);
-    if (!store.session) { cleanup=account.render(main)||null; return; }
+    if (!store.session) { delete main.dataset.framedPage;cleanup=account.render(main)||null; return; }
+    const framed=['members','wars','cwl','raids','games'].includes(section)&&view!==clan;
+    if(framed)main.dataset.framedPage='';else delete main.dataset.framedPage;
     cleanup = view.render(main, params || {}) || null;
+    if(framed)frameSectionHeader(main);
     cancelScrollRestore=restoreRouteScroll(window,main,restore?entry.scroll:0);
     // Move focus to the new page heading only on real navigation, not first load.
     if (lastSection !== null && !keepScroll && !returning) main.querySelector('h1')?.focus({ preventScroll: true });

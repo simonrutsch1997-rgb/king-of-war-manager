@@ -108,10 +108,11 @@ export function render(root, {tab = 'current'} = {}) {
         <div class="page-head">
             <div><h1 class="page-title">${tr("Wars")}</h1>
             <p class="page-sub">${rec.total ? rec.total+(" "+uiText("bestätigte Kriege insgesamt")) : tr("No finished wars yet")}</p></div>
+            <div class="controls cw-history-period">${select('period',uiText("Zeitraum"),[{value:'all',label:uiText("Gesamter Zeitraum")},{value:'30',label:uiText("Letzte 30 Tage")},{value:'90',label:tr('{0} days',90)},{value:'180',label:tr('{0} days',180)}],state.period)}</div>
         </div>
         ${warNav(tab)}
         <div class="stack cw-layout">
-            <div class="controls cw-history-period">${select('period',uiText("Zeitraum"),[{value:'all',label:uiText("Gesamter Zeitraum")},{value:'30',label:uiText("Letzte 30 Tage")},{value:'90',label:'Letzte 90 Tage'},{value:'180',label:'Letzte 180 Tage'}],state.period)}</div>
+
             <div id="historyOverview"></div>
             <section class="card" aria-labelledby="hist-h">
                 <div class="card-head"><div><h2 class="card-title" id="hist-h">${tr("War history")}</h2>

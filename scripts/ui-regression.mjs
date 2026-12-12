@@ -918,7 +918,7 @@ async function checkCwAnalysis(){
    const rects=await page.locator('.cw-analysis-tile').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,w:r.width,h:r.height,y:r.y};}));
    assert.ok(rects.every((r,i)=>Math.abs(r.w-rects[0].w)<1&&Math.abs(r.h-rects[0].h)<1&&Math.abs(r.x-rects[0].x)<1&&(!i||r.y>=rects[i-1].y+rects[i-1].h)), 'equal stacked analysis entries');
    assert.ok(await page.locator('.cw-analysis-tile.dashboard-action-row').count()===reports.length,'shared dashboard action rows');
-   const head=await page.locator('main .page-head').first().boundingBox();
+   const head=await page.locator('main > .section-page-header, main > .page-head').first().boundingBox();
    assert.ok(Math.abs(rects[0].x-head.x)<1&&Math.abs(rects[0].w-head.width)<1,'analysis rows use standard content edges');
 
 
@@ -953,8 +953,65 @@ async function checkCwAnalysis(){
  }
  assert.deepEqual(errors,[]);
 }
+// Page-chrome contract: scoped routes, real navigation and preserved controls.
+async function checkSectionHeaders(){
+ env.PREVIEW_SCENARIO='regular';
+ for(const role of ['admin','member']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json(),admin=role==='admin';
+  const response=await context.request.post(base+'/api/auth/'+(admin?'login':'member-login'),{headers,data:admin?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(response.status(),200);
+  const {user}=await response.json(),clan=await (await context.request.get(base+'/api/clan')).json();
+  const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+  const profile='members/'+(admin?clan.memberList[0].tag:user.tag).slice(1);
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  const routes=['members',profile,'members/composition','wars','wars/history','wars/analysis','wars/analysis/member-performance','wars/analysis/attack-usage','wars/analysis/war-stats','cwl/'+season,'cwl/'+season+'/scorecard','cwl/history','raids','raids/combat','raids/history','raids/players','games','games/history','games/players',...(admin?['members/matrix','members/assessment','members/donations','members/rules','members/value','members/recruitment','wars/plan','wars/analysis/predictions','wars/analysis/war-plan','cwl/planner/'+season,'cwl/rounds/'+season,'cwl/forecast/'+season]:[])];
+  // Two representative widths; no unrelated model reruns.
+  for(const width of [1440,390]){
+   await page.setViewportSize({width,height:900});
+   for(const route of admin?routes:routes.filter(r=>['members',profile,'wars','wars/analysis/member-performance','cwl/'+season,'raids','games'].includes(r))){
+    await page.goto(base+'/?section-header='+width+'#/'+route);
+    const frame=page.locator('main > .section-page-header');await frame.waitFor({timeout:30000});
+    assert.equal(await frame.count(),1,route+' single page frame');
+    assert.equal(await frame.locator('h1').count(),1,route+' title');
+    const nav=frame.locator('.section-page-nav');assert.ok(await nav.count(),route+' navigation in frame');
+    const geometry=await frame.evaluate(el=>{
+     const rect=el.getBoundingClientRect(),heading=el.querySelector('.page-head').getBoundingClientRect();
+     return {left:rect.left,right:rect.right,titleLeft:heading.left,titleRight:heading.right,menus:[...el.querySelectorAll('.section-page-nav')].map(n=>{
+      const r=n.getBoundingClientRect();const children=[...n.children].map(e=>{const q=e.getBoundingClientRect();return {w:q.width,y:q.y};});
+      return {left:r.left,right:r.right,active:n.querySelectorAll('[aria-current="page"],[aria-pressed="true"]').length,children};
+     })};
+    });
+    assert.ok(geometry.left>=0&&geometry.right<=width+1,route+' frame fits');
+    for(const n of geometry.menus){
+     assert.ok(Math.abs(n.left-geometry.titleLeft)<2&&Math.abs(n.right-geometry.titleRight)<2,route+' nav full width');
+     assert.equal(n.active,1,route+' one active link');
+     for(const y of new Set(n.children.map(x=>x.y))){const row=n.children.filter(x=>x.y===y);assert.ok(row.every(x=>Math.abs(x.w-row[0].w)<2),route+' even nav widths');}
+    }
+    const allExports=page.locator('main .page-head [data-export]');assert.equal(await allExports.count(),await frame.locator('[data-export]').count(),route+' exports in frame');
+    if(route===profile){
+     for(const tab of ['overview','combat','activity','development']){
+      const button=page.locator('[data-profile-tab="'+tab+'"]');if(!await button.count())continue;
+      await button.click();
+      const filters=page.locator('.player-dashboard-controls:visible');await filters.waitFor();
+      assert.ok(await filters.evaluate(e=>!!e.closest('.card')),tab+' filter within active frame');
+     }
+     await page.locator('[data-profile-tab="overview"]').click();
+    }
+    if(route==='members')assert.ok(await page.locator('.member-roster-frame > .section-filters').count(),'roster filters grouped');
+    if(width===1440&&['members',profile,'wars/analysis/member-performance','cwl/'+season,'raids','games'].includes(route))await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-header-'+role+'-'+route.replaceAll('/','-')+'.png'});
+    console.log('section header OK',uiLanguage,role,width,route);
+   }
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[]);
+}
 try{
- if(process.env.UI_SCOPE==='cw-analysis'){
+ if(process.env.UI_SCOPE==='section-header'){
+  await checkSectionHeaders();
+ }else if(process.env.UI_SCOPE==='cw-analysis'){
   await checkCwAnalysis();
  }else if(process.env.UI_SCOPE==='cw-tasks'){
   await checkCwPersonalTasks();

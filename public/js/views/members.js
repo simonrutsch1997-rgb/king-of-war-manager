@@ -195,7 +195,7 @@ export function render(root,params={}) {
         </div>
         <div class="stack">
             ${memberNav(params.matrix?'matrix':'roster')}
-            <div class="controls section-filters">
+            <section class="card summary-frame member-roster-frame"><div class="controls section-filters">
 
                 ${params.matrix?'':select('mode',uiText("Ansicht"),[{value:'overall',label:uiText("Übersicht")},{value:'combat',label:uiText("Kampf")},...(showValue?[{value:'activity',label:uiText("Aktivität")},{value:'development',label:uiText("Ausbau")}]:[])],state.mode)}
                 ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label),tone:recommendationTones[value]}))],state.recommendation):''}
@@ -203,7 +203,7 @@ export function render(root,params={}) {
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>
 
-            <section class="card summary-frame member-roster-frame"><div id="memberSummary"></div>
+            <div id="memberSummary"></div>
             ${showValue?`<p id="memberValueHint" class="note" hidden>${tr("Clan value is available for the current roster only.")}</p>`: ''}<div id="memberGrid"></div></section>
         </div>`;
 

@@ -103,7 +103,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const war=season.wars.find(w=>w.ours&&w.round===detailRound);
         if(war){location.hash=cwlRoundHref(season.season,detailRound,war);return;}
         if(season.state==='ended'){
-            root.innerHTML=cwlNav('standings',season.season)+("<section class=\"card\"><h2>"+uiText("Runde")+" ")+detailRound+("</h2><p>"+uiText("Rundendaten fehlen.")+"</p></section>");
+            root.innerHTML='<div class="page-head"><h1 class="page-title">'+tr('Clan War League')+'</h1></div>'+cwlNav('standings',season.season)+("<section class=\"card\"><h2>"+uiText("Runde")+" ")+detailRound+("</h2><p>"+uiText("Rundendaten fehlen.")+"</p></section>");
             return;
         }
         return renderFutureRound(root,season,detailRound);

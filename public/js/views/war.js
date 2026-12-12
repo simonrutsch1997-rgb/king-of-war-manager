@@ -20,7 +20,7 @@ import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { planApplies, auditWarPlan } from '../warPlan.js';
 import {memberOdds} from '../predict.js';
 import {openLiveOpponent} from './liveOpponent.js';
-import {warNav} from './war-nav.js';
+import {warNav,cwlNav} from './war-nav.js';
 import {roundComparison} from './cwlLineups.js';
 import {taskCard} from './operational.js';
 import {warTasks} from '../operational.js';
@@ -114,7 +114,7 @@ export function render(root, { id, current=false }) {
             <p class="page-sub">${tr("Battle day {0} – {1}", fmtWhen(parseCoc(war.startTime)), fmtWhen(parseCoc(war.endTime)))} · ${war.kind === 'cwl' ? tr("CWL round {0}", war.round) : tr("Regular war")} · ${war.teamSize} v ${war.teamSize}</p></div>
             ${exportButtons()}
         </div>
-        ${current?warNav('current'):''}
+        ${war.kind==='cwl'?cwlNav('standings',war.season):warNav(current?'current':'history')}
         <div class="stack cw-layout">
             ${personalWarHtml(war,personalMember(store.session,store.clan?.memberList||[]))}
             ${warHero(war, { link: false, review: true, combatDetail:true,overview:true,roundDashboard:true,roundData })}

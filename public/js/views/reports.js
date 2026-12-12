@@ -1,3 +1,5 @@
+import {frameSectionHeader} from '../section-header.js';
+import {routeSubnav} from '../subnav.js';
 import {warPhaseChoice} from './warStatus.js';
 import {clanIdentityHtml} from './clanCard.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric} from './warMatchupRow.js';
@@ -856,11 +858,12 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
     if (!report) {
         root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("War analysis")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>${warNav('analysis')}
             <nav class="cw-analysis-grid" aria-label="${tr("War analysis")}">${visibleReports.map(r=>`<div class="dashboard-action-entry"><a class="list-item overview-list-row dashboard-action-row cw-analysis-tile" href="#/wars/analysis/${r.id}"><span class="overview-list-icon" aria-hidden="true">${r.icon}</span><div class="li-main"><div class="li-title">${r.title}</div><div class="li-sub">${({'member-performance':uiText("Angriffe, Sterne und Verteidigung"),'attack-usage':uiText("Genutzte Angriffe je Krieg"),'war-stats':uiText("Ergebnisse und Monatsverlauf"),predictions:uiText("Prognose und tatsächliches Ergebnis"),'war-plan':uiText("Zielregeln und verpasste Angriffe")})[r.id]||r.desc}</div></div><span class="li-end cw-analysis-next" aria-hidden="true">${icons.back}</span></a></div>`).join('')}</nav>`;
+        frameSectionHeader(root);
         return;
     }
 
     root.innerHTML = `${warSection?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel(uiText("Kriegsanalyse"),tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?uiText("Überfallhistorie"):eventSection==='raids'&&eventTab==='players'?uiText("Spielerstatistik"):report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?uiText("Abgeschlossene Wochenenden und Entwicklung der Clanstadt"):report.desc}</p></div>${exportButtons()}</div>
-        ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
+        ${warSection?warNav('analysis')+routeSubnav(tr('War analysis'),visibleReports.map(r=>[r.id,'#/wars/analysis/'+r.id,({'member-performance':uiText("Kampfleistung"),'attack-usage':tr("Attack usage"),'war-stats':uiText("Statistiken"),predictions:tr("Prediction track record"),'war-plan':tr("Violations")})[r.id]||r.title]),id):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = viewState("report:"+report.id+":"+String(eventTab),()=>({}));
     s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });
@@ -870,5 +873,6 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
     const exporters = report.render(root.querySelector('#reportBody'), s);
     if (exporters) bindExports(root, exporters);
     else root.querySelector('[data-export]')?.parentElement.remove();
+    frameSectionHeader(root);
 }
 
