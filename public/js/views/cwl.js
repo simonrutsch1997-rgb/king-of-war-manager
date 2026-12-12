@@ -2,7 +2,7 @@ import {clanIdentityHtml} from './clanCard.js';
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
 import {cwlPersonalLineupStatus} from './warStatus.js';
-import {viewState} from '../navigation-state.js';
+import {viewState,navigation} from '../navigation-state.js';
 import {dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {warMatchupRow,warPlayerCell} from './warMatchupRow.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
@@ -43,8 +43,15 @@ export function cwlRoundResultBar(war){
     return `<p class="note">${label}</p><div class="prob-bar" role="img" aria-label="${esc(label)}: ${ours} – ${theirs}">${total?`<span class="w" style="width:${100*ours/total}%"></span><span class="l" style="width:${100*theirs/total}%"></span>`:'<span class="d" style="width:100%"></span>'}</div><div class="prob-legend"><span><i style="background:var(--chart-good)"></i>${language==='de'?uiText("Wir"):'Us'} <b>${ours} ★</b></span><span><i style="background:var(--chart-bad)"></i>${tr('Opponent')} <b>${theirs} ★</b></span></div>`;
 }
 
-export function cwlRoundHref(season,round,war){
-    return war?'#/wars/'+encodeURIComponent(war.id):'#/cwl/'+encodeURIComponent(season)+'/round-'+round;
+export function cwlRoundHref(season,round){
+    return '#/cwl/'+encodeURIComponent(season)+'/round-'+round;
+}
+export function cwlWarDetailsHref(war){
+    return war?.id?'#/wars/'+encodeURIComponent(war.id):null;
+}
+export function selectCwlOverviewRound({requested,remembered,total,live,completed}){
+    const valid=n=>Number.isInteger(n)&&n>=1&&n<=total;
+    return [requested,remembered,live,completed,1].find(valid);
 }
 export function futureMatchupCards(comparison,matchupOdds={}){
     if(!comparison?.rows?.length)return ("<p class=\"note\">"+uiText("Keine belastbaren Aufstellungsdaten verfügbar.")+"</p>");
@@ -82,13 +89,8 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
     const ourTag = store.clan.tag;
     const requestedRound=Number(/^round-(\d+)$/.exec(tab)?.[1]);
     const detailRound=Number.isInteger(requestedRound)&&requestedRound>=1&&requestedRound<=(season.group.rounds?.length||7)?requestedRound:null;
-    // Old planning links now display the same selected-round overview instead
-    // of launching a duplicate scoreboard, lineup and simulation worker.
-    if(detailRound){
-        const war=season.wars.find(w=>w.ours&&w.round===detailRound);
-        if(war){location.hash=cwlRoundHref(season.season,detailRound,war);return;}
-        tab='standings';
-    }
+    // All round bookmarks open the shared overview, regardless of war state.
+    if(detailRound)tab='standings';
     const ourWars = season.wars.filter(w => w.ours).sort((a, b) => a.round - b.round);
     const table = cwlStandings(season);
     const rank = table.findIndex(r => r.tag === ourTag) + 1;
@@ -131,7 +133,8 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const used=played.reduce((n,w)=>n+(w.clan.attacks||0),0),possible=played.reduce((n,w)=>n+w.teamSize,0);
         const total=season.group.rounds?.length||7;
         const remembered=viewState("cwl-round:"+season.season,()=>({round:null}));
-        let selectedRound=Number.isInteger(remembered.round)&&remembered.round>=1&&remembered.round<=total?remembered.round:detailRound??live[0]?.round??completed.at(-1)?.round??1;
+        let selectedRound=selectCwlOverviewRound({requested:detailRound,remembered:remembered.round,total,live:live[0]?.round,completed:completed.at(-1)?.round});
+        remembered.round=selectedRound;
         const personal=store.session?.role!=='guest'&&store.session?.tag?.startsWith('#');
         const roundNav=()=>cwlRoundNavHtml(Array.from({length:total},(_,i)=>{
             const round=i+1,data=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast});
@@ -146,7 +149,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
                 // One entry point for recorded wars, after the shared and
                 // personal comparisons. Planning rounds need no separate page.
                 actions.hidden=!w?.id;
-                actions.innerHTML=w?.id?'<a class="btn" data-round-details href="'+esc(cwlRoundHref(season.season,selectedRound,w))+'">'+uiText("Weitere Kriegsdetails")+'</a>':'';
+                actions.innerHTML=w?.id?'<a class="btn" data-round-details href="'+esc(cwlWarDetailsHref(w))+'">'+uiText("Weitere Kriegsdetails")+'</a>':'';
             }
             const published=store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published;
             const data=resolveCwlRound({season,clan:store.clan,round:selectedRound,published,forecast});
@@ -211,7 +214,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const releaseRequest=store.session?.role&&store.session.role!=='guest'?loadCwlPublished(season.season):Promise.resolve(null);
         const memberLineup=body.querySelector('#memberCwlLineup');const updateMemberForecast=memberLineup?mountMemberCwl(memberLineup,season,store.clan,store.session,releaseRequest):null;
         updateMemberForecast?.selectRound(selectedRound);drawRound();bindCwlOpponentProfiles(body.querySelector('#cwlSelectedRound'),season);
-        body.querySelector('#cwlRoundNav').addEventListener('click',e=>{const b=e.target.closest('[data-overview-round]');if(!b)return;selectedRound=Number(b.dataset.overviewRound);remembered.round=selectedRound;body.querySelector('#cwlRoundNav').innerHTML=roundNav();body.querySelector('[data-overview-round="'+selectedRound+'"]')?.focus();updateMemberForecast?.selectRound(selectedRound);drawRound();});
+        body.querySelector('#cwlRoundNav').addEventListener('click',e=>{const b=e.target.closest('[data-overview-round]');if(!b)return;selectedRound=Number(b.dataset.overviewRound);remembered.round=selectedRound;if(detailRound){const href=cwlRoundHref(season.season,selectedRound);history.replaceState(navigation.replaceRoute(href,history.state),'',href);}body.querySelector('#cwlRoundNav').innerHTML=roundNav();body.querySelector('[data-overview-round="'+selectedRound+'"]')?.focus();updateMemberForecast?.selectRound(selectedRound);drawRound();});
         releaseRequest.then(()=>{if(body.isConnected){body.querySelector('#cwlRoundNav').innerHTML=roundNav();drawRound();}}).catch(()=>{});
         if(season.state!=='ended'){
             const renderForecast=sim=>{
