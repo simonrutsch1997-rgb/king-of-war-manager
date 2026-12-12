@@ -272,6 +272,10 @@ export function cwMissedAttackDecision(war,member,stored,nth){
     const proven=preBattlePlan(war,stored);
     const plan=proven?effectivePlan(proven):null;
     const binding=plan&&(plan.rules.secondAttack==='assigned'||slotBinding(plan,member.tag,2));
+    const current=stored?.slots&&!stored.frozen?effectivePlan(stored):null;
+    const currentBinding=current&&(current.rules.secondAttack==='assigned'||slotBinding(current,member.tag,2));
+    // A changed binding cannot be assumed to have applied throughout the opportunity.
+    if(plan&&current&&!!binding!==!!currentBinding)return 'unclear';
     if(binding)return 'missed';
     const clear=Number.isInteger(war.teamSize)&&war.teamSize>0&&war.clan?.stars===war.teamSize*3&&war.clan?.destructionPercentage===100;
     if(stored?.slots&&!stored.frozen&&!proven)return 'unclear';
@@ -319,6 +323,6 @@ export function lossPlanPenalties(war,stored){
 }
 
 export function cwOpenAttackCount(w,m,stored,remaining){
- if(w.kind==='cwl'||!Number.isInteger(remaining)||remaining<=0||!Number.isInteger(w.teamSize)||w.teamSize<=0||w.clan?.stars!==w.teamSize*3||w.clan?.destructionPercentage!==100)return remaining;
+ if(!planApplies(w)||!Number.isInteger(remaining)||remaining<=0||!Number.isInteger(w.teamSize)||w.teamSize<=0||w.clan?.stars!==w.teamSize*3||w.clan?.destructionPercentage!==100)return remaining;
  return cwMissedAttackDecision(w,m,stored,2)==='excused'?Math.max(0,remaining-1):remaining;
 }
