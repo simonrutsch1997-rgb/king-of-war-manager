@@ -232,7 +232,8 @@ export function activityRows(data, settings, now = Date.now()) {
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
             planFidelity:fidelity.get(tag)||null,
-            penalizedPlanWars:has('wars')?merged.filter(a=>a.planPenalty>0).length:null,
+            penalizedPlanWars:has('wars')?activeMissed.filter(a=>a.planPenalty>0).length:null,
+            observedPlanPenaltyWars:has('wars')?merged.filter(a=>a.planPenalty>0).length:null,
             missedWars: merged.filter(a=>activeMissed.includes(a)||activeCwlMissed.includes(a)).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:physicalMisses(a),planPenalty:a.planPenalty||0,generalEligible:activeMissed.includes(a),cwlEligible:activeCwlMissed.includes(a)})),
 
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
