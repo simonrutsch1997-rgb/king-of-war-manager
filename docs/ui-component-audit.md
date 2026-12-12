@@ -145,3 +145,11 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Verwendung in Raid- und CG-Spielerstatistiken, Status-/Empfehlungsfilter, CW-Historie-Mehrfachauswahl sowie CWL-Ziel- und Spielerwechsel. Farbzuweisungen beziehen bestehende Status-/Grade-Metadaten ein, keine neu berechneten Scores. Native System-Picker können Optionsfarben überschreiben; Punkt und Text bleiben verständlich.
 - Mehrfachauswahl: Umbruch langer Namen/Status, Scrollen auf Touch, lokalisierte Entfernen-Aktion. CWL-Dialoge bleiben bewusst im Top Layer, damit keine Matchup-Karte durch lange Optionslisten verändert wird.
 - Gezielter Prüfumfang UI_SCOPE=filters; vollständige Regression weiterhin Standard bei allen übrigen Commits und manueller Ausführung.
+
+### 6.3.3 Nachprüfung – vollständige Auswahlkomponenten
+
+- Quellinventar aller nativen Selects (auch dynamisch erzeugte Dashboard-, CW-/CWL-Planer-, Profil-, Mitglieder-, Berichts-, Raid- und CG-Controls), Mehrfachauswahl sowie CWL-Ziel-/Spielerwahl. Native Selects behalten Wert, Label, Formular- und Change-Vertrag. Ein zentrales delegiertes Dropdown öffnet für alle dieselbe sichtbare Liste; kein OS-abhängiger Optionsfarbanstrich. Die CW-Historie verwendet denselben Open-List-Renderer und dieselbe Tastaturnavigation für Mehrfachwahl.
+- Gemeinsame Zeile mit neutraler Bezeichnung, optionaler Statusbadge mit Farbpunkt, optionalen Zusatzdaten und getrenntem goldfarbenen Auswahlhaken. CWL-Ziel-/Spielerwahl nutzt die gleiche Zeilenstruktur in ihrem bewusst beibehaltenen, viewportbegrenzten Dialog mit Prognosedetails.
+- Ergänzte fehlende Statusmarker: Mitgliederbewertung, Raid- und CG-Eventstatus, aktuelle und ehemalige Spieler in CW-Historie, Raid- und CG-Spielerwahl. Gemeinsame Mitgliederstatusprüfung verhindert fälschlich rote Kennzeichnung bei fehlendem oder unvollständigem aktuellem Kader; keine neuen Bewertungs-/Prognosealgorithmen.
+- Gemeinsame Popup-Geometrie, Scrollbegrenzung, Platzierung oben/unten, Escape, Tastaturauswahl, Suchsprung und deaktivierte Optionen. Keine lokale Popup-Markup-/CSS-Doppelung für Mehrfachauswahl.
+- Gezielte Browserprüfung öffnet die Listen in DE/EN tatsächlich, prüft Markierungen, Auswahlhaken, sichtbare Breite/Höhe, Status- und Auswahlwechsel und die Mehrfachwahl. Live erst nach separater Freigabe.

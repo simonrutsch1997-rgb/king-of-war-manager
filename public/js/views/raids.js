@@ -1,3 +1,4 @@
+import {membershipStatus,membershipTone} from '../membership-status.js';
 import {uiText,locale} from '../i18n.js';
 import {raidTotals,raidAttackLimit,raidHitStatistics,liveRaidMetrics,raidLogRows} from '../event-evidence.js';
 import {leagueDisplay} from '../league-display.js';
@@ -63,15 +64,10 @@ export function drawParticipation(body, rows) {
 
 // A current roster is required to distinguish a departure from a failed load.
 export function raidMembershipLabel(tag,raid) {
-    const clan=store.clan, roster=clan?.memberList;
-    if(!tag || store.dataAvailability?.clan===false || !Array.isArray(roster) ||
-        (Number.isInteger(clan.members)&&roster.length!==clan.members))return "Kaderstand offen";
-    if(roster.some(m=>m.tag===tag))return "Im Clan";
-    return "Ausgetreten";
+    return membershipStatus(tag,store.clan,store.dataAvailability?.clan);
 }
-
 const membershipOrder={'Im Clan':0,'Kaderstand offen':1,'Ausgetreten':2};
-export const raidMembershipTone=label=>({'Im Clan':'win','Kaderstand offen':'draw','Ausgetreten':'loss'})[label]||'draw';
+export const raidMembershipTone=membershipTone;
 export function raidMembershipBadge(label) {
     return '<span data-raid-membership="'+esc(label)+'">'+esc(uiText(label))+'</span>';
 }
@@ -182,7 +178,7 @@ export function render(root, { start, tab='current' }) {
     const players = live?[...live.players.map(m=>({...m,th:m.townHallLevel??m.townhallLevel,...raidHitStatistics(raid,m)})),...playerRows(raid).filter(m=>!live.players.some(p=>p.tag===m.tag)).map(m=>({...m,outside:true}))]:playerRows(raid);
     const totals=raidTotals(raid);
     const pending = r => r.state === 'ongoing' && +parseCoc(r.endTime) <= Date.now();
-    const label = r => fmtDate(parseCoc(r.startTime)) + (pending(r) ? (" "+uiText("· Endstand ausstehend")) : r.state === 'ongoing' ? ' · Laufend' : (" "+uiText("· Beendet")));
+    const raidOption=r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime)),status:pending(r)?uiText("Endstand ausstehend"):r.state==='ongoing'?uiText("Laufend"):uiText("Beendet"),tone:pending(r)?'warn':r.state==='ongoing'?'prep':'draw'});
     const roster = raid.state === 'ended' && Array.isArray(raid.rosterTags) ? new Set(raid.rosterTags) : null;
     const participation = live ? fraction(live.participants, live.rosterCount) :
         roster && totals.participants != null ? fraction(players.filter(p=>p.attacks>0 && roster.has(p.tag)).length,roster.size) : num(totals.participants);
@@ -206,7 +202,7 @@ export function render(root, { start, tab='current' }) {
     const period=fmtDay(parseCoc(raid.startTime))+' – '+fmtDate(parseCoc(raid.endTime));
     const updated=raid.snapshotUpdatedAt?(uiText("Stand")+" ")+new Date(raid.snapshotUpdatedAt).toLocaleString(locale,{dateStyle:'short',timeStyle:'short'}):'';
     const league=raid===raids[0]&&store.clan.capitalLeague?`<span class="league-context">${uiText("Aktuelle Clanstadt-Liga ·")} ${leagueDisplay(store.clan.capitalLeague,"capital",24)} · ${num(store.clan.clanCapitalPoints)} ${uiText("Trophäen")}</span>`:'';
-    const controls=`<div class="controls">${select('weekend', tr("Weekend"), raids.map(r=>({value:r.startTime,label:label(r)})),raid.startTime,{hideLabel:true})}${exportButtons()}</div>`;
+    const controls=`<div class="controls">${select('weekend', tr("Weekend"), raids.map(raidOption),raid.startTime,{hideLabel:true})}${exportButtons()}</div>`;
     const nav=eventNav('raids',tab,raid.startTime);
     const archivedOutside=activeCount==null?null:totals.participants-activeCount;
     const progress=`<div class="raid-week-participation"><div class="raid-week-heading"><h3 class="card-title">${uiText("Beteiligung")}</h3>${live?.remaining>0?("<a class=\"btn\" href=\"#/raids/players/open\">"+uiText("Offene Spieler →")+"</a>"):''}</div>

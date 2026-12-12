@@ -301,7 +301,7 @@ function renderRaidPlayers(body, state) {
             const membership=raidMembershipLabel(tag);
             content+='<section class="card"><div class="raid-week-heading"><div class="member-identity">'+(th?'<img class="th-img" src="'+thImg(th)+'" alt="">':'')+
                 '<div><h2 class="card-title">'+esc(names.get(tag)||uiText("Spieler"))+'</h2><span class="note">'+(membership?raidMembershipBadge(membership)+' · ':'')+(th?(member?'TH ':(uiText("Zuletzt erfasst: TH")+" "))+th+' · ':'')+history.length+(" "+uiText("Wochenenden")+"</span></div></div>")+
-                select('raidPlayer',uiText("Spieler"),orderedNames.map(([value,label])=>{const status=raidMembershipLabel(value);return {value,label:[label,uiText(status)].filter(Boolean).join(' · '),tone:raidMembershipTone(status)};}),tag)+'</div>'+
+                select('raidPlayer',uiText("Spieler"),orderedNames.map(([value,label])=>{const status=raidMembershipLabel(value);return {value,label,status:uiText(status),tone:raidMembershipTone(status)};}),tag)+'</div>'+
                 '<div class="raid-week-kpis raid-player-kpis">'+kpi(uiText("Teilnahme"),eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—',uiText("Belegte Kaderwochenenden"))+
                 kpi(uiText("Angriffe genutzt"),usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—',uiText("Einsätze mit bekanntem Limit"))+
                 kpi(uiText("Gold je Angriff"),gold.length?num(sum(gold,'gold')/sum(gold,'used')):'—',uiText("Einsätze mit bekanntem Gold"))+'</div></section>';

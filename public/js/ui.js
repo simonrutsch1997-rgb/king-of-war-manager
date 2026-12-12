@@ -1,5 +1,6 @@
 import {subnav} from './subnav.js';
-import {optionHtml,choiceBadge} from './select-options.js';
+import {optionHtml} from './select-options.js';
+import {toggleDropdown,dropdownKey} from './dropdown.js';
 import { t as tr } from "./i18n.js";
 /**
  * Reusable UI pieces: segmented controls, chips, sortable tables, KPIs, export buttons.
@@ -55,92 +56,42 @@ let msCount = 0;
  */
 export function mountMultiSelect(container, { label, placeholder = label, options, selected = [], onChange }) {
     const id = `ms${++msCount}`;
-    let picked = [...selected], open = false, active = 0;
-    const byValue = new Map(options.map(o => [o.value, o]));
-
+    let picked = [...selected], popup=null;
+    const byValue = new Map(options.map(o => [String(o.value), o]));
     container.innerHTML = `<div class="ms">
         <label class="sr-only" for="${id}-input">${esc(label)}</label>
         <div class="ms-control">
             <span class="ms-chips"></span>
             <button id="${id}-input" class="ms-input ms-trigger" type="button"
-                role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-list"><span>${esc(placeholder)}</span><span aria-hidden="true">▾</span></button>
+                role="combobox" aria-haspopup="listbox" aria-expanded="false"><span>${esc(placeholder)}</span></button>
         </div>
-        <ul class="ms-list" id="${id}-list" role="listbox" aria-multiselectable="true" aria-label="${esc(label)}" hidden></ul>
     </div>`;
-    const input = container.querySelector('.ms-input');
-    const list = container.querySelector('.ms-list');
-    const chipsEl = container.querySelector('.ms-chips');
-
-    const renderChips = () => {
-        chipsEl.innerHTML = picked.map(v => `<span class="ms-chip">${esc(byValue.get(v)?.label ?? v)}
-            <button type="button" data-remove="${esc(v)}" aria-label="${esc(tr('Remove {0}',byValue.get(v)?.label ?? v))}">
+    const input=container.querySelector('.ms-input'),chipsEl=container.querySelector('.ms-chips');
+    const renderChips=()=>{
+        chipsEl.innerHTML=picked.map(v=>`<span class="ms-chip">${esc(byValue.get(String(v))?.label??v)}
+            <button type="button" data-remove="${esc(v)}" aria-label="${esc(tr('Remove {0}',byValue.get(String(v))?.label??v))}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></span>`).join('');
     };
-    const renderList = () => {
-        const items = options;
-        active = Math.min(active, Math.max(0, items.length - 1));
-        list.innerHTML = items.length ? items.map((o, i) => `<li id="${id}-opt-${i}" role="option" class="ms-option${i === active ? ' active' : ''}"
-            aria-selected="${picked.includes(o.value)}" data-value="${esc(o.value)}">
-            <span class="ms-check" aria-hidden="true"></span><span class="ms-label">${esc(o.label)}</span>${o.sub ? `<span class="ms-sub">${esc(o.sub)}</span>` : ''}${o.tone&&o.status?choiceBadge(o.tone,o.status):''}</li>`).join('')
-            : ("<li class=\"ms-empty\" role=\"presentation\">" + tr("No matches") + "</li>");
-        input.setAttribute('aria-activedescendant', items.length ? `${id}-opt-${active}` : '');
-        const item = list.querySelector('.ms-option.active');
-        if (item) {
-            const itemRect = item.getBoundingClientRect(), listRect = list.getBoundingClientRect();
-            if (itemRect.bottom > listRect.bottom) list.scrollTop += itemRect.bottom - listRect.bottom;
-            else if (itemRect.top < listRect.top) list.scrollTop -= listRect.top - itemRect.top;
-        }
+    const toggle=value=>{
+        value=String(value);
+        picked=picked.map(String).includes(value)?picked.filter(v=>String(v)!==value):[...picked,value];
+        renderChips();if(input.getAttribute('aria-expanded')==='true')popup?.update(picked);onChange(picked);
     };
-    const setOpen = (v) => {
-        open = v;
-        list.hidden = !v;
-        input.setAttribute('aria-expanded', String(v));
-        if (v) renderList();
-        else input.removeAttribute('aria-activedescendant');
-    };
-    const toggle = (value) => {
-        picked = picked.includes(value) ? picked.filter(v => v !== value) : [...picked, value];
-        renderChips();
-        if (open) renderList();
-        onChange(picked);
-    };
-
-    input.addEventListener('click', () => setOpen(!open));
-    input.addEventListener('keydown', (e) => {
-        const items = options;
-        if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.max(0,Math.min(items.length - 1, active + 1)); renderList(); } }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.max(0, active - 1); renderList(); } }
-        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!open) setOpen(true); else if (items[active]) toggle(items[active].value); }
-        else if (e.key === 'Escape') { setOpen(false); }
-        else if (e.key === 'Backspace' && picked.length) { toggle(picked[picked.length - 1]); }
+    const open=()=>{popup=toggleDropdown(input,options,{label,selected:picked,multi:true,onChoose:toggle});};
+    input.addEventListener('click',open);
+    input.addEventListener('keydown',e=>{
+        if(dropdownKey(input,e))return;
+        if(e.key==='Backspace'&&picked.length){e.preventDefault();toggle(picked.at(-1));}
+        else if(['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();open();}
     });
-    // Keep the list open while picking several members (mouse and touch):
-    // pointerdown flags the pick so the input's blur doesn't close the list.
-    let picking = false;
-    list.addEventListener('pointerdown', (e) => { if(e.pointerType==='mouse')e.preventDefault(); picking = true; });
-    list.addEventListener('pointercancel',()=>{picking=false;});
-    list.addEventListener('click', (e) => {
-        const li = e.target.closest('[data-value]');
-        picking = false;
-        if (!li) return;
-        toggle(li.dataset.value);
-        input.focus({ preventScroll: true });
+    chipsEl.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-remove]');
+        if(btn){toggle(btn.dataset.remove);input.focus({preventScroll:true});}
     });
-    chipsEl.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-remove]');
-        if (btn) { toggle(btn.dataset.remove); input.focus({ preventScroll: true }); }
-    });
-    container.querySelector('.ms-control').addEventListener('mousedown', (e) => {
-        if (e.target === e.currentTarget || e.target === chipsEl) { e.preventDefault(); input.focus({ preventScroll: true }); setOpen(true); }
-    });
-    const outside = (e) => { if (!container.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', outside);
-    input.addEventListener('blur', () => setTimeout(() => { if (!picking && !container.contains(document.activeElement)) setOpen(false); }, 0));
-
     renderChips();
     return {
-        clear() { picked = []; renderChips(); if (open) renderList(); onChange(picked); },
-        destroy() { document.removeEventListener('mousedown', outside); }
+        clear(){picked=[];renderChips();if(input.getAttribute('aria-expanded')==='true')popup?.update(picked);onChange(picked);},
+        destroy(){popup?.close();}
     };
 }
 

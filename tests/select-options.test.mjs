@@ -31,3 +31,24 @@ test('CWL target and player options have identical markings with unchanged choic
  assert.match(a,/data-choice-tone="prep"/);
  assert.match(a,/data-cwl-target-choice="#0"[^>]+aria-pressed="true"/);
 });
+
+test('membership status never marks a missing or incomplete roster as a departure',async()=>{
+ const {membershipStatus,membershipTone}=await import('../public/js/membership-status.js');
+ assert.equal(membershipStatus('#A',null,false),'Kaderstand offen');
+ assert.equal(membershipStatus('#A',{members:2,memberList:[{tag:'#B'}]},true),'Kaderstand offen');
+ const clan={members:1,memberList:[{tag:'#B'}]};
+ assert.equal(membershipStatus('#B',clan,true),'Im Clan');
+ assert.equal(membershipStatus('#A',clan,true),'Ausgetreten');
+ assert.equal(membershipTone(membershipStatus('#A',clan,false)),'draw');
+});
+test('actual shared popup keeps status, selection and disabled options separate',async()=>{
+ const {dropdownRowsHtml}=await import('../public/js/dropdown.js');
+ const options=[{value:'a',label:'<Player>',status:'Ausgetreten',tone:'loss'},{value:'b',label:'Active',tone:'win',disabled:true},{value:'c',label:'All'}];
+ const html=dropdownRowsHtml(options,['a'],'test',0);
+ assert.match(html,/data-value="a" aria-selected="true"/);
+ assert.match(html,/&lt;Player&gt;.*data-choice-tone="loss".*Ausgetreten/);
+ assert.match(html,/data-value="b" aria-selected="false" aria-disabled="true"/);
+ assert.equal((html.match(/choice-tone-dot/g)||[]).length,2);
+ assert.equal((html.match(/choice-selection/g)||[]).length,3);
+ assert.match(optionHtml(options[0],'a'),/data-choice-label="&lt;Player&gt;" data-choice-status="Ausgetreten"/);
+});

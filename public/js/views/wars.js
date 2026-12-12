@@ -1,3 +1,4 @@
+import {membershipStatus,membershipTone} from '../membership-status.js';
 import {uiText,locale} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {confirmedWarSide} from '../combat-statistics.js';
@@ -25,11 +26,13 @@ import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js
 function memberOptions() {
     const current = new Map(members().map(m => [m.tag, m]));
     const all = new Map();
-    for (const m of current.values()) all.set(m.tag, { value: m.tag, label: m.name, sub: `TH ${m.townHallLevel}` });
+    const choice=m=>{const membership=membershipStatus(m.tag,store.clan,store.dataAvailability?.clan);return {value:m.tag,label:m.name,sub:`TH ${m.townHallLevel??m.townhallLevel??'—'}`,tone:membershipTone(membership),status:uiText(membership)};};
+    for (const m of current.values()) all.set(m.tag,choice(m));
     for (const w of store.wars.filter(x => x.kind !== 'cwl')) for (const m of w.clan.members || []) {
-        if (!all.has(m.tag)) all.set(m.tag, { value: m.tag, label: m.name, sub: `TH ${m.townhallLevel}`,tone:'loss',status:uiText("Ausgetreten") });
+        if (!all.has(m.tag)) all.set(m.tag,choice(m));
     }
-    return [...all.values()].sort((a, b) => a.label.localeCompare(b.label));
+    const rank={win:0,draw:1,loss:2};
+    return [...all.values()].sort((a,b)=>(rank[a.tone]-rank[b.tone])||a.label.localeCompare(b.label));
 }
 
 const trendSeries=[['win',uiText("Siegquote")],['stars',uiText("Sternquote")],['usage',uiText("Angriffsquote")]];

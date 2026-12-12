@@ -1,3 +1,4 @@
+import {installDropdowns,closeDropdown} from './dropdown.js';
 import {navigation,restoreRouteScroll} from './navigation-state.js';
 import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.js";
 /**
@@ -85,6 +86,7 @@ let lastSection = null;
 let cancelScrollRestore=()=>{};
 
 function render({ keepScroll = false } = {}) {
+    closeDropdown();
     cancelScrollRestore();
     const old=navigation.current;
     if(old)navigation.rememberScroll(window.scrollY);
@@ -280,6 +282,7 @@ function renderAccount() {
 let bootstrapChecks = 0;
 
 async function boot() {
+    installDropdowns();
     applyStaticTranslations();
     if('scrollRestoration' in history)history.scrollRestoration='manual';
     const langBtn = document.getElementById('languageBtn');

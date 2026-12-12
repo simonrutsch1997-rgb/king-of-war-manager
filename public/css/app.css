@@ -260,9 +260,10 @@ a.card:hover { border-color: var(--line-strong); }
     height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--surface); font-size: 14px; min-width: 0;
 }
+:root {     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .select {
     appearance: none; max-width:100%; text-overflow:ellipsis; color:var(--text); color-scheme:dark; padding-right: 34px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: var(--select-arrow);
     background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
 }
 .select:hover, .input:hover { border-color: var(--line-strong); }
@@ -657,7 +658,7 @@ details.disclosure > div { padding-bottom: 14px; }
 /* ---------- Multi-select ---------- */
 .ms { position: relative; min-width: 220px; flex: 1; }
 .ms-control {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 38px; padding: 4px 8px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 38px; padding: 0 8px;
     border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer;
 }
 .ms-control:hover { border-color: var(--line-strong); }
@@ -671,23 +672,9 @@ details.disclosure > div { padding-bottom: 14px; }
 .ms-chip button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .ms-chip button:focus-visible { outline: 2px solid var(--focus); }
 .ms-chip svg { width: 12px; height: 12px; }
-.ms-input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; height: 28px; font-size: 14px; }
-.ms-trigger { padding:0 4px; min-width:0; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; color: var(--muted); cursor: pointer; }
+.ms-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; height: 36px; font-size: 14px; }
+.ms-trigger { background-image:var(--select-arrow);background-repeat:no-repeat;background-position:right 2px center;background-size:16px;padding:0 24px 0 4px; min-width:0; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; color: var(--muted); cursor: pointer; }
 .ms-trigger:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
-.ms-list {
-    position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
-    max-height: 300px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-strong);
-    border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-}
-.ms-option { display: flex; flex-wrap:wrap; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-.ms-option.active, .ms-option:hover { background: var(--surface-2); }
-.ms-check { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-strong); flex: none; display: grid; place-items: center; }
-.ms-option[aria-selected="true"] .ms-check { background: var(--accent-solid); border-color: var(--accent-solid); }
-.ms-option[aria-selected="true"] .ms-check::after { content: ''; width: 9px; height: 5px; border: 2px solid #1a1405; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
-.ms-label { flex: 1 1 100px; min-width: 0; overflow-wrap:anywhere; font-weight: 500; }
-.ms-sub { color: var(--muted); font-size: 12px; flex: none; }
-.ms-empty { padding: 10px; color: var(--muted); font-size: 14px; }
-
 /* ---------- Accounts ---------- */
 .account { position: relative; }
 .account-btn { height: 36px; border-radius: var(--radius-sm); padding: 0 12px; color: var(--text-2); max-width: 220px; }
@@ -1021,7 +1008,6 @@ details.disclosure > div { padding-bottom: 14px; }
     .activity-rule-actions .btn { flex:1 1 auto; }
     .ms { min-width:0; }
     .ms-control { min-height:44px; }
-    .ms-option { min-height:44px; }
     .ms-chip { height:auto; min-height:32px; }
     .ms-chip button { width:32px; height:32px; }
     .weights, .offense-categories, .scout-ths { grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); }
@@ -2353,8 +2339,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-swap-menu summary{cursor:pointer;font-weight:600}
 .cwl-swap-options{display:grid;gap:6px;margin-top:8px;max-height:320px;overflow:auto}
 .cwl-swap-choice.btn{display:grid;text-align:left;white-space:normal;min-width:0;width:100%;gap:4px;padding:8px}
-.cwl-swap-main{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.cwl-swap-main strong{min-width:0;overflow-wrap:anywhere}
 /* Unified round workspace: choice lists use the top layer, never expand a matchup card. */
 .cwl-choice-control{min-width:0;width:100%}
 .cwl-choice-control>.btn{width:100%;height:auto;min-height:44px;white-space:normal;justify-content:center;padding:8px 12px}
@@ -2367,11 +2351,9 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-choice-dialog .cwl-swap-options{max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr)}
 .cwl-choice-dialog .cwl-swap-options>.btn{height:auto;min-height:48px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .cwl-choice-dialog .cwl-swap-choice.btn{grid-template-columns:minmax(0,1fr);justify-items:stretch;justify-content:stretch;gap:6px;padding:12px}
-.cwl-choice-dialog .cwl-swap-main{min-width:0;align-items:flex-start}
-.cwl-choice-dialog .cwl-swap-main strong{flex:1 1 160px}
 .cwl-choice-dialog .note{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .cwl-choice-dialog .btn[aria-pressed=true]{border-color:var(--accent-solid)}
-@media(max-width:600px){.cwl-choice-head,.cwl-choice-body{padding:10px}.cwl-choice-dialog .cwl-swap-main strong{flex-basis:100%}}
+@media(max-width:600px){.cwl-choice-head,.cwl-choice-body{padding:10px}}
 
 /* CWL round identity: responsive badges without changing the planning grid. */
 .cwl-round-clan-heading {display:grid;gap:8px;min-width:0}
@@ -3507,3 +3489,30 @@ main .cwl-round-tabs .cwl-round-button[aria-pressed="true"] {
     main select.select {height:44px;min-height:44px;font-size:16px;}
     .ms-trigger {min-height:34px;}
 }
+
+/* A single open-list layout for all native and multi-select controls. Top layer
+   prevents clipping in cards, scroll containers and narrow viewports. */
+.choice-popup {
+    position:fixed;inset:auto;z-index:1000;margin:0;padding:4px;box-sizing:border-box;
+    overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--text);
+    border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+    box-shadow:0 12px 32px #0007;min-width:0;
+}
+.choice-row {
+    display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:38px;
+    border:1px solid transparent;border-radius:8px;cursor:pointer;
+    text-align:left;font-size:14px;line-height:1.35;
+}
+.choice-row.active,.choice-row:hover{background:var(--surface-2)}
+.choice-row:is([aria-selected="true"],[aria-pressed="true"]){border-color:var(--accent-solid);background:var(--accent-bg)}
+.choice-row[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.choice-row-content{display:grid;gap:4px;flex:1;min-width:0;width:100%;overflow-wrap:anywhere}
+.choice-row-main{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.choice-row-label{flex:1 1 100px;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.choice-row-sub{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.choice-tone-badge{max-width:100%;height:auto;min-height:24px;white-space:normal;overflow-wrap:anywhere;padding:4px 8px;line-height:1.3}
+.choice-selection{flex:none;width:16px;text-align:center;color:var(--accent);visibility:hidden;font-weight:700}
+.choice-row[aria-selected="true"] .choice-selection{visibility:visible}
+.choice-empty{padding:10px;color:var(--muted)}
+select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
+@media(max-width:899px){.choice-row{min-height:44px}.ms-trigger{height:42px;min-height:42px}}

@@ -156,7 +156,7 @@ async function checkFilters(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(role+': '+e.message));
-  const routes=role==='admin'?['','members','raids/players','games/players','wars/history','cwl/planner/'+season,'cwl/rounds/'+season+'/5']:['members','raids/players','games/players','members/'+user.tag.slice(1)];
+  const routes=role==='admin'?['','members','members/assessment','members/donations','members/composition','raids','raids/players','games','games/players','wars/history','cwl','cwl/planner/'+season,'cwl/rounds/'+season+'/5']:['members','raids/players','games/players','members/'+user.tag.slice(1)];
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -166,6 +166,7 @@ async function checkFilters(){
       await page.locator('[data-seg=raidMode] [data-value=history]').click();
       await page.locator('[data-select=raidPlayer]').waitFor({timeout:20000});
     }
+    if(route==='members/assessment')await page.locator('[data-select=assessmentFilter]').waitFor({timeout:20000});
     const geometry=await page.evaluate(()=>[...document.querySelectorAll('main select')].filter(e=>e.getClientRects().length).map(e=>{
       const r=e.getBoundingClientRect(),s=getComputedStyle(e);
       const active=e.selectedOptions[0];
@@ -177,10 +178,36 @@ async function checkFilters(){
     if(route==='members'&&role==='admin')assert.ok(await page.locator('[data-select="recommendation"] option[data-choice-tone]').count()>0);
     if(route==='raids/players')assert.ok(await page.locator('[data-select="raidPlayer"] option[data-choice-tone]').count()>0);
     if(route==='games/players')assert.ok(await page.locator('[data-select="cg-player"] option[data-choice-tone]').count()>0);
+    // Open the actual application-rendered list, not just inspect native options.
+    const candidates=page.locator('main select.select:visible:enabled');
+    let picker=candidates.filter({has:page.locator('option[data-choice-tone]')}).first();
+    if(!await picker.count())picker=candidates.first();
+    if(await picker.count()){
+      const expected=await picker.evaluate(e=>({count:e.options.length,tones:[...e.options].filter(o=>o.dataset.choiceTone).length,value:e.value}));
+      await picker.click();
+      const list=page.locator('.choice-popup:visible');await list.waitFor({timeout:5000});
+      assert.equal(await list.locator('.choice-row').count(),expected.count);
+      assert.equal(await list.locator('.choice-tone-badge').count(),expected.tones);
+      assert.equal(await list.locator('[aria-selected="true"]').count(),expected.count?1:0);
+      const fits=await list.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth+2;});
+      assert.ok(fits,'popup fits '+role+' '+route+' '+width);
+      if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-open-filter-'+role+'-'+route.replaceAll('/','-')+'.png'});
+      await picker.press('Escape');assert.equal(await list.count(),0);
+      assert.equal(await picker.inputValue(),expected.value);
+    }
+    if(route==='members'&&role==='admin'){
+      const mode=page.locator('[data-select=mode]');
+      await mode.click();
+      const list=page.locator('.choice-popup');
+      await list.locator('[data-value=combat]').click();
+      assert.equal(await mode.inputValue(),'combat');
+    }
+    if(route==='members/assessment')assert.ok(await page.locator('[data-select=assessmentFilter] option[data-choice-tone]').count()>0);
     if(route==='wars/history'){
       const trigger=page.locator('.ms-trigger');await trigger.click();
-      const list=page.locator('.ms-list');await list.waitFor();
-      const item=list.locator('.ms-option').first();await item.click();
+      const list=page.locator('.choice-popup[aria-multiselectable=true]');await list.waitFor();
+      assert.ok(await list.locator('.choice-tone-badge').count()>0);
+      const item=list.locator('.choice-row').first();await item.click();
       assert.equal(await page.locator('.ms-chip').count(),1);
       await trigger.press('Escape');assert.equal(await list.isVisible(),false);
     }

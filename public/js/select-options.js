@@ -8,12 +8,21 @@ export function choiceTone(tone){return tones.has(tone)?tone:null;}
 
 export function optionHtml(option,current){
     const tone=choiceTone(option.tone);
-    return `<option value="${esc(option.value)}"${String(option.value)===String(current)?' selected':''}${tone?' data-choice-tone="'+tone+'"':''}${option.disabled?' disabled':''}>${tone?'● ':''}${esc(option.label)}</option>`;
+    const status=option.status?String(option.status):'';
+    const label=String(option.label);
+    return `<option value="${esc(option.value)}"${String(option.value)===String(current)?' selected':''}${tone?' data-choice-tone="'+tone+'"':''}${option.disabled?' disabled':''}${status?' data-choice-label="'+esc(label)+'" data-choice-status="'+esc(status)+'"':''}>${tone?'● ':''}${esc(label)}${status?' · '+esc(status):''}</option>`;
 }
 
 /** Rich selection rows show the same tone with a dot and a readable label.
- * The native select uses a textual dot as a fallback on OS-native pickers. */
+ * The native select retains a textual dot for its closed state and fallback. */
 export function choiceBadge(tone,label){
     const safe=choiceTone(tone)||'draw';
     return `<span class="badge ${safe} choice-tone-badge" data-choice-tone="${safe}"><span class="choice-tone-dot" aria-hidden="true"></span>${esc(label)}</span>`;
+}
+
+/** Same label/status arrangement in every dropdown and rich planner row. */
+export function choiceRowContent({label,sub,status,tone}){
+    const safe=choiceTone(tone);
+    const title=safe&&!status?choiceBadge(safe,label):`<span class="choice-row-label">${esc(label)}</span>`;
+    return `<span class="choice-row-content"><span class="choice-row-main">${title}${status?choiceBadge(safe,status):''}</span>${sub?`<span class="choice-row-sub">${esc(sub)}</span>`:''}</span>`;
 }
