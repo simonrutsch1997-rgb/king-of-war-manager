@@ -51,7 +51,7 @@ jobs:
           elif [ "$UI_SCOPE" = cw-tasks ]; then
             node --test tests/cw-personal-tasks.test.mjs tests/member-cwl-forecast.test.mjs tests/dashboard-cwl-rounds.test.mjs tests/loss-plan-penalties.test.mjs tests/member-live-dashboard.test.mjs tests/member-notifications.test.mjs tests/dashboard-matchup-metrics.test.mjs tests/war-slots.test.mjs tests/war-matchup-row.test.mjs tests/bilingual-ui.test.mjs
           elif [ "$UI_SCOPE" = warcards ]; then
-            node --test tests/war-matchup-row.test.mjs tests/cwl-shared-lineup.test.mjs tests/member-cwl-forecast.test.mjs tests/dashboard-matchup-metrics.test.mjs tests/war-target-summary.test.mjs tests/dashboard-lineup-slots.test.mjs tests/dashboard-war-card-parity.test.mjs tests/war-slots.test.mjs tests/terminology-i18n.test.mjs
+            node --test tests/shared-war-layout.test.mjs tests/war-bilateral-stats.test.mjs tests/war-matchup-row.test.mjs tests/cwl-shared-lineup.test.mjs tests/member-cwl-forecast.test.mjs tests/dashboard-matchup-metrics.test.mjs tests/war-target-summary.test.mjs tests/dashboard-lineup-slots.test.mjs tests/dashboard-war-card-parity.test.mjs tests/war-slots.test.mjs tests/terminology-i18n.test.mjs
           elif [ "$UI_SCOPE" = rewards ]; then
             node --test tests/kpi-components.test.mjs tests/event-evidence.test.mjs
           else
