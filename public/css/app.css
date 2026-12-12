@@ -1842,7 +1842,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-target-card .member-performance-metrics{margin-top:12px}
 .member-target-card .li-main{min-width:0;flex:1}
 .member-plan-list{display:grid;gap:8px;margin-top:12px}
-.member-plan-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.member-plan-row{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
 .member-plan-row .row,.member-plan-target{display:flex;align-items:center;gap:8px;min-width:0}
 .member-plan-target{flex-wrap:wrap}
 .member-plan-target .li-main{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -3057,6 +3057,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-detail-matchup[hidden]{display:none}
 .dashboard-detail-matchup[data-matchup-quality="critical"]{border-color:var(--bad)}
 .dashboard-detail-matchup[data-matchup-quality="good"]{border-color:var(--good)}
+.dashboard-detail-matchup[data-matchup-quality="fair"]{border-color:var(--warn)}
 .dashboard-recruitment .recruit-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dashboard-recruitment .recruit-compare-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--surface-2);padding:12px;border-radius:8px}
 .dashboard-recruitment .recruit-goal-heading,.dashboard-recruitment .recruit-compare-row>div:last-child{grid-column:1/-1}
@@ -3164,8 +3165,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .matchup-result-strip>div{display:grid;gap:3px;min-width:0}
 .matchup-result-strip strong{font-size:14px;overflow-wrap:anywhere}
 .matchup-result-strip .note,.matchup-evidence{font-size:10px}
-.dashboard-detail-matchup,.dashboard-detail-head{grid-template-columns:minmax(0,1fr) minmax(74px,.8fr) minmax(0,1fr);gap:8px}
-.dashboard-detail-matchup{padding:7px;align-items:center}
+.dashboard-detail-matchup,.dashboard-detail-head{--war-matchup-pad:12px;--war-matchup-gap:10px;grid-template-columns:minmax(0,1fr) minmax(74px,.8fr) minmax(0,1fr);gap:var(--war-matchup-gap);padding-inline:var(--war-matchup-pad)}
+.dashboard-detail-matchup{padding:var(--war-matchup-pad);align-items:center}
 .dashboard-detail-matchup[data-own-matchup]{border-color:#c5a65b}
 .dashboard-detail-player:last-child{text-align:right}
 .dashboard-detail-player:last-child .dashboard-detail-identity{flex-direction:row-reverse}
@@ -3312,7 +3313,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-forecast-grid .dashboard-war-metric>span{overflow-wrap:anywhere}
 .dashboard-war-usage-label strong{font-weight:600}
 
-.dashboard-departed-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
+.dashboard-departed-players{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.dashboard-departed-players>.dashboard-departed-player{flex:1 1 min(100%,240px)}
 .dashboard-departed-player{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-color:var(--bad);border-radius:var(--radius-sm);background:var(--surface-2)}
 .dashboard-departed-player>img{width:36px;height:36px;object-fit:contain;flex:none}
 .dashboard-departed-player>div{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
@@ -3405,7 +3407,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .war-base-status .stars{justify-self:start}
 .dashboard-detail-player:last-child .war-base-status .stars{justify-self:end}
 .dashboard-detail-matchup>.dashboard-detail-player:nth-child(3){text-align:right}
-.dashboard-detail-matchup>.dashboard-detail-player:nth-child(3) .dashboard-detail-identity{flex-direction:row-reverse;justify-content:flex-start}
+.dashboard-detail-matchup>.dashboard-detail-player.is-opponent .dashboard-detail-identity{flex-direction:row-reverse;justify-content:flex-start}
 .dashboard-detail-matchup>.dashboard-detail-player:nth-child(3) .badge{justify-self:end}
 .war-matchup-extra select{width:100%;min-width:0;max-width:100%}
 .war-matchup-extra .cw-slot-actions{margin-top:6px;flex-wrap:wrap}
@@ -3422,12 +3424,12 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:560px){.dashboard-decision-actions{margin-left:auto;margin-bottom:6px}}
 
 /* Planner-only spacing: consistent gutters, one clear division per section. */
-.war-shared-planner-grid>.dashboard-detail-matchup{padding:14px;gap:12px}
+.war-shared-planner-grid>.dashboard-detail-matchup{padding:var(--war-matchup-pad);gap:var(--war-matchup-gap)}
 .war-shared-planner-grid .dashboard-detail-identity>div{min-width:0;overflow-wrap:anywhere}
 .war-shared-planner-grid .war-matchup-extra{display:grid;gap:10px;padding-top:10px;align-content:start}
 .war-shared-planner-grid .war-matchup-extra>.note{margin:0}
 .war-shared-planner-grid .cwl-plan-lock{min-height:24px;margin:0}
-@media(max-width:600px){.war-shared-planner-grid>.dashboard-detail-matchup{padding:10px;gap:8px}}
+
 @media(max-width:440px){.cwl-round-panel .cwl-planner-match-metrics{grid-template-columns:minmax(0,1fr)}}
 
 /* Clan Games: shared participant-card pattern, compact event KPI grids. */
@@ -3586,4 +3588,42 @@ select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
 .kpis:has(>.kpi:nth-child(6):last-child):not(.member-status-summary){--kpi-columns:3}
 @media(max-width:759px){
     .kpis:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden]))){--kpi-columns:2;--kpi-layout-gap:8px}
+}
+
+/* Shared war comparison: identical tracks, gutters and identity alignment in
+   dashboard, standings, war detail and both editors. Controls are extra slots. */
+.dashboard-detail-head{align-items:center;border:1px solid transparent}
+.dashboard-detail-head>strong:first-child{text-align:start}
+.dashboard-detail-head>strong:last-child{text-align:end}
+.dashboard-detail-matchup>.dashboard-detail-player{align-content:center;min-width:0}
+.dashboard-detail-matchup>.dashboard-lineup-center{min-height:58px;align-content:center;overflow-wrap:anywhere}
+.dashboard-detail-identity>div,.dashboard-detail-identity :is(a,button,strong,small){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.dashboard-detail-identity :is(a,button,strong){font-size:13px;font-weight:650}
+.dashboard-detail-player.is-opponent{text-align:end}
+.dashboard-detail-matchup>.dashboard-detail-player>.note{overflow-wrap:anywhere}
+.dashboard-lineup-center .war-actual-meter{height:5px}
+.dashboard-lineup-center .war-actual-meter i{display:block}
+.war-comparison-kpis{--kpi-value-size:22px;--kpi-padding:10px;--kpi-gap:3px;margin:12px 0}
+.kpis.war-comparison-kpis:not([hidden]):has(>.kpi){--kpi-columns:3}
+.war-comparison-kpis>.war-count-good{border-color:var(--good)}
+.war-comparison-kpis>.war-count-fair{border-color:var(--warn)}
+.war-comparison-kpis>.war-count-critical{border-color:var(--bad)}
+.war-target-evidence{display:flex;flex-wrap:wrap;gap:8px}
+.war-target-evidence>div{flex:1 1 min(100%,124px)}
+.member-plan-row>.row{justify-content:space-between;flex-wrap:wrap}
+.member-plan-row>.row>.li-main{flex:1;min-width:0}
+@media(max-width:600px){
+    .dashboard-detail-matchup,.dashboard-detail-head{--war-matchup-pad:8px;--war-matchup-gap:6px}
+    .dashboard-detail-identity{flex-wrap:nowrap}
+    .dashboard-detail-identity img{width:28px;height:28px}
+    .dashboard-detail-matchup>.dashboard-lineup-center{min-height:54px}
+}
+@media(max-width:420px){
+    .dashboard-detail-matchup>.dashboard-detail-player .dashboard-detail-identity,
+    .dashboard-detail-matchup>.dashboard-detail-player.is-opponent .dashboard-detail-identity{flex-direction:column;align-items:flex-start}
+    .dashboard-detail-matchup>.dashboard-detail-player.is-opponent .dashboard-detail-identity{align-items:flex-end}
+    .dashboard-detail-identity>div{gap:2px}
+    .dashboard-detail-identity :is(a,button,strong){font-size:12px}
+    .dashboard-detail-identity small,.dashboard-lineup-center .note{font-size:11px}
+    .dashboard-lineup-center strong{font-size:13px}
 }

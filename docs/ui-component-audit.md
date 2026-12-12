@@ -167,3 +167,11 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Belohnungsstufen-Nachtrag: Dashboard und CG-Detail nutzen dieselben normalen KPI-Kacheln; nur die gesamte Rahmenfarbe wechselt bei erreichten Stufen zu Grün. Keine Schatten-, Teilrahmen- oder Hintergrundmarkierung.
 
 - Verbindlicher Gestaltungsstandard: Status-/Akzentkacheln erhalten ausschließlich eine vollständige, gleich breite farbige Rahmenlinie statt Teilrahmen oder Schatten. KPI-Raster füllen jede Reihe, auch bei wechselnder Zahl der Elemente; freie Restplätze sind nur beim Mitgliederkarten-Raster zulässig. Belohnungsstufen im Dashboard bei regulären sechs Stufen auf Desktop einreihig, bei schmalen Viewports vollständig gefüllte Reihen. Weitere Kartenfamilien werden bei 6.3.5–6.3.12 entsprechend geprüft. Strukturelle Trennlinien, Achsen und Diagrammmarkierungen bleiben funktionale Elemente.
+
+
+### 6.3.5 – Kriegskarten, Aufstellungen und Matchups
+
+- CW/CWL verwenden weiterhin dieselbe Scoreboard-Basis, einschließlich aller Rundenphasen. Die Datenresolver und Freigabe-/Zielregeln bleiben unverändert.
+- Gemeinsamer Vergleichsrenderer für Kadervergleich, Angriffsansicht, KPI-Zähler, Filter und Tabellenkopf; fachliche CW-/CWL-Modelle liefern ihre eigenen Zeilen. Historische Ergebnisse zeigen die tatsächliche Zerstörung, Prognosen die Dreisternewahrscheinlichkeit; keine historischen Kaderzeilen als aktuelle Angriffschance einfärben.
+- Einheitliche Matchup-Identität, Innenabstände und volle Statusrahmen in Dashboard, aktuellem Krieg, Archiv, CWL-Tabelle sowie beiden Planern. Rechte Seite gespiegelt; Planerzusätze und Auswahl-/Fixierfunktionen unterhalb des Matchups. Persönliche Detailvariante nutzt dieselbe Spieleridentität wie die kompakte Variante.
+- CW-Planer verwendet die volle Kartenspalte statt schmaler Zielspalte. Bisher einseitige Zielzusammenfassung verwendet dasselbe Matchup mit Zusatzdaten, ohne Zielregeln zu ändern. Keine unvollständigen Restreihen bei Kaderwarnungen und Matchup-Zusatz-KPIs.

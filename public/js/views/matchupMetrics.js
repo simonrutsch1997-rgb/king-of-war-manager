@@ -5,11 +5,12 @@ import {esc,num,thImg,parseCoc} from '../util.js';
 import {store} from '../store.js';
 import {trackedPerformance} from '../scouting.js';
 
+const matchupHistory=war=>[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
 const th=m=>m?.townhallLevel??m?.townHallLevel??m?.th;
 const value=(n,d=0,s='')=>Number.isFinite(n)?num(n,d)+s:'—';
 export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,now=Date.now()}){
     const gap=Number.isFinite(th(own))&&Number.isFinite(th(enemy))?th(enemy)-th(own):null;
-    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
+    const wars=matchupHistory(war);
     const profile=m=>(store.matchupProfiles||[]).filter(p=>p.tag===m?.tag&&p.th===th(m)&&Number.isFinite(p.score)&&Date.parse(p.at)<=now&&now-Date.parse(p.at)<=6*86400000).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
     const stats=(m,tag)=>tag?trackedPerformance(wars,tag).get(m?.tag):null;
     const ownHistory=stats(own,war?.clan?.tag||store.clan?.tag),enemyHistory=stats(enemy,opponentTag);
@@ -24,19 +25,25 @@ export function matchupMetricsHtml({own,enemy,fit,war,opponentTag,attack=null,no
         '<p class="note matchup-evidence">'+(attack?tr('Actual attack result'):tr('Forecast · not a binding target'))+' · '+tr('Opponent history')+': '+(enemyHistory?.used?tr('{0} attacks',enemyHistory.used):tr('No history'))+'</p>';
 }
 
-// Shared personal dashboard layout; mirror the war scoreboard (own on left,
-// opponent on right). Profile links remain real buttons, not extra rows.
-export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label='',attack=null}){
-    const wars=[...new Map([...(store.wars||[]),...(store.cwl||[]).flatMap(s=>s.wars||[])].filter(w=>w.id!==war?.id&&w.state==='warEnded'&&(!war?.startTime||war.state!=='warEnded'||+parseCoc(w.endTime)<+parseCoc(war.startTime))).map(w=>[w.id,w])).values()];
-    const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
+/** Shared mirrored identity; detailed views can add evidence below instead of
+ * changing the positions, images or profile controls. */
+export function matchupIdentityHtml({own,enemy,ownPosition,enemyPosition,profileAttributes=''}){
     const player=(m,pos,opponent=false)=>{
         const name=esc(m?.name||m?.tag||'—');
         const link=opponent&&profileAttributes?'<button type="button" class="dashboard-matchup-name" '+profileAttributes+' title="'+tr('Open opponent profile')+'">'+name+'</button>':'';
         return warPlayerCell(m,pos,{personal:true,enemy:opponent,link});
     };
+    return '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>';
+}
+
+// Shared personal dashboard layout; mirror the war scoreboard (own on left,
+// opponent on right). Profile links remain real buttons, not extra rows.
+export function compactMatchupHtml({own,enemy,fit,war,opponentTag,ownPosition,enemyPosition,profileAttributes='',label='',attack=null}){
+    const wars=matchupHistory(war);
+    const history=opponentTag?trackedPerformance(wars,opponentTag).get(enemy?.tag):null;
     const metric=(label,v)=>'<div><span class="note">'+label+'</span><strong>'+v+'</strong></div>';
     return '<div class="dashboard-compact-matchup">'+(label?'<p class="note dashboard-matchup-status">'+esc(label)+'</p>':'')+
-        '<div class="dashboard-matchup-versus">'+player(own,ownPosition)+'<span class="note">vs.</span>'+player(enemy,enemyPosition,true)+'</div>'+
+        matchupIdentityHtml({own,enemy,ownPosition,enemyPosition,profileAttributes})+
         '<div class="dashboard-matchup-kpis">'+(attack?metric(tr('Achieved'),value(attack.stars,0,' ★'))+metric(tr('Destruction'),value(attack.destructionPercentage,1,'%'))+metric(tr('Expected · reconstr.'),value(fit?.mu,2,' ★')):metric(tr('3★ chance'),value(fit?.pct,0,'%'))+metric(tr('Expected stars'),value(fit?.mu,2,' ★'))+metric(tr('Opponent avg stars'),history?.used?value(history.avgStars,2,' ★'):'—'))+'</div></div>';
 }
 

@@ -43,7 +43,7 @@ function attackCell(a,targets,index,phase,confirmed,enemy,attacker,verdict){
     const flag=verdict&&statusLabel[verdict.verdict]?'<span class="badge '+(verdict.verdict==='violation'?'loss':verdict.verdict==='unclear'?'prep':'win')+'" title="'+esc(uiText(verdict.reason))+'">'+statusLabel[verdict.verdict]+'</span>':'';
     const source=warPlayerCell(attacker,attacker.mapPosition,{enemy,ownTag:store.session?.tag,link:playerLink(attacker,enemy),detail:("<small class=\"note\">"+uiText("Angriff")+" ")+(index+1)+'</small>'+flag});
     const target=warPlayerCell(t,t?.mapPosition,{enemy:!enemy,link:t?playerLink(t,!enemy,enemy?'':attacker.tag):'',detail:gap?'<small class="note">'+(gap>0?'+':'')+gap+' TH</small>':'',empty:a?uiText("Ziel nicht erfasst"):uiText("Kein Ziel")});
-    const center=a?warMatchupMetric({attack:a,label:enemy?uiText("Gegnerangriff"):uiText("Eigener Angriff")})+'<div class="atk-bar"><span style="width:'+Math.max(0,Math.min(100,a.destructionPercentage))+'%;background:var('+(a.stars===3?'--good':a.stars===2?'--warn':'--bad')+')"></span></div>':warMatchupMetric({empty:status,historical:true});
+    const center=a?warMatchupMetric({attack:a,label:enemy?uiText("Gegnerangriff"):uiText("Eigener Angriff")}):warMatchupMetric({empty:status,historical:true});
     return warMatchupRow({own:enemy?target:source,enemy:enemy?source:target,center,done:!!a,open:!a&&confirmed&&phase==='inWar',ownMatchup:attacker.tag===store.session?.tag||t?.tag===store.session?.tag});
 }
 export function rosterRow(m,targets,apm,enemy=false,phase='inWar',confirmed=true,verdicts=new Map()){
@@ -58,7 +58,7 @@ export function matchupRow(ours,theirs,odds=null,{phase='inWar',confirmed=true,p
         const defense=phase!=='preparation'&&m?("<div class=\"war-base-status\"><span class=\"note\">"+uiText("Basisstand")+"</span>")+ (best?starsHtml(best.stars)+'<strong>'+num(best.destructionPercentage,1)+(uiText("% zerstört")+"</strong>"):'<span class="note">'+(confirmed?uiText("Nicht angegriffen"):uiText("Nicht erfasst"))+'</span>')+'</div>':'';
         return warPlayerCell(m,position,{enemy,ownTag:store.session?.tag,link:m?(estimated&&enemy?esc(m.name):playerLink(m,enemy,ours?.tag)):'',detail:defense,empty:uiText("Basis nicht erfasst")});
     };
-    const center=warMatchupMetric({fit,reverse,label:compacted||estimated?uiText("Positionsvergleich"):uiText("Spiegelvergleich"),empty:historic?uiText("Kadervergleich"):uiText("Keine Prognose"),historical:historic})+(!historic&&Number.isFinite(reverse?.mu)?("<small class=\"note\">"+uiText("Gegner")+" ")+num(reverse.mu,2)+' ★ erw.</small>':'');
+    const center=warMatchupMetric({fit,reverse,label:compacted||estimated?uiText("Positionsvergleich"):uiText("Spiegelvergleich"),empty:historic?uiText("Kadervergleich"):uiText("Keine Prognose"),historical:historic});
     return warMatchupRow({own:cell(ours,false),enemy:cell(theirs,true),center,quality:historic?'unknown':warMatchupQuality(fit),ownMatchup:ours?.tag===store.session?.tag});
 
 }

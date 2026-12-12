@@ -1,7 +1,7 @@
 import {uiText} from '../i18n.js';
 import {cwlRoundOdds,cwlTargetFor,cwlMatchupListHtml,bindCwlLineupFilters} from './cwlMatchupList.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
-import {matchupMetricsHtml,compactMatchupHtml,dashboardPersonalMatchupHtml} from './matchupMetrics.js';
+import {matchupMetricsHtml,matchupIdentityHtml,compactMatchupHtml,dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {cwlReleaseConfirmed} from '../cwl-tactics.js';
 import {forecastOpponent,memberTh} from '../cwl-planner.js';
 import {memberOdds,prewarMemberOdds} from '../predict.js';
@@ -25,7 +25,6 @@ export function memberCwlComparison({season,clan,war,opponent,lineup,roster,roun
     const b=new Map(comparisonSlots.rows.filter(r=>r.enemy).map(r=>[r.position,{...r.enemy,townhallLevel:memberTh(r.enemy)}]));
     const slot=(map,p)=>[...map].find(([,m])=>m.tag===p?.tag)?.[0];
     const odds=cwlRoundOdds({war,clan,opponent,own,enemy,round,season:season.season},oddsFor);
-    const player=(p,isEnemy,attacker=null)=>p?'<div class="member-cwl-player"><img class="th-sm" src="'+thImg(p.townhallLevel)+'" alt=""><div><strong>'+esc(p.name||p.tag)+(p.tag===tag?' · Du':'')+'</strong><p class="note">TH '+esc(p.townhallLevel??'—')+(' · #'+esc(slot(isEnemy?b:a,p)??'—'))+'</p></div>'+(isEnemy&&known?'<button type="button" class="btn btn-sm" data-cwl-enemy="'+esc(p.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(attacker||a.get(slot(b,p))?.tag||'')+("\">"+uiText("Profil")+"</button>"):'')+'</div>':'<span class="note">—</span>';
     const personal=[...a.values()].find(p=>p.tag===tag);
     const attack=personal?.attacks?.[0];
     const assigned=p=>tactic?.opponentTag===opponent?.tag?enemy.find(e=>e.tag===tactic.targets?.[p?.tag]):null;
@@ -33,7 +32,9 @@ export function memberCwlComparison({season,clan,war,opponent,lineup,roster,roun
     const target=attack?enemy.find(e=>e.tag===attack.defenderTag):war?.state==='warEnded'||roundData?.phase==='unconfirmed'?null:plannedTarget(personal,slot(a,personal));
     const fit=personal&&target&&Number.isFinite(personal.townhallLevel)&&Number.isFinite(target.townhallLevel)?targetDifficulty(personal,target,attack?prewarMemberOdds(war):odds):null;
     const label=attack?uiText("Tatsächlicher Angriff"):tactic?.confirmed&&known&&ownKnown&&assigned(personal)?uiText("Bestätigtes Angriffsziel"):known&&ownKnown?(confirmedComparison?.compacted?uiText("Aufstellungsreihenfolge · Vorschlag"):uiText("Spiegelgegner · Vorschlag")):uiText("Voraussichtlicher Gegner");
-    const personalHtml=personal&&target&&compactPersonal?compactMatchupHtml({own:personal,enemy:target,fit,war,opponentTag:opponent?.tag,ownPosition:slot(a,personal),enemyPosition:slot(b,target),label,attack,profileAttributes:known?'data-cwl-enemy="'+esc(target.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(personal.tag)+'"':''}):personal&&target?'<section class="member-cwl-match member-cwl-personal is-own"><div class="member-cwl-match-head"><strong>#'+(slot(a,personal)??'—')+'</strong>'+(fit?'<span class="badge '+fit.tone+'">'+esc(fit.label)+'</span>':'')+'</div><p class="note">'+(attack?uiText("Tatsächlicher Angriff"):tactic?.confirmed&&known&&ownKnown&&assigned(personal)?uiText("Bestätigtes Angriffsziel"):known&&ownKnown?(confirmedComparison?.compacted?uiText("Vergleich nach Aufstellungsreihenfolge · Vorschlag"):uiText("Spiegelgegner · Vorschlag")):uiText("Voraussichtlicher Gegner · Vorschlag"))+'</p><div class="member-cwl-match-players"><div><p class="note">Meine Position #'+(slot(a,personal)??'—')+'</p>'+player(personal,false)+("</div><div><p class=\"note\">"+uiText("Gegner #"))+(slot(b,target)??'—')+'</p>'+player(target,true,personal.tag)+'</div></div>'+matchupMetricsHtml({own:personal,enemy:target,fit,war,opponentTag:opponent?.tag,attack})+'</section>':'';
+    const identity={own:personal,enemy:target,ownPosition:slot(a,personal),enemyPosition:slot(b,target),profileAttributes:known&&target&&personal?'data-cwl-enemy="'+esc(target.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(personal.tag)+'"':''};
+    const personalHtml=personal&&target?(compactPersonal?compactMatchupHtml({...identity,fit,war,opponentTag:opponent?.tag,label,attack}):
+        '<section class="member-cwl-match member-cwl-personal is-own"><div class="member-cwl-match-head"><span class="note">'+uiText("Meine Position")+' #'+(identity.ownPosition??'—')+' · '+uiText("Gegner")+' #'+(identity.enemyPosition??'—')+'</span>'+(fit?'<span class="badge '+fit.tone+'">'+esc(fit.label)+'</span>':'')+'</div><p class="note">'+esc(label)+'</p>'+matchupIdentityHtml(identity)+matchupMetricsHtml({own:personal,enemy:target,fit,war,opponentTag:opponent?.tag,attack})+'</section>'):'';
     const comparison=cwlMatchupListHtml({comparison:comparisonSlots,war,clan,opponent,tactic,ownSource:roundData?.ownSource??(ownKnown?'actual':own.length?'released':'unknown'),enemySource:roundData?.enemySource??(known?'actual':enemy.length?'forecast':'unknown'),phase:roundData?.phase,odds,tag});
     return withPersonal?{personal:personalHtml,comparison}:comparison;
 }

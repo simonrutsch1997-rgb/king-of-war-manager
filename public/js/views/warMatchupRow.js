@@ -1,11 +1,13 @@
 // Shared visual primitives for a war matchup. Tactical decisions belong to the
 // format-specific model, not the renderer.
-import {t as tr} from '../i18n.js';
+import {uiText,t as tr} from '../i18n.js';
 import {esc,num,thImg} from '../util.js';
 import {memberTh} from '../cwl-planner.js';
+import {subnav} from '../subnav.js';
+import {kpi} from '../ui.js';
 
 export function warPlayerCell(m,position,{enemy=false,ownTag=null,link='',detail='',empty=tr('Not recorded'),personal=false}={}){
-    const cls=personal?'dashboard-matchup-player'+(enemy?' is-opponent':''):'dashboard-detail-player';
+    const cls=personal?'dashboard-matchup-player'+(enemy?' is-opponent':''):'dashboard-detail-player'+(enemy?' is-opponent':'');
     if(!m)return '<div class="'+cls+' note">'+esc(empty)+'</div>';
     const hall=memberTh(m),name=esc((m.name||m.tag||'—')+(m.tag===ownTag?' · '+tr('You'):''));
     const title=link||'<strong>'+name+'</strong>',meta='<small>#'+esc(position??m.mapPosition??'—')+' · TH '+esc(hall??'—')+'</small>';
@@ -16,10 +18,27 @@ export function warMatchupQuality(fit){
     return Number.isFinite(fit?.pct)?fit.pct>=60?'good':fit.pct>=30?'fair':'critical':'unknown';
 }
 export function warMatchupMetric({fit,attack,label='',empty=tr('No forecast'),historical=false,reverse=null}={}){
-    if(attack)return '<strong>'+esc(attack.stars)+' ★ <small>'+num(attack.destructionPercentage,1)+'%</small></strong><small class="note">'+esc(label||tr('Actual target'))+'</small>'+(Number.isFinite(fit?.pct)?'<small class="note">'+tr('Reconstructed {0}% · {1} ★',fit.pct,num(fit.mu,2))+'</small>':'');
+    if(attack)return '<strong>'+esc(attack.stars)+' ★ <small>'+num(attack.destructionPercentage,1)+'%</small></strong>'+(Number.isFinite(attack.destructionPercentage)?'<div class="overview-meter war-actual-meter"><i style="width:'+Math.max(0,Math.min(100,attack.destructionPercentage))+'%;background:var('+(attack.stars===3?'--good':attack.stars===2?'--warn':'--bad')+')"></i></div>':'')+'<small class="note">'+esc(label||tr('Actual target'))+'</small>'+(Number.isFinite(fit?.pct)?'<small class="note">'+tr('Reconstructed {0}% · {1} ★',fit.pct,num(fit.mu,2))+'</small>':'');
     if(historical||!Number.isFinite(fit?.pct))return '<span class="note">'+esc(empty)+'</span>';
-    return '<strong>'+fit.pct+'% 3★</strong><div class="overview-meter"><i style="width:'+Math.max(0,Math.min(100,fit.pct))+'%"></i></div><small class="note">'+tr('{0} ★ exp.',num(fit.mu,2))+'</small>'+(label?'<small class="note">'+esc(label)+'</small>':'')+(Number.isFinite(reverse?.pct)?'<small class="note">'+tr('Opponent {0}% 3★',reverse.pct)+'</small>':'');
+    return '<strong>'+fit.pct+'% 3★</strong><div class="overview-meter"><i style="width:'+Math.max(0,Math.min(100,fit.pct))+'%"></i></div><small class="note">'+tr('{0} ★ exp.',num(fit.mu,2))+'</small>'+(label?'<small class="note">'+esc(label)+'</small>':'')+(Number.isFinite(reverse?.pct)?'<small class="note">'+tr('Opponent {0}% 3★',reverse.pct)+(Number.isFinite(reverse.mu)?' · '+tr('{0} ★ exp.',num(reverse.mu,2)):'')+'</small>':'');
 }
 export function warMatchupRow({own,enemy,center,quality='unknown',open=false,done=false,ownMatchup=false,extra='',attributes=''}) {
     return '<article class="dashboard-detail-matchup" data-matchup-quality="'+quality+'" data-cwl-open="'+open+'" data-cwl-done="'+done+'" data-matchup-done="'+done+'"'+(ownMatchup?' data-own-matchup':'')+(attributes?' '+attributes:'')+'>'+own+'<div class="dashboard-lineup-center '+quality+'">'+center+'</div>'+enemy+(extra?'<div class="war-matchup-extra">'+extra+'</div>':'')+'</article>';
+}
+
+/** Shared comparison shell. CW/CWL supply their own actual attack, target and
+ * roster rows; only the presentation, controls, counters and filters live here. */
+export function warComparisonHtml({phase,ownName,enemyName,context,attackRows,rosterRows,attackNote,rosterNote,attackEmpty=uiText("Eigene Aufstellung noch nicht verfügbar.")}){
+    const showRoster=!attackRows.length;
+    const title=phase==='ended'?uiText("Angriffsergebnisse"):uiText("Angriffschancen");
+    const header='<div class="dashboard-detail-head"><strong>'+esc(ownName||uiText("Unser Clan"))+'</strong><span class="note">'+(phase==='ended'?uiText("Ergebnis"):uiText("3★ / Sterne"))+'</span><strong>'+esc(enemyName||uiText("Gegner offen"))+'</strong></div>';
+    const counts=['good','fair','critical'].map(k=>attackRows.filter(r=>r.quality===k).length),available=counts.some(Boolean);
+    const counters=phase==='ended'?'':'<div class="kpis war-comparison-kpis">'+[uiText("Vorteilhaft"),uiText("Ausgeglichen"),uiText("Kritisch")].map((label,i)=>kpi(label,available?counts[i]:'—','','',{className:available?'war-count-'+['good','fair','critical'][i]:''})).join('')+'</div>';
+    const filters='<div class="seg dashboard-matchup-filters" role="group" aria-label="'+esc(uiText("Angriffsfilter"))+'">'+[['all',uiText("Alle")],...(phase==='ended'?[]:[['critical',uiText("Kritisch")]]),...(phase==='inWar'?[['open',uiText("Offen")],['done',uiText("Abgeschlossen")]]:[])].map(([k,l])=>'<button type="button" data-cwl-filter="'+k+'" aria-pressed="'+(k==='all')+'">'+l+'</button>').join('')+'</div>';
+    const panel=(mode,visible,body)=>'<div data-cwl-mode-panel="'+mode+'"'+(visible?'':' hidden')+'>'+body+'</div>';
+    const list=rows=>'<div class="dashboard-detail-matchups">'+rows+'</div>';
+    return '<div class="cwl-shared-comparison" data-cwl-comparison><p class="note">'+esc(context)+'</p>'+
+        subnav(uiText("Aufstellungsansicht"),[{value:'attack',label:title},{value:'roster',label:uiText("Kadervergleich")}],showRoster?'roster':'attack',{hook:'data-cwl-mode'})+
+        panel('attack',!showRoster,counters+filters+header+list(attackRows.length?attackRows.map(r=>r.html).join(''):'<p class="note">'+esc(attackEmpty)+'</p>')+'<p class="note">'+esc(attackNote)+'</p>')+
+        panel('roster',showRoster,header+list(rosterRows.map(r=>typeof r==='string'?r:r.html).join(''))+'<p class="note">'+esc(rosterNote)+'</p>')+'</div>';
 }

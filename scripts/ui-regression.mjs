@@ -365,8 +365,94 @@ async function checkKpis(){
  }
  assert.deepEqual(errors,[],'KPI browser errors');
 }
+// Verify the shared war family, not the unrelated feature pages.
+async function checkWarCards(){
+ const geometries=async(page)=>{
+  const defects=await page.evaluate(()=>{
+   const bad=[];
+   for(const el of document.querySelectorAll('main :is(.dashboard-detail-matchup,.dashboard-compact-matchup,.war-comparison-kpis,.dashboard-unified-war)')){
+    if(!el.getClientRects().length)continue;
+    const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+    if(r.right>innerWidth+2||r.left<-2||el.scrollWidth>el.clientWidth+3)bad.push({type:'overflow',className:el.className,text:el.textContent.slice(0,130),width:r.width,scroll:el.scrollWidth,client:el.clientWidth});
+    if(el.matches('.dashboard-detail-matchup')){
+     if(new Set([s.borderTopColor,s.borderBottomColor,s.borderLeftColor,s.borderRightColor]).size!==1)bad.push({type:'partial border',text:el.textContent.slice(0,100)});
+     const [own,center,enemy]=el.children;
+     const a=own.getBoundingClientRect(),b=center.getBoundingClientRect(),c=enemy.getBoundingClientRect();
+     if(Math.abs(a.width-c.width)>1||a.right>b.left+1||b.right>c.left+1||getComputedStyle(enemy).textAlign!=='right'&&getComputedStyle(enemy).textAlign!=='end')bad.push({type:'alignment',text:el.textContent.slice(0,130),widths:[a.width,b.width,c.width]});
+    }
+   }
+   return bad;
+  });
+  assert.deepEqual(defects,[],'shared war geometry');
+ };
+ const comparison=async(box,page)=>{
+  const details=box.locator('details.dashboard-war-details').first();
+  if(await details.count()&&!await details.evaluate(d=>d.open))await details.locator('summary').click();
+  const panel=box.locator('[data-cwl-comparison]').first();
+  await panel.waitFor({timeout:20000});
+  await panel.locator('[data-cwl-mode="roster"]').click();
+  await panel.locator('[data-cwl-mode-panel="roster"] .dashboard-detail-matchup').first().waitFor();
+  await geometries(page);
+  await panel.locator('[data-cwl-mode="attack"]').click();
+  assert.equal(await panel.locator('[data-cwl-mode-panel="roster"]').isVisible(),false);
+  await geometries(page);
+  if(await details.count())await details.locator('summary').click();
+ };
+ for(const scenario of ['cwl','regular']){
+  env.PREVIEW_SCENARIO=scenario;
+  for(const role of ['admin','member']){
+   const context=await browser.newContext({ignoreHTTPSErrors:true});
+   await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+   const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json(),shared=role==='admin';
+   const response=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+   assert.equal(response.status(),200);
+   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+   const page=await context.newPage();page.on('pageerror',e=>errors.push(scenario+' '+role+': '+e.message));
+   for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:900});
+    await page.goto(base+'/?war-audit='+width+'#/');
+    await page.locator('.dashboard-unified-war').first().waitFor();
+    if(scenario==='cwl'){
+     for(const round of [1,3,4,5]){
+      await page.locator('[data-dashboard-round="'+round+'"]').click();
+      await comparison(page.locator('.dashboard-round-panel.is-active'),page);
+     }
+     await page.goto(base+'/#/cwl/'+season);
+     await page.locator('[data-overview-round="3"]').waitFor();
+     await page.locator('[data-overview-round="3"]').click();
+     await comparison(page.locator('#cwlSelectedRound'),page);
+     if(shared){
+      await page.goto(base+'/#/cwl/planner/'+season);
+      await page.locator('[data-planner-tab="rounds"]').click();
+      await page.locator('[data-focus-round="3"]').click();
+      await page.locator('.war-shared-planner-grid .dashboard-detail-matchup:visible').first().waitFor();
+      await geometries(page);
+     }
+    }else{
+     await comparison(page.locator('main'),page);
+     await page.goto(base+'/#/wars');
+     await page.locator('.dashboard-unified-war').first().waitFor();
+     await page.locator('[data-seg="side"] [data-value="matchup"]').click();
+     await page.locator('.dashboard-detail-matchup:visible').first().waitFor();
+     await geometries(page);
+     if(shared){
+      await page.goto(base+'/#/wars/plan');
+      await page.locator('.member-plan-row .dashboard-detail-matchup:visible').first().waitFor();
+      await geometries(page);
+     }
+    }
+    if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+scenario+'-'+role+'-war-cards.png'});
+    console.log('war cards OK',uiLanguage,scenario,role,width);
+   }
+   await context.close();
+  }
+ }
+ assert.deepEqual(errors,[],'war card browser errors');
+}
 try{
- if(['kpi','rewards'].includes(process.env.UI_SCOPE)){
+ if(process.env.UI_SCOPE==='warcards'){
+  await checkWarCards();
+ }else if(['kpi','rewards'].includes(process.env.UI_SCOPE)){
   await checkKpis();
  }else if(process.env.UI_SCOPE==='shell'){
   await checkShell();

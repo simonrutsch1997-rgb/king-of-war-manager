@@ -1,6 +1,5 @@
-import {subnav} from '../subnav.js';
-import {uiText} from '../i18n.js';
-import {warMatchupRow,warPlayerCell,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
+import {uiText,t as tr} from '../i18n.js';
+import {warMatchupRow,warPlayerCell,warMatchupMetric,warMatchupQuality,warComparisonHtml} from './warMatchupRow.js';
 // Read-only round comparison shared by dashboard and CWL standings.
 import {memberOdds,prewarMemberOdds} from '../predict.js';
 import {memberTh} from '../cwl-planner.js';
@@ -31,9 +30,9 @@ export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSourc
     const positions=new Map(slots.filter(r=>r.enemy).map(r=>[r.enemy.tag,r.position]));
     const formatSource=source=>({actual:uiText("Bestätigt"),released:uiText("Freigegeben · vorläufig"),forecast:uiText("Prognose"),partial:uiText("Teilweise erfasst"),unknown:uiText("Offen")}[source]||uiText("Offen"));
     const cell=(m,position,enemy=false,attacker=null)=>{
-        const name=esc((m?.name||m?.tag||'—')+(m?.tag===tag?' · Du':''));
+        const name=esc((m?.name||m?.tag||'—')+(m?.tag===tag?' · '+tr('You'):''));
         const link=enemy&&m&&enemySource==='actual'&&war?.id&&attacker?'<button type="button" class="dashboard-matchup-name" data-cwl-enemy="'+esc(m.tag)+'" data-cwl-war="'+esc(war.id)+'" data-cwl-attacker="'+esc(attacker.tag)+'">'+name+'</button>':!enemy&&m?.tag?'<a class="player-link" href="#/members/'+encodeURIComponent(m.tag.replace(/^#/,''))+'">'+name+'</a>':'';
-        return warPlayerCell(m,position,{enemy,ownTag:tag,link,detail:!enemy&&known&&m?'<small class="note">'+(m.attacks?.length||0)+' / 1 Angriff</small>':'',empty:enemy&&tactic?.strategy==='free'?uiText("Freie Zielwahl"):uiText("Nicht erfasst")});
+        return warPlayerCell(m,position,{enemy,ownTag:tag,link,detail:!enemy&&known&&m?'<small class="note">'+(m.attacks?.length||0)+' / 1 '+uiText('Angriff')+'</small>':'',empty:enemy&&tactic?.strategy==='free'?uiText("Freie Zielwahl"):uiText("Nicht erfasst")});
     };
     const fitFor=(a,b,provider)=>a&&b?targetDifficulty(a,b,provider):null;
     const history=phase==='ended'||phase==='unconfirmed'||slots.some(r=>r.ours?.attacks?.length)?(war?prewarMemberOdds(war):null):null;
@@ -51,10 +50,9 @@ export function cwlMatchupListHtml({comparison,war,clan,opponent,tactic,ownSourc
         const middle=warMatchupMetric({fit,attack:hit,label:targetLabel,empty,historical:phase==='ended'||phase==='unconfirmed',reverse});
         return {quality,done,open,html:warMatchupRow({own:cell(a,r.position,false),enemy:cell(b,positions.get(b?.tag),true,a),center:middle,quality,open,done,ownMatchup:a?.tag===tag})};
     });
-    const attackRows=rows('attack'),rosterRows=rows('roster'),showRoster=!attackRows.length,counts=['good','fair','critical'].map(k=>attackRows.filter(r=>r.quality===k).length),available=counts.some(Boolean);
-    const title=phase==='ended'?uiText("Angriffsergebnisse"):uiText("Angriffschancen");
-    const header='<div class="dashboard-detail-head"><strong>'+esc(clan?.name||uiText("Unser Clan"))+'</strong><span class="note">'+(phase==='ended'?uiText("Ergebnis"):uiText("3★ / Sterne"))+'</span><strong>'+esc(opponent?.name||uiText("Gegner offen"))+'</strong></div>';
-    return ("<div class=\"cwl-shared-comparison\" data-cwl-comparison><p class=\"note\">"+uiText("Eigener Kader")+" ")+slots.filter(r=>r.ours).length+'/'+size+' · '+formatSource(ownSource)+(" "+uiText("· Gegner")+" ")+slots.filter(r=>r.enemy).length+'/'+size+' · '+formatSource(enemySource)+ '</p>'+subnav(uiText("Aufstellungsansicht"),[{value:'attack',label:title},{value:'roster',label:uiText("Kadervergleich")}],showRoster?'roster':'attack',{hook:'data-cwl-mode'})+("<div data-cwl-mode-panel=\"attack\"")+(showRoster?' hidden':'')+'>'+(phase==='ended'?'':'<div class="dashboard-matchup-kpis">'+[uiText("Vorteilhaft"),uiText("Ausgeglichen"),uiText("Kritisch")].map((l,i)=>'<div><span class="note">'+l+'</span><strong>'+(available?counts[i]:'—')+'</strong></div>').join('')+'</div>')+("<div class=\"seg dashboard-matchup-filters\" role=\"group\" aria-label=\""+uiText("Angriffsfilter")+"\">")+[['all',uiText("Alle")],...(phase==='ended'?[]:[['critical',uiText("Kritisch")]]),...(phase==='inWar'?[['open',uiText("Offen")],['done',uiText("Abgeschlossen")]]:[])].map(([k,l])=>'<button type="button" data-cwl-filter="'+k+'" aria-pressed="'+(k==='all')+'">'+l+'</button>').join('')+'</div>'+header+'<div class="dashboard-detail-matchups">'+(attackRows.length?attackRows.map(r=>r.html).join(''):("<p class=\"note\">"+uiText("Eigene Aufstellung noch nicht verfügbar.")+"</p>"))+("</div><p class=\"note\">"+uiText("Geplante oder tatsächliche Ziele; Vorschläge sind keine verbindliche Zuweisung.")+"</p></div><div data-cwl-mode-panel=\"roster\"")+(!showRoster?' hidden':'')+'>'+header+'<div class="dashboard-detail-matchups">'+rosterRows.map(r=>r.html).join('')+("</div><p class=\"note\">"+uiText("Vergleich der Kader nach Aufstellungsreihenfolge. Keine Zielzuweisung.")+"</p></div></div>");
+    return warComparisonHtml({phase,ownName:clan?.name,enemyName:opponent?.name,
+        context:uiText("Eigener Kader")+' '+slots.filter(r=>r.ours).length+'/'+size+' · '+formatSource(ownSource)+' '+uiText("· Gegner")+' '+slots.filter(r=>r.enemy).length+'/'+size+' · '+formatSource(enemySource),
+        attackRows:rows('attack'),rosterRows:rows('roster'),attackNote:uiText("Geplante oder tatsächliche Ziele; Vorschläge sind keine verbindliche Zuweisung."),rosterNote:uiText("Vergleich der Kader nach Aufstellungsreihenfolge. Keine Zielzuweisung.")});
 }
 // Keep interaction state across an asynchronous forecast redraw. A mode
 // switch is always mutually exclusive, including rounds without own players.
