@@ -36,20 +36,18 @@ jobs:
           database = os.environ.get("D1_DATABASE_ID", "")
           if not token:
               fail("Configuration required: CLOUDFLARE_D1_TOKEN.")
-          if not re.fullmatch(r"[0-9a-fA-F]{32}", account):
-              fail("Configuration required: valid CLOUDFLARE_ACCOUNT_ID.")
 
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   return None
 
           opener = urllib.request.build_opener(NoRedirect())
-          endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database"
+          api = "https://api.cloudflare.com/client/v4"
 
-          def request(path="", payload=None):
+          def request(path, payload=None):
               body = json.dumps(payload).encode() if payload is not None else None
               try:
-                  req = urllib.request.Request(endpoint + path, data=body, headers={
+                  req = urllib.request.Request(api + path, data=body, headers={
                       "Authorization": "Bearer " + token,
                       "Content-Type": "application/json",
                   })
@@ -63,8 +61,17 @@ jobs:
                   fail("Cloudflare D1 rejected the request.")
               return result.get("result")
 
+          if not account:
+              accounts = request("/accounts?per_page=2")
+              if not isinstance(accounts, list) or len(accounts) != 1:
+                  fail("Configuration required: explicit CLOUDFLARE_ACCOUNT_ID.")
+              account = accounts[0].get("id", "")
+          if not isinstance(account, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", account):
+              fail("Configuration required: valid CLOUDFLARE_ACCOUNT_ID.")
+          endpoint = f"/accounts/{account}/d1/database"
+
           if not database:
-              matches = request("?" + urllib.parse.urlencode({"name": "coc-stats"}))
+              matches = request(endpoint + "?" + urllib.parse.urlencode({"name": "coc-stats"}))
               if not isinstance(matches, list):
                   fail("Cloudflare D1 did not return a database list.")
               matches = [item for item in matches if item.get("name") == "coc-stats"]
@@ -77,11 +84,11 @@ jobs:
           ):
               fail("Configuration required: valid CLOUDFLARE_D1_DATABASE_ID.")
 
-          metadata = request("/" + database)
+          metadata = request(endpoint + "/" + database)
           if not isinstance(metadata, dict) or metadata.get("name") != "coc-stats":
               fail("Configured D1 database does not match the production database name.")
 
-          result = request(f"/{database}/query", {
+          result = request(f"{endpoint}/{database}/query", {
               "sql": "SELECT kind, state, ours, end_time, data FROM wars LIMIT 0",
           })
           if not isinstance(result, list) or len(result) != 1 or result[0].get("success") is not True:
