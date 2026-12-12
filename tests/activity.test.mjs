@@ -424,7 +424,7 @@ test('all covered Clan Games in the rules window count, rather than only the lat
 
 test('optional second attack is excused only with evidence, first still required',async()=>{
  const {cwMissedAttackDecision}=await import('../public/js/warPlan.js');
- const m={tag:'A'}, w={kind:'regular',state:'warEnded',teamSize:5,startTime:'2026-12-01T10:00:00Z',clan:{stars:15,destructionPercentage:100},opponent:{stars:15,destructionPercentage:100}};
+ const m={tag:'A'}, w={kind:'regular',state:'warEnded',teamSize:5,startTime:'20261201T100000.000Z',clan:{stars:15,destructionPercentage:100},opponent:{stars:15,destructionPercentage:100}};
  assert.equal(cwMissedAttackDecision(w,m,null,2),'excused');
  assert.equal(cwMissedAttackDecision(w,m,null,1),'missed');
  const loss={...w,clan:{stars:13,destructionPercentage:94}};
