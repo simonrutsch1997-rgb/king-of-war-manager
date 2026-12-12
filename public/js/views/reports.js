@@ -774,7 +774,7 @@ const REPORTS = [
                 {key:'confirmedWars',label:uiText("Bestätigte Kriegsenden"),num:true,value:r=>r.confirmedWars}
             ];
             const who = (m) => m ? `#${m.mapPosition} ${m.name}` : '';
-            const verdictLabels={onTarget:uiText("Plan eingehalten"),open:uiText("Offenes Ziel"),free:uiText("Freie Zielwahl"),cleanup:uiText("Erlaubter Aufräumangriff"),violation:uiText("Regelverstoß"),unclear:uiText("Nicht eindeutig prüfbar"),optedOut:uiText("Historische Ausnahme"),missed:uiText("Nicht ausgeführt")};
+            const verdictLabels={onTarget:uiText("Plan eingehalten"),open:uiText("Offenes Ziel"),free:uiText("Freie Zielwahl"),cleanup:uiText("Erlaubter Aufräumangriff"),violation:uiText("Regelverstoß"),unclear:uiText("Nicht eindeutig prüfbar"),optedOut:uiText("Historische Ausnahme"),missed:uiText("Nicht ausgeführt"),excused:uiText("Erlaubt")};
             const attackCols = [
                 ...(single ? [] : [{ key: 'war', label: tr("War"), value: r => r.war.startTime,
                     render: r => reportClanCell(r.war.opponent,r.war.id,'—',`${fmtDay(parseCoc(r.war.startTime))} · `), exportValue: r => warLabel(r.war) }]),
@@ -784,7 +784,7 @@ const REPORTS = [
                 { key: 'target', label: tr("Target"), value: r => r.base ? r.base.mapPosition : null, render: r => r.base ? reportTargetCell(r.base,who(r.base)) : '—', exportValue: r => r.base ? `#${r.base.mapPosition} ${r.base.name}` : '' },
                 { key: 'stars', label: tr("Result"), num: true, value: r => r.attack ? r.attack.stars * 1000 + r.attack.destructionPercentage : null,
                     render: r => r.attack ? `${starsHtml(r.attack.stars)} ${r.attack.destructionPercentage}%` : '—', exportValue: r => r.attack ? `${r.attack.stars} stars, ${r.attack.destructionPercentage}%` : '' },
-                { key: 'verdict', label: tr("Verdict"), value: r => r.provisional?uiText("Vorläufiger Verstoß"):verdictLabels[r.verdict], render: r => `<span class="badge ${r.provisional?"warn":VERDICTS[r.verdict].tone}">${r.provisional?uiText("Vorläufiger Verstoß"):verdictLabels[r.verdict]}</span>` },
+                { key: 'verdict', label: tr("Verdict"), value: r => r.provisional?uiText("Vorläufiger Verstoß"):verdictLabels[r.verdict], render: r => `<span class="badge ${r.provisional?"warn":(VERDICTS[r.verdict]?.tone??"draw")}">${r.provisional?uiText("Vorläufiger Verstoß"):verdictLabels[r.verdict]}</span>` },
                 { key: 'reason', label: tr("Why"), sortable: false, className: 'wrap', value: r => uiText(r.reason), render: r => `<div class="why">${esc(uiText(r.reason))}</div>` }
             ];
             const issues = new Set(['violation', 'unclear', 'optedOut', 'missed']);
