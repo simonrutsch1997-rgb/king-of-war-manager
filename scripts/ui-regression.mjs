@@ -46,6 +46,11 @@ const roundGeometry=new Map();
 const uiLanguage=process.env.UI_LANGUAGE==='en'?'en':'de';
 const widths=process.env.UI_QUICK==='1'?[1440,390]:[1440,768,390,320];
 await mkdir('ui-artifacts',{recursive:true});
+async function assertPlannerCards(page,capacity){
+ const cards=await page.locator('[data-war-planner-player]:visible').evaluateAll(nodes=>nodes.map(e=>{const s=getComputedStyle(e),slots=[...e.querySelectorAll('.dashboard-detail-matchup')];return {head:e.querySelectorAll('.war-planner-player-head').length,slots:slots.length,background:s.backgroundColor,padding:s.padding,borders:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],slotFrames:slots.map(x=>{const t=getComputedStyle(x);return [t.backgroundColor,t.borderTopWidth,t.borderRightWidth,t.borderBottomWidth,t.borderLeftWidth]}),overflow:e.scrollWidth-e.clientWidth}}));
+ assert.ok(cards.length>0);
+ for(const c of cards){assert.equal(c.head,1);assert.equal(c.slots,capacity);assert.deepEqual(c.borders,['0px','0px','0px','0px']);assert.equal(c.padding,'12px');assert.ok(c.overflow<=2);assert.ok(c.slotFrames.every(s=>JSON.stringify(s)===JSON.stringify(['rgba(0, 0, 0, 0)','1px','0px','0px','0px'])));}
+}
 async function checkSubmenus(page,width,context){
  const menus=await page.evaluate(()=>[...document.querySelectorAll('[data-ui-subnav]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(el=>{
   const rect=el.getBoundingClientRect(),children=[...el.children],style=getComputedStyle(el);
@@ -406,6 +411,7 @@ async function checkKpis(){
         for(const el of document.querySelectorAll('main :is(.kpi.member-status-button,.member-kpi-card,.assessment-player,.dashboard-action-row,.dashboard-recent-results .overview-result,.dashboard-detail-matchup,.dashboard-departed-player,.activity-status-cell,.dashboard-status-tile,.matrix-cell)')){
           if(!el.getClientRects().length)continue;
           const s=getComputedStyle(el),colors=[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],widths=[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth];
+          if(el.closest('[data-war-planner-player]')&&el.matches('.dashboard-detail-matchup')){if(widths.join(',')!=='1px,0px,0px,0px'||s.backgroundColor!=='rgba(0, 0, 0, 0)')failures.push({type:'nested attack frame',widths,background:s.backgroundColor});continue;}
           if(new Set(colors).size!==1||new Set(widths).size!==1||widths[0]!=='1px'||s.boxShadow.includes('inset'))failures.push({type:'partial-frame',className:el.className,colors,widths,shadow:s.boxShadow});
         }
         for(const group of document.querySelectorAll('main :is(.dashboard-games-tiers,.kpis)')){
@@ -458,7 +464,7 @@ async function checkWarCards(){
     const r=el.getBoundingClientRect(),s=getComputedStyle(el);
     if(r.right>innerWidth+2||r.left<-2||el.scrollWidth>el.clientWidth+3)bad.push({type:'overflow',className:el.className,text:el.textContent.slice(0,130),width:r.width,scroll:el.scrollWidth,client:el.clientWidth});
     if(el.matches('.dashboard-detail-matchup')){
-     if(new Set([s.borderTopColor,s.borderBottomColor,s.borderLeftColor,s.borderRightColor]).size!==1)bad.push({type:'partial border',text:el.textContent.slice(0,100)});
+     if(!el.closest('[data-war-planner-player]')&&new Set([s.borderTopColor,s.borderBottomColor,s.borderLeftColor,s.borderRightColor]).size!==1)bad.push({type:'partial border',text:el.textContent.slice(0,100)});
      const [own,center,enemy]=el.children;
      const a=own.getBoundingClientRect(),b=center.getBoundingClientRect(),c=enemy.getBoundingClientRect();
      if(Math.abs(a.width-c.width)>1||a.right>b.left+1||b.right>c.left+1||getComputedStyle(enemy).textAlign!=='right'&&getComputedStyle(enemy).textAlign!=='end')bad.push({type:'alignment',text:el.textContent.slice(0,130),widths:[a.width,b.width,c.width]});
@@ -524,6 +530,7 @@ async function checkWarCards(){
       await page.locator('[data-focus-round="3"]').waitFor();
       await page.locator('.war-shared-planner-grid .dashboard-detail-matchup:visible').first().waitFor();
       await geometries(page);
+      await assertPlannerCards(page,1);
      }
     }else{
      await comparison(page.locator('main'),page);
@@ -536,6 +543,7 @@ async function checkWarCards(){
       await page.goto(base+'/#/wars/plan');
       await page.locator('.member-plan-row .dashboard-detail-matchup:visible').first().waitFor();
       await geometries(page);
+      await assertPlannerCards(page,2);
      }
     }
     if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+scenario+'-'+role+'-war-cards.png'});
@@ -580,10 +588,13 @@ async function checkCwlPlannerFollowup(){
  const menu=page.locator('dialog[open]');
  assert.ok(await menu.locator('[data-swap-choice]').count()>0);
  await menu.locator('[data-cwl-close-choice]').click();
- const target=page.locator('[data-cwl-open-choice][data-cwl-target]:visible').first();
+ const target=page.locator('select[data-cwl-target]:visible').first();
  await target.click();
- assert.ok(await menu.locator('[data-cwl-target-choice]').count()>1);
- await menu.locator('[data-cwl-close-choice]').click();
+ const targetPopup=page.locator('.choice-popup:visible');
+ await targetPopup.waitFor();
+ assert.ok(await targetPopup.locator('[role="option"]').count()>1);
+ assert.ok(await targetPopup.locator('.choice-tone-badge').count()>0);
+ await page.keyboard.press('Escape');
  for(const round of [5,6,7]){
   await page.locator('[data-focus-round="'+round+'"]').click();
   const lineup=page.locator('#cwlReleaseLineup'),plan=page.locator('#cwlReleaseTactics');
