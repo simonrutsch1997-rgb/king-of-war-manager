@@ -2813,10 +2813,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .activity-status-list i{width:8px;height:8px;background:var(--status-color);border-radius:2px;flex:none}
 .activity-status-list strong,.activity-status-list small{text-align:right;font-variant-numeric:tabular-nums}
 .activity-status-list small{color:var(--muted)}
-.dashboard-games-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
-.dashboard-games-tiers>div{display:grid;gap:4px;padding:8px;background:var(--surface-2);border-radius:6px;border-left:3px solid var(--line)}
-.dashboard-games-tiers>div.reached{border-left-color:var(--good)}
-.dashboard-games-tiers span{font-size:11px;color:var(--muted)}
+.dashboard-games-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin:10px 0}
+.dashboard-games-tiers>.kpi.reached{border-color:var(--good)}
 .recruit-compare{display:grid;gap:8px}
 .recruit-compare-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px;background:var(--surface-2);border-radius:8px}
 .recruit-compare-row>div{display:grid;align-content:start;gap:5px;min-width:0;overflow-wrap:anywhere}
@@ -2929,7 +2927,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-event-lead strong{font-size:clamp(25px,3vw,34px);line-height:1.15;font-variant-numeric:tabular-nums}
 .dashboard-event-lead small{font-size:15px;color:var(--muted)}
 .overview-event-card .overview-event-metrics{border-top:0;padding-top:0;gap:12px}
-.dashboard-games-tiers>div.reached{border-top:2px solid var(--good)}
 #dashboardClanFeed .dashboard-feed-timeline{grid-template-columns:minmax(0,1fr);gap:0}
 #dashboardClanFeed .overview-list-row{background:transparent;border-bottom:1px solid var(--line);border-radius:0}
 @media(max-width:500px){.overview-dashboard .dashboard-comparison-pair{grid-template-columns:1fr}.overview-dashboard .dashboard-kpis .kpi{padding:11px}}
@@ -3083,7 +3080,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .benchmark-gauge-description{margin:0;max-width:100%}
 .benchmark-gauges{gap:16px}
 .benchmark-gauge{gap:7px}
-.dashboard-games-tiers{grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr))}
 [data-game-tiers]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 [data-game-tiers] label,[data-game-tiers] p{grid-column:1/-1}
 [data-game-tiers] input{min-width:0;width:100%;padding:8px}

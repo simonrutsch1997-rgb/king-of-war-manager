@@ -23,3 +23,14 @@ test('CW history chart is width independent; underlying details remain available
  assert.doesNotMatch(html,/<svg[^>]+min-width/);
  assert.match(html,/class="cw-trend-details"/);
 });
+
+test('reward levels reuse standard KPI tiles and mark only known reached thresholds',async()=>{
+ const {gameRewardTiersHtml}=await import('../public/js/views/games.js');
+ const tiers=[3000,7500,12000];
+ const html=gameRewardTiersHtml(tiers,7500);
+ assert.equal((html.match(/class="kpi reached"/g)||[]).length,2);
+ assert.equal((html.match(/class="kpi"/g)||[]).length,1);
+ assert.match(html,/class="kpi-label"/);
+ assert.match(html,/class="kpi-value"/);
+ assert.doesNotMatch(gameRewardTiersHtml(tiers,null),/class="kpi reached"/);
+});

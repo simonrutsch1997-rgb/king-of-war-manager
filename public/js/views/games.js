@@ -60,12 +60,19 @@ function playerTile(r,s,href=playerLink(r.tag)){
         '<span class="raid-participant-result"><strong>'+value+("</strong><small>"+uiText("Punkte")+"</small></span>")+
         '<span class="cg-player-progress"><span class="bar-track"><span class="bar-fill" style="width:'+pct+'%"></span></span><span class="note">'+esc(label)+(r.eligible===false?(" "+uiText("· Nicht im Startkader")):'')+'</span></span></a>';
 }
+/** Same KPI tiles in the dashboard and the event detail. Only the border
+ * indicates reached thresholds; the observed score/limit calculation is unchanged. */
+export function gameRewardTiersHtml(tiers,value){
+    return '<div class="dashboard-games-tiers" aria-label="'+esc(uiText("Belohnungsstufen"))+'">'+tiers.map((threshold,i)=>
+        kpi(uiText("Stufe")+' '+(i+1),num(threshold),'','',{className:Number.isFinite(value)&&value>=threshold?'reached':''})
+    ).join('')+'</div>';
+}
 function rewardCard(s,m){
     const c=gameRewardConfig(s),v=observed(m),top=c.tiers.at(-1),reached=v==null?null:c.tiers.filter(t=>v>=t).length;
     return card(uiText("Belohnungsstufen"),c.confirmed?uiText("Bestätigte Eventgrenzen"):uiText("Richtwerte · Eventgrenzen nicht bestätigt"),
         ("<div class=\"dashboard-event-lead\"><span class=\"note\">"+uiText("Erfasste Punkte")+"</span><strong>")+pointsText(v,m.partial)+' <small>/ '+num(top)+'</small></strong></div>'+
         '<div class="bar-track"><div class="bar-fill" style="width:'+(v==null?0:Math.min(100,100*v/top))+'%"></div></div>'+
-        '<div class="dashboard-games-tiers">'+c.tiers.map((t,i)=>'<div class="'+(v!=null&&v>=t?'reached':'')+("\"><span>"+uiText("Stufe")+" ")+(i+1)+'</span><strong>'+num(t)+'</strong></div>').join('')+'</div>'+
+        gameRewardTiersHtml(c.tiers,v)+
         '<p class="note">'+(reached==null?uiText("Keine Punkte erfasst"):(m.partial?(uiText("Mindestens")+" "):'')+reached+' / '+c.tiers.length+(" "+uiText("Stufen nach erfassten Punkten")))+(" "+uiText("· Persönlicher Bonus ab")+" ")+num(c.bonusPoints)+(c.limitsConfirmed?'':(" "+uiText("(Richtwert)")))+'</p>'+
         (store.session?.shared?(("<details class=\"cg-settings\"><summary>"+uiText("Eventgrenzen bearbeiten")+"</summary><form data-game-tiers class=\"cg-config\"><label>")+uiText("Punkte je Stufe")+"<input name=\"tiers\" value=\"")+c.tiers.join(', ')+("\" required></label><label>"+uiText("Persönlicher Bonus")+"<input name=\"bonus\" type=\"number\" min=\"1\" value=\"")+c.bonusPoints+("\" required></label><label>"+uiText("Persönliches Maximum")+"<input name=\"max\" type=\"number\" min=\"1\" value=\"")+c.maxPoints+("\" required></label><button class=\"btn\" type=\"submit\">"+uiText("Bestätigen")+"</button><p class=\"note\" data-game-tiers-status></p></form></details>"):''));
 }

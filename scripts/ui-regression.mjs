@@ -286,7 +286,7 @@ async function checkKpis(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const tag=(shared?clan.memberList[0].tag:user.tag).slice(1);
-  const routes=shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  const routes=process.env.UI_SCOPE==='rewards'?['','games']:shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -297,6 +297,24 @@ async function checkKpis(){
     if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
     if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
     if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
+    if(process.env.UI_SCOPE==='rewards'){
+      await page.locator('.dashboard-games-tiers .kpi').first().waitFor();
+      const tiers=await page.locator('.dashboard-games-tiers').evaluate(el=>{
+        const cards=[...el.querySelectorAll('.kpi')],normal=document.createElement('div');
+        normal.className='kpi';el.append(normal);const s=getComputedStyle(normal);
+        const base={bg:s.backgroundColor,shadow:s.boxShadow,width:s.borderTopWidth,radius:s.borderRadius,border:s.borderTopColor};normal.remove();
+        const green=getComputedStyle(document.documentElement).getPropertyValue('--good').trim();
+        const swatch=document.createElement('div');swatch.style.color=green;el.append(swatch);const good=getComputedStyle(swatch).color;swatch.remove();
+        return {base,good,rows:cards.map(c=>{const s=getComputedStyle(c),r=c.getBoundingClientRect();return {reached:c.classList.contains('reached'),bg:s.backgroundColor,shadow:s.boxShadow,radius:s.borderRadius,borders:[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],widths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],fits:c.scrollWidth<=c.clientWidth+2&&r.right<=innerWidth+1};})};
+      });
+      assert.ok(tiers.rows.length>0);
+      for(const row of tiers.rows){
+        assert.equal(row.bg,tiers.base.bg);assert.equal(row.shadow,tiers.base.shadow);assert.equal(row.radius,tiers.base.radius);
+        assert.ok(row.widths.every(w=>w===tiers.base.width));
+        assert.ok(row.borders.every(c=>c===(row.reached?tiers.good:tiers.base.border)));
+        assert.ok(row.fits);
+      }
+    }
     const result=await page.evaluate(()=>{
       const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
       const bad=[];
@@ -324,7 +342,7 @@ async function checkKpis(){
  assert.deepEqual(errors,[],'KPI browser errors');
 }
 try{
- if(process.env.UI_SCOPE==='kpi'){
+ if(['kpi','rewards'].includes(process.env.UI_SCOPE)){
   await checkKpis();
  }else if(process.env.UI_SCOPE==='shell'){
   await checkShell();
