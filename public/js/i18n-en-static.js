@@ -1,5 +1,8 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Strategie und Zielabdeckung": "Strategy and target coverage",
+    "Angriffsziele": "Attack targets",
+
     "Freier Platz": "Empty slot",
 
     "Rekonstruktion": "Reconstruction",
