@@ -1206,6 +1206,8 @@ export default {
     "Spiegelvorschlag · noch nicht gespeichert.": "Mirror suggestion · not saved.",
     "Spielaufstellung": "In-game lineup",
     "Spielaufstellung abgleichen": "Check in-game lineup",
+    "Spielaufstellung optional übernehmen": "Optionally use in-game lineup",
+    "Bis zum Kampftag kannst du den Kader im Spiel ändern. Dein vorläufiger Plan bleibt gültig.": "You can change the in-game roster until battle day. Your provisional plan remains valid.",
     "Spielaufstellung übernehmen": "Use in-game lineup",
     "Spieler": "Players",
     "Spieler ansehen →": "View players →",

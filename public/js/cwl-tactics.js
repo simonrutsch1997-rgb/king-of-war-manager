@@ -147,12 +147,17 @@ export function cwlReleaseConfirmed(war,published){
 export function cwlReleaseStatus(war,published,round=war?.round){
     const lineup=published?.lineups?.[round],tactic=published?.tactics?.[round];
     if(war?.state==='warEnded')return 'ended';
-    const known=war?.teamSize>0&&war.clan?.members?.length===war.teamSize&&war.opponent?.members?.length===war.teamSize;
-    if(known&&(!lineup||lineup.length!==war.teamSize||!war.clan.members.every(p=>lineup.includes(p.tag))))return 'lineup-review';
+    const releaseState=tactic?'provisional':lineup?.length?'lineup':'draft';
+    const ownKnown=war?.teamSize>0&&war.clan?.members?.length===war.teamSize&&new Set(war.clan.members.map(p=>p.tag)).size===war.teamSize;
+    const ownMatches=ownKnown&&lineup?.length===war.teamSize&&new Set(lineup).size===war.teamSize&&war.clan.members.every(p=>lineup.includes(p.tag));
+    // During preparation the game roster is still editable. The published
+    // draft remains valid; only the locked battle-day roster requires review.
+    if(ownKnown&&!ownMatches)return war.state==='inWar'?'lineup-review':releaseState;
+    const known=ownKnown&&war.opponent?.members?.length===war.teamSize&&new Set(war.opponent.members.map(p=>p.tag)).size===war.teamSize;
     if(known&&!tactic)return 'missing-tactics';
     if(cwlReleaseConfirmed(war,published))return 'confirmed';
     if(known&&tactic)return 'tactics-review';
-    return tactic?'provisional':lineup?.length?'lineup':'draft';
+    return releaseState;
 }
 export function cwlReviewReminders(seasons=[],releases={},clanTag,suggestionFor=null,now=Date.now()){
     const rows=seasons.filter(s=>s.state!=='ended').flatMap(s=>{

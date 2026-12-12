@@ -22,7 +22,8 @@ test('unverified lineup never yields binding violation; old releases without evi
     const history=[{...release,at:'2026-12-01T10:00:00Z'}],attack={defenderTag:'B1',order:1};
     assert.equal(cwlPublishedDecision(war,'A0',attack,history)?.verdict,'violation');
     const changed={...war,clan:side('A',[...a.slice(0,14),strong[0]])};
-    assert.equal(cwlReleaseStatus(changed,release),'lineup-review');
+    assert.equal(cwlReleaseStatus(changed,release),'provisional');
+    assert.equal(cwlReleaseStatus({...changed,state:'inWar'},release),'lineup-review');
     assert.equal(cwlPublishedDecision(changed,'A0',attack,history),null);
     assert.equal(cwlPublishedDecision(war,'A0',attack,[{at:history[0].at,tactics:release.tactics}]),null);
 });
@@ -61,4 +62,24 @@ test('expired unconfirmed battle is not forecast as if attacks are still availab
  const result=simulateCwl({season:{...season,wars:[live]},ownTag:'A',roster:a,teamSize:15,lineups:{1:a.map(m=>m.tag)},sims:25,now:Date.UTC(2026,11,3)});
  assert.equal(result.complete,false);
  assert.equal(result.rounds[0].available,false);
+});
+
+
+test('preparation roster differences are not warnings; live locked roster requires review',()=>{
+    const preparation={...war,clan:side('A',[...a.slice(0,14),strong[0]])};
+    const battle={...preparation,state:'inWar'};
+    const lineup={lineups:{1:a.map(m=>m.tag)}};
+    const tactic={binding:true,confirmed:true,strategy:'mirror',opponentTag:'B',targets:{A0:'B0'}};
+    const published={...lineup,tactics:{1:tactic}};
+    for(const [release,expected] of [[undefined,'draft'],[lineup,'lineup'],[published,'provisional']]){
+        assert.equal(cwlReleaseStatus(preparation,release),expected);
+        assert.equal(cwlReleaseStatus(battle,release),'lineup-review');
+        assert.equal(cwlReviewReminders([{...season,wars:[preparation]}],{'2026-12':{published:release}},'A',null,Date.UTC(2026,11,1,10)).length,0);
+        const reminders=cwlReviewReminders([{...season,wars:[battle]}],{'2026-12':{published:release}},'A',null,Date.UTC(2026,11,1,13));
+        assert.equal(reminders[0]?.status,'lineup-review');
+        assert.equal(reminders[0]?.live,true);
+    }
+    assert.equal(cwlReleaseStatus(war,published),'confirmed');
+    assert.equal(cwlReleaseStatus({...battle,state:'warEnded'},published),'ended');
+    assert.equal(cwlReleaseStatus({...battle,clan:side('A',a.slice(0,14))},published),'provisional');
 });
