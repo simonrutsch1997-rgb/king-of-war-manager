@@ -1,3 +1,4 @@
+import {subnav} from '../subnav.js';
 import {uiText} from '../i18n.js';
 import {prewarMemberOdds} from '../predict.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
@@ -270,7 +271,7 @@ export function mountPlanCard(root, war, {readOnly=false}={}) {
     const controls=(scope,rules,disabled)=>fields.filter(([k])=>k!=='targetRelease'||rules.firstAttack==='assigned').map(([key,label,values])=>`<div class="cw-rule-item"><div class="cw-rule-label"><label for="cw-rule-${scope}-${key}">${label}</label>${info(label,ruleHelp[key])}</div><select class="select" id="cw-rule-${scope}-${key}" data-cw-rule="${scope}" data-rule-key="${key}" ${disabled?'disabled':''}>${Object.entries(values).map(([v,l])=>`<option value="${v}" ${v===String(rules[key])?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`).join('');
     const rulesPanel=()=>`<details class="cw-rules-panel" data-cw-rules ${rulesOpen?'open':''}>
         <summary><strong>${uiText("2 · Kriegsregeln")}</strong><span class="note">${esc(warRuleDescription(draft.rules,uiText))}</span></summary>
-        <div class="cw-rules-content"><div class="row-wrap" role="group" aria-label="${uiText("Regelbereich")}"><button type="button" class="btn ${ruleScope==='current'?'btn-primary':''}" data-plan-act="rulesCurrent" aria-pressed="${ruleScope==='current'}">${uiText("Dieser Krieg")}</button><button type="button" class="btn ${ruleScope==='default'?'btn-primary':''}" data-plan-act="rulesDefault" aria-pressed="${ruleScope==='default'}">${uiText("Clanstandard")}</button></div>
+        <div class="cw-rules-content">${subnav(uiText("Regelbereich"),[{value:'rulesCurrent',label:uiText("Dieser Krieg")},{value:'rulesDefault',label:uiText("Clanstandard")}],ruleScope==='current'?'rulesCurrent':'rulesDefault',{hook:'data-plan-act'})}
         <p class="note">${ruleScope==='current'?uiText("Gilt nur für diesen Krieg. Bei freier Zielwahl sind Vorschläge unverbindlich, sofern keine verbindliche Einzelanweisung erlaubt ist."):uiText("Gilt ausschließlich für zukünftige Kriege. Bereits bestehende Kriege behalten ihre Regeln.")}</p>
         <div class="cw-rule-items">${controls(ruleScope,ruleScope==='current'?draft.rules:defaultRules,ruleScope==='current'&&!rulesEditable())}</div>
         ${ruleScope==='default'?("<button type=\"button\" class=\"btn btn-primary\" data-plan-act=\"saveDefaults\">"+uiText("Clanstandard speichern")+"</button>"):`<p class="note">${rulesEditable()?uiText("Änderungen werden zusammen mit dem Kriegsplan gespeichert."):uiText("Regeln sind nach Kampfbeginn gesperrt.")}</p>`}

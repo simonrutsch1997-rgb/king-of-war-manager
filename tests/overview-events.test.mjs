@@ -32,8 +32,8 @@ test('clan games aggregate confirmed data, prefer live and never replace missing
 });
 test('event menu spacing matches desktop and mobile stack and overview renders management only for shared access',()=>{
     const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8');
-    assert.match(css,/\.seg\.event-subnav\s*\{\s*margin-bottom:16px/);
-    assert.match(css,/max-width:599px\)\{\.seg\.event-subnav\{margin-bottom:12px/);
+    assert.match(css,/main \.seg\.submenu\s*\{[^}]*margin:0 auto var\(--ui-gap\)/);
+    assert.doesNotMatch(css,/\.seg\.event-subnav\s*\{/);
     const src=readFileSync(new URL('../public/js/views/overview.js',import.meta.url),'utf8');
     assert.match(src,/const management=store\.session\?\.shared===true/);
     assert.match(src,/if\(management\)cleanups.push\(mountOverviewManagement/);

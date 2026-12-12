@@ -1,3 +1,4 @@
+import {subnav} from './subnav.js';
 import { t as tr } from "./i18n.js";
 /**
  * Reusable UI pieces: segmented controls, chips, sortable tables, KPIs, export buttons.
@@ -8,7 +9,8 @@ import { store, collectError } from './store.js';
 
 /** Segmented control. options: [{ value, label }]; `submenu`: switches between a page's views (centred). */
 export function seg(name, label, options, current, { submenu = false } = {}) {
-    return `<div class="seg${submenu ? ' submenu' : ''}" role="group" aria-label="${esc(label)}" data-seg="${name}">${options.map(o =>
+    if(submenu)return subnav(label,options,current,{group:name});
+    return `<div class="seg" role="group" aria-label="${esc(label)}" data-seg="${name}">${options.map(o =>
         `<button type="button" data-value="${esc(o.value)}" aria-pressed="${o.value === current}">${esc(o.label)}</button>`).join('')}</div>`;
 }
 

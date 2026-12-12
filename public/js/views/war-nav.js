@@ -1,10 +1,10 @@
 import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
-import {esc} from '../util.js';
+import {routeSubnav} from '../subnav.js';
 import {store} from '../store.js';
 
 function nav(label,current,tabs){
-    return `<nav class="seg submenu member-subnav" aria-label="${esc(label)}">${tabs.map(([id,href,title])=>`<a href="${esc(href)}"${id===current?' aria-current="page"':''}>${esc(tr(title))}</a>`).join('')}</nav>`;
+    return routeSubnav(label,tabs.map(([id,href,title])=>[id,href,tr(title)]),current);
 }
 export function warNav(current){
     return nav('CW',current,[['current','#/wars','Current war'],...(store.session?.shared===true?[['plan','#/wars/plan','Edit war plan']]:[]),['history','#/wars/history','War archive'],['analysis','#/wars/analysis','War analysis']]);

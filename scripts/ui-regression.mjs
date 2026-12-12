@@ -45,6 +45,29 @@ const roundGeometry=new Map();
 const uiLanguage=process.env.UI_LANGUAGE==='en'?'en':'de';
 const widths=process.env.UI_QUICK==='1'?[1440,390]:[1440,768,390,320];
 await mkdir('ui-artifacts',{recursive:true});
+async function checkSubmenus(page,width,context){
+ const menus=await page.locator('[data-ui-subnav]:visible').evaluateAll(elements=>elements.map(el=>{
+  const rect=el.getBoundingClientRect(),children=[...el.children],style=getComputedStyle(el);
+  return {label:el.getAttribute('aria-label'),tag:el.tagName,role:el.getAttribute('role'),left:rect.left,right:rect.right,
+   display:style.display,gap:style.gap,active:children.filter(e=>e.matches('[aria-current="page"],[aria-pressed="true"]')).length,
+   items:children.map(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {tag:e.tagName,top:Math.round(r.top),width:r.width,height:r.height,left:r.left,right:r.right,overflow:e.scrollWidth-e.clientWidth,align:s.textAlign,padding:s.padding,font:s.fontSize,round:s.borderRadius};})};
+ }));
+ for(const menu of menus){
+  const msg=context+' / '+menu.label+' / '+width+' '+JSON.stringify(menu);
+  assert.equal(menu.active,1,'one selected nav item '+msg);
+  assert.ok(menu.left>=-1&&menu.right<=width+1,'submenu fits viewport '+msg);
+  assert.equal(menu.gap,'4px','shared menu gap '+msg);
+  assert.ok(menu.items.every(e=>e.tag===(menu.tag==='NAV'?'A':'BUTTON')&&e.align==='center'&&e.overflow<=2&&e.left>=menu.left-1&&e.right<=menu.right+1&&e.height>=(width<=899?44:36)),'consistent item geometry '+msg);
+  assert.equal(new Set(menu.items.map(e=>e.padding+'|'+e.font+'|'+e.round)).size,1,'consistent style '+msg);
+  assert.equal(menu.display,width<=599?'grid':'flex','shared responsive layout '+msg);
+  for(const top of new Set(menu.items.map(e=>e.top))){
+   const row=menu.items.filter(e=>e.top===top);
+   assert.ok(Math.max(...row.map(e=>e.height))-Math.min(...row.map(e=>e.height))<1,'aligned row '+msg);
+   if(width<=599&&row.length>1)assert.ok(Math.abs(row[0].width-row[1].width)<1,'balanced mobile row '+msg);
+  }
+ }
+ return menus.length;
+}
 try{
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
@@ -179,6 +202,7 @@ try{
      await page.locator('[data-overview-round="7"]').click();
      assert.match(await page.locator('.member-cwl-round').innerText(),uiLanguage==='en'?/Round 7/:/Runde 7/);
     }
+    await checkSubmenus(page,width,role+' / '+route);
     // Same round selector, geometry and public status on each surface.
     const roundNav=page.locator('[data-cwl-round-nav]:visible');
     if(await roundNav.count()){
@@ -214,6 +238,29 @@ try{
     checks.push({role,width,route,...result});
     console.log(JSON.stringify(checks.at(-1)));
     if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+role+'-'+width+'-'+(route.replaceAll('/','-')||'overview')+'.png',fullPage:true});
+   }
+  }
+  // Additional routes not covered by the original screenshot matrix. Check only
+  // the common nav contract here, so unrelated content redesigns remain separate.
+  for(const width of [1440,390]){
+   await page.setViewportSize({width,height:900});
+   const extra=['wars/history','wars/analysis','cwl/history','cwl/'+season+'/scorecard','members/composition','raids/combat'];
+   if(user.shared)extra.push('members/rules','members/value','members/recruitment','wars/plan','cwl/forecast/'+season);
+   for(const route of extra){
+    await page.goto(base+'/?subnav-audit='+width+'-'+encodeURIComponent(route)+'#/'+route,{waitUntil:'domcontentloaded'});
+    await page.locator('[data-ui-subnav]:visible').first().waitFor({timeout:20000});
+    assert.ok(await checkSubmenus(page,width,role+' / '+route)>0);
+   }
+   await page.goto(base+'/?subnav-profile='+width+'#/members/'+playerTag);
+   const profileNav=page.locator('#playerProfileNav');
+   await profileNav.waitFor({timeout:20000});
+   const tabs=await profileNav.locator('button').evaluateAll(es=>es.map(e=>e.dataset.profileTab));
+   assert.equal(tabs.includes('management'),user.shared===true);
+   assert.equal(tabs.includes('activity'),user.shared===true||role==='member');
+   for(const tab of tabs){
+    await profileNav.locator('[data-profile-tab="'+tab+'"]').click();
+    assert.equal(await profileNav.locator('[data-profile-tab="'+tab+'"]').getAttribute('aria-pressed'),'true');
+    assert.ok(await checkSubmenus(page,width,role+' / profile '+tab)>0);
    }
   }
   if(role==='admin'||role==='member'){

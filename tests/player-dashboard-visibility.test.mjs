@@ -6,7 +6,8 @@ test('dashboard uses separate profile tabs, shared assessment and collapsed arch
     const profile=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
     assert.doesNotMatch(dashboard,/pd-trends|pd-dist/);
     assert.doesNotMatch(dashboard,/<details class="card"/);
-    assert.match(profile,/class="seg submenu member-subnav" id="playerProfileNav"/);
+    assert.match(profile,/subnav\(tr\(\x27Player\x27\)/);
+    assert.match(profile,/id:\x27playerProfileNav\x27,hook:\x27data-profile-tab\x27/);
     assert.match(dashboard,/select\('profileRange'/);
     assert.match(dashboard,/id="pd-activity"/);
     assert.match(dashboard,/activityPanelHtml\(data.activity\)/);
@@ -32,7 +33,7 @@ test('profile overview shows monthly performance, activity, development and mana
  const profile=readFileSync(new URL('../public/js/views/player.js',import.meta.url),'utf8');
  assert.match(dashboard,/id="pd-overview-grid" data-profile-section="overview"/);
  for(const id of ['pd-overview-stars','pd-overview-activity','pd-overview-development'])assert.ok(dashboard.includes(id));
- assert.match(profile,/class="stack player-profile-layout"><nav class="seg submenu member-subnav"/);
+ assert.match(profile,/class="stack player-profile-layout">\$\{subnav\(/);
  assert.match(profile,/dashboardRoot\.after\(notes\)/);
  assert.match(profile,/Spendenverhältnis/);
 });

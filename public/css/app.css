@@ -239,7 +239,6 @@ a.card:hover { border-color: var(--line-strong); }
 }
 .seg::-webkit-scrollbar { display: none; }
 /* A page's sub-menu (switches between its views) sits centred above them. */
-.seg.submenu { display: flex; width: fit-content; margin-inline: auto; }
 .seg button, .seg.member-subnav a {
     border: 0; background: transparent; padding: 0 14px; height: 34px; border-radius: 9px;
     font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background 0.15s, color 0.15s;
@@ -1006,9 +1005,8 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
     .kpis.five > .kpi:last-child:nth-child(odd) { grid-column:1/-1; }
 
     /* Wrap instead of hiding choices beyond the edge. */
-    .seg, .seg.submenu { display:flex; flex-wrap:wrap; width:100%; gap:4px; overflow:visible; min-width:0; }
+    .seg { display:flex; flex-wrap:wrap; width:100%; gap:4px; overflow:visible; min-width:0; }
     .seg button, .seg.member-subnav a { flex:1 1 auto; height:auto; min-height:44px; padding:7px 10px; white-space:normal; line-height:1.25; text-align:center; justify-content:center; font-size:13px; min-width:0; overflow-wrap:anywhere; }
-    .seg.member-subnav a, .seg.member-subnav button { flex-basis:calc(25% - 4px); }
     .controls { gap:8px; width:100%; align-items:stretch; }
     .controls > .field { flex:1 1 125px; min-width:0 !important; max-width:100%; }
     .controls > .field:has(input[type="search"]), .controls > .ms, .controls > .seg, .controls > .chips { flex:1 1 100%; }
@@ -1120,7 +1118,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
     .card { padding:10px; }
     .war-hero { padding:0; }
     .kpi { padding:10px; }
-    .seg.member-subnav a, .seg.member-subnav button { flex-basis:calc(50% - 4px); }
     .member-offense-stat span { font-size:10px; }
     .pager-btns { gap:2px; }
     .pager-btns .pager-num, .pager-btns .pager-gap { font-size:12px; }
@@ -1343,9 +1340,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .player-league-rank-value { font-size:clamp(26px,4vw,36px); font-weight:700; line-height:1.12; }
 @media(max-width:600px){.player-profile-head{padding:14px}.player-profile-identity{gap:12px}.player-profile-townhall{width:72px;height:72px;flex-basis:72px}.player-profile-townhall img{width:66px;height:66px}}
 
-/* Event submenus share the same vertical rhythm as the CWL stack. */
-.seg.event-subnav { margin-bottom:16px; }
-@media(max-width:599px){.seg.event-subnav{margin-bottom:12px}}
 
 .overview-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .overview-section-head .card-title { font-size:17px; }
@@ -1753,8 +1747,10 @@ main .card-head > :is(.btn,.badge,.row-wrap) {flex:0 1 auto;max-width:100%;}
 main :is(.field,.controls,.seg.submenu,.table-wrap,.chart-box) {min-width:0;max-width:100%;}
 main :is(.btn,.select,.input) {border-radius:var(--ui-control-radius);}
 main :is(.btn,.chip) svg {flex:none;}
-main .seg.submenu {display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:0 auto var(--ui-gap);overflow:visible;}
-main .seg.submenu > :is(a,button) {min-width:0;max-width:100%;height:auto;min-height:34px;padding:7px 12px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;text-align:center;justify-content:center;}
+main .seg.submenu {display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:4px;width:fit-content;max-width:100%;margin:0 auto var(--ui-gap);overflow:visible;}
+main .stack > .seg.submenu {align-self:center;margin-bottom:0;}
+main .cwl-shared-comparison > .seg.submenu {margin-top:var(--ui-gap);}
+main .seg.submenu > :is(a,button) {display:flex;align-items:center;justify-content:center;flex:0 1 auto;min-width:0;max-width:100%;height:auto;min-height:36px;padding:7px 12px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;text-align:center;text-decoration:none;font-size:14px;}
 main .seg.submenu > :is([aria-current="page"],[aria-pressed="true"]) {background:var(--accent-bg);color:var(--accent);outline:1px solid var(--accent-solid);}
 main .kpi-label,main .kpi-sub {line-height:1.4;}
 main .kpi-value {font-variant-numeric:tabular-nums;}
@@ -1767,21 +1763,20 @@ main .table-scroll-hint:not([hidden]) {display:block;font-size:12px;margin:6px 0
 main .table-scroll-hint[hidden] {display:none;}
 @media (max-width:899px) {
     :root {--ui-gap:12px;}
-    main .seg.submenu > :is(a,button) {min-height:44px;}
+    main .seg.submenu > :is(a,button) {min-height:44px;font-size:13px;}
     main .controls > .field {flex:1 1 140px;}
     main .controls > .field > :is(.select,.input:not(.input-num)) {width:100%;}
 }
 @media (max-width:599px) {
-    main .seg.submenu {width:100%;}
-    main .seg.submenu > :is(a,button) {flex:1 1 calc(33.333% - 4px);padding:7px 8px;}
+    main .seg.submenu {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;}
+    main .seg.submenu > :is(a,button) {padding:7px 8px;}
+    main .seg.submenu > :last-child:nth-child(odd) {grid-column:1/-1;}
     main .card-head > :first-child {flex-basis:100%;}
     main .kpis > .kpi:last-child:nth-child(odd) {grid-column:1/-1;}
     main .badge:not(.member-new-badge) {max-width:100%;height:auto;min-height:24px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding-block:4px;}
     main .table .badge {white-space:nowrap;}
 }
-@media (max-width:360px) {
-    main .seg.submenu > :is(a,button) {flex-basis:calc(50% - 4px);}
-}
+
 
 .operational-card {display:grid;gap:12px}
 .operational-card .card-head {margin:0}
@@ -2309,21 +2304,16 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-planner-layout .cwl-availability-days {grid-template-columns:repeat(7,minmax(0,1fr))}
 .cwl-planner-layout .cwl-availability-day {padding:4px 1px}
 
-/* Planner workspace tabs use the same segmentation as CW and member views. */
-.cwl-planner-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.cwl-planner-tabs button {min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+/* Planner workspace layout. */
 .cwl-planner-panel {gap:20px;min-width:0}
 .cwl-planner-panel[hidden] {display:none!important}
 .cwl-planner-panel > .card {display:grid;gap:14px;min-width:0}
 .cwl-planner-panel > .card > .card-head {margin:0}
 .cwl-planner-global-actions {margin:0;flex-wrap:wrap}
 @media(max-width:600px){
- .cwl-planner-tabs button {font-size:12px;padding:8px 4px;line-height:1.35}
  .cwl-planner-panel {gap:16px}
  .cwl-planner-global-actions .btn {flex:1 1 125px}
 }
-.cwl-tactic-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.cwl-tactic-tabs button {min-height:44px}
 .cwl-planner-match-grid[hidden],.cwl-round-panel > [hidden] {display:none!important}
 .cwl-planner-match .cw-matchup-estimate {padding:10px 0}
 
@@ -2620,8 +2610,6 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 }
 
 /* Same header → centred submenu → content rhythm as CWL. */
-.player-profile-layout > #playerProfileNav {align-self:center;margin-bottom:0}
-@media(min-width:900px){#playerProfileNav > button {flex:none}}
 .profile-overview-grid {align-items:stretch}
 .profile-overview-grid > .card {min-width:0;height:100%}
 .profile-overview-grid .player-dashboard-card .chart-box.sm {height:230px}
