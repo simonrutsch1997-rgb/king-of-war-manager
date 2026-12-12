@@ -433,3 +433,16 @@ test('optional second attack is excused only with evidence, first still required
  assert.equal(cwMissedAttackDecision({...loss,opponent:{}},m,null,2),'unclear');
  assert.equal(cwMissedAttackDecision(w,m,{slots:{A:[{}, {target:'B'}]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T09:00:00Z'},2),'missed');
 });
+
+test('waiving a confirmed war event changes rule score but not actual attacks and stars',()=>{
+ const data=fixture(),settings=defaultRules();settings.graceDays=0;settings.rules.missed={enabled:true,value:0};
+ data.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
+ data.wars[0].clan.members[0].attacks=[{stars:2}];
+ const before=byTag(activityRows(data,settings,NOW)).A;
+ const events=before.ruleEvents.filter(e=>e.rule==='missed');assert.ok(events.length);
+ data.ruleOverrides=events.map(e=>({tag:'A',rule:e.rule,event_key:e.event_key,action:'waive'}));
+ const after=byTag(activityRows(data,settings,NOW)).A;
+ assert.equal(after.assessments.find(a=>a.rule==='missed').status,'pass');
+ assert.equal(after.missed,before.missed);assert.equal(after.avgStars,before.avgStars);assert.equal(after.attackCount,before.attackCount);
+ assert.ok(after.ruleEvents.filter(e=>e.rule==='missed').every(e=>e.waived));
+});
