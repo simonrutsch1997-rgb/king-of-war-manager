@@ -1,0 +1,159 @@
+name: Private D1 war report
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/d1-war-report.yml']
+
+permissions: {}
+
+jobs:
+  report:
+    if: github.event.repository.private == true && github.repository == 'simonrutsch1997-rgb/king-of-war-analysis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read current or latest regular war
+        env:
+          D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          D1_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt
+          import json
+          import os
+          import re
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          def abort(message):
+              raise SystemExit(message)
+
+          token = os.environ.get("D1_TOKEN", "")
+          account = os.environ.get("D1_ACCOUNT_ID", "")
+          database = os.environ.get("D1_DATABASE_ID", "")
+          if not token or not re.fullmatch(r"[0-9a-fA-F]{32}", account):
+              abort("Set the D1 secret and Cloudflare account variable.")
+
+          opener = urllib.request.build_opener(NoRedirect())
+          endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database"
+
+          def call(path, sql=None):
+              body = json.dumps({"sql": sql}).encode() if sql is not None else None
+              req = urllib.request.Request(endpoint + path, data=body, headers={
+                  "Authorization": "Bearer " + token,
+                  "Content-Type": "application/json",
+              })
+              try:
+                  with opener.open(req, timeout=20) as response:
+                      result = json.load(response)
+              except urllib.error.HTTPError as error:
+                  abort(f"Cloudflare D1 request failed (HTTP {error.code}).")
+              except (OSError, ValueError):
+                  abort("Cloudflare D1 request failed.")
+              if not isinstance(result, dict) or result.get("success") is not True:
+                  abort("Cloudflare rejected the D1 request.")
+              return result.get("result")
+
+          if not database:
+              matches = call("?" + urllib.parse.urlencode({"name": "coc-stats"}))
+              matches = [row for row in matches if row.get("name") == "coc-stats"]
+              if len(matches) != 1:
+                  abort("Set CLOUDFLARE_D1_DATABASE_ID to the production UUID.")
+              database = matches[0].get("uuid", "")
+          if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database):
+              abort("Invalid D1 database ID.")
+          if call("/" + database).get("name") != "coc-stats":
+              abort("Configured database does not match the production name.")
+
+          def select(sql):
+              result = call(f"/{database}/query", sql)
+              if len(result) != 1 or not result[0].get("success") or result[0].get("meta", {}).get("changes") != 0:
+                  abort("Fixed read query failed.")
+              return result[0]["results"]
+
+          rows = select("""
+              SELECT data, state, updated_at
+              FROM wars
+              WHERE ours = 1 AND kind = 'regular' AND state IN ('inWar', 'warEnded')
+              ORDER BY end_time DESC LIMIT 1
+          """)
+          if not rows:
+              print("No regular war snapshot was found.")
+              raise SystemExit(0)
+          latest = rows[0]
+          war = json.loads(latest["data"])
+          end = dt.datetime.strptime(war["endTime"], "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=dt.timezone.utc)
+          remaining = int((end - dt.datetime.now(dt.timezone.utc)).total_seconds() / 60)
+          final = latest["state"] == "warEnded"
+          phase = "final" if final else "live snapshot" if remaining > 0 else "final score unconfirmed"
+          own, enemy = war.get("clan", {}), war.get("opponent", {})
+          members = own.get("members") or []
+          size = war.get("teamSize")
+          limit = war.get("attacksPerMember", 2)
+
+          # Prevent untrusted clan and player names becoming runner commands.
+          def name(value):
+              return "".join(c for c in str(value or "unknown") if c.isprintable())[:80]
+
+          print(f"War report ({phase}). Snapshot time {name(latest['updated_at'])}.")
+          print(f"Opponent {name(enemy.get('name'))}. Stars {name(own.get('stars'))}–{name(enemy.get('stars'))}.")
+          print(f"Destruction {name(own.get('destructionPercentage'))}%–{name(enemy.get('destructionPercentage'))}%.")
+          print(f"Scheduled end {end.isoformat()}. Minutes remaining {max(0, remaining)}.")
+
+          if (
+              limit != 2 or not size or len(members) != size
+              or len({member.get("tag") for member in members if member.get("tag")}) != size
+              or war.get("finalizedFromWarLog")
+          ):
+              abort("Individual attack coverage is incomplete.")
+          counted = [(member, len(member.get("attacks") or [])) for member in members]
+          if any(count > limit for _, count in counted) or sum(count for _, count in counted) != own.get("attacks"):
+              abort("Individual attacks do not reconcile with the clan total.")
+
+          history = select("""
+              SELECT data FROM wars WHERE ours = 1 AND kind = 'regular'
+                AND state = 'warEnded'
+                AND COALESCE(json_extract(data, '$.finalizedFromWarLog'), 0) = 0
+                AND end_time < (SELECT MAX(end_time) FROM wars WHERE ours = 1
+                               AND kind = 'regular' AND state IN ('inWar', 'warEnded'))
+              ORDER BY end_time DESC LIMIT 30
+          """)
+          usage = {}
+          for row in history:
+              old = json.loads(row["data"])
+              clan = old.get("clan") or {}
+              roster = clan.get("members") or []
+              if len(roster) != old.get("teamSize") or not roster or old.get("attacksPerMember", 2) != 2:
+                  continue
+              if len({member.get("tag") for member in roster if member.get("tag")}) != len(roster):
+                  continue
+              counts = [len(member.get("attacks") or []) for member in roster]
+              if max(counts) > 2 or sum(counts) != clan.get("attacks"):
+                  continue
+              for member, count in zip(roster, counts):
+                  first, second, appearances = usage.get(member["tag"], (0, 0, 0))
+                  usage[member["tag"]] = (first + (count >= 1), second + (count == 2), appearances + 1)
+
+          first_open = sum(count == 0 for _, count in counted)
+          second_open = sum(count < 2 for _, count in counted)
+          label = "Unused" if final else "Unused at last recorded snapshot" if remaining <= 0 else "Open"
+          print(f"{label} first attacks {first_open}, second attacks {second_open}.")
+          if isinstance(size, int) and isinstance(own.get("stars"), int):
+              print(f"Maximum additional stars {max(0, 3 * size - own['stars'])}.")
+          if isinstance(enemy.get("attacks"), int):
+              print(f"Opponent unused slots at snapshot {max(0, limit * size - enemy['attacks'])}.")
+          for member, count in counted:
+              if count == 2:
+                  continue
+              first, second, appearances = usage.get(member["tag"], (0, 0, 0))
+              context = f"first {first}/{appearances}, second {second}/{appearances}" if appearances else "no comparable history"
+              print(f"Player {name(member.get('name'))}. Used {count}/2. Previous wars: {context}.")
+          PY
