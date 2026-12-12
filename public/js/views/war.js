@@ -75,7 +75,7 @@ export function combatSummary(war,side,phase){
     return `<div class="cw-attack-summary"><h3 class="card-title">${uiText("Kampfleistung ·")} ${esc(side.name||'')}</h3><div class="scout-kpis">${tile(uiText("Angriffsquote"),pc(usage),slots.remaining===null?uiText("Keine bestätigte Gesamtzahl"):(total-slots.remaining)+' / '+total+(" "+uiText("Angriffe")))}${tile(uiText("Dreisternequote"),pc(stats.tripleRate),stats.triples+(" "+uiText("Dreisterneangriffe")))}${tile(uiText("Ø Sterne"),stats.used?num(stats.avgStars,2)+' ★':'—',uiText("Pro bestätigtem Angriff"))}${tile(uiText("Ø Zerstörung"),stats.used?num(stats.avgDestruction,1)+'%':'—',uiText("Pro bestätigtem Angriff"))}</div><div class="cw-attack-charts"><div><h4 class="card-title">${uiText("Angriffsergebnisse")}</h4>${stats.used?`<div class="cw-star-chart">${stats.distribution.map((n,i)=>`<div><strong>${n}</strong><div class="cw-star-bar"><i style="height:${100*n/Math.max(1,...stats.distribution)}%"></i></div><span>${i} ★</span></div>`).join('')}</div>`:("<p class=\"note\">"+uiText("Keine bestätigten Einzelangriffe.")+"</p>")}</div><div><h4 class="card-title">${side===war.opponent?uiText("Unsere Verteidigung"):uiText("Gegnerische Basen")}</h4>${known?`<div class="scout-rush-bar">${categories.map(([label,n,cls])=>`<i class="${cls}" style="width:${100*n/war.teamSize}%" title="${label}: ${n}"></i>`).join('')}</div><div class="scout-rush-legend">${categories.map(([label,n,cls])=>`<div><i class="${cls}"></i><span>${label}</span><b>${n}</b></div>`).join('')}</div>`:("<p class=\"note\">"+uiText("Basisstatus nicht vollständig erfasst.")+"</p>")}</div></div><p class="note">${stats.used} ${uiText("bestätigte Einzelangriffe")}${confirmed?'':(" "+uiText("· Daten unvollständig"))}${uiText(". Angriffssterne sind nicht automatisch zusätzliche Clansterne.")}</p></div>`;
 }
 export function render(root, { id, current=false }) {
-    const state=viewState("war:"+id+":"+current,()=>({side:"plan",filter:"all",sort:"pos"}));
+    const state=viewState("war:"+id+":"+current,()=>({side:"plan",filter:"all",sort:"pos",matchFilter:"all"}));
     const war = store.wars.find(w => w.id === id)||store.cwl.flatMap(s=>s.wars||[]).find(w=>w.id===id);
     if (!war) {
         root.innerHTML = `<a class="back-link" href="${esc(backHref('#/wars'))}">${icons.back}${backLabel(tr("Wars"),tr("Back"))}</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
@@ -93,17 +93,17 @@ export function render(root, { id, current=false }) {
     state.lastWar = id;
     state.lastCurrent=current;
     const comparison=war.kind==='cwl'?roundComparison({fixed:true,war},[],war.teamSize):null;
-    const displayRoster=(side,key)=>comparison?comparison.rows.filter(r=>r[key]).map(r=>({...r[key],mapPosition:r.position})):side.members;
+    const displayRoster=(side,key)=>comparison?comparison.rows.filter(r=>r[key]).map(r=>({...r[key],mapPosition:r.position})):side.members||[];
     const ourMap=new Map(displayRoster(war.clan,'ours').map(m=>[m.tag,m]));
     const theirMap=new Map(displayRoster(war.opponent,'enemy').map(m=>[m.tag,m]));
 
-    const attacksOf = (list) => list.flatMap(m => m.attacks || []);
+    const attacksOf = (list=[]) => list.flatMap(m => m.attacks || []);
     const ourAtks = attacksOf(war.clan.members), theirAtks = attacksOf(war.opponent.members);
     const avg = (arr, k) => arr.length ? arr.reduce((s, a) => s + a[k], 0) / arr.length : null;
     const triples = (arr) => arr.filter(a => a.stars === 3).length;
     const left = (list) => list.reduce((s, m) => s + apm - (m.attacks || []).length, 0);
-    const cleanup = war.opponent.members.filter(m => { const s = m.bestOpponentAttack?.stars ?? 0; return s > 0 && s < 3; }).length;
-    const untouched = war.opponent.members.filter(m => !m.bestOpponentAttack).length;
+    const cleanup = (war.opponent.members||[]).filter(m => { const s = m.bestOpponentAttack?.stars ?? 0; return s > 0 && s < 3; }).length;
+    const untouched = (war.opponent.members||[]).filter(m => !m.bestOpponentAttack).length;
 
     root.innerHTML = `
         ${current?'':war.kind === 'cwl'
@@ -124,7 +124,7 @@ export function render(root, { id, current=false }) {
                 ${war.kind==='cwl'?cwlPlanOutput(war,odds,published,roundData):hasPlan?planCardHtml(war,{embedded:true}):''}
                 <div data-roster-panel>
                 <div class="controls" style="margin:12px 0">
-                    <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: phase==='ended'?uiText("Verpasste Angriffe"):tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter',uiText("Basisfilter"),[{value:'all',label:uiText("Alle")},{value:'open',label:uiText("Offene Gegnerbasen")},{value:'critical',label:uiText("Kritische Matchups")},{value:'done',label:uiText("3 Sterne")}],'all')}</div>
+                    <div data-attack-filters>${chips('filter', tr("Filter members"), [{ value: 'all', label: tr("Everyone") }, { value: 'left', label: phase==='ended'?uiText("Verpasste Angriffe"):tr("Attacks left") }, { value: 'noTriple', label: tr("No three-star") }], state.filter)}</div><div data-matchup-filters hidden>${chips('matchFilter',uiText("Basisfilter"),[{value:'all',label:uiText("Alle")},{value:'open',label:uiText("Offene Gegnerbasen")},{value:'critical',label:uiText("Kritische Matchups")},{value:'done',label:uiText("3 Sterne")}],state.matchFilter||'all')}</div>
                     ${select('sort', tr("Sort"), [{ value: 'pos', label: tr("Map position") }, { value: 'stars', label: tr("Stars") }, { value: 'th', label: tr("Town Hall") }], state.sort, { hideLabel: true })}
 
                 </div>
@@ -136,7 +136,7 @@ export function render(root, { id, current=false }) {
 
     const roster = mountPagedList(root.querySelector('#roster'), { className: 'roster', pageSize: 10, noun: 'bases', emptyHtml: ("<p class=\"empty\">" + tr("No members match this filter.") + "</p>") });
     const head = root.querySelector('#rosterHead');
-    let matchFilter='all';
+    let matchFilter=state.matchFilter||'all';
     const draw = () => {
         const showPlan = state.side==='plan';
         const plan = root.querySelector('[data-plan-card]');
@@ -150,7 +150,7 @@ export function render(root, { id, current=false }) {
         if (state.side === 'matchup') {
             const n = war.teamSize;
             const byPos = (list) => new Map(list.map(m => [m.mapPosition, m]));
-            const a = byPos(war.clan.members), b = byPos(war.opponent.members);
+            const a = byPos(war.clan.members||[]), b = byPos(war.opponent.members||[]);
             const comparison=war.kind==='cwl'?roundComparison({fixed:true,war},[],n):{compacted:false,rows:Array.from({length:n},(_,i)=>({position:i+1,ours:a.get(i+1),enemy:b.get(i+1)}))};
             const known=warAttackSlots(war,war.clan).players!==null&&warAttackSlots(war,war.opponent).players!==null;
             head.innerHTML='<p class="note">'+(comparison.compacted?uiText("CWL-Aufstellungsreihenfolge nach gespeicherten Kartenpositionen. Nummerierung innerhalb der jeweiligen Kriegsaufstellung; dies ist keine bestätigte Spiegelzuweisung."):uiText("Spiegelvergleich, unabhängig vom zugewiesenen Kriegsplan."))+(" "+uiText("Prognosen und tatsächlicher Basisstand sind getrennt.")+"</p>");
@@ -175,7 +175,7 @@ export function render(root, { id, current=false }) {
                 : (x, y) => x.mapPosition - y.mapPosition);
         roster.setItems(rows.map(m => rosterRow(m, targets, apm,state.side==='them',phase,confirmed,verdicts)));
     };
-    bindToggle(root,'matchFilter',v=>{matchFilter=v;draw();});
+    bindToggle(root,'matchFilter',v=>{matchFilter=v;state.matchFilter=v;draw();});
     bindToggle(root, 'side', v => { state.side = v; draw(); });
     bindToggle(root, 'filter', v => { state.filter = v; draw(); });
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
@@ -194,7 +194,7 @@ export function render(root, { id, current=false }) {
         return [side, m.mapPosition, m.name, m.townhallLevel, d?.mapPosition, d?.name, d?.townhallLevel, a.stars, a.destructionPercentage, a.order, a.duration];
     }));
     const header = [tr("Side"), tr("Pos"), tr("Attacker"), 'TH', tr("Target pos"), tr("Target"), tr("Target TH"), tr("Stars"), tr("Destruction %"), tr("Order"), tr("Duration (s)")];
-    const body = () => [...rowsFor(war.clan.members, theirMap, war.clan.name), ...rowsFor(war.opponent.members, ourMap, war.opponent.name)].sort((a, b) => a[9] - b[9]);
+    const body = () => [...rowsFor(war.clan.members||[], theirMap, war.clan.name), ...rowsFor(war.opponent.members||[], ourMap, war.opponent.name)].sort((a, b) => a[9] - b[9]);
     const title = tr("War vs {0}", war.opponent.name);
     bindExports(root, {
         xlsx: () => exportExcel(title, [
