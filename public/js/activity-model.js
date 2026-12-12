@@ -155,7 +155,7 @@ export function activityRows(data, settings, now = Date.now()) {
         const raidCoverageComplete = !relevantRaids.some(r=>!Array.isArray(r.rosterTags)||(r.rosterTags.includes(tag)&&!raids.includes(r)));
         const raidRate = eligibleRaids.length && raidCoverageComplete ? raidParticipated / eligibleRaids.length * 100 : null;
         const raidEvidence=eligibleRaids.map(r=>historicalRaidEvidence(r,tag));
-        const assessedRaids=eligibleRaids.filter(r=>tookPart(r)||activeEvent('raids','raid:'+r.startTime,r.startTime));
+        const assessedRaids=eligibleRaids.filter(r=>tookPart(r)||!historicalRaidEvidence(r,tag)||activeEvent('raids','raid:'+r.startTime,r.startTime));
         const assessedRaidEvidence=eligibleRaids.map(r=>({r,e:historicalRaidEvidence(r,tag)})).filter(({r,e})=>!e||e.rate==null||e.rate===1||activeEvent('raidAttacks','raid:'+r.startTime,r.startTime)).map(({e})=>e);
         const assessedRaidRate=raidCoverageComplete&&assessedRaids.length?assessedRaids.filter(tookPart).length/assessedRaids.length*100:raidCoverageComplete&&eligibleRaids.length?100:null;
         const assessedRaidAttackRate=raidCoverageComplete&&assessedRaidEvidence.every(e=>e?.rate!=null)&&eligibleRaids.length?(assessedRaidEvidence.length?100*assessedRaidEvidence.reduce((n,e)=>n+e.used,0)/assessedRaidEvidence.reduce((n,e)=>n+e.available,0):100):null;
@@ -206,6 +206,10 @@ export function activityRows(data, settings, now = Date.now()) {
                 // other criteria or earlier war history are not yet available.
                 const avg = relevantAttacks.reduce((sum,a) => sum + a.stars,0) / relevantAttacks.length;
                 assessment = result(key,avg >= target ? 'pass' : 'fail',avg,target);
+            }
+            if(assessment.status==='fail'&&['cw','stars','donations'].includes(key)){
+                const evidence=key==='donations'?donationWindow?.to:eligibleAttackWars.map(a=>a.date).sort().at(-1)||joined?.date||data.history?.trackingSince;
+                if(evidence){const eventKey='assessment:'+key+':'+evidence+':'+target;if(!activeEvent(key,eventKey,evidence))assessment={...assessment,status:'pass',waived:true};}
             }
             assessments.push(assessment);
         }
