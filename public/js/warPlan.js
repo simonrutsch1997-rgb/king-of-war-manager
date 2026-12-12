@@ -139,7 +139,8 @@ export const VERDICTS = {
     cleanup: { label: 'Allowed: clean-up', tone: 'prep' },
     violation: { label: 'Violation', tone: 'loss' },
     unclear: { label: "Can't tell", tone: 'warn' },
-    missed: { label: 'Missed attack', tone: 'loss' }
+    missed: { label: 'Missed attack', tone: 'loss' },
+    excused: { label: 'Allowed', tone: 'prep' }
 };
 
 
