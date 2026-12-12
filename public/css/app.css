@@ -2135,14 +2135,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-history-bars b{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
 
-/* CW analysis: report entry cards and responsive, sortable evidence cards. */
-/* Entry links use the dashboard action row, not bespoke report tiles. */
-.cw-analysis-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:8px;width:100%;margin:0}
-.cw-analysis-grid>.dashboard-action-entry{align-items:stretch}
-.cw-analysis-grid .cw-analysis-tile{min-height:64px;background:var(--surface);transition:border-color .15s}
-.cw-analysis-grid .cw-analysis-tile:hover,.cw-analysis-grid .cw-analysis-tile:focus-visible{border-color:var(--accent)}
-.cw-analysis-next{display:grid;place-items:center;color:var(--muted)}
-.cw-analysis-next svg{width:18px;height:18px;transform:rotate(180deg)}
+/* CW analysis: responsive, sortable evidence cards. */
 .cw-report-card-list{display:grid;gap:8px;align-items:stretch}
 .cw-report-card-list.report-player-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .cw-report-card-list.report-clan-list{display:flex;flex-wrap:wrap;gap:10px}

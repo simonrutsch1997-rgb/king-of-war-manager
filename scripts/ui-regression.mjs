@@ -913,14 +913,11 @@ async function checkCwAnalysis(){
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:900});
    await page.goto(base+'/#/wars/analysis');
-   await page.locator('.cw-analysis-tile').first().waitFor({timeout:20000});
-   assert.equal(await page.locator('.cw-analysis-tile').count(),reports.length);
-   const rects=await page.locator('.cw-analysis-tile').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,w:r.width,h:r.height,y:r.y};}));
-   assert.ok(rects.every((r,i)=>Math.abs(r.w-rects[0].w)<1&&Math.abs(r.h-rects[0].h)<1&&Math.abs(r.x-rects[0].x)<1&&(!i||r.y>=rects[i-1].y+rects[i-1].h)), 'equal stacked analysis entries');
-   assert.ok(await page.locator('.cw-analysis-tile.dashboard-action-row').count()===reports.length,'shared dashboard action rows');
-   const head=await page.locator('main > .section-page-header, main > .page-head').first().boundingBox();
-   assert.ok(Math.abs(rects[0].x-head.x)<1&&Math.abs(rects[0].w-head.width)<1,'analysis rows use standard content edges');
-
+   await page.locator('#mpKpis .kpi').first().waitFor({timeout:20000});
+   const analysisNav=page.locator('.section-page-header .section-page-nav').last();
+   assert.equal(await analysisNav.locator('a').count(),reports.length,'only accessible analysis tabs');
+   assert.equal(await analysisNav.locator('[aria-current="page"]').getAttribute('href'),'#/wars/analysis/member-performance','default analysis tab');
+   assert.equal(await page.locator('.cw-analysis-tile,.cw-analysis-grid').count(),0,'no redundant report menu');
 
    for(const [route,kpis,detail] of reports){
     await page.goto(base+'/?analysis='+width+'#/wars/analysis/'+route);
@@ -988,6 +985,11 @@ async function checkSectionHeaders(){
      assert.ok(Math.abs(n.left-geometry.titleLeft)<2&&Math.abs(n.right-geometry.titleRight)<2,route+' nav full width');
      assert.equal(n.active,1,route+' one active link');
      for(const y of new Set(n.children.map(x=>x.y))){const row=n.children.filter(x=>x.y===y);assert.ok(row.every(x=>Math.abs(x.w-row[0].w)<2),route+' even nav widths');}
+    }
+    if(route==='wars/analysis'){
+     await page.locator('#mpKpis .kpi').first().waitFor();
+     assert.equal(await nav.last().locator('a').count(),admin?5:3,'accessible analysis tabs');
+     assert.equal(await page.locator('.cw-analysis-tile,.cw-analysis-grid').count(),0,'no redundant menu');
     }
     const allExports=page.locator('main .page-head [data-export]');assert.equal(await allExports.count(),await frame.locator('[data-export]').count(),route+' exports in frame');
     if(route===profile){

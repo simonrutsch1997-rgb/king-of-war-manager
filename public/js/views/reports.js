@@ -849,24 +849,21 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Reports")}</h1>${noDataMessage()}`; return; }
     const allowed = warSection ? ['member-performance','attack-usage','war-stats','predictions','war-plan'] : memberSection ? ['membership','inactive','roster','donations'] : eventSection === 'raids' ? ['raids'] : eventSection === 'games' ? ['clan-games'] : [];
     const visibleReports=REPORTS.filter(r=>allowed.includes(r.id)&&(store.session?.shared===true||!['inactive','donations','predictions','war-plan'].includes(r.id)));
-    const report = visibleReports.find(r => r.id === id);
-
-    if (!report && !warSection) {
+    const requestedReport = visibleReports.find(r => r.id === id);
+    // The analysis entry now opens the first accessible report directly.
+    // Its existing tab navigation is the sole report selector.
+    const report = requestedReport || (warSection ? visibleReports[0] : null);
+    if (!report) {
         root.innerHTML = noDataMessage();
         return;
     }
-    if (!report) {
-        root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("War analysis")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>${warNav('analysis')}
-            <nav class="cw-analysis-grid" aria-label="${tr("War analysis")}">${visibleReports.map(r=>`<div class="dashboard-action-entry"><a class="list-item overview-list-row dashboard-action-row cw-analysis-tile" href="#/wars/analysis/${r.id}"><span class="overview-list-icon" aria-hidden="true">${r.icon}</span><div class="li-main"><div class="li-title">${r.title}</div><div class="li-sub">${({'member-performance':uiText("Angriffe, Sterne und Verteidigung"),'attack-usage':uiText("Genutzte Angriffe je Krieg"),'war-stats':uiText("Ergebnisse und Monatsverlauf"),predictions:uiText("Prognose und tatsächliches Ergebnis"),'war-plan':uiText("Zielregeln und verpasste Angriffe")})[r.id]||r.desc}</div></div><span class="li-end cw-analysis-next" aria-hidden="true">${icons.back}</span></a></div>`).join('')}</nav>`;
-        frameSectionHeader(root);
-        return;
-    }
+    id = report.id;
 
-    root.innerHTML = `${warSection?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel(uiText("Kriegsanalyse"),tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?uiText("Überfallhistorie"):eventSection==='raids'&&eventTab==='players'?uiText("Spielerstatistik"):report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?uiText("Abgeschlossene Wochenenden und Entwicklung der Clanstadt"):report.desc}</p></div>${exportButtons()}</div>
+    root.innerHTML = `${warSection&&requestedReport?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel(uiText("Kriegsanalyse"),tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?uiText("Überfallhistorie"):eventSection==='raids'&&eventTab==='players'?uiText("Spielerstatistik"):report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?uiText("Abgeschlossene Wochenenden und Entwicklung der Clanstadt"):report.desc}</p></div>${exportButtons()}</div>
         ${warSection?warNav('analysis')+routeSubnav(tr('War analysis'),visibleReports.map(r=>[r.id,'#/wars/analysis/'+r.id,({'member-performance':uiText("Kampfleistung"),'attack-usage':tr("Attack usage"),'war-stats':uiText("Statistiken"),predictions:tr("Prediction track record"),'war-plan':tr("Violations")})[r.id]||r.title]),id):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = viewState("report:"+report.id+":"+String(eventTab),()=>({}));
-    s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });
+    s.rerender = () => render(root, { id: requestedReport?.id, memberSection, warSection, eventSection, eventTab });
     s.eventTab=eventTab;
     if (arg) s.arg = arg;
     if(id==='inactive'&&s.monitorFilter===undefined)s.monitorFilter=arg||'all';
