@@ -63,7 +63,7 @@ function playerTile(r,s,href=playerLink(r.tag)){
 /** Same KPI tiles in the dashboard and the event detail. Only the border
  * indicates reached thresholds; the observed score/limit calculation is unchanged. */
 export function gameRewardTiersHtml(tiers,value){
-    return '<div class="dashboard-games-tiers" aria-label="'+esc(uiText("Belohnungsstufen"))+'">'+tiers.map((threshold,i)=>
+    return '<div class="dashboard-games-tiers" data-standard-row="'+(tiers.length<=6)+'" aria-label="'+esc(uiText("Belohnungsstufen"))+'">'+tiers.map((threshold,i)=>
         kpi(uiText("Stufe")+' '+(i+1),num(threshold),'','',{className:Number.isFinite(value)&&value>=threshold?'reached':''})
     ).join('')+'</div>';
 }

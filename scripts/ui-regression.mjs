@@ -286,7 +286,7 @@ async function checkKpis(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const tag=(shared?clan.memberList[0].tag:user.tag).slice(1);
-  const routes=process.env.UI_SCOPE==='rewards'?['','games']:shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  const routes=process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -297,7 +297,7 @@ async function checkKpis(){
     if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
     if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
     if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
-    if(process.env.UI_SCOPE==='rewards'){
+    if(process.env.UI_SCOPE==='rewards'&&['','games'].includes(route)){
       await page.locator('.dashboard-games-tiers .kpi').first().waitFor();
       const tiers=await page.locator('.dashboard-games-tiers').evaluate(el=>{
         const cards=[...el.querySelectorAll('.kpi')],normal=document.createElement('div');
@@ -305,15 +305,39 @@ async function checkKpis(){
         const base={bg:s.backgroundColor,shadow:s.boxShadow,width:s.borderTopWidth,radius:s.borderRadius,border:s.borderTopColor};normal.remove();
         const green=getComputedStyle(document.documentElement).getPropertyValue('--good').trim();
         const swatch=document.createElement('div');swatch.style.color=green;el.append(swatch);const good=getComputedStyle(swatch).color;swatch.remove();
-        return {base,good,rows:cards.map(c=>{const s=getComputedStyle(c),r=c.getBoundingClientRect();return {reached:c.classList.contains('reached'),bg:s.backgroundColor,shadow:s.boxShadow,radius:s.borderRadius,borders:[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],widths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],fits:c.scrollWidth<=c.clientWidth+2&&r.right<=innerWidth+1};})};
+        return {base,good,standard:el.dataset.standardRow==='true',rows:cards.map(c=>{const s=getComputedStyle(c),r=c.getBoundingClientRect();return {top:r.top,left:r.left,right:r.right,reached:c.classList.contains('reached'),bg:s.backgroundColor,shadow:s.boxShadow,radius:s.borderRadius,borders:[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],widths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],fits:c.scrollWidth<=c.clientWidth+2&&r.right<=innerWidth+1};})};
       });
       assert.ok(tiers.rows.length>0);
+      if(width>=760&&tiers.standard)assert.equal(new Set(tiers.rows.map(r=>r.top)).size,1,'desktop reward tiers remain on one row');
       for(const row of tiers.rows){
         assert.equal(row.bg,tiers.base.bg);assert.equal(row.shadow,tiers.base.shadow);assert.equal(row.radius,tiers.base.radius);
         assert.ok(row.widths.every(w=>w===tiers.base.width));
         assert.ok(row.borders.every(c=>c===(row.reached?tiers.good:tiers.base.border)));
         assert.ok(row.fits);
       }
+    }
+    if(process.env.UI_SCOPE==='rewards'){
+      if(route==='members')await page.locator('.member-status-summary .kpi').first().waitFor();
+      const defects=await page.evaluate(()=>{
+        const failures=[];
+        for(const el of document.querySelectorAll('main :is(.kpi.member-status-button,.member-kpi-card,.assessment-player,.dashboard-action-row,.dashboard-recent-results .overview-result,.dashboard-detail-matchup,.dashboard-departed-player,.activity-status-cell,.dashboard-status-tile,.matrix-cell)')){
+          if(!el.getClientRects().length)continue;
+          const s=getComputedStyle(el),colors=[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],widths=[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth];
+          if(new Set(colors).size!==1||new Set(widths).size!==1||widths[0]!=='1px'||s.boxShadow.includes('inset'))failures.push({type:'partial-frame',className:el.className,colors,widths,shadow:s.boxShadow});
+        }
+        for(const group of document.querySelectorAll('main :is(.dashboard-games-tiers,.kpis)')){
+          if(!group.getClientRects().length||getComputedStyle(group).display!=='flex')continue;
+          const bounds=group.getBoundingClientRect(),rows=new Map();
+          for(const child of group.children){
+            if(!child.getClientRects().length)continue;
+            const r=child.getBoundingClientRect(),key=Math.round(r.top),row=rows.get(key)||[];
+            row.push(r);rows.set(key,row);
+          }
+          for(const row of rows.values())if(Math.abs(Math.min(...row.map(r=>r.left))-bounds.left)>2||Math.abs(Math.max(...row.map(r=>r.right))-bounds.right)>2)failures.push({type:'incomplete-row',className:group.className,count:row.length});
+        }
+        return failures;
+      });
+      assert.deepEqual(defects,[],'full card borders and complete KPI rows '+role+' '+route+' '+width);
     }
     const result=await page.evaluate(()=>{
       const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';

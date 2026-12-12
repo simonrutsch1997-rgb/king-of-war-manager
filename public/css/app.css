@@ -1295,13 +1295,14 @@ details.disclosure > div { padding-bottom: 14px; }
 .monitor-missing {background:transparent;border:1px solid var(--line)}
 .monitor-note {border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}
 #monitorAbsence[hidden] {display:none}
-#monitorTable tbody tr td:first-child {border-left:3px solid var(--activity-status-color,var(--line))}
+#monitorTable tbody tr {outline:1px solid var(--activity-status-color,var(--line));outline-offset:-1px}
 
 /* Rule-by-rule management assessment: visible immediately, with compact history below. */
 .management-rule-list { display:grid; gap:4px; margin:12px 0; }
 .management-rule-row { display:grid; grid-template-columns:minmax(110px,2fr) minmax(52px,1fr) minmax(52px,1fr) minmax(80px,1.2fr); gap:8px; align-items:center; padding:8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
 .management-rule-header { font-size:12px; color:var(--muted); }
-.management-rule-failed { border-left:3px solid var(--bad); }
+.management-rule-row:not(.management-rule-header) {border:1px solid var(--line);border-radius:var(--radius-sm)}
+.management-rule-failed:not(.management-rule-header) {border-color:var(--bad)}
 .management-rule-row .badge { justify-self:start; white-space:normal; }
 .management-notes { margin-top:12px; }
 .management-notes summary { cursor:pointer; font-weight:600; }
@@ -1517,7 +1518,7 @@ details.disclosure > div { padding-bottom: 14px; }
 /* Roster management: responsive, compact cards and a shared performance view. */
 .kpis.member-status-summary {grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .member-status-button {text-align:start;cursor:pointer;font:inherit;color:var(--text);width:100%}
-.member-status-button[aria-pressed=true] {outline:1px solid var(--accent);outline-offset:-1px;background:var(--surface-2)}
+.member-status-button[aria-pressed=true] {border-color:var(--accent);background:var(--surface-2)}
 .member-status-button .kpi-value {display:block;font-variant-numeric:tabular-nums}
 .member-performance-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .member-performance-metrics>div {display:flex;flex-direction:column;gap:4px;padding:9px;border:1px solid var(--line);border-radius:6px;min-width:0}
@@ -1534,7 +1535,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .matrix-axis-heading {font-size:12px;font-weight:600;color:var(--muted)}
 .matrix-axis-bottom {text-align:right}
 .matrix-quadrants {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
-.matrix-cell {--zone:var(--info);--zone-bg:var(--info-bg);display:flex;flex-direction:column;gap:7px;min-width:0;padding:16px;text-align:left;border:1px solid var(--line);border-left:3px solid var(--zone);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text);font:inherit;cursor:pointer}
+.matrix-cell {--zone:var(--info);--zone-bg:var(--info-bg);display:flex;flex-direction:column;gap:7px;min-width:0;padding:16px;text-align:left;border:1px solid var(--zone);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text);font:inherit;cursor:pointer}
 .matrix-cell-good {--zone:var(--good);--zone-bg:var(--good-bg)}
 .matrix-cell-bad {--zone:var(--bad);--zone-bg:var(--bad-bg)}
 .matrix-cell-warn {--zone:var(--warn);--zone-bg:var(--warn-bg)}
@@ -1695,7 +1696,7 @@ details.disclosure > div { padding-bottom: 14px; }
     .player-profile-sections .ps-card .seg {max-width:100%;flex-wrap:wrap;overflow:visible}
     .player-profile-sections .ps-card .seg button {height:auto;min-height:34px;white-space:normal;padding:5px 8px}
 }
-.member-card.member-recruit-reject {--activity-status-color:var(--bad);background:var(--bad-bg);border:2px solid var(--bad)}
+.member-card.member-recruit-reject {--activity-status-color:var(--bad);background:var(--bad-bg);border-color:var(--bad)}
 .member-card .recruitment-summary {display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0;font-size:12px;overflow-wrap:anywhere}
 .member-card.member-recruit-reject .recruitment-summary {border-color:var(--bad);color:var(--bad)}
 
@@ -1872,7 +1873,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-cwl-match-players>div+div{border-left:1px solid var(--line);padding-left:10px}
 .member-cwl-player{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .member-cwl-player>div{flex:1;min-width:0;overflow-wrap:anywhere}
-.member-cwl-personal{border:1px solid var(--line);border-left:3px solid var(--good);border-radius:var(--radius-sm);padding:10px;display:grid;gap:8px;min-width:0;background:var(--surface-2)}
+.member-cwl-personal{border:1px solid var(--good);border-radius:var(--radius-sm);padding:10px;display:grid;gap:8px;min-width:0;background:var(--surface-2)}
 
 /* Shared responsive guardrails for current war and member cards. */
 .overview-war-group,.member-dashboard-targets,.member-target-card,.member-cwl-round,
@@ -2147,7 +2148,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-editor-step{border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;gap:12px;min-width:0}
 .cw-strategy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cw-strategy-choice{display:grid;gap:6px;align-content:start;text-align:left;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere}
-.cw-strategy-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cw-strategy-choice[aria-pressed=true]{border-color:var(--accent)}
 .cw-editor-save{position:sticky;bottom:0;z-index:3;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;box-shadow:0 -4px 12px #0001}
 .cw-history-period{margin-bottom:0}.cw-history-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:8px 0;gap:10px}
 .cw-history-card:last-child{border-bottom:1px solid var(--line)}
@@ -2481,8 +2482,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-alert-strip {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:34px;padding:7px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--activity-status-color,var(--muted));font-size:12px;min-width:0}
 .member-alert-strip strong,.member-alert-strip span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .member-alert-strip span {font-size:11px;color:var(--muted)}
-.member-kpi-card.member-alert-kick,.member-kpi-card.member-alert-violation {border:2px solid var(--bad);box-shadow:inset 3px 0 var(--bad)}
-.member-kpi-card.member-alert-inactive {border:2px solid var(--warn);box-shadow:inset 3px 0 var(--warn)}
+.member-kpi-card.member-alert-kick,.member-kpi-card.member-alert-violation {border-color:var(--bad);box-shadow:none}
+.member-kpi-card.member-alert-inactive {border-color:var(--warn);box-shadow:none}
 .member-alert-kick .member-alert-strip,.member-alert-violation .member-alert-strip {background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
 .member-alert-inactive .member-alert-strip {background:var(--surface-2);border-color:var(--warn);color:var(--warn)}
 .member-alert-strip.is-alert strong {font-weight:750}
@@ -2507,10 +2508,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-name-row {display:flex;align-items:center;gap:5px;min-width:0}
 .member-name-row .li-title {flex:1;min-width:0}
 .member-name-row .member-new-badge {flex:none}
-.member-status-button.win {border-top:2px solid var(--good)}
-.member-status-button.warn {border-top:2px solid var(--warn)}
-.member-status-button.loss {border-top:2px solid var(--bad)}
-.member-status-button.prep {border-top:2px solid var(--info)}
+
 
 /* Matrix coverage KPIs use the shared dashboard cards; no extra roster filters. */
 .kpis.matrix-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -2523,8 +2521,12 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .assessment-tile.win .kpi-value{color:var(--good)}
 .assessment-tile.warn .kpi-value{color:var(--warn)}
 .assessment-tile.loss .kpi-value{color:var(--bad)}
-.assessment-tile[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.assessment-player{border:1px solid var(--line);border-left:3px solid var(--activity-status-color,var(--line));border-radius:10px;margin-top:8px;overflow:hidden}
+.assessment-kpis .assessment-tile[aria-pressed=true]{border-color:var(--accent);background:var(--surface);box-shadow:none}
+.member-status-button.win,.assessment-kpis .assessment-tile.win{border-color:var(--good)}
+.member-status-button.warn,.assessment-kpis .assessment-tile.warn{border-color:var(--warn)}
+.member-status-button.loss,.assessment-kpis .assessment-tile.loss{border-color:var(--bad)}
+.member-status-button.prep,.assessment-kpis .assessment-tile.prep{border-color:var(--info)}
+.assessment-player{border:1px solid var(--activity-status-color,var(--line));border-radius:10px;margin-top:8px;overflow:hidden}
 .assessment-player.assessment-critical{border-color:var(--bad);background:var(--bad-bg)}
 .assessment-player>summary{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 64px 14px;gap:12px;align-items:center;padding:12px;cursor:pointer;list-style:none}
 .assessment-player>summary::-webkit-details-marker{display:none}
@@ -2656,7 +2658,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-activity-donut strong{font-size:30px;font-variant-numeric:tabular-nums;line-height:1}
 .dashboard-activity-donut span{font-size:11px;color:var(--muted)}
 .dashboard-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.dashboard-status-tile{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:9px 8px;border-left:3px solid var(--status-color);border-radius:5px;background:var(--surface-2);text-decoration:none;color:var(--text)}
+.dashboard-status-tile{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:9px 8px;border:1px solid var(--status-color);border-radius:5px;background:var(--surface-2);text-decoration:none;color:var(--text)}
 .dashboard-status-tile span{font-size:11px;overflow-wrap:anywhere}.dashboard-status-tile strong{font-size:19px;color:var(--status-color);font-variant-numeric:tabular-nums}
 .overview-dashboard .overview-mini-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .overview-dashboard .overview-mini-grid .overview-stat{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -2757,7 +2759,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .activity-kpi-lead strong small{font-size:16px;color:var(--muted)}
 .activity-lead-alert strong{color:var(--warn)}
 .activity-status-matrix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.activity-status-cell{display:grid;grid-template-columns:1fr auto;gap:7px;padding:9px;border-radius:6px;border:1px solid var(--line);border-left:3px solid var(--status-color);color:inherit;text-decoration:none;min-width:0}
+.activity-status-cell{display:grid;grid-template-columns:1fr auto;gap:7px;padding:9px;border-radius:6px;border:1px solid var(--status-color);color:inherit;text-decoration:none;min-width:0}
 .activity-status-cell>span{grid-column:1/-1;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
 .activity-status-cell strong{font-size:23px;line-height:1;color:var(--status-color)}
 .activity-status-cell small{font-size:11px;color:var(--muted);align-self:end}
@@ -2813,7 +2815,14 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .activity-status-list i{width:8px;height:8px;background:var(--status-color);border-radius:2px;flex:none}
 .activity-status-list strong,.activity-status-list small{text-align:right;font-variant-numeric:tabular-nums}
 .activity-status-list small{color:var(--muted)}
-.dashboard-games-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin:10px 0}
+.dashboard-games-tiers{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dashboard-games-tiers>.kpi{flex:1 1 95px;--kpi-padding:10px 8px;--kpi-value-size:clamp(15px,1.55vw,22px)}
+.overview-event-card{container-type:inline-size}
+.overview-event-card .dashboard-games-tiers{gap:6px}
+.overview-event-card .dashboard-games-tiers>.kpi{flex-basis:74px;--kpi-padding:8px 5px;--kpi-value-size:16px;--kpi-label-size:11px}
+@media(min-width:760px){.dashboard-games-tiers[data-standard-row=true]{flex-wrap:nowrap}.dashboard-games-tiers[data-standard-row=true]>.kpi{flex:1 1 0}}
+@media(max-width:759px){.dashboard-games-tiers>.kpi,.overview-event-card .dashboard-games-tiers>.kpi{flex:1 1 76px;--kpi-value-size:16px}}
+@media(min-width:760px){@container(max-width:420px){.overview-event-card .dashboard-games-tiers{gap:4px}.overview-event-card .dashboard-games-tiers>.kpi{--kpi-padding:8px 3px;--kpi-value-size:clamp(11px,3.5cqw,15px)}}}
 .dashboard-games-tiers>.kpi.reached{border-color:var(--good)}
 .recruit-compare{display:grid;gap:8px}
 .recruit-compare-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px;background:var(--surface-2);border-radius:8px}
@@ -2854,10 +2863,10 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-comparison-prior{font-size:15px;color:var(--muted);overflow-wrap:anywhere}
 .dashboard-performance-kpis .kpi,.dashboard-personal-performance .kpi{border-radius:8px;min-width:0}
 .dashboard-personal-performance .dashboard-personal-metrics{gap:8px}
-.dashboard-recent-results .overview-result{border-top:3px solid var(--line)}
-.dashboard-recent-results .dashboard-result-win{border-top-color:var(--good)}
-.dashboard-recent-results .dashboard-result-loss{border-top-color:var(--bad)}
-.dashboard-recent-results .dashboard-result-draw{border-top-color:var(--warn)}
+.dashboard-recent-results .overview-result{border:1px solid var(--line)}
+.dashboard-recent-results .dashboard-result-win{border-color:var(--good)}
+.dashboard-recent-results .dashboard-result-loss{border-color:var(--bad)}
+.dashboard-recent-results .dashboard-result-draw{border-color:var(--warn)}
 .dashboard-recent-results .overview-result-score small{font-size:12px;color:var(--muted)}
 .dashboard-membership-alert{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .dashboard-membership-alert>div{display:grid;gap:5px;background:var(--surface-2);padding:10px;border-radius:8px}
@@ -2907,10 +2916,10 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .activity-participation-row .overview-meter{height:5px}
 .activity-participation-label{font-weight:600}
 .action-overview-lead{padding:10px 12px;background:var(--surface-2);border-radius:8px;align-items:center}
-.dashboard-action-row{border-left:3px solid var(--line);padding-left:12px}
-.dashboard-action-row[data-tone="danger"]{border-left-color:var(--bad)}
-.dashboard-action-row[data-tone="warning"]{border-left-color:var(--warn)}
-.dashboard-action-row[data-tone="info"]{border-left-color:var(--info)}
+.dashboard-action-entry>.dashboard-action-row{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px}
+.dashboard-action-entry>.dashboard-action-row[data-tone="danger"]{border-color:var(--bad)}
+.dashboard-action-entry>.dashboard-action-row[data-tone="warning"]{border-color:var(--warn)}
+.dashboard-action-entry>.dashboard-action-row[data-tone="info"]{border-color:var(--info)}
 .dashboard-action-row .li-sub{white-space:normal;overflow-wrap:anywhere}
 .overview-dashboard .dashboard-comparison-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
 .dashboard-comparison-evidence{display:grid;gap:3px;border-top:1px solid var(--line);padding-top:7px}
@@ -2948,7 +2957,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 
 /* League distribution: readable axis, actual counts, and a visible median/mode. */
 .dashboard-league-card .league-kpi-grid>div{border:1px solid var(--line);align-content:start}
-.dashboard-league-card .league-kpi-grid>div:first-child{border-top:2px solid var(--series-1)}
+.dashboard-league-card .league-kpi-grid>div:first-child{border-color:var(--series-1)}
 .league-chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 0 8px;flex-wrap:wrap}
 .league-chart-plot{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;min-width:0}
 .league-chart-scale{height:144px;margin-top:39px;display:flex;flex-direction:column;justify-content:space-between;align-items:end;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
@@ -3046,8 +3055,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-matchup-kpis strong{font-size:23px}
 .dashboard-matchup-filters{flex-wrap:wrap;margin:12px 0}
 .dashboard-detail-matchup[hidden]{display:none}
-.dashboard-detail-matchup[data-matchup-quality="critical"]{border-left:3px solid var(--bad)}
-.dashboard-detail-matchup[data-matchup-quality="good"]{border-left:3px solid var(--good)}
+.dashboard-detail-matchup[data-matchup-quality="critical"]{border-color:var(--bad)}
+.dashboard-detail-matchup[data-matchup-quality="good"]{border-color:var(--good)}
 .dashboard-recruitment .recruit-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dashboard-recruitment .recruit-compare-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--surface-2);padding:12px;border-radius:8px}
 .dashboard-recruitment .recruit-goal-heading,.dashboard-recruitment .recruit-compare-row>div:last-child{grid-column:1/-1}
@@ -3304,7 +3313,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-war-usage-label strong{font-weight:600}
 
 .dashboard-departed-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
-.dashboard-departed-player{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:var(--radius-sm);background:var(--surface-2)}
+.dashboard-departed-player{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-color:var(--bad);border-radius:var(--radius-sm);background:var(--surface-2)}
 .dashboard-departed-player>img{width:36px;height:36px;object-fit:contain;flex:none}
 .dashboard-departed-player>div{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
 .dashboard-departed-player>.badge{flex:none}
@@ -3559,4 +3568,22 @@ select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
  .dashboard-league-card .league-histogram-track{grid-column:3;grid-row:1;height:10px;align-items:center;justify-content:start;background:var(--surface-3);border:0;border-radius:5px}
  .dashboard-league-card .league-histogram-track i{height:100%;width:var(--league-bar);border-radius:5px}
  .dashboard-league-card .league-histogram-column strong{grid-column:4;grid-row:1;text-align:end}
+}
+
+/* Complete KPI rows: expandable tiles fill the available width. The roster's
+   player-card grid is intentionally not subject to this rule. */
+.kpis:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden]))){
+    display:flex;flex-wrap:wrap;--kpi-columns:4;--kpi-layout-gap:12px;gap:var(--kpi-layout-gap);
+}
+.kpis:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden])))>.kpi{
+    flex:1 1 max(min(100%,115px),calc((100% - (var(--kpi-columns) - 1)*var(--kpi-layout-gap))/var(--kpi-columns)));
+    width:auto;
+}
+.kpis.five:has(>.kpi),.kpis.five-md:has(>.kpi){--kpi-columns:5}
+.kpis.dashboard-kpis-three:has(>.kpi),.dashboard-season .kpis:has(>.kpi),#playerQuickAssessment .kpis:has(>.kpi){--kpi-columns:3}
+.kpis.member-status-summary:has(>.kpi){--kpi-columns:7;--kpi-layout-gap:8px}
+.kpis:has(>.kpi:nth-child(5):last-child):not(.five,.five-md,.member-status-summary){--kpi-columns:3}
+.kpis:has(>.kpi:nth-child(6):last-child):not(.member-status-summary){--kpi-columns:3}
+@media(max-width:759px){
+    .kpis:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden]))){--kpi-columns:2;--kpi-layout-gap:8px}
 }
