@@ -27,7 +27,7 @@ const deadline=t=>Number.isFinite(t)?("<span class=\"note\">"+uiText("Noch")+" <
 export function splitMemberTasks(tasks){
     return tasks.flatMap(t=>t.type==='CW'&&Number.isInteger(t.remaining)&&t.remaining>0&&Number.isInteger(t.limit)?
         Array.from({length:t.remaining},(_,i)=>{
-            const n=t.limit-t.remaining+i+1,slot=t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null,unknown:true};
+            const n=(t.used??t.limit-t.remaining)+i+1,slot=t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null,unknown:true};
             return {...t,taskSlot:slot,remaining:1,targetSlots:[slot],targets:(t.targets||[]).filter(e=>e.tag===slot.tag)};
         }):[t]);
 }
@@ -48,7 +48,7 @@ export function taskHtml(t,{odds=null,member=null,insideWar=false,now=Date.now()
     if(t.roundData){const d=t.roundData;odds=cwlRoundOdds({war:d.war,clan:store.clan,opponent:d.opponent,own:d.own,enemy:d.enemy,round:t.round,season:t.season})||odds;}
     const completed=(t.remaining===0||insideWar)?(own?.attacks||[]).slice().sort((a,b)=>a.order-b.order).map((attack,i)=>({attack,attackNumber:i+1,enemy:t.war?.opponent?.members?.find(m=>m.tag===attack.defenderTag)|| (attack.defenderTag?{tag:attack.defenderTag}:null)})):[];
     const openSlots=t.type==='CW'&&Number.isInteger(t.remaining)&&t.remaining>0&&Number.isInteger(t.limit)?
-        Array.from({length:t.remaining},(_,i)=>{const n=t.taskSlot?.slot??t.limit-t.remaining+i+1;return t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null,unknown:!t.targetSlots?.length};}):t.targetSlots||[];
+        Array.from({length:t.remaining},(_,i)=>{const n=t.taskSlot?.slot??(t.used??t.limit-t.remaining)+i+1;return t.targetSlots?.find(s=>s.slot===n)||{slot:n,tag:null,unknown:!t.targetSlots?.length};}):t.targetSlots||[];
     const pending=t.remaining===0?[]:openSlots.length?openSlots.map(slot=>({enemy:t.targets?.find(e=>e.tag===slot.tag),attack:null,slot})):(t.targets||[]).map(enemy=>({enemy,attack:null}));
     // Even without a target, keep the same matchup structure and show the
     // known own lineup. Do not manufacture an opponent or an attack count.
