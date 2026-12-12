@@ -3926,3 +3926,6 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 .rule-event-main{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 .rule-event-row .badge,.rule-event-row .btn{max-width:100%;white-space:normal}
 @media(max-width:600px){.assessment-player>summary{padding:10px;gap:6px}.assessment-detail{padding:10px}.rule-event-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}.rule-event-row .rule-event-main{grid-column:1/-1}.rule-event-row .btn{justify-self:end}}
+
+.rule-event-reason{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.rule-event-main small{display:block;overflow-wrap:anywhere}
