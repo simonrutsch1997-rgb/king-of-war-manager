@@ -480,7 +480,7 @@ async function checkWarCards(){
   await panel.locator('[data-cwl-mode="attack"]').click();
   assert.equal(await panel.locator('[data-cwl-mode-panel="roster"]').isVisible(),false);
   await geometries(page);
-  if(await details.count())await details.locator('summary').click();
+  if(await details.count())await details.locator(':scope > summary').click();
  };
  for(const scenario of process.env.UI_SCOPE==='cwl-roster'?['cwl']:['cwl','regular']){
   env.PREVIEW_SCENARIO=scenario;
@@ -708,7 +708,7 @@ async function checkCwPersonalTasks(){
    const rows=await cards.evaluateAll(cs=>cs.map(c=>({target:c.querySelector('[data-dashboard-enemy]')?.dataset.dashboardEnemy,overflow:c.scrollWidth-c.clientWidth,buttonRight:Math.abs(c.querySelector('.dashboard-task-footer').getBoundingClientRect().right-c.querySelector('[data-dashboard-task-war]').getBoundingClientRect().right)})));
    assert.ok(rows.every(r=>r.target&&r.overflow<=2&&r.buttonRight<=1),JSON.stringify(rows));assert.notEqual(rows[0].target,rows[1].target);
    const details=page.locator('.overview-war-group details.dashboard-war-details').first();
-   if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+   if(!await details.evaluate(d=>d.open))await details.locator(':scope > summary').click();
    const table=await details.locator('[data-cwl-mode-panel="attack"] [data-own-matchup] [data-war-enemy]').evaluateAll(es=>es.map(e=>e.dataset.warEnemy));
    assert.deepEqual(rows.map(r=>r.target),table);
    const personal=await page.locator('.overview-war-group .dashboard-war-personal [data-dashboard-enemy]').evaluateAll(es=>es.map(e=>e.dataset.dashboardEnemy));
@@ -1117,7 +1117,7 @@ async function checkSectionHeaders(){
     await page.goto(base+'/?comparison='+scenario+'-'+width+'#/');
     const box=scenario==='cwl'?page.locator('.dashboard-round-panel.is-active'):page.locator('main');
     const details=box.locator('details.dashboard-war-details').first();await details.waitFor();
-    if(!await details.evaluate(d=>d.open))await details.locator('summary').click();
+    if(!await details.evaluate(d=>d.open))await details.locator(':scope > summary').click();
     const comparison=details.locator('[data-cwl-comparison]').first();await comparison.waitFor();
     const nav= comparison.locator('[data-ui-subnav]');
     const geometry=await nav.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.parentElement.getBoundingClientRect(),c=[...n.children].map(e=>e.getBoundingClientRect().width);return {left:r.left-p.left,right:p.right-r.right,widths:c};});
@@ -1205,7 +1205,7 @@ try{
       for(const round of [2,7]){
        await page.locator('[data-dashboard-round="'+round+'"]').click();
        const details=page.locator('.dashboard-round-panel.is-active details.dashboard-war-details');
-       const summary=details.locator('summary');
+       const summary=details.locator(':scope > summary');
        await summary.click();
        assert.equal(await details.evaluate(d=>d.open),true);
        const comparison=details.locator('[data-cwl-comparison]').first();
