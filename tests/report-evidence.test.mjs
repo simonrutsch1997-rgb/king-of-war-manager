@@ -70,3 +70,16 @@ test('historical plans must exist before battle; later revisions cannot affect r
  assert.equal(preBattlePlan(w,{...plan,frozen:true}),null);
  assert.equal(preBattlePlan(w,{...plan,updatedAt:'2026-12-01T10:00:00Z'}),null);
 });
+
+test('a win counts the missed first attack as a violation and excuses unused free second attacks',()=>{
+ const w=war();
+ w.clan.stars=5;
+ w.opponent.stars=2;
+ const audit=auditWarPlan(w,{...plan,rules:{...plan.rules,secondAttack:'free'}});
+ assert.equal(audit.rows.filter(r=>!r.provisional&&['violation','missed'].includes(r.verdict)).length,1);
+ assert.deepEqual(audit.rows.filter(r=>!r.attack).map(r=>[r.attacker.tag,r.nth,r.verdict]),[
+  ['A',2,'excused'],['B',1,'missed'],['B',2,'excused']
+ ]);
+ assert.deepEqual(audit.members.map(m=>m.violations+m.ruleMissed),[0,1]);
+ assert.equal(audit.members.reduce((total,m)=>total+m.missed,0),3);
+});
