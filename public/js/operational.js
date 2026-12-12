@@ -41,14 +41,14 @@ export function openAttackMessage(w,now=Date.now()){
 export function tacticalWarMessage(w,resolve,{now=Date.now(),preparation=false}={}){
  const phase=warPhase(w,now);
  if(phase!=='inWar'&&!(preparation&&phase==='preparation'))return null;
- const {players,limit}=phase==='inWar'?warTasks(w,now):warAttackSlots(w,w.clan,{preparation:true});
+ const {players}=phase==='inWar'?warTasks(w,now):warAttackSlots(w,w.clan,{preparation:true});
  if(!players)return null;
  const actual=new Map((w.clan.members||[]).map(m=>[m.tag,m]));
- const targets=new Map((w.opponent.members||[]).map(m=>[m.tag,m]));
+ const targets=new Map((w.opponent?.members||[]).map(m=>[m.tag,m]));
  const lines=players.filter(m=>m.remaining>0).sort((a,b)=>a.mapPosition-b.mapPosition).map(m=>{
   const player=actual.get(m.tag);if(!player)return '';
-  const slots=Array.from({length:m.remaining},(_,i)=>{const slot=(player.attacks?.length||0)+i+1,r=resolve(player,slot-1)||{},target=targets.get(r.id);return 'A'+slot+': '+(target?'#'+target.mapPosition+' ('+(r.binding?'assigned':r.provisional?'conditional suggestion':'suggestion')+')':'check planner / free target');});
-  return '@'+m.name+' – '+slots.join(', ');
+  const slots=Array.from({length:m.remaining},(_,i)=>{const slot=(player.attacks?.length||0)+i+1,r=resolve(player,slot-1)||{},target=targets.get(r.id);if(r.departed)return null;return 'A'+slot+': '+(target&&Number.isInteger(target.mapPosition)?'#'+target.mapPosition+' ('+(r.binding?'assigned':r.provisional?'conditional suggestion':r.assigned?'planned recommendation':'suggestion')+')':r.allowed?.free===true||r.free===true?'free target – check planner':'check planner – target not confirmed');}).filter(Boolean);
+  return slots.length?'@'+m.name+' – '+slots.join(', '):'';
  }).filter(Boolean);
  return lines.length?'WAR UPDATE\n'+lines.join('\n')+'\nCheck the war planner for updated targets.':'';
 }
