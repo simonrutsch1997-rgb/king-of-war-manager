@@ -71,6 +71,7 @@ export function raidMembershipLabel(tag,raid) {
 }
 
 const membershipOrder={'Im Clan':0,'Kaderstand offen':1,'Ausgetreten':2};
+export const raidMembershipTone=label=>({'Im Clan':'win','Kaderstand offen':'draw','Ausgetreten':'loss'})[label]||'draw';
 export function raidMembershipBadge(label) {
     return '<span data-raid-membership="'+esc(label)+'">'+esc(uiText(label))+'</span>';
 }

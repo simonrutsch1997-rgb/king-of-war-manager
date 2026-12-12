@@ -1210,7 +1210,7 @@ export default {
     "Spielern.": "players.",
     "Spielerstatistik": "Player statistics",
     "Spielerverlauf": "Player trend",
-    "Spielerwechsel: ▲ besser · ● gleichwertig · ◐ Kompromiss · ! Risiko. Sternänderung und erwartete Bilanz beziehen sich auf die gesamte Aufstellung.": "Player swaps: ▲ better · ● equal · ◐ compromise · ! risk. Star change and expected margin refer to the full lineup.",
+    "Spielerwechsel: besser · gleichwertig · Kompromiss · Risiko. Sternänderung und erwartete Bilanz beziehen sich auf die gesamte Aufstellung.": "Player swaps: better · equal · compromise · risk. Star change and expected margin refer to the full lineup.",
     "Sprache": "Language",
     "Spätestens seit": "Since at least",
     "Stammspieler": "Regular player",

@@ -22,11 +22,13 @@ jobs:
         run: |
           if [ "$UI_SCOPE" = shell ]; then
             node --test tests/mobile-layout.test.mjs tests/navigation-state.test.mjs tests/i18n.test.mjs tests/terminology-i18n.test.mjs tests/account-ux.test.mjs
+          elif [ "$UI_SCOPE" = filters ]; then
+            node --test tests/select-options.test.mjs tests/cwl-swap-menu.test.mjs tests/bilingual-ui.test.mjs tests/event-navigation.test.mjs tests/navigation-state.test.mjs tests/i18n.test.mjs tests/terminology-i18n.test.mjs tests/mobile-layout.test.mjs
           else
             node --test tests/*.test.mjs
           fi
         env:
-          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || 'full' }}
+          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || 'full' }}
 
       - name: Install browser test runner
         run: npm install --no-save --package-lock=false playwright@1.62.1
@@ -34,7 +36,7 @@ jobs:
       - run: node scripts/ui-regression.mjs
         env:
           UI_LANGUAGE: ${{ matrix.language }}
-          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || 'full' }}
+          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(filters):') && 'filters' || 'full' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -137,3 +137,11 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Header-Aktionen bleiben bündig; schmale Ansichten verwenden kompakte Konten-/Aktualisieren-Steuerelemente. Hauptadmin, Member-Admin, Member, Gast werden korrekt lokalisiert; angemeldet/nicht angemeldet bleiben getrennt. Kein zusätzlicher Theme-Schalter (Tool hat ein festes dunkles Theme).
 - Navigation und Account-Disclosure werden bei unverändertem Zustand nicht unnötig ersetzt; Sprung zum Inhalt ändert die Hash-Route nicht. Keine Änderungen an den abgenommenen Untermenüs/Rundenwählern.
 - Für isolierte Shell-Commits: `UI_SCOPE=shell` prüft nur Header, Hauptnavigation, Event-Ziele, Login-Shell, Rollen, Breakpoints, Mehr-Menü und Zurück/Skip-Link; vollständige Regression bleibt Standard für übrige Commits und manuelle Workflow-Ausführung. Gezielte Unit-Tests statt vollständiger Datenlogik-Regression bei dieser UI-Änderung.
+
+### 6.3.3 – Dropdowns, Filter und Auswahlmarkierungen
+
+- Ein gemeinsames natives Auswahlfeld (.select), 38 px Desktop / 44 px mobile, gleiche Pfeile, Abstände, Rundung und Fokus. Dashboard-Kader und Zeitraum sowie die CWL-Planer-Einstellungen verwenden jetzt dieselbe Darstellung. IDs, Werte, Ereignisse und Filterzustände bleiben bestehen.
+- Semantische Markierung in select-options.js: win (grün), draw (grau), warn (gelb), loss (rot), prep (blau). Ein Punkt und eine lesbare Statusbezeichnung in den Optionen; bei Rich-Choices derselbe Punkt im bestehenden Statusbadge. Gold bleibt der Auswahlzustand, nicht die fachliche Bewertung. Unbewertete Optionen bleiben neutral.
+- Verwendung in Raid- und CG-Spielerstatistiken, Status-/Empfehlungsfilter, CW-Historie-Mehrfachauswahl sowie CWL-Ziel- und Spielerwechsel. Farbzuweisungen beziehen bestehende Status-/Grade-Metadaten ein, keine neu berechneten Scores. Native System-Picker können Optionsfarben überschreiben; Punkt und Text bleiben verständlich.
+- Mehrfachauswahl: Umbruch langer Namen/Status, Scrollen auf Touch, lokalisierte Entfernen-Aktion. CWL-Dialoge bleiben bewusst im Top Layer, damit keine Matchup-Karte durch lange Optionslisten verändert wird.
+- Gezielter Prüfumfang UI_SCOPE=filters; vollständige Regression weiterhin Standard bei allen übrigen Commits und manueller Ausführung.

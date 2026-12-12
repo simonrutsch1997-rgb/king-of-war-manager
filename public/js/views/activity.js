@@ -107,7 +107,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                 ${!enabled() ? `<p class="note">${tr("Enable clan rules in the settings to assess members.")}</p>` : ''}
                 <div class="controls">
 
-                    ${select('activityStatus',tr("Status"),[{value:'all',label:tr("All")},...Object.keys(statuses).map(value=>({value,label:tr(statuses[value][1])}))],filter)}
+                    ${select('activityStatus',tr("Status"),[{value:'all',label:tr("All")},...Object.keys(statuses).map(value=>({value,label:tr(statuses[value][1]),tone:statuses[value][0]}))],filter)}
                 </div>
                 <p class="note activity-hint">${tr("Only completed events count towards rules. Clan Games points are the latest recorded event; lifetime points include all clans. A dash means no reliable data, never zero.")}</p>
                 <div id="activityTable"></div>

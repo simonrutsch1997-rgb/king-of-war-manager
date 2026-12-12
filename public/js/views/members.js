@@ -194,7 +194,7 @@ export function render(root,params={}) {
             <div class="controls">
 
                 ${params.matrix?'':select('mode',uiText("Ansicht"),[{value:'overall',label:uiText("Übersicht")},{value:'combat',label:uiText("Kampf")},...(showValue?[{value:'activity',label:uiText("Aktivität")},{value:'development',label:uiText("Ausbau")}]:[])],state.mode)}
-                ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label)}))],state.recommendation):''}
+                ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label),tone:recommendationTones[value]}))],state.recommendation):''}
                 ${select('sort', tr("Sort by"), SORTS.filter(s=>showValue||!['value','priority'].includes(s.value)), state.sort)}
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
             </div>

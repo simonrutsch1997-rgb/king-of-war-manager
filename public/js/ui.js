@@ -1,4 +1,5 @@
 import {subnav} from './subnav.js';
+import {optionHtml,choiceBadge} from './select-options.js';
 import { t as tr } from "./i18n.js";
 /**
  * Reusable UI pieces: segmented controls, chips, sortable tables, KPIs, export buttons.
@@ -35,8 +36,7 @@ export function bindToggle(root, name, onChange) {
 
 export function select(name, label, options, current, { hideLabel = false } = {}) {
     return `<label class="field"><span class="${hideLabel ? 'sr-only' : ''}">${esc(label)}</span>
-        <select class="select" data-select="${name}">${options.map(o =>
-            `<option value="${esc(o.value)}" ${String(o.value) === String(current) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+        <select class="select" data-select="${esc(name)}">${options.map(o=>optionHtml(o,current)).join('')}</select></label>`;
 }
 
 export function bindSelect(root, name, onChange) {
@@ -49,9 +49,9 @@ const SORT_ICON = '<svg class="sort-icon" viewBox="0 0 12 16" aria-hidden="true"
 let msCount = 0;
 
 /**
- * Searchable multi-select (ARIA combobox + listbox). Type to filter, Enter or
- * click to toggle, Backspace removes the last pick, Escape closes.
- * options: [{ value, label, sub? }]; onChange(selectedValues).
+ * Multi-select (ARIA combobox + listbox). Enter or click to toggle,
+ * Backspace removes the last pick, Escape closes.
+ * options: [{ value, label, sub?, tone?, status? }]; onChange(selectedValues).
  */
 export function mountMultiSelect(container, { label, placeholder = label, options, selected = [], onChange }) {
     const id = `ms${++msCount}`;
@@ -73,7 +73,7 @@ export function mountMultiSelect(container, { label, placeholder = label, option
 
     const renderChips = () => {
         chipsEl.innerHTML = picked.map(v => `<span class="ms-chip">${esc(byValue.get(v)?.label ?? v)}
-            <button type="button" data-remove="${esc(v)}" aria-label="Remove ${esc(byValue.get(v)?.label ?? v)}">
+            <button type="button" data-remove="${esc(v)}" aria-label="${esc(tr('Remove {0}',byValue.get(v)?.label ?? v))}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></span>`).join('');
     };
     const renderList = () => {
@@ -81,7 +81,7 @@ export function mountMultiSelect(container, { label, placeholder = label, option
         active = Math.min(active, Math.max(0, items.length - 1));
         list.innerHTML = items.length ? items.map((o, i) => `<li id="${id}-opt-${i}" role="option" class="ms-option${i === active ? ' active' : ''}"
             aria-selected="${picked.includes(o.value)}" data-value="${esc(o.value)}">
-            <span class="ms-check" aria-hidden="true"></span><span class="ms-label">${esc(o.label)}</span>${o.sub ? `<span class="ms-sub">${esc(o.sub)}</span>` : ''}</li>`).join('')
+            <span class="ms-check" aria-hidden="true"></span><span class="ms-label">${esc(o.label)}</span>${o.sub ? `<span class="ms-sub">${esc(o.sub)}</span>` : ''}${o.tone&&o.status?choiceBadge(o.tone,o.status):''}</li>`).join('')
             : ("<li class=\"ms-empty\" role=\"presentation\">" + tr("No matches") + "</li>");
         input.setAttribute('aria-activedescendant', items.length ? `${id}-opt-${active}` : '');
         const item = list.querySelector('.ms-option.active');
@@ -108,7 +108,7 @@ export function mountMultiSelect(container, { label, placeholder = label, option
     input.addEventListener('click', () => setOpen(!open));
     input.addEventListener('keydown', (e) => {
         const items = options;
-        if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.min(items.length - 1, active + 1); renderList(); } }
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.max(0,Math.min(items.length - 1, active + 1)); renderList(); } }
         else if (e.key === 'ArrowUp') { e.preventDefault(); if (!open) setOpen(true); else { active = Math.max(0, active - 1); renderList(); } }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!open) setOpen(true); else if (items[active]) toggle(items[active].value); }
         else if (e.key === 'Escape') { setOpen(false); }
@@ -117,7 +117,8 @@ export function mountMultiSelect(container, { label, placeholder = label, option
     // Keep the list open while picking several members (mouse and touch):
     // pointerdown flags the pick so the input's blur doesn't close the list.
     let picking = false;
-    list.addEventListener('pointerdown', (e) => { e.preventDefault(); picking = true; });
+    list.addEventListener('pointerdown', (e) => { if(e.pointerType==='mouse')e.preventDefault(); picking = true; });
+    list.addEventListener('pointercancel',()=>{picking=false;});
     list.addEventListener('click', (e) => {
         const li = e.target.closest('[data-value]');
         picking = false;

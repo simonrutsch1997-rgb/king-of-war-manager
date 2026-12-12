@@ -143,9 +143,65 @@ async function checkShell(){
  }
  assert.deepEqual(errors,[],'shell browser errors');
 }
+// Focused browser coverage for dropdowns and the existing rich choice menus.
+async function checkFilters(){
+ for(const role of ['admin','member']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json();
+  const shared=role==='admin';
+  const response=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(response.status(),200);
+  const {user}=await response.json();
+  const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(role+': '+e.message));
+  const routes=role==='admin'?['','members','raids/players','games/players','wars/history','cwl/planner/'+season,'cwl/rounds/'+season+'/5']:['members','raids/players','games/players','members/'+user.tag.slice(1)];
+  for(const width of [1440,390,320]){
+   await page.setViewportSize({width,height:900});
+   for(const route of routes){
+    await page.goto(base+'/?filter-audit='+width+'#/'+route);
+    await page.locator('main select:visible').first().waitFor({timeout:20000});
+    const geometry=await page.evaluate(()=>[...document.querySelectorAll('main select')].filter(e=>e.getClientRects().length).map(e=>{
+      const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+      const active=e.selectedOptions[0];
+      return {left:r.left,right:r.right,height:r.height,cls:e.className,arrow:s.backgroundImage,active:active?.dataset.choiceTone,color:s.color,optionColor:active?getComputedStyle(active).color:null,tones:[...e.options].filter(o=>o.dataset.choiceTone).map(o=>({tone:o.dataset.choiceTone,text:o.textContent}))};
+    }));
+    const message=role+' '+route+' '+width+' '+JSON.stringify(geometry);
+    assert.ok(geometry.every(g=>g.cls.split(' ').includes('select')&&g.left>=-1&&g.right<=width+1&&g.height>=(width<900?44:38)&&g.arrow!=='none'),'select geometry '+message);
+    assert.ok(geometry.every(g=>g.tones.every(t=>t.text.startsWith('● '))&&(!g.active||g.color===g.optionColor)),'semantic option color '+message);
+    if(route==='members'&&role==='admin')assert.ok(await page.locator('[data-select="recommendation"] option[data-choice-tone]').count()>0);
+    if(route==='raids/players')assert.ok(await page.locator('[data-select="raidPlayer"] option[data-choice-tone]').count()>0);
+    if(route==='games/players')assert.ok(await page.locator('[data-select="cg-player"] option[data-choice-tone]').count()>0);
+    if(route==='wars/history'){
+      const trigger=page.locator('.ms-trigger');await trigger.click();
+      const list=page.locator('.ms-list');await list.waitFor();
+      const item=list.locator('.ms-option').first();await item.click();
+      assert.equal(await page.locator('.ms-chip').count(),1);
+      await trigger.press('Escape');assert.equal(await list.isVisible(),false);
+    }
+    if(route.startsWith('cwl/rounds')){
+      const choice=page.locator('[data-cwl-open-choice]:visible').first();
+      if(await choice.count()){
+       await choice.click();const modal=page.locator('.cwl-choice-dialog[open]');await modal.waitFor();
+       assert.ok(await modal.locator('.choice-tone-dot').count()>0);
+       const fits=await modal.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&e.scrollWidth<=e.clientWidth+1;});
+       assert.ok(fits);await page.keyboard.press('Escape');
+      }
+    }
+    if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-filters-'+role+'-'+route.replaceAll('/','-')+'.png'});
+    console.log('filters OK',uiLanguage,role,width,route);
+   }
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[],'filter browser errors');
+}
 try{
  if(process.env.UI_SCOPE==='shell'){
   await checkShell();
+ }else if(process.env.UI_SCOPE==='filters'){
+  await checkFilters();
  }else{
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});

@@ -1,5 +1,12 @@
 // German UI catalog. Keys are the original English messages.
 export default {
+    "Remove {0}": "{0} entfernen",
+    "Margin": "Bilanz",
+    "Optimal": "Optimal",
+    "Risk": "Risiko",
+    "Trade-off": "Kompromiss",
+    "Equivalent": "Gleichwertig",
+    "Better": "Besser",
     "Back": "Zurück",
     "Refresh clan and current war from Supercell": "Clan und aktuellen Krieg bei Supercell aktualisieren",
     "Refreshing clan and current war…": "Clan und aktueller Krieg werden aktualisiert…",
