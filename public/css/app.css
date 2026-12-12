@@ -3882,3 +3882,10 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
  .dashboard-unified-war .score-num{font-size:clamp(15px,4.5vw,25px)}
  .dashboard-unified-war .score>.score-sub{font-size:11px}
 }
+
+/* Shared personal war surfaces: same content spacing and neutral slot surface. */
+.war-personal-surface,.member-live-card .war-personal-surface{min-width:0;display:grid;align-content:start;gap:8px;padding:12px;border-radius:var(--radius,10px)}
+.war-personal-surface .dashboard-task-targets{display:grid;gap:8px;min-width:0}
+.war-personal-surface [data-personal-matchup]{min-width:0;margin:0;background:var(--surface-2);border:0;border-radius:8px}
+.war-personal-surface .dashboard-task-head,.war-personal-surface .card-head{margin:0;min-width:0}
+.war-personal-surface .dashboard-task-footer{padding-top:8px;border-top:1px solid var(--line)}
