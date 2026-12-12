@@ -411,7 +411,7 @@ async function checkWarCards(){
    for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:900});
     await page.goto(base+'/?war-audit='+width+'#/');
-    await page.locator('.dashboard-unified-war').first().waitFor();
+    await page.locator('.dashboard-unified-war:visible').first().waitFor();
     if(scenario==='cwl'){
      for(const round of [1,3,4,5]){
       await page.locator('[data-dashboard-round="'+round+'"]').click();
@@ -431,7 +431,7 @@ async function checkWarCards(){
     }else{
      await comparison(page.locator('main'),page);
      await page.goto(base+'/#/wars');
-     await page.locator('.dashboard-unified-war').first().waitFor();
+     await page.locator('.dashboard-unified-war:visible').first().waitFor();
      await page.locator('[data-seg="side"] [data-value="matchup"]').click();
      await page.locator('.dashboard-detail-matchup:visible').first().waitFor();
      await geometries(page);
