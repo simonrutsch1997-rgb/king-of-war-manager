@@ -80,3 +80,14 @@ test('when plan data is missing, known slots retain the common matchup layout wi
  assert.equal(cards.length,2);
  assert.ok(cards.every(c=>taskHtml(c,{odds,now}).includes('data-personal-matchup')&&!cwSuggestionKey(c)&&!c.taskSlot.tag));
 });
+
+test('dismissal is scoped to the war and slot and cannot hide a newly binding target',()=>{
+ const cards=splitMemberTasks([task(make('inWar'),null)]),first=cards[0],key=cwSuggestionKey(first);
+ const persisted=JSON.parse(JSON.stringify({[key]:first.taskSlot.tag}));
+ assert.deepEqual(visibleTaskCards(cards,persisted).map(c=>c.taskSlot.slot),[2]);
+ for(const changed of [{...first,id:'another-war'},{...first,taskSlot:{...first.taskSlot,tag:'#NEW'}},{...first,taskSlot:{...first.taskSlot,assigned:true,confirmed:true}},{...first,type:'CWL'}]){
+  assert.equal(visibleTaskCards([changed],persisted).length,1);
+ }
+ for(const card of cards)assert.doesNotMatch(taskHtml(card,{odds,now}),/Erwartungswert|expected value/i);
+ assert.equal(openMemberTaskCount(cards,now),2);
+});
