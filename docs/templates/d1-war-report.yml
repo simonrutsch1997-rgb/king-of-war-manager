@@ -91,9 +91,10 @@ jobs:
           latest = rows[0]
           war = json.loads(latest["data"])
           end = dt.datetime.strptime(war["endTime"], "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=dt.timezone.utc)
-          remaining = int((end - dt.datetime.now(dt.timezone.utc)).total_seconds() / 60)
+          seconds_remaining = (end - dt.datetime.now(dt.timezone.utc)).total_seconds()
+          remaining = int(max(0, seconds_remaining) / 60)
           final = latest["state"] == "warEnded"
-          phase = "final" if final else "live snapshot" if remaining > 0 else "final score unconfirmed"
+          phase = "final" if final else "live snapshot" if seconds_remaining > 0 else "final score unconfirmed"
           own, enemy = war.get("clan", {}), war.get("opponent", {})
           members = own.get("members") or []
           size = war.get("teamSize")
@@ -101,7 +102,7 @@ jobs:
 
           # Prevent untrusted clan and player names becoming runner commands.
           def name(value):
-              return "".join(c for c in str(value or "unknown") if c.isprintable())[:80]
+              return "".join(c for c in str("unknown" if value is None else value) if c.isprintable())[:80]
 
           print(f"War report ({phase}). Snapshot time {name(latest['updated_at'])}.")
           print(f"Opponent {name(enemy.get('name'))}. Stars {name(own.get('stars'))}–{name(enemy.get('stars'))}.")
@@ -144,7 +145,7 @@ jobs:
 
           first_open = sum(count == 0 for _, count in counted)
           second_open = sum(count < 2 for _, count in counted)
-          label = "Unused" if final else "Unused at last recorded snapshot" if remaining <= 0 else "Open"
+          label = "Unused" if final else "Unused at last recorded snapshot" if seconds_remaining <= 0 else "Open"
           print(f"{label} first attacks {first_open}, second attacks {second_open}.")
           if isinstance(size, int) and isinstance(own.get("stars"), int):
               print(f"Maximum additional stars {max(0, 3 * size - own['stars'])}.")
