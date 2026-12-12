@@ -7,7 +7,7 @@ import {warResult} from './util.js';
 import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
-import {lossPlanPenalties,auditWarPlan,planApplies} from './warPlan.js';
+import {lossPlanPenalties,auditWarPlan,planApplies,cwMissedAttackDecision} from './warPlan.js';
 import {confirmedRaidMembers, historicalRaidEvidence, raidPlayerEvidence, completedGameObservation, gameObservation, gameBaselineKnown, gameRuleTarget} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
@@ -100,8 +100,10 @@ export function activityRows(data, settings, now = Date.now()) {
             const attacks=(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag}));
             const apm=w.attacksPerMember??(w.kind==='cwl'?1:2);
             const complete=w.kind==='cwl'?confirmedCwlAttendance(w):confirmedWarSide(w,w.clan);
+            const decisions=complete&&w.kind!=='cwl'?Array.from({length:Math.max(0,apm-attacks.length)},(_,i)=>cwMissedAttackDecision(w,m,data.warPlans?.plans?.[w.id],attacks.length+i+1)):[];
+            const ruleMisses=decisions.includes('missed')?decisions.filter(x=>x==='missed').length:decisions.includes('unclear')?null:0;
             return {tag,clan:w.clan.tag??data.clan?.tag,enemy:w.opponent?.tag??w.id,kind:w.kind==='cwl'?'CWL':'CW',date:w.endTime,
-                attacks,used:complete?attacks.length:null,available:complete?apm:null,start:w.startTime,id:w.id,opponent:w.opponent?.name,planPenalty:penalties.get(w.id)?.get(tag)||0};
+                attacks,used:complete?attacks.length:null,available:complete?apm:null,start:w.startTime,id:w.id,opponent:w.opponent?.name,ruleMisses,ruleMissesKnown:complete&&ruleMisses!==null,planPenalty:penalties.get(w.id)?.get(tag)||0};
         });
         const external=(has('archiveWars')&&data.clan?.tag?data.archiveWars||[]:[]).filter(a=>
             a.tag===tag&&a.clan===data.clan.tag&&a.enemy&&['CW','CWL'].includes(a.kind)&&between(eventTime(a.date),from,now));
@@ -118,7 +120,7 @@ export function activityRows(data, settings, now = Date.now()) {
         const relevantAttacks=eligibleAttackWars.flatMap(a=>a.attacks.filter(validCombatAttack));
         const archiveMisses=a=>knownParticipation({...a,usageAvailable:a.available})?Math.min(a.available,a.available-a.used+(a.planPenalty||0)):null;
         const generalWars=eligibleAttackWars.filter(a=>a.kind!=='CWL'||a.planPenalty>0);
-        const generalMisses=a=>a.kind==='CWL'?(a.planPenalty||0):archiveMisses(a);
+        const generalMisses=a=>{if(a.planPenalty>0)return 1;if(a.kind==='CWL')return 0;if(!knownParticipation({...a,usageAvailable:a.available}))return null;if(a.ruleMissesKnown)return a.ruleMisses;if(a.used===0)return 1;if(a.used===a.available)return 0;return null;};
         const missed=generalWars.filter(a=>generalMisses(a)>0).length;
         const cwlCommitments=merged.filter(a=>a.kind==='CWL'&&(!exact||eventTime(localKeys.has(warKey(a))?a.start:a.date)>=joinedTime));
         const cwlMissed=cwlCommitments.filter(a=>knownParticipation({...a,usageAvailable:a.available})&&a.used<a.available).length;
@@ -218,7 +220,7 @@ export function activityRows(data, settings, now = Date.now()) {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
             planFidelity:fidelity.get(tag)||null,
             penalizedPlanWars:has('wars')?merged.filter(a=>a.planPenalty>0).length:null,
-            missedWars: merged.filter(a=>archiveMisses(a)>0&&(eligibleAttackWars.includes(a)||cwlCommitments.includes(a))).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:physicalMisses(a),planPenalty:a.planPenalty||0,generalEligible:generalWars.includes(a),cwlEligible:cwlCommitments.includes(a)})),
+            missedWars: merged.filter(a=>(a.kind==='CWL'?archiveMisses(a):generalMisses(a))>0&&(eligibleAttackWars.includes(a)||cwlCommitments.includes(a))).map(a=>({id:a.id,kind:a.kind==='CWL'?'cwl':'regular',opponent:a.opponent??a.enemy,endTime:a.date,missing:physicalMisses(a),planPenalty:a.planPenalty||0,generalEligible:generalWars.includes(a),cwlEligible:cwlCommitments.includes(a)})),
 
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
             currentPoints, gamesPartial, lifetimePoints: finite(gamesTotal) ? gamesTotal : null,
