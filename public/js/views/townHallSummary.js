@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import { t as tr } from '../i18n.js';
 import { esc, assetUrl, thImg, num } from '../util.js';
 import { fetchClanProfile } from '../scouting.js';
@@ -45,7 +46,8 @@ export function townHallSummaryHtml({clan, href, options, selected, status='', r
 export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,remote=false,usage=null,dashboard=false},request=fetchClanProfile){
     if(!container)return ()=>{};
     const options=[{value:'clan',label:tr('Clan members'),roster},...warOptions];
-    let alive=true, selected='clan', status=remote?'loading':'', sample=false;
+    const remembered=viewState('th-summary:'+String(container.id||href||clan.tag),()=>({selected:'clan'}));
+    let alive=true, selected=options.some(o=>o.value===remembered.selected)?remembered.selected:'clan', status=remote?'loading':'', sample=false;
     const draw=()=>{
         if(!alive)return;
         const option=options.find(o=>o.value===selected)||options[0];
@@ -54,12 +56,12 @@ export function mountTownHallSummary(container,{clan,roster,warOptions=[],href,r
     const onClick=e=>{
         const button=e.target.closest('button[data-th-scope]');
         if(!button||!options.some(o=>o.value===button.dataset.thScope))return;
-        selected=button.dataset.thScope;
+        selected=button.dataset.thScope;remembered.selected=selected;
         draw();
         // Keep keyboard focus after replacing the card.
         container.querySelector(`[data-th-scope="${selected}"]`)?.focus({preventScroll:true});
     };
-    const onChange=e=>{if(e.target.matches('[data-th-select]')&&options.some(o=>o.value===e.target.value)){selected=e.target.value;draw();container.querySelector('[data-th-select]')?.focus();}};
+    const onChange=e=>{if(e.target.matches('[data-th-select]')&&options.some(o=>o.value===e.target.value)){selected=e.target.value;remembered.selected=selected;draw();container.querySelector('[data-th-select]')?.focus();}};
     container.addEventListener('change',onChange);
     container.addEventListener('click',onClick);
     draw();

@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {setCwlComparisonMode,setCwlComparisonFilter} from './cwlMatchupList.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
 import {leagueDisplay} from '../league-display.js';
@@ -32,7 +33,8 @@ export function initialDashboardRound(rounds){
 export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()){
     if(!root)return ()=>{};
     const rounds=dashboardCwlRounds(season,clan.tag,now),size=rounds.find(r=>r.war?.teamSize)?.war.teamSize||null;
-    let selected=initialDashboardRound(rounds),cleanups=[],worker,alive=true,forecast=season.state==='ended'?{}:undefined;
+    const remembered=viewState("dashboard-round:"+season.season,()=>({round:null}));
+    let selected=rounds.some(r=>r.round===remembered.round)?remembered.round:initialDashboardRound(rounds),cleanups=[],worker,alive=true,forecast=season.state==='ended'?{}:undefined;
     const published=store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published;
     const departureCard=store.session?.shared?dashboardDepartedPlayersHtml(absentCwlPlayers(season,clan,published),{season:true}):'';
     const standings=cwlStandings(season),pos=standings.findIndex(r=>r.tag===clan.tag),completed=rounds.filter(r=>r.phase==='ended'),wins=completed.filter(r=>warResult(r.war)==='win').length;
@@ -108,7 +110,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
         if(wasOpen){const details=body.querySelector('.is-active details.dashboard-war-details');if(details)details.open=true;}
     };
     bindCwlOpponentProfiles(body,season);
-    nav.addEventListener('click',e=>{const b=e.target.closest('[data-dashboard-round]');if(!b)return;selected=Number(b.dataset.dashboardRound);nav.querySelectorAll('[data-dashboard-round]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));selectPanel();b.focus({preventScroll:true});});
+    nav.addEventListener('click',e=>{const b=e.target.closest('[data-dashboard-round]');if(!b)return;selected=Number(b.dataset.dashboardRound);remembered.round=selected;nav.querySelectorAll('[data-dashboard-round]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));selectPanel();b.focus({preventScroll:true});});
     drawNav();draw();
     if(season.state!=='ended')try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{if(alive){forecast=data.result||{};drawNav();draw();}worker.terminate();};worker.onerror=()=>{if(alive){forecast={};draw();}worker.terminate();};worker.postMessage({overview:true,published,season,clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{forecast={};draw();}
     else if(!rounds.find(r=>r.round===selected)?.war){forecast={};draw();}

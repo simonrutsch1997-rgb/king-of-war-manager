@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {recordedCombat} from '../clan-benchmark.js';
 import {summaryRates,time} from '../overview-management.js';
 import {chart,cssVar,lineConfig} from '../charts.js';
@@ -23,7 +24,8 @@ export function overviewPerformanceSeries({wars=[],archiveWars=[],log=[],tag,now
     return {rows,periods};
 }
 export function mountOverviewPerformance(root,data){
-    let days=90,metric='usage';
+    const remembered=viewState('overview-performance',()=>({days:90,metric:'usage'}));
+    let {days,metric}=remembered;
     root.innerHTML='<section class="card"><div class="card-head"><div><h2 class="card-title">Kampfleistung</h2><p class="card-sub">CW und CWL im Wochenverlauf</p></div><select data-period aria-label="Zeitraum" class="dashboard-roster-select"><option value="30">30 Tage</option><option value="90" selected>90 Tage</option><option value="180">180 Tage</option></select></div><div class="seg dashboard-performance-tabs">'+[['stars','Ø Sterne'],['triples','Dreierquote'],['usage','Angriffsquote']].map(([key,label])=>`<button type="button" data-metric="${key}" aria-pressed="${key===metric}">${label}</button>`).join('')+'</div><div class="kpis dashboard-performance-kpis" data-values></div><div class="chart-box overview-trend-chart"><canvas aria-label="CW und CWL im Zeitverlauf"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>CW</span><span><i style="background:var(--series-3)"></i>CWL</span></div><p class="note">Zeiträume mit fehlenden Angriffsdaten bleiben leer. Vergleich zur gleich langen Vorperiode.</p></section>';
     function draw(){
         const {rows,periods}=overviewPerformanceSeries({...data,days,metric}),suffix=metric==='stars'?' ★':' %';
@@ -33,7 +35,8 @@ export function mountOverviewPerformance(root,data){
         cfg.data.datasets.push({...a,label:'CWL',data:rows.map(r=>r.cwl),borderColor:color,pointBackgroundColor:color,backgroundColor:ctx=>{const {chart}=ctx,area=chart.chartArea;if(!area)return color+'22';const g=chart.ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,color+'40');g.addColorStop(1,color+'03');return g;}});
         chart(root.querySelector('canvas'),cfg);
     }
-    root.querySelector('[data-period]').addEventListener('change',e=>{days=Number(e.target.value);draw();});
-    root.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{metric=b.dataset.metric;root.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
+    root.querySelector('[data-period]').value=String(days);
+    root.querySelector('[data-period]').addEventListener('change',e=>{days=Number(e.target.value);remembered.days=days;draw();});
+    root.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{metric=b.dataset.metric;remembered.metric=metric;root.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
     draw();
 }

@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {addDays,daysBetween} from '../stats.js';
 import {donationDelta} from '../donations.js';
 import {t as tr} from '../i18n.js';
@@ -34,13 +35,12 @@ function doughnut(counts,colors){
 const rangeOptions=[30,90,180,'all'].map(n=>({value:String(n),label:n==='all'?tr('All time'):tr('{0} days',n)}));
 const kindOptions=[{value:'all',label:tr('All wars')},{value:'CW',label:'CW'},{value:'CWL',label:'CWL'}];
 const scopeOptions=[{value:'own',label:tr('Own clan')},{value:'all',label:tr('All recorded clans')}];
-const ports=new Map();
+
 /** Existing cards and chart tokens, one filter for the historical dashboard.
  * Current rules, current offense and member value intentionally remain unfiltered. */
 export function mountPlayerDashboard(root,data){
     const showValue=data.showValue===true,ownProfile=data.ownProfile===true,foreign=!showValue&&!ownProfile;
-    const filters=ports.get(data.tag)||{days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'};
-    ports.set(data.tag,filters);
+    const filters=viewState('profile-filters:'+data.tag,()=>({days:'90',kind:'all',scope:data.defaultScope==='all'?'all':'own'}));
     root.innerHTML=`
         <div class="controls player-dashboard-controls" data-profile-section="overview combat activity development">
             ${select('profileRange',tr('Time range'),rangeOptions,filters.days)}

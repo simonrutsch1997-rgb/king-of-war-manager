@@ -1,3 +1,4 @@
+import {navigation,viewState} from '../navigation-state.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
 import {cwlMatchupListHtml,bindCwlLineupFilters} from './cwlMatchupList.js';
 import {prewarMemberOdds} from '../predict.js';
@@ -82,7 +83,8 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
     let simulationHistory=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])];
     let summaryUsage=cwlUsageIndex(simulationHistory,season);
     let {rating,profile}=makeCwlRating(simulationHistory,identity,before,plannerDisplayRoster(store.clan,league),store.archiveWars,{clanForm:true,matchupProfiles:store.matchupProfiles});
-    let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=(rounds.includes(initialRound)?initialRound:null)||league?.wars?.find(w=>w.ours&&w.state==='inWar')?.round||league?.wars?.find(w=>w.ours&&w.state==='preparation')?.round||1,solution=null,refreshing=false;
+    const remembered=viewState('planner-round:'+season,()=>({round:null}));
+    let doc=null,draft=empty(actualSize||15),dirty=false,generated=false,alive=true,saving=false,focusedRound=(rounds.includes(remembered.round)?remembered.round:null)||(rounds.includes(initialRound)?initialRound:null)||league?.wars?.find(w=>w.ours&&w.state==='inWar')?.round||league?.wars?.find(w=>w.ours&&w.state==='preparation')?.round||1,solution=null,refreshing=false;
     let simWorker=null,simKey='',simResult=null,archiveRevision=0;
     const opponentChoice={};
     let rosterSynced=false;
@@ -95,7 +97,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         if(!plannerTabs.some(([id])=>id===tab))return;
         activePlannerTab=tab;
         const path='#/cwl/'+(tab==='roster'?'planner':tab)+'/'+encodeURIComponent(season);
-        if(location.hash!==path)history.replaceState(null,'',path);
+        if(location.hash!==path)history.replaceState(navigation.replaceRoute(path,history.state),'',path);
         root.querySelectorAll('nav[aria-label="CWL"] a').forEach(a=>{if(a.getAttribute('href')===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
         for(const button of content.querySelectorAll('[data-planner-tab]')){
             const selected=button.dataset.plannerTab===tab;
@@ -362,7 +364,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
     content.addEventListener('click',async e=>{
         const target=e.target.closest('button');if(!target)return;
         if(target.dataset.plannerTab){switchPlannerTab(target.dataset.plannerTab);return;}
-        if(target.dataset.focusRound){focusedRound=Number(target.dataset.focusRound);draw();return;}
+        if(target.dataset.focusRound){focusedRound=Number(target.dataset.focusRound);remembered.round=focusedRound;draw();return;}
         if(target.hasAttribute('data-cwl-open-choice')){target.parentElement.querySelector('dialog')?.showModal();return;}
         if(target.hasAttribute('data-cwl-close-choice')){target.closest('dialog')?.close();return;}
         if(!editable())return;

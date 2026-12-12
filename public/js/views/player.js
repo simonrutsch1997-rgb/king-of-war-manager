@@ -1,3 +1,4 @@
+import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {rushRiskHtml,riskBadge} from './rushRisk.js';
 import {profileDashboard,dateMs} from '../player-dashboard.js';
 import {chart,clearChart,lineConfig,cssVar} from '../charts.js';
@@ -27,11 +28,12 @@ import { kpi, mountTable, exportButtons, tableData } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 
 export function render(root, { tag }) {
+    const profileView=viewState("profile:"+tag,()=>({tab:"overview"}));
     const showValue = canViewMemberValue();
     const ownProfile=store.session?.tag===tag&&store.session?.role!=='guest';
     const canImport=isPrimaryAdmin()||ownProfile;
     const current = members().find(m => m.tag === tag);
-    root.innerHTML = `<a class="back-link" href="#/members">${icons.back}${tr("Members")}</a><p class="empty">${tr("Loading player…")}</p>`;
+    root.innerHTML = `<a class="back-link" href="${esc(backHref('#/members'))}">${icons.back}${backLabel(tr("Members"),tr("Back"))}</a><p class="empty">${tr("Loading player…")}</p>`;
     let cancelled = false;
 
     fetchPlayer(tag).then(({ daily,donation }) => {
@@ -61,7 +63,7 @@ export function render(root, { tag }) {
             : (last ? tr("Left the clan · last seen {0}", fmtDate(last.date)) : tr("Not in any recorded roster"));
 
         root.innerHTML = `
-            <a class="back-link" href="#/members">${icons.back}${tr("Members")}</a>
+            <a class="back-link" href="${esc(backHref('#/members'))}">${icons.back}${backLabel(tr("Members"),tr("Back"))}</a>
             <div class="page-head player-profile-head">
                 <div class="player-profile-identity">
                     <div class="player-profile-townhall"><img id="playerTownHall" src="${thImg(th)}" alt="${tr("Town Hall {0}", th)}"></div>
@@ -134,13 +136,15 @@ export function render(root, { tag }) {
         const sections=root.querySelector('.player-profile-sections');sections.prepend(dashboardRoot);
         const notes=root.querySelector('#playerNotes');if(notes)dashboardRoot.after(notes);
         const activateTab=id=>{
+            if(!root.querySelector('[data-profile-tab="'+id+'"]'))id="overview";
+            profileView.tab=id;
             for(const section of root.querySelectorAll('[data-profile-section]'))section.hidden=!section.dataset.profileSection.split(' ').includes(id);
             for(const button of root.querySelectorAll('[data-profile-tab]'))button.setAttribute('aria-pressed',String(button.dataset.profileTab===id));
             dashboard.update({tab:id});
         };
         root.querySelector('#playerProfileNav').addEventListener('click',e=>{const b=e.target.closest('[data-profile-tab]');if(b)activateTab(b.dataset.profileTab);});
         dashboard.update({openHistory:()=>activateTab('history'),openCombat:()=>activateTab('combat'),openTab:activateTab});
-        activateTab('overview');
+        activateTab(profileView.tab);
         let managementRow=null,profileNotes=null,renderNotes=()=>{};
         const noteForm=root.querySelector('#playerNoteForm');
         if(noteForm){
@@ -254,7 +258,7 @@ export function render(root, { tag }) {
             ])
         });
         document.title = tr("{0} · Clan Stats", name);
-    }).catch(()=>{if(!cancelled)root.innerHTML=`<a class="back-link" href="#/members">${icons.back}${tr('Members')}</a><p class="empty">${tr('No data')}</p>`;});
+    }).catch(()=>{if(!cancelled)root.innerHTML=`<a class="back-link" href="${esc(backHref('#/members'))}">${icons.back}${backLabel(tr('Members'),tr('Back'))}</a><p class="empty">${tr('No data')}</p>`;});
 
     return () => { cancelled = true; };
 }

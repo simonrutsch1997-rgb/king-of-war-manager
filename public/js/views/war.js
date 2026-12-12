@@ -1,3 +1,4 @@
+import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {bindCwlOpponentProfiles} from './memberCwl.js';
 import {warPlayerCell,warMatchupRow,warMatchupMetric,warMatchupQuality} from './warMatchupRow.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
@@ -26,7 +27,7 @@ import { planCardHtml, mountPlanCard, targetDifficulty } from './warPlanCard.js'
 /** "Nov 11, 7:00 PM" in the viewer's time zone. */
 const fmtWhen = (d) => d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-const state = { side: 'plan', filter: 'all', sort: 'pos' };
+
 
 export function warLineupViews(war) {
     return [...((planApplies(war)||war.kind==='cwl') ? [{value:'plan',label:tr("War plan")}] : []), {value:'matchup',label:tr("Base matchups")}, {value:'us',label:tr("Our attacks")}, {value:'them',label:tr("Their attacks")}];
@@ -72,9 +73,10 @@ export function combatSummary(war,side,phase){
     return `<div class="cw-attack-summary"><h3 class="card-title">Kampfleistung · ${esc(side.name||'')}</h3><div class="scout-kpis">${tile('Angriffsquote',pc(usage),slots.remaining===null?'Keine bestätigte Gesamtzahl':(total-slots.remaining)+' / '+total+' Angriffe')}${tile('Dreisternequote',pc(stats.tripleRate),stats.triples+' Dreisterneangriffe')}${tile('Ø Sterne',stats.used?num(stats.avgStars,2)+' ★':'—','Pro bestätigtem Angriff')}${tile('Ø Zerstörung',stats.used?num(stats.avgDestruction,1)+'%':'—','Pro bestätigtem Angriff')}</div><div class="cw-attack-charts"><div><h4 class="card-title">Angriffsergebnisse</h4>${stats.used?`<div class="cw-star-chart">${stats.distribution.map((n,i)=>`<div><strong>${n}</strong><div class="cw-star-bar"><i style="height:${100*n/Math.max(1,...stats.distribution)}%"></i></div><span>${i} ★</span></div>`).join('')}</div>`:'<p class="note">Keine bestätigten Einzelangriffe.</p>'}</div><div><h4 class="card-title">${side===war.opponent?'Unsere Verteidigung':'Gegnerische Basen'}</h4>${known?`<div class="scout-rush-bar">${categories.map(([label,n,cls])=>`<i class="${cls}" style="width:${100*n/war.teamSize}%" title="${label}: ${n}"></i>`).join('')}</div><div class="scout-rush-legend">${categories.map(([label,n,cls])=>`<div><i class="${cls}"></i><span>${label}</span><b>${n}</b></div>`).join('')}</div>`:'<p class="note">Basisstatus nicht vollständig erfasst.</p>'}</div></div><p class="note">${stats.used} bestätigte Einzelangriffe${confirmed?'':' · Daten unvollständig'}. Angriffssterne sind nicht automatisch zusätzliche Clansterne.</p></div>`;
 }
 export function render(root, { id, current=false }) {
+    const state=viewState("war:"+id+":"+current,()=>({side:"plan",filter:"all",sort:"pos"}));
     const war = store.wars.find(w => w.id === id)||store.cwl.flatMap(s=>s.wars||[]).find(w=>w.id===id);
     if (!war) {
-        root.innerHTML = `<a class="back-link" href="#/wars">${icons.back}${tr("Wars")}</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
+        root.innerHTML = `<a class="back-link" href="${esc(backHref('#/wars'))}">${icons.back}${backLabel(tr("Wars"),tr("Back"))}</a><h1 class="page-title">${tr("War not found")}</h1><p class="empty">${tr("This war isn't in the tracked history.")}</p>`;
         return;
     }
     const phase = warPhase(war);
@@ -103,8 +105,8 @@ export function render(root, { id, current=false }) {
 
     root.innerHTML = `
         ${current?'':war.kind === 'cwl'
-            ? `<a class="back-link" href="#/cwl/${encodeURIComponent(war.season)}">${icons.back}${tr("CWL")}</a>`
-            : `<a class="back-link" href="#/wars${phase==='ended'||phase==='unconfirmed'?'/history':''}">${icons.back}${tr("Wars")}</a>`}
+            ? `<a class="back-link" href="${esc(backHref('#/cwl/'+encodeURIComponent(war.season)))}">${icons.back}${backLabel(tr("CWL"),tr("Back"))}</a>`
+            : `<a class="back-link" href="${esc(backHref('#/wars'+(phase==='ended'||phase==='unconfirmed'?'/history':'')))}">${icons.back}${backLabel(tr("Wars"),tr("Back"))}</a>`}
         <div class="page-head">
             <div><h1 class="page-title">${current?tr("Current war"):tr("vs {0}", esc(war.opponent.name))}</h1>
             <p class="page-sub">${tr("Battle day {0} – {1}", fmtWhen(parseCoc(war.startTime)), fmtWhen(parseCoc(war.endTime)))} · ${war.kind === 'cwl' ? tr("CWL round {0}", war.round) : tr("Regular war")} · ${war.teamSize} v ${war.teamSize}</p></div>

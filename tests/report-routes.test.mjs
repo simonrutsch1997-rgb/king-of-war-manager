@@ -24,7 +24,7 @@ test('member composition is accessible but donation statistics stay management-o
 test('no separate reporting navigation or duplicate scorecard remains',()=>{
     const source=readFileSync(new URL('../public/js/main.js',import.meta.url),'utf8');
     assert.doesNotMatch(source,/path: 'reports'/);
-    assert.match(source,/history.replaceState\(null, '', '#\/' \+ legacyReportPath\(a, b\)\)/);
+    assert.match(source,/history.replaceState\(history.state, '', '#\/' \+ legacyReportPath\(a, b\)\)/);
     const reports=readFileSync(new URL('../public/js/views/reports.js',import.meta.url),'utf8');
     assert.doesNotMatch(reports,/#\/reports|id: 'cwl-scorecard'/);
 });

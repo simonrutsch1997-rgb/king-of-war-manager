@@ -220,17 +220,18 @@ function holdHeight(el, st) {
  * A paged list of pre-rendered items (rows, cards), `pageSize` per page.
  * Returns { setItems(htmlItems) }; filters call setItems, which goes back to page 1.
  */
-export function mountPagedList(container, { className = '', pageSize = 10, noun = 'items', emptyHtml = ("<p class=\"empty\">" + tr("Nothing to show.") + "</p>") } = {}) {
+export function mountPagedList(container, { className = '', pageSize = 10, noun = 'items', remember=null, emptyHtml = ("<p class=\"empty\">" + tr("Nothing to show.") + "</p>") } = {}) {
     const st = { items: [], page: 1, minHeight: 0 };
+    let first=true;
     const draw = () => {
         if (!st.items.length) { container.innerHTML = emptyHtml; return; }
         const start = (st.page - 1) * pageSize;
         container.innerHTML = `<div class="${className}">${st.items.slice(start, start + pageSize).join('')}</div>${pagerHtml(st.page, pageSize, st.items.length, noun, isNarrow(container))}`;
         if (st.items.length > pageSize) holdHeight(container.firstElementChild, st);
     };
-    onPage(container, () => st, draw);
+    onPage(container, () => st, ()=>{if(remember)remember.page=st.page;draw();});
     return {
-        setItems(items) { st.items = items; st.page = 1; st.minHeight = 0; draw(); }
+        setItems(items) { st.items = items; st.page = first&&remember ? Math.max(1,Math.min(remember.page||1,Math.ceil(items.length/pageSize))) : 1; first=false; if(remember)remember.page=st.page; st.minHeight = 0; draw(); }
     };
 }
 

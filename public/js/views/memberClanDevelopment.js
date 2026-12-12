@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {comparisonTile,comparisonLeague} from './overviewComparison.js';
 import {developmentDaily,developmentPeriods} from '../clan-development.js';
 import {summaryRates,cgHistory,time} from '../overview-management.js';
@@ -30,10 +31,11 @@ export function memberClanDevelopmentHtml({current,previous},days){
     }).join('')}</div>${comparisonLeague({current:format(current.league,'league'),previous:format(previous.league,'league'),coverage:coverage(current.league),previousCoverage:coverage(previous.league)})}<p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
 }
 export function mountMemberClanDevelopment(root,data){
-    let period=30,alive=true;data={...data,seasons:store.cwl};
+    const remembered=viewState('member-development',()=>({period:30}));
+    let period=remembered.period,alive=true;data={...data,seasons:store.cwl};
     root.innerHTML=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Clan development')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===period}">${n} ${tr('Days')}</button>`).join('')}</div></div><div data-member-comparison></div></section>`;
     const draw=()=>{root.querySelector('[data-member-comparison]').innerHTML=memberClanDevelopmentHtml(memberClanComparison({...data,days:period}),period);};
-    root.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>{period=Number(b.dataset.period);root.querySelectorAll('[data-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
+    root.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>{period=Number(b.dataset.period);remembered.period=period;root.querySelectorAll('[data-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
     draw();
     data.gameHistory=store.dataAvailability.games===false?[]:cgHistory(store.games?.seasons,data.now);draw();
     fetchRaidParticipation().then(rows=>{if(!alive||!root.isConnected)return;data.raidRows=rows;draw();}).catch(()=>{});

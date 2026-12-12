@@ -1,3 +1,4 @@
+import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {leagueRank as capitalLeagueRank} from '../predict.js';
 import {liveRaidMetrics,raidAttackLimit,confirmedRaidMembers} from '../event-evidence.js';
 import {renderRosterAnalytics,renderDonationAnalytics} from './memberAnalytics.js';
@@ -224,7 +225,7 @@ function mountRaidHistory(body, raids, state) {
 }
 
 function renderRaidPlayers(body, state) {
-    if (location.hash === '#/raids/players/open') {
+    if (!state.raidMode&&location.hash === '#/raids/players/open') {
         state.raidMode = 'week';
         state.raidFilter = 'open';
         state.playerWeekend = null;
@@ -820,7 +821,7 @@ const REPORTS = [
 
 ];
 
-const reportState = {};
+
 
 export function render(root, { id, arg, memberSection = false, warSection = false, eventSection = null, eventTab = null }) {
     if(eventSection==='games')return renderGames(root,{tab:eventTab||'history'});
@@ -839,14 +840,14 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
         return;
     }
 
-    root.innerHTML = `${warSection?'<a class="back-link" href="#/wars/analysis">'+icons.back+'Kriegsanalyse</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?'Überfallhistorie':eventSection==='raids'&&eventTab==='players'?'Spielerstatistik':report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?'Abgeschlossene Wochenenden und Entwicklung der Clanstadt':report.desc}</p></div>${exportButtons()}</div>
+    root.innerHTML = `${warSection?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel('Kriegsanalyse',tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?'Überfallhistorie':eventSection==='raids'&&eventTab==='players'?'Spielerstatistik':report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?'Abgeschlossene Wochenenden und Entwicklung der Clanstadt':report.desc}</p></div>${exportButtons()}</div>
         ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
-    const s = (reportState[report.id] ??= {});
+    const s = viewState("report:"+report.id+":"+String(eventTab),()=>({}));
     s.rerender = () => render(root, { id, memberSection, warSection, eventSection, eventTab });
     s.eventTab=eventTab;
     if (arg) s.arg = arg;
-    if(id==='inactive')s.monitorFilter=arg||'all';
+    if(id==='inactive'&&s.monitorFilter===undefined)s.monitorFilter=arg||'all';
     const exporters = report.render(root.querySelector('#reportBody'), s);
     if (exporters) bindExports(root, exporters);
     else root.querySelector('[data-export]')?.parentElement.remove();

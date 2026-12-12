@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {confirmedWarSide} from '../combat-statistics.js';
 import {attackUsageRows,averageAttackUsage} from '../attack-usage.js';
 import {render as renderWar} from './war.js';
@@ -17,7 +18,7 @@ import { seg, bindToggle, select, bindSelect, noDataMessage, mountPagedList, mou
 import { warHistory, record, warStarHistory } from '../stats.js';
 import { warHero, warRow, fillPredictions, startCountdowns } from './warParts.js';
 
-const state = { result: 'all', members: [], match: 'any', period:'all' };
+
 
 /** Current members plus anyone who appears in a tracked war line-up. */
 function memberOptions() {
@@ -80,6 +81,7 @@ export function historyOverview(entries,usageRows=[]){
 
 }
 export function render(root, {tab = 'current'} = {}) {
+    const state=viewState('war-history',()=>({result:'all',members:[],match:'any',period:'all'}));
     if (!store.clan) { root.innerHTML = `<h1 class="sr-only">${tr("Wars")}</h1>${noDataMessage()}`; return; }
     const history = warHistory().filter(e => e.kind !== 'cwl');
     const active = history.filter(e => e.phase === 'preparation' || e.phase === 'inWar');
@@ -122,7 +124,7 @@ export function render(root, {tab = 'current'} = {}) {
             </section>
         </div>`;
 
-    const warList = mountPagedList(root.querySelector('#warList'), { className: 'list', pageSize: 10, noun: 'wars', emptyHtml: ("<p class=\"empty\">" + tr("No wars match these filters.") + "</p>") });
+    const warList = mountPagedList(root.querySelector('#warList'), { className: 'list', pageSize: 10, noun: 'wars', remember:state, emptyHtml: ("<p class=\"empty\">" + tr("No wars match these filters.") + "</p>") });
     const draw = () => {
 
         const period=past.filter(e=>state.period==='all'||+parseCoc(e.endTime)>=Date.now()-Number(state.period)*86400000);

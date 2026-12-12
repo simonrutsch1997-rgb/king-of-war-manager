@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import { t as tr } from '../i18n.js';
 import { store, canViewMemberSettings, fetchDonations } from '../store.js';
 import { esc, num, fmtDate, thImg, roleNames } from '../util.js';
@@ -42,11 +43,12 @@ const assessedCell = (r, rule, value, digits=0) => {
 const raidCell = r => r.raidCount == null ? '—' : r.raidEligible > 0
     ? `${r.raided}/${r.raidEligible}` : r.raidCount ? `${r.raidCount}/—` : '—';
 
-let filter = 'all';
+
 
 export function render(root, { tab = 'activity', status } = {}) {
     if(!canViewMemberSettings()){root.innerHTML='<p class="note">'+tr('Forbidden')+'</p>';return;}
-    if(tab==='activity'&&Object.hasOwn(statuses,status))filter=status;
+    const remembered=viewState('activity-filter',()=>({filter:tab==='activity'&&Object.hasOwn(statuses,status)?status:'all'}));
+    let filter=remembered.filter;
     if(tab==='recruitment'){
         root.innerHTML=`<div class="page-head"><h1 class="page-title">Aufnahmekriterien</h1></div><div class="stack">${memberNav('recruitment')}${memberSettingsNav('recruitment')}<div id="recruitmentPolicyContent">${store.clan?recruitmentDashboardHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[]):noDataMessage()}</div></div>`;
         if(!store.clan)return;
@@ -130,7 +132,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             {key:'reasons',label:tr("Rule details"),value:r=>r.assessments.map(reason).filter(Boolean).join('; '),className:'wrap',render:r=>`<div class="activity-reasons">${r.assessments.map(reason).filter(Boolean).map(esc).join('<br>')}</div>`,sortable:false}
         ];
         const table=mountTable(content.querySelector('#activityTable'),{columns,rows:filtered(),rowClass:r=>`activity-status-${r.status}`,sort:{key:'status',dir:'desc'},caption:tr("Member activity"),noun:'members'});
-        bindSelect(content,'activityStatus',v=>{filter=v;table.setRows(filtered());});
+        bindSelect(content,'activityStatus',v=>{filter=v;remembered.filter=v;table.setRows(filtered());});
     }
     function showRules() {
         const {settings,canEdit,updatedAt}=documentData;

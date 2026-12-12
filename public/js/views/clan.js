@@ -1,3 +1,4 @@
+import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {forecastAttackHistory,defenseRisk} from '../matchup-history.js';
 import {riskBadge} from './rushRisk.js';
 import {leagueDisplay} from '../league-display.js';
@@ -53,7 +54,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
     if(warRoster.length) scope='war'; else if(cwlRoster.length)scope='cwl';
     const rowsNow=()=>scope==='war'?warRoster:scope==='cwl'?cwlRoster:liveRoster;
     const back=context==='history'?'#/wars/history':context==='overview'?'#/':war?'#/wars/'+encodeURIComponent(war.id):season?'#/cwl/'+encodeURIComponent(season.season):'#/wars';
-    root.innerHTML=`<a class="back-link" href="${back}">${icons.back}${context==='history'?'Kriegshistorie':context==='overview'?tr('Overview'):war?tr('War details'):season?'CWL':'CW'}</a>
+    root.innerHTML=`<a class="back-link" href="${esc(backHref(back))}">${icons.back}${backLabel(context==='history'?'Kriegshistorie':context==='overview'?tr('Overview'):war?tr('War details'):season?'CWL':'CW',tr('Back'))}</a>
         <div class="page-head"><div class="row"><img id="scoutBadge" class="th-img" alt=""><div><h1 class="page-title" id="scoutName">${esc(clan.name)}</h1><div id="scoutLeagues" class="row-wrap"></div><p class="page-sub" id="scoutSubtitle">${esc(tag)}</p></div></div></div>
         <div class="stack">
             <section class="card scout-history"><h2 class="card-title">Historische Kampfleistung</h2><div id="scoutKpis" class="scout-kpis"></div><div id="scoutLogNote" class="note"></div><div id="scoutResults"></div></section>

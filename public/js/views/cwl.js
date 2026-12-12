@@ -1,3 +1,4 @@
+import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {warMatchupRow,warPlayerCell} from './warMatchupRow.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
@@ -49,7 +50,7 @@ function renderFutureRound(root,season,round){
     const base='#/cwl/'+encodeURIComponent(season.season),ownTag=store.clan.tag;
     const match=season.group.schedule?.find(m=>m.round===round&&[m.clanTag,m.opponentTag].includes(ownTag));
     const opponent=season.group.clans.find(c=>c.tag===(match?.clanTag===ownTag?match?.opponentTag:match?.clanTag));
-    root.innerHTML=`<a class="back-link" href="${base}">← ${tr('Standings & rounds')}</a><div class="page-head"><div><h1 class="page-title">${tr('Round {0}',round)} · ${esc(opponent?.name||tr('Opponent not yet known'))}</h1><p class="page-sub">${fmtSeason(season.season)} · ${tr('Not started')}</p></div></div><div class="stack cwl-overview-layout">${cwlNav('standings',season.season)}<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Geschätzte Aufstellungen – noch keine bestätigten Angriffe oder Ergebnisse.</p></div>${opponent?`<a class="btn" href="${clanHref(opponent.tag,season.season)}">${tr('Open clan profile')}</a>`:''}</div><div id="futureRoundForecast" class="stack"><p class="note">${tr('Calculating CWL simulation…')}</p></div></section><section class="card"><div class="card-head"><div><h2 class="card-title">Voraussichtlicher Basisvergleich</h2><p class="card-sub">Voraussichtliche Aufstellungsplätze und beidseitige Angriffschancen. Keine verbindliche Aufstellung oder Zuweisung.</p></div></div><div id="futureRoundLineup" class="stack"><p class="note">${tr('Loading…')}</p></div></section></div>`;
+    root.innerHTML=`<a class="back-link" href="${esc(backHref(base))}">← ${backLabel(tr('Standings & rounds'),tr('Back'))}</a><div class="page-head"><div><h1 class="page-title">${tr('Round {0}',round)} · ${esc(opponent?.name||tr('Opponent not yet known'))}</h1><p class="page-sub">${fmtSeason(season.season)} · ${tr('Not started')}</p></div></div><div class="stack cwl-overview-layout">${cwlNav('standings',season.season)}<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL forecast')}</h2><p class="card-sub">Geschätzte Aufstellungen – noch keine bestätigten Angriffe oder Ergebnisse.</p></div>${opponent?`<a class="btn" href="${clanHref(opponent.tag,season.season)}">${tr('Open clan profile')}</a>`:''}</div><div id="futureRoundForecast" class="stack"><p class="note">${tr('Calculating CWL simulation…')}</p></div></section><section class="card"><div class="card-head"><div><h2 class="card-title">Voraussichtlicher Basisvergleich</h2><p class="card-sub">Voraussichtliche Aufstellungsplätze und beidseitige Angriffschancen. Keine verbindliche Aufstellung oder Zuweisung.</p></div></div><div id="futureRoundLineup" class="stack"><p class="note">${tr('Loading…')}</p></div></section></div>`;
     let worker;
     const show=result=>{
         const box=root.querySelector('#futureRoundForecast');if(!box)return;
@@ -145,7 +146,8 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const played=ourWars.filter(w=>['ended','inWar'].includes(warPhase(w)));
         const used=played.reduce((n,w)=>n+(w.clan.attacks||0),0),possible=played.reduce((n,w)=>n+w.teamSize,0);
         const total=season.group.rounds?.length||7;
-        let selectedRound=live[0]?.round??completed.at(-1)?.round??1;
+        const remembered=viewState("cwl-round:"+season.season,()=>({round:null}));
+        let selectedRound=Number.isInteger(remembered.round)&&remembered.round>=1&&remembered.round<=total?remembered.round:live[0]?.round??completed.at(-1)?.round??1;
         const personal=store.session?.role!=='guest'&&store.session?.tag?.startsWith('#');
         const roundNav=()=>`<div class="seg submenu cwl-round-tabs overview-round-tabs" role="group" aria-label="Rundenauswahl">${Array.from({length:total},(_,i)=>{const round=i+1,w=ourWars.find(w=>w.round===round),opponent=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast}).opponent,phase=w?warPhase(w):'future',tone=phase==='ended'?warResult(w):phase==='inWar'?'live':phase==='preparation'?'prep':'';return `<button type="button" data-overview-round="${round}" aria-pressed="${round===selectedRound}" class="round-${tone}"><strong>R${round}</strong>${opponent?.badgeUrls?.small?`<img class="cwl-round-clan-badge" src="${esc(assetUrl(opponent.badgeUrls.small))}" alt="">`:'<span class="round-unknown">?</span>'}<small>${phase==='ended'?({win:'Sieg',loss:'Niederlage',draw:'Remis'}[tone]):phase==='inWar'?'Kampftag':phase==='preparation'?'Vorbereitung':phase==='unconfirmed'?'Unbestätigt':season.state==='ended'?'Nicht erfasst':'Planung'}</small></button>`;}).join('')}</div>`;
         const drawRound=()=>{
@@ -213,7 +215,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         };
         const memberLineup=body.querySelector('#memberCwlLineup');const updateMemberForecast=memberLineup?mountMemberCwl(memberLineup,season,store.clan,store.session):null;
         updateMemberForecast?.selectRound(selectedRound);drawRound();bindCwlOpponentProfiles(body.querySelector('#cwlSelectedRound'),season);
-        body.querySelector('#cwlRoundNav').addEventListener('click',e=>{const b=e.target.closest('[data-overview-round]');if(!b)return;selectedRound=Number(b.dataset.overviewRound);body.querySelector('#cwlRoundNav').innerHTML=roundNav();body.querySelector('[data-overview-round="'+selectedRound+'"]')?.focus();updateMemberForecast?.selectRound(selectedRound);drawRound();});
+        body.querySelector('#cwlRoundNav').addEventListener('click',e=>{const b=e.target.closest('[data-overview-round]');if(!b)return;selectedRound=Number(b.dataset.overviewRound);remembered.round=selectedRound;body.querySelector('#cwlRoundNav').innerHTML=roundNav();body.querySelector('[data-overview-round="'+selectedRound+'"]')?.focus();updateMemberForecast?.selectRound(selectedRound);drawRound();});
         if(season.state!=='ended'){
             const renderForecast=sim=>{
                 forecast=sim??{};

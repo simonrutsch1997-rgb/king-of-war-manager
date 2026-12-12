@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {riskBadge,rushReason} from './rushRisk.js';
 import {performanceProfiles} from '../member-performance.js';
 import {leagueIconHtml} from '../league-display.js';
@@ -16,7 +17,7 @@ import { newMemberBadge, compareJoinDates } from '../member-new.js';
 import { memberNav } from './member-nav.js';
 import { loadOffense, rushBadge, scoreText, offenseScoreColor } from '../scouting.js';
 
-const state = { sort: 'th', date: null, list: null, recommendation:'all', status:'all', mode:'overall' };
+
 
 const ROLE_FILTERS = [
     {value:'all',label:tr('All')},
@@ -151,20 +152,22 @@ export function matrixHtml(roster,profiles){
 function bindMatrix(grid,roster,profiles){
     const detail=grid.querySelector('[data-matrix-detail]');if(!detail)return;
     const buttons=[...grid.querySelectorAll('[data-matrix-zone]')];
+    const selected=viewState('matrix',()=>({zone:null}));
     buttons.forEach(b=>b.addEventListener('click',()=>{
         const id=b.dataset.matrixZone,active=b.getAttribute('aria-pressed')==='true';
         buttons.forEach(x=>x.setAttribute('aria-pressed',String(!active&&x===b)));
+        selected.zone=active?null:id;
         if(active){detail.innerHTML='<p class="note">Wähle ein Bewertungsfeld.</p>';return;}
         const list=roster.filter(m=>id==='all'||(id==='rated'?!['unknown','provisional'].includes(matrixZone(profiles.get(m.tag))):matrixZone(profiles.get(m.tag))===id)).sort(matrixSort(profiles));
         detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:'Kader',rated:'Bewertet',provisional:'Vorläufig',unknown:'Keine Daten'}[id]||'Keine Daten')}</h3><span class="badge">${list.length} Spieler</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>Prognose</span></span><span><b>${pct(p?.observedUsage)}</b><span>Angriffsquote</span></span></div><small>${p?.matchupSamples??0} Vergleiche · ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} Angriffe · ${p?.observedWars??0} Kriege</small></a>`;}).join('')||'<p class="note">Keine Spieler in diesem Feld.</p>'}</div>`;
     }));
+    buttons.find(b=>b.dataset.matrixZone===selected.zone)?.click();
 }
 export function render(root,params={}) {
     const showValue=canViewMemberValue();
+    const state=viewState('members',()=>({sort:'th',date:null,list:null,recommendation:showValue&&params.filter?.startsWith('rec:')?params.filter.slice(4):'all',status:showValue&&statuses[params.filter]?params.filter:'all',mode:'overall'}));
     if(!showValue)params={...params,matrix:false};
     if(!showValue&&!['overall','combat'].includes(state.mode))state.mode='overall';
-    state.status='all';state.recommendation='all';
-    if(showValue&&params.filter){if(params.filter.startsWith('rec:'))state.recommendation=params.filter.slice(4);else if(statuses[params.filter])state.status=params.filter;}
     if(!showValue&&state.mode==='activity')state.mode='overall';
     if (!showValue && ['value','priority'].includes(state.sort)) state.sort='league';
     if(!showValue)state.recommendation='all';

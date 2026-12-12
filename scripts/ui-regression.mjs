@@ -188,6 +188,38 @@ try{
     if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+role+'-'+width+'-'+(route.replaceAll('/','-')||'overview')+'.png',fullPage:true});
    }
   }
+  if(role==='admin'||role==='member'){
+   await page.setViewportSize({width:1440,height:900});
+   await page.goto(base+'/?navigation-audit=1#/members');
+   await page.locator('#memberGrid .member-card').first().waitFor({timeout:20000});
+   await page.locator('[data-select="mode"]').selectOption('combat');
+   await page.locator('[data-select="sort"]').selectOption('name');
+   const link=page.locator('#memberGrid .member-card').first();
+   await link.click();
+   await page.locator('#playerProfileNav').waitFor({timeout:20000});
+   assert.equal(await page.locator('.back-link').getAttribute('href'),'#/members');
+   await page.locator('.back-link').click();
+   await page.locator('#memberGrid .member-card').first().waitFor({timeout:20000});
+   assert.equal(await page.locator('[data-select="mode"]').inputValue(),'combat');
+   assert.equal(await page.locator('[data-select="sort"]').inputValue(),'name');
+   await page.goForward();
+   await page.locator('#playerProfileNav').waitFor({timeout:20000});
+   await page.locator('[data-profile-tab="combat"]').click();
+   await page.goBack();
+   await page.locator('#memberGrid .member-card').first().waitFor({timeout:20000});
+   await page.goForward();
+   await page.locator('#playerProfileNav').waitFor({timeout:20000});
+   assert.equal(await page.locator('[data-profile-tab="combat"]').getAttribute('aria-pressed'),'true');
+   await page.goto(base+'/?navigation-audit=2#/cwl/'+season);
+   await page.locator('[data-overview-round="7"]').waitFor({timeout:20000});
+   await page.locator('[data-overview-round="7"]').click();
+   await page.locator('a[href*="/round-7"]').first().click();
+   await page.locator('.back-link').waitFor({timeout:20000});
+   assert.equal(await page.locator('.back-link').getAttribute('href'),'#/cwl/'+season);
+   await page.locator('.back-link').click();
+   await page.locator('[data-overview-round="7"]').waitFor({timeout:20000});
+   assert.equal(await page.locator('[data-overview-round="7"]').getAttribute('aria-pressed'),'true');
+  }
   await context.close();
  }
  // Confirm the actual regular-war route, not an empty CW page during a league.

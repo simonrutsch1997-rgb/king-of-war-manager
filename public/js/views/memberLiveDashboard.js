@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {cwlRoundOdds} from './cwlMatchupList.js';
 import {compactMatchupHtml,dashboardPersonalMatchupHtml} from './matchupMetrics.js';
 import {effectivePlan} from '../warPlan.js';
@@ -105,8 +106,10 @@ export function mountPersonalPerformance(root,member,now=Date.now()){
         cfg.data.datasets.push({...a,label:'Clanmittel',data:clan,borderColor:color,pointBackgroundColor:color,backgroundColor:color+'22',fill:false});
         chart(section.querySelector('canvas'),cfg);
     };
-    section.querySelectorAll('[data-personal-kind]').forEach(b=>b.addEventListener('click',()=>{section.querySelectorAll('[data-personal-kind]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw(b.dataset.personalKind);}));
-    draw('cw');
+    const remembered=viewState('personal-performance:'+member.tag,()=>({kind:'cw'}));
+    const buttons=section.querySelectorAll('[data-personal-kind]');
+    buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.personalKind===remembered.kind));b.addEventListener('click',()=>{remembered.kind=b.dataset.personalKind;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw(remembered.kind);});});
+    draw(remembered.kind);
 }
 
 export function mountMemberTargetChanges(root,member){

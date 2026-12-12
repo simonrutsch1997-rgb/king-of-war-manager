@@ -1,3 +1,4 @@
+import {viewState} from '../navigation-state.js';
 import {readNotifications,acknowledgeNotification} from '../notification-data.js';
 import {notificationModes,notificationDecisionReasons,visibleNotifications,notificationIdentity,acknowledged} from '../notification-policy.js';
 import {overviewRaid} from '../overview-events.js';
@@ -39,8 +40,9 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         ${card('Clan activity','Current rule status and participation','ovActivity')}
     </div>`;
     let notificationRecords=[],notificationState='loading',monitorHistory=[],actionError='',pendingAck=false,notificationByKey=new Map();
-    let feedFilter='all',period=30,gameHistory=[],scoreHistory=[],scoreHistoryState='loading',liveScore=null;
-    const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===30}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
+    const remembered=viewState('overview-management',()=>({feedFilter:'all',period:30}));
+    let {feedFilter,period}=remembered,gameHistory=[],scoreHistory=[],scoreHistoryState='loading',liveScore=null;
+    const historyHtml=`<section class="card development-comparison"><div class="card-head"><div><h2 class="card-title">${tr('Period comparison')}</h2><p class="card-sub">${tr('Current period vs previous equal period')}</p></div><div class="development-periods" role="group" aria-label="${tr('Period comparison')}">${[30,90,180].map(n=>`<button class="btn" type="button" data-period="${n}" aria-pressed="${n===period}">${n} ${tr('Days')}</button>`).join('')}</div></div><div id="ovComparison"></div></section><div class="overview-development-grid">
 
         ${feedRoot?'':card('Clanaktivitätsverlauf','Letzte 30 Tage','ovFeed','#/members/history','Details')}
     </div>`;
@@ -62,7 +64,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         }).join('')}</div>${comparisonLeague({current:format(current.league,'text'),previous:format(previous.league,'text'),coverage:coverage(current.league,'league'),previousCoverage:coverage(previous.league,'league')})}<p class="note">${tr('Missing records are excluded, not counted as zero.')}}</p>`;
     }
     const section=el('ovComparison').closest('section');
-    section.querySelectorAll('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{period=Number(btn.dataset.period);section.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));drawComparison();drawTrend();}));
+    section.querySelectorAll('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{period=Number(btn.dataset.period);remembered.period=period;section.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));drawComparison();drawTrend();}));
     function drawActivity(){
         const a=activitySummary(activity),rates=summaryRates(store.wars,store.history?.warlog,tag,raidRows,now);
         const status=a?.total?`<div class="activity-summary-lead"><div><span class="note">Regeln erfüllt</span><strong>${pct(a.counts.active/a.total)}</strong></div><span class="note">${a.counts.active} / ${a.total} Mitglieder<br> ${a.counts.review+a.counts.violation} zu prüfen</span></div><div class="activity-segment-track" role="img" aria-label="${esc(statusKeys.map(k=>statuses[k][1]+': '+a.counts[k]).join(', '))}">${statusKeys.filter(k=>a.counts[k]).map(k=>`<i style="flex:${a.counts[k]};background:var(--${colors[k]})"></i>`).join('')}</div><div class="activity-status-list">${statusKeys.map(k=>`<a href="${statusLink(k)}" style="--status-color:var(--${colors[k]})"><span><i></i>${tr(k==='active'?'Rules met':statuses[k][1])}</span><strong>${a.counts[k]}</strong><small>${num(100*a.counts[k]/a.total,0)}%</small></a>`).join('')}</div>`:empty(rulesState==='loading'?'Loading…':rulesState==='error'?'Clan rules unavailable':'No data');
@@ -172,7 +174,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
             return `<a class="list-item overview-list-row" href="${href}">${icon(war?'wars':e.type==='upgrade'?'trend':'members',tone)}<div class="li-main"><div class="li-title">${title}</div><div class="li-sub">${war?(e.kind==='cwl'?'CWL':'CW')+(score?' · '+score:''):e.type==='upgrade'?tr('Observed Town Hall upgrade'):tr(e.type==='join'?'Join':'Leave')}</div></div><span class="note overview-event-date dashboard-feed-date">${fmtDay(new Date(e.at))}</span></a>`;
         }).join('')}</div>`:empty('No recorded events in the last 30 days'))+(evidenceState==='error'?empty('Town Hall history unavailable'):'');
     }
-    el('ovFeed').addEventListener('click',e=>{const b=e.target.closest('[data-feed-filter]');if(b){feedFilter=b.dataset.feedFilter;drawFeed();}});
+    el('ovFeed').addEventListener('click',e=>{const b=e.target.closest('[data-feed-filter]');if(b){feedFilter=b.dataset.feedFilter;remembered.feedFilter=feedFilter;drawFeed();}});
     drawActivity();drawActions();drawTrend();drawFeed();drawComparison();
     readNotifications().then(records=>{notificationRecords=records;notificationState='ready';}).catch(()=>{notificationState='error';}).finally(()=>{if(alive)drawActions();});
     readManagementAssessment().then(result=>{

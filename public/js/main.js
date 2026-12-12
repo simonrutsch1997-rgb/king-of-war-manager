@@ -1,3 +1,4 @@
+import {navigation,restoreRouteScroll} from './navigation-state.js';
 import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.js";
 /**
  * App shell: navigation, routing and data freshness.
@@ -35,7 +36,7 @@ function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(safeDecode);
     const [section = '', a, b, c] = parts;
     if (section === 'reports') {
-        history.replaceState(null, '', '#/' + legacyReportPath(a, b));
+        history.replaceState(history.state, '', '#/' + legacyReportPath(a, b));
         return route();
     }
     switch (section) {
@@ -56,7 +57,13 @@ function route() {
             if (!a || ['current','plan','history'].includes(a)) return { view: wars, section, params: { tab: a || 'current' } };
             return a ? { view: war, section: a.startsWith('cwl_') ? 'cwl' : section, params: { id: a } } : { view: wars, section };
         case 'clans': return { view: clan, section: b === 'overview' ? '' : (b?.startsWith('cwl_') || /^\d{4}-\d{2}$/.test(b||'') ? 'cwl' : 'wars'), params: { tag: '#'+a, context:b } };
-        case 'cwl': return { view: cwl, section, params: { season: a, tab: b, round: c } };
+        case 'cwl': {
+            const round=Number(/^round-(\d+)$/.exec(b)?.[1]);
+            const league=store.cwl?.find(s=>s.season===a);
+            const known=league?.wars?.find(w=>w.ours&&w.round===round);
+            if(known){history.replaceState(history.state,'',cwl.cwlRoundHref(league.season,round,known));return route();}
+            return { view: cwl, section, params: { season: a, tab: b, round: c } };
+        }
         case 'raids':
             if (['history','players'].includes(a)) return {view:reports,section,params:{id:'raids',eventSection:'raids',eventTab:a}};
             return { view: raids, section, params: { start: a==='combat'?b:a, tab:a==='combat'?'combat':'current' } };
@@ -81,9 +88,16 @@ function renderNav(section) {
 
 let cleanup = null;
 let lastSection = null;
+let cancelScrollRestore=()=>{};
 
 function render({ keepScroll = false } = {}) {
+    cancelScrollRestore();
+    const old=navigation.current;
+    if(old)navigation.rememberScroll(window.scrollY);
     const { view, section, params } = route();
+    const {entry,returning,historyState}=navigation.enter(location.hash,history.state,store.session);
+    history.replaceState(historyState,'',location.href);
+    const restore=returning||keepScroll&&entry===old;
     // Signing in brings you back to the page you were on.
     if (section !== 'account') store.returnTo = location.hash || '#/';
     const main = document.getElementById('main');
@@ -94,9 +108,9 @@ function render({ keepScroll = false } = {}) {
     renderNav(section);
     if (!store.session) { cleanup=account.render(main)||null; return; }
     cleanup = view.render(main, params || {}) || null;
-    if (!keepScroll) window.scrollTo(0, 0);
+    cancelScrollRestore=restoreRouteScroll(window,main,restore?entry.scroll:0);
     // Move focus to the new page heading only on real navigation, not first load.
-    if (lastSection !== null && !keepScroll) main.querySelector('h1')?.focus({ preventScroll: true });
+    if (lastSection !== null && !keepScroll && !returning) main.querySelector('h1')?.focus({ preventScroll: true });
     lastSection = section;
 }
 
@@ -273,6 +287,7 @@ let bootstrapChecks = 0;
 
 async function boot() {
     applyStaticTranslations();
+    if('scrollRestoration' in history)history.scrollRestoration='manual';
     const langBtn = document.getElementById('languageBtn');
     langBtn.textContent = language.toUpperCase();
     const switchLabel = language === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln';
@@ -288,6 +303,9 @@ async function boot() {
     document.documentElement.classList.add('shared-signed-out');
     renderNav(route().section);
     document.addEventListener('click', (e) => {
+        const back=e.target.closest('a.back-link');
+        const origin=navigation.origin();
+        if(back&&origin&&back.getAttribute('href')===origin.hash&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();history.back();return;}
         const more = document.getElementById('navMorePanel');
         if (more && !more.hidden && !e.target.closest('.bottomnav')) {
             more.hidden = true;
