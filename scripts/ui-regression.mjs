@@ -422,9 +422,8 @@ async function checkWarCards(){
      await page.locator('[data-overview-round="3"]').click();
      await comparison(page.locator('#cwlSelectedRound'),page);
      if(shared){
-      await page.goto(base+'/#/cwl/planner/'+season);
-      await page.locator('[data-planner-tab="rounds"]').click();
-      await page.locator('[data-focus-round="3"]').click();
+      await page.goto(base+'/#/cwl/rounds/'+season+'/3');
+      await page.locator('[data-focus-round="3"]').waitFor();
       await page.locator('.war-shared-planner-grid .dashboard-detail-matchup:visible').first().waitFor();
       await geometries(page);
      }
