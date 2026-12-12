@@ -542,6 +542,10 @@ async function checkWarCards(){
       await page.locator('.war-shared-planner-grid .dashboard-detail-matchup:visible').first().waitFor();
       await geometries(page);
       await assertPlannerCards(page,1);
+      if(width!==320){
+       const card=page.locator('[data-war-planner-player]:visible').first();
+       await card.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+scenario+'-'+width+'-player.png'});
+      }
      }
     }else{
      await comparison(page.locator('main'),page);
@@ -555,6 +559,10 @@ async function checkWarCards(){
       await page.locator('.member-plan-row .dashboard-detail-matchup:visible').first().waitFor();
       await geometries(page);
       await assertPlannerCards(page,2);
+      if(width!==320){
+       const card=page.locator('[data-war-planner-player]:visible').first();
+       await card.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+scenario+'-'+width+'-player.png'});
+      }
      }
     }
     if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+scenario+'-'+role+'-war-cards.png'});
