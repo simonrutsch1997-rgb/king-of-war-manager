@@ -1,5 +1,6 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Kriegsregeln": "War rules",
     "Strategie und Zielabdeckung": "Strategy and target coverage",
     "Angriffsziele": "Attack targets",
 
