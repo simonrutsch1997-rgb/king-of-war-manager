@@ -299,3 +299,5 @@ Die vorangegangene Einstufung als abgeschlossen war verfrüht. Die tatsächliche
 - Eingebettete CW-Ansicht übernimmt Layoutklassen; keine zusätzlichen Außenrahmen der eingebetteten Funktionsgruppen. Gemeinsame Strategie-/Angriffsziele-Module und gleich positionierte Speicherzeilen.
 - Feste Höhen und Slots der Kriegskarte; zusätzliche Browserassertion misst tatsächliche Koordinaten und nicht nur Rundennavigationsbuttons. Prognoseverlauf einmal pro Krieg, rekonstruiert; vollständig beobachtete Kennzahlen nicht doppelt im Aufstellungsmodul.
 - Noch zu bestätigen: abschließende Browserprüfungen in DE/EN (auch reale Rahmenwerte, Zielauswahl, Phasenmaße), visuelle Prüfung sämtlicher Zielansichten. Die Vorschau verlangt nach Aktualisierung erneut eine Anmeldung. Keine neue Produktivfreigabe.
+
+Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche Einzelangriffsänderung über das gemeinsame Dropdown.
