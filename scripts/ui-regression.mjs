@@ -41,6 +41,7 @@ const base='https://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
 const errors=[];
 const checks=[];
+const roundGeometry=new Map();
 const uiLanguage=process.env.UI_LANGUAGE==='en'?'en':'de';
 const widths=process.env.UI_QUICK==='1'?[1440,390]:[1440,768,390,320];
 await mkdir('ui-artifacts',{recursive:true});
@@ -69,7 +70,7 @@ try{
   const warRoutes=[...(actual?['wars/'+encodeURIComponent(actual.id)]:[]),'cwl/'+season+'/round-7'];
   const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','raids/combat','raids/history','raids/players','games','games/history','games/players','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
-  const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl','games','games/history','games/players']:role==='guest'?['','members/'+playerTag,'cwl','games','games/history','games/players']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
+  const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl','cwl/rounds/'+season,'games','games/history','games/players']:role==='guest'?['','members/'+playerTag,'cwl','games','games/history','games/players']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
   for(const width of widths){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -177,6 +178,29 @@ try{
      assert.equal(await page.locator('.member-cwl-round').count(),1);
      await page.locator('[data-overview-round="7"]').click();
      assert.match(await page.locator('.member-cwl-round').innerText(),uiLanguage==='en'?/Round 7/:/Runde 7/);
+    }
+    // Same round selector, geometry and public status on each surface.
+    const roundNav=page.locator('[data-cwl-round-nav]:visible');
+    if(await roundNav.count()){
+     const nav=roundNav.first();
+     const geometry=await nav.evaluate(e=>{
+      const buttons=[...e.querySelectorAll('[data-cwl-round]')];
+      return {columns:getComputedStyle(e).gridTemplateColumns.split(' ').length,
+       heights:buttons.map(b=>b.getBoundingClientRect().height),
+       slots:buttons.map(b=>[...b.children].map(c=>Math.round(c.getBoundingClientRect().top-b.getBoundingClientRect().top))),
+       overflow:buttons.map(b=>b.scrollWidth-b.clientWidth),
+       selected:buttons.filter(b=>b.getAttribute('aria-pressed')==='true').length,
+       release:buttons.some(b=>b.querySelector('.cwl-round-release-state').textContent.trim())};
+     });
+     assert.equal(geometry.columns,width<=650?4:7,'shared round grid '+role+' '+route+' '+width);
+     assert.ok(geometry.heights.length===7&&Math.max(...geometry.heights)-Math.min(...geometry.heights)<1,'equal round heights');
+     assert.ok(geometry.overflow.every(v=>v<=2),'round label overflow '+JSON.stringify(geometry));
+     assert.equal(geometry.selected,1);
+     assert.equal(geometry.release,route.startsWith('cwl/rounds/'));
+     assert.equal(new Set(geometry.slots.map(s=>JSON.stringify(s.slice(0,2)))).size,1,'shared round identity tracks');
+     const key=role+':'+width,reference=roundGeometry.get(key);
+     if(reference){assert.ok(Math.abs(reference.height-geometry.heights[0])<1,'round height identical across pages');assert.deepEqual(geometry.slots[0].slice(0,2),reference.slots);}
+     else roundGeometry.set(key,{height:geometry.heights[0],slots:geometry.slots[0].slice(0,2)});
     }
     const result=await page.evaluate(()=>{
      const main=document.querySelector('main');

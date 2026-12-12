@@ -1,3 +1,4 @@
+import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {setCwlComparisonMode,setCwlComparisonFilter} from './cwlMatchupList.js';
@@ -6,7 +7,7 @@ import {leagueDisplay} from '../league-display.js';
 import {cwlStandings} from '../stats.js';
 import {absentCwlPlayers} from '../war-availability.js';
 import {store} from '../store.js';
-import {assetUrl,esc,warPhase,warResult,num,fmtSeason} from '../util.js';
+import {esc,warPhase,warResult,num,fmtSeason} from '../util.js';
 import {forecastOpponent,memberTh,seasonRoster} from '../cwl-planner.js';
 import {dashboardDepartedPlayersHtml,dashboardWarDetailsHtml,dashboardOpponentRosterHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,fillPredictions} from './warParts.js';
 import {clanHref} from '../scouting.js';
@@ -43,17 +44,9 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
     const k=(label,value)=>'<div><span class="note">'+label+'</span><strong>'+value+'</strong></div>';
     root.innerHTML='<section class="card overview-round-selector dashboard-season-compact"><div class="card-head"><div><h2 class="card-title">CWL · '+esc(fmtSeason(season.season))+'</h2><p class="card-sub">'+leagueDisplay(clan.warLeague,'cwl',24)+(size?' · '+size+' vs. '+size:'')+'</p></div><a class="btn" href="#/cwl/'+encodeURIComponent(season.season)+("\">"+uiText("Tabelle")+"</a></div><div class=\"dashboard-season-kpis\">")+k(uiText("Ligaplatz"),pos<0?'—':(pos+1)+' / '+standings.length)+k(uiText("Runden"),completed.length+' / '+rounds.length)+k(uiText("Siege"),wins)+k(uiText("Ligasterne"),completed.length?points:'—')+'</div><div data-dashboard-round-nav></div></section><div class="dashboard-round-panels" data-dashboard-round-body></div>';
     const nav=root.querySelector('[data-dashboard-round-nav]'),body=root.querySelector('[data-dashboard-round-body]');
-    const opponentFor=r=>{
-        if(r.opponent)return r.opponent;
-        const candidate=forecast?.rounds?.find(x=>x.round===r.round)?.opponents?.[0];
-        const tag=published?.tactics?.[r.round]?.opponentTag||candidate?.tag;
-        return season.group.clans?.find(c=>c.tag===tag)||null;
+    const drawNav=()=>{
+        nav.innerHTML=cwlRoundNavHtml(rounds.map(r=>({...r,opponent:resolveCwlRound({season,clan,round:r.round,published,forecast,now}).opponent})),{selected,context:'dashboard',clans:season.group.clans,seasonEnded:season.state==='ended',now});
     };
-    const drawNav=()=>{nav.innerHTML=("<div class=\"seg submenu cwl-round-tabs overview-round-tabs\" role=\"group\" aria-label=\""+uiText("CWL-Rundenauswahl")+"\">")+rounds.map(r=>{
-        const opponent=opponentFor(r);
-        const tone=r.phase==='ended'?warResult(r.war):r.phase==='inWar'?'live':r.phase==='preparation'?'prep':'';
-        return `<button type="button" class="round-${tone}" data-dashboard-round="${r.round}" aria-pressed="${selected===r.round}"><strong>R${r.round}</strong>${opponent?.badgeUrls?.small?`<img class="cwl-round-clan-badge" src="${esc(assetUrl(opponent.badgeUrls.small))}" alt="">`:'<span class="round-unknown">?</span>'}<small>${r.phase==='ended'?({win:uiText("Sieg"),loss:uiText("Niederlage"),draw:uiText("Remis")}[tone]):r.phase==='inWar'?uiText("Kampftag"):r.phase==='preparation'?uiText("Vorbereitung"):r.phase==='unconfirmed'?uiText("Unbestätigt"):uiText("Planung")}</small></button>`;
-    }).join('')+'</div>';};
     const selectPanel=()=>{
         for(const panel of body.children){
             const active=Number(panel.dataset.roundPanel)===selected;
@@ -66,8 +59,8 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
     const drawPanel=(r,panel)=>{
         const round=r.round;
         const f=forecast?.rounds?.find(x=>x.round===round);
-        const opponent=opponentFor(r);
         const data=resolveCwlRound({season,clan,round,published,forecast,now});
+        const opponent=data.opponent;
         const {comparison,own:ownRoster,enemy:roster,lineup,roster:rosterMap,tactic,ownSource,enemySource}=data;
         const actual=enemySource==='actual'?roster:null,estimated=enemySource==='forecast'?roster:[];
         const candidate=f?.opponents?.find(o=>o.tag===opponent?.tag);

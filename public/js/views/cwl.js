@@ -1,3 +1,4 @@
+import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {dashboardPersonalMatchupHtml} from './matchupMetrics.js';
@@ -150,7 +151,10 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         const remembered=viewState("cwl-round:"+season.season,()=>({round:null}));
         let selectedRound=Number.isInteger(remembered.round)&&remembered.round>=1&&remembered.round<=total?remembered.round:live[0]?.round??completed.at(-1)?.round??1;
         const personal=store.session?.role!=='guest'&&store.session?.tag?.startsWith('#');
-        const roundNav=()=>`<div class="seg submenu cwl-round-tabs overview-round-tabs" role="group" aria-label="${uiText("Rundenauswahl")}">${Array.from({length:total},(_,i)=>{const round=i+1,w=ourWars.find(w=>w.round===round),opponent=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast}).opponent,phase=w?warPhase(w):'future',tone=phase==='ended'?warResult(w):phase==='inWar'?'live':phase==='preparation'?'prep':'';return `<button type="button" data-overview-round="${round}" aria-pressed="${round===selectedRound}" class="round-${tone}"><strong>R${round}</strong>${opponent?.badgeUrls?.small?`<img class="cwl-round-clan-badge" src="${esc(assetUrl(opponent.badgeUrls.small))}" alt="">`:'<span class="round-unknown">?</span>'}<small>${phase==='ended'?({win:uiText("Sieg"),loss:uiText("Niederlage"),draw:uiText("Remis")}[tone]):phase==='inWar'?uiText("Kampftag"):phase==='preparation'?uiText("Vorbereitung"):phase==='unconfirmed'?uiText("Unbestätigt"):season.state==='ended'?uiText("Nicht erfasst"):uiText("Planung")}</small></button>`;}).join('')}</div>`;
+        const roundNav=()=>cwlRoundNavHtml(Array.from({length:total},(_,i)=>{
+            const round=i+1,data=resolveCwlRound({season,clan:store.clan,round,published:store.warPlans?.cwlPublished?.[season.season.slice(0,7)]?.published,forecast});
+            return {round,war:data.war,opponent:data.opponent};
+        }),{selected:selectedRound,context:'overview',clans:season.group.clans,seasonEnded:season.state==='ended'});
         const drawRound=()=>{
             const w=ourWars.find(w=>w.round===selectedRound);
             const panel=body.querySelector('#cwlSelectedRound');
