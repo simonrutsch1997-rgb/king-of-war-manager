@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import { t as tr } from '../i18n.js';
 import { store, canViewMemberSettings, fetchDonations } from '../store.js';
@@ -11,13 +12,13 @@ import {recruitmentDashboardHtml} from './recruitmentPolicy.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
-    raidAttacks: () => "Raid-Angriffsquote (%)",
+    raidAttacks: () => uiText("Raid-Angriffsquote (%)"),
     raids: () => tr("Raid weekend participation (%)"),
     cw: () => tr("CW + CWL appearances per 30 days"),
     missed: () => tr("Maximum wars with missed attacks in period"),
-    missedCwl: () => 'Maximal verpasste CWL-Angriffe im Zeitraum (auch in der Schonfrist)',
+    missedCwl: () => uiText("Maximal verpasste CWL-Angriffe im Zeitraum (auch in der Schonfrist)"),
     stars: () => tr("Minimum average stars per attack"),
-    donations: () => 'Spendenverhältnis (%)'
+    donations: () => uiText("Spendenverhältnis (%)")
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
 const reason = ({rule,status,value,limit}) => status === 'fail'
@@ -50,7 +51,7 @@ export function render(root, { tab = 'activity', status } = {}) {
     const remembered=viewState('activity-filter',()=>({filter:tab==='activity'&&Object.hasOwn(statuses,status)?status:'all'}));
     let filter=remembered.filter;
     if(tab==='recruitment'){
-        root.innerHTML=`<div class="page-head"><h1 class="page-title">Aufnahmekriterien</h1></div><div class="stack">${memberNav('recruitment')}${memberSettingsNav('recruitment')}<div id="recruitmentPolicyContent">${store.clan?recruitmentDashboardHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[]):noDataMessage()}</div></div>`;
+        root.innerHTML=`<div class="page-head"><h1 class="page-title">${uiText("Aufnahmekriterien")}</h1></div><div class="stack">${memberNav('recruitment')}${memberSettingsNav('recruitment')}<div id="recruitmentPolicyContent">${store.clan?recruitmentDashboardHtml(store.clan,store.clan.memberList||[],store.history?.clanDaily||[]):noDataMessage()}</div></div>`;
         if(!store.clan)return;
         let alive=true;
         const content=root.querySelector('#recruitmentPolicyContent');
@@ -63,7 +64,7 @@ export function render(root, { tab = 'activity', status } = {}) {
     if (!store.clan) { root.innerHTML = `<h1 class="page-title">${tr("Members")}</h1><div class="stack">${memberNav(selectedTab)}
         ${selectedTab==='rules'?memberSettingsNav('rules'):''}${noDataMessage()}</div>`; return; }
     root.innerHTML = `<div class="page-head">
-        <div><h1 class="page-title">${selectedTab==='rules'?'Clanregeln':tr("Members")}</h1><p class="page-sub">${selectedTab==='rules'?'Gemeinsame Bewertungsgrenzen':tr("Member activity and shared clan rules")}</p></div>
+        <div><h1 class="page-title">${selectedTab==='rules'?uiText("Clanregeln"):tr("Members")}</h1><p class="page-sub">${selectedTab==='rules'?uiText("Gemeinsame Bewertungsgrenzen"):tr("Member activity and shared clan rules")}</p></div>
         ${selectedTab === 'activity' ? exportButtons() : ''}
     </div>
     <div class="stack">
@@ -136,23 +137,23 @@ export function render(root, { tab = 'activity', status } = {}) {
     }
     function showRules() {
         const {settings,canEdit,updatedAt}=documentData;
-        content.innerHTML = `<div class="kpis matrix-kpis">${kpi("Aktive Regeln",enabled()+" / "+Object.keys(RULE_SPECS).length)}${kpi("Zeitraum",settings.periodDays+" Tage")}${kpi("Schonfrist",settings.graceDays+" Tage")}${kpi("Spendenregel",settings.rules.donations.enabled?settings.rules.donations.value+"%":"Inaktiv")}</div><section class="card">
+        content.innerHTML = `<div class="kpis matrix-kpis">${kpi(uiText("Aktive Regeln"),enabled()+" / "+Object.keys(RULE_SPECS).length)}${kpi(uiText("Zeitraum"),settings.periodDays+(" "+uiText("Tage")))}${kpi(uiText("Schonfrist"),settings.graceDays+(" "+uiText("Tage")))}${kpi(uiText("Spendenregel"),settings.rules.donations.enabled?settings.rules.donations.value+"%":uiText("Inaktiv"))}</div><section class="card">
             <div class="card-head"><div><h2 class="card-title">${tr("Clan rules")}</h2><p class="card-sub">${tr("Shared settings for the clan")}</p></div>
             <span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?"Editable":"Read only")}</span></div>
             <p class="note">${tr("Each rule can be enabled separately. Settings are saved centrally and apply to everyone who uses this dashboard.")}</p>
-            <p class="note">CWL-Nichtangriffe werden ausschließlich über die separate CWL-Regel gewertet. Die allgemeine Regel zählt CW-Nichtangriffe und bestätigte Planverstöße.</p>${canEdit?'':`<p class="note">${tr("Only authorized clan managers can change the shared rules. Access permission must be configured by the site owner.")}</p>`}
+            <p class="note">${uiText("CWL-Nichtangriffe werden ausschließlich über die separate CWL-Regel gewertet. Die allgemeine Regel zählt CW-Nichtangriffe und bestätigte Planverstöße.")}</p>${canEdit?'':`<p class="note">${tr("Only authorized clan managers can change the shared rules. Access permission must be configured by the site owner.")}</p>`}
             <form id="activityRuleForm" class="stack">
             <fieldset ${canEdit?'':'disabled'} class="activity-fieldset">
                 <div class="controls">
                     <label class="field"><span>${tr("Evaluation period")}</span><select class="select" name="period">${PERIODS.map(p=>`<option value="${p}" ${p===settings.periodDays?'selected':''}>${tr("{0} days",p)}</option>`).join('')}</select></label>
                     <label class="field"><span>${tr("Grace period for new members (days)")}</span><input class="input input-num" type="number" min="0" max="90" step="1" name="grace" required value="${settings.graceDays}"></label>
                 </div>
-                <div class="rule-settings-grid">${[['Krieg & Kampf',['cw','missed','missedCwl','stars']],['Clanaktivität',['games','raids','raidAttacks','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
+                <div class="rule-settings-grid">${[[uiText("Krieg & Kampf"),['cw','missed','missedCwl','stars']],[uiText("Clanaktivität"),['games','raids','raidAttacks','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
                     const spec=RULE_SPECS[key],rule=settings.rules[key];
-                    const short={cw:'Kriegsteilnahme',missed:'CW-Nichtangriffe / Plan',missedCwl:'CWL-Nichtangriffe',stars:'Ø Sterne',games:'Clanspiele',raids:'Raid-Teilnahme',raidAttacks:'Raid-Angriffsquote',donations:'Spendenverhältnis'}[key];
-                    return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='donations'?'Gespendet / erhalten · 100 % = 1:1. Mindestens 7 vollständig gemessene Tage nach Schonfrist; erkannte Saisonreset-Tage entfallen, andere Lücken verhindern die Bewertung. Keine erhaltenen Truppen = erfüllt.':esc(labels[key]())}</p></div>`;
+                    const short={cw:uiText("Kriegsteilnahme"),missed:uiText("CW-Nichtangriffe / Plan"),missedCwl:'CWL-Nichtangriffe',stars:uiText("Ø Sterne"),games:uiText("Clanspiele"),raids:uiText("Raid-Teilnahme"),raidAttacks:uiText("Raid-Angriffsquote"),donations:uiText("Spendenverhältnis")}[key];
+                    return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='donations'?uiText("Gespendet / erhalten · 100 % = 1:1. Mindestens 7 vollständig gemessene Tage nach Schonfrist; erkannte Saisonreset-Tage entfallen, andere Lücken verhindern die Bewertung. Keine erhaltenen Truppen = erfüllt."):esc(labels[key]())}</p></div>`;
                 }).join('')}</section>`).join('')}</div>
-            <section class="rule-settings-group"><h3 class="card-title">Rush-Prüfung · Empfehlungen</h3><div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" name="rushEnabled" ${settings.rushReview.enabled?'checked':''}><strong>Rush-Risiko prüfen</strong></label><div class="rule-setting-value"><small>Offensive · Min.</small><input type="number" class="input input-num" name="rushMin" min="0" max="100" step="1" value="${settings.rushReview.offenseMin}" required>%</div><p class="note">Neue Mitglieder unter der Grenze oder mit mehrfach extrem auffälliger Verteidigung werden zur Kick-Prüfung markiert. Kein Regelverstoß, kein automatischer Kick.</p></div></section>
+            <section class="rule-settings-group"><h3 class="card-title">${uiText("Rush-Prüfung · Empfehlungen")}</h3><div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" name="rushEnabled" ${settings.rushReview.enabled?'checked':''}><strong>${uiText("Rush-Risiko prüfen")}</strong></label><div class="rule-setting-value"><small>${uiText("Offensive · Min.")}</small><input type="number" class="input input-num" name="rushMin" min="0" max="100" step="1" value="${settings.rushReview.offenseMin}" required>%</div><p class="note">${uiText("Neue Mitglieder unter der Grenze oder mit mehrfach extrem auffälliger Verteidigung werden zur Kick-Prüfung markiert. Kein Regelverstoß, kein automatischer Kick.")}</p></div></section>
             </fieldset>
             <div class="row activity-rule-actions">
             <button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr("Save changes")}</button>

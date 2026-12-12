@@ -1,3 +1,4 @@
+import {uiText,locale} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {confirmedWarSide} from '../combat-statistics.js';
 import {attackUsageRows,averageAttackUsage} from '../attack-usage.js';
@@ -31,14 +32,14 @@ function memberOptions() {
     return [...all.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-const trendSeries=[['win','Siegquote'],['stars','Sternquote'],['usage','Angriffsquote']];
+const trendSeries=[['win',uiText("Siegquote")],['stars',uiText("Sternquote")],['usage',uiText("Angriffsquote")]];
 export function historyTrendChart(rows){
-    if(!rows.length)return '<p class="note">Keine bestätigten Ergebnisse.</p>';
+    if(!rows.length)return ("<p class=\"note\">"+uiText("Keine bestätigten Ergebnisse.")+"</p>");
     const monthIndex=key=>Number(key.slice(0,4))*12+Number(key.slice(5,7))-1;
     const end=monthIndex(rows.at(-1).month),start=Math.max(monthIndex(rows[0].month),end-11);
     const lookup=new Map(rows.map(r=>[monthIndex(r.month),r]));
     const months=Array.from({length:end-start+1},(_,i)=>({index:start+i,...lookup.get(start+i)}));
-    const label=m=>new Intl.DateTimeFormat('de-DE',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(Date.UTC(Math.floor(m.index/12),m.index%12,1)));
+    const label=m=>new Intl.DateTimeFormat(locale,{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(Date.UTC(Math.floor(m.index/12),m.index%12,1)));
     const width=Math.max(560,months.length*76+80),height=250,left=50,right=width-24,top=16,bottom=206;
     const x=i=>months.length===1?(left+right)/2:left+(right-left)*i/(months.length-1);
     const y=v=>bottom-(bottom-top)*v;
@@ -49,12 +50,12 @@ export function historyTrendChart(rows){
             const v=m[key];
             if(!Number.isFinite(v)){if(path)paths.push(path);path='';return;}
             path+=(path?' L':'M')+`${x(i)} ${y(v)}`;
-            points+=`<circle class="cw-trend-point" cx="${x(i)}" cy="${y(v)}" r="4"><title>${esc(label(m))} · ${name}: ${num(v*100,1)}% · ${m.count} Kriege</title></circle>`;
+            points+=`<circle class="cw-trend-point" cx="${x(i)}" cy="${y(v)}" r="4"><title>${esc(label(m))} · ${name}: ${num(v*100,1)}% · ${m.count} ${uiText("Kriege")}</title></circle>`;
         });
         if(path)paths.push(path);
         return `<g class="cw-trend-${key}">${paths.map(d=>`<path class="cw-trend-line" d="${d}"/>`).join('')}${points}</g>`;
     }).join('');
-    return `<div class="cw-trend-legend">${trendSeries.map(([key,name])=>`<span><i class="cw-trend-${key}"></i>${name}</span>`).join('')}</div><div class="cw-trend-scroll"><svg class="cw-trend-chart" viewBox="0 0 ${width} ${height}" style="min-width:${width}px" role="img" aria-label="Monatliche Sieg-, Stern- und Angriffsquote auf einer Zeitachse von 0 bis 100 Prozent">${ticks}${lines}${months.map((m,i)=>`<text x="${x(i)}" y="228" text-anchor="middle">${esc(label(m))}</text>`).join('')}</svg></div><details class="cw-trend-details"><summary>Monatswerte anzeigen</summary><div class="cw-trend-scroll"><table class="table"><thead><tr><th>Monat</th><th>Kriege</th>${trendSeries.map(([,name])=>`<th>${name}</th>`).join('')}</tr></thead><tbody>${months.map(m=>`<tr><td>${esc(label(m))}</td><td>${m.count??0}</td>${trendSeries.map(([key])=>`<td>${Number.isFinite(m[key])?num(m[key]*100,1)+'%':'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+    return `<div class="cw-trend-legend">${trendSeries.map(([key,name])=>`<span><i class="cw-trend-${key}"></i>${name}</span>`).join('')}</div><div class="cw-trend-scroll"><svg class="cw-trend-chart" viewBox="0 0 ${width} ${height}" style="min-width:${width}px" role="img" aria-label="${uiText("Monatliche Sieg-, Stern- und Angriffsquote auf einer Zeitachse von 0 bis 100 Prozent")}">${ticks}${lines}${months.map((m,i)=>`<text x="${x(i)}" y="228" text-anchor="middle">${esc(label(m))}</text>`).join('')}</svg></div><details class="cw-trend-details"><summary>${uiText("Monatswerte anzeigen")}</summary><div class="cw-trend-scroll"><table class="table"><thead><tr><th>${uiText("Monat")}</th><th>${uiText("Kriege")}</th>${trendSeries.map(([,name])=>`<th>${name}</th>`).join('')}</tr></thead><tbody>${months.map(m=>`<tr><td>${esc(label(m))}</td><td>${m.count??0}</td>${trendSeries.map(([key])=>`<td>${Number.isFinite(m[key])?num(m[key]*100,1)+'%':'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 }
 
 export function historyOverview(entries,usageRows=[]){
@@ -74,9 +75,9 @@ export function historyOverview(entries,usageRows=[]){
     const match=(e,r)=>e.id&&e.id===r.id||e.opponent?.tag===r.enemy?.tag&&Math.abs(+parseCoc(e.endTime)- +parseCoc(r.endTime))<3600000;
     const rate=(v)=>v==null?'—':num(v*100,1)+'%';
     const tile=(label,value,sub)=>`<div class="scout-kpi"><span class="note">${label}</span><strong>${value}</strong><small class="note">${sub}</small></div>`;
-    return `<section class="card"><h2 class="card-title">Kampfentwicklung</h2><p class="card-sub">Ausgewählter Zeitraum und Filter · reguläre Clankriege</p><div class="scout-kpis">${tile('Siegquote',r.total?rate(r.win/r.total):'—',r.win+' Siege · '+r.draw+' Remis · '+r.loss+' Niederlagen')}${tile('Angriffsquote',rate(usage.rate),usage.count+' / '+r.total+' Kriege mit bestätigter Angriffsanzahl')}${tile('Sternquote',rate(scores.length?scores.reduce((n,e)=>n+e.rate,0)/scores.length:null),scores.length+' Kriege mit bestätigtem Sternestand')}${tile('Ø Zerstörung',destruction.length?num(destruction.reduce((n,e)=>n+e.clanDest,0)/destruction.length,1)+'%':'—',destruction.length+' Kriege mit Daten')}${tile('Dreisternequote',rate(attacks.length?attacks.filter(a=>a.stars===3).length/attacks.length:null),attacks.length+' Angriffe in '+detailed.length+' vollständig erfassten Kriegen')}</div>
-    <h3 class="card-title">Monatliche Leistungsentwicklung</h3>${historyTrendChart(rows.map(([month,entries])=>{const r=record(entries),s=warStarHistory(entries),u=averageAttackUsage(known.filter(x=>entries.some(e=>match(e,x))));return {month,count:r.total,win:r.win/r.total,stars:s.length?s.reduce((n,e)=>n+e.rate,0)/s.length:null,usage:u.rate};}))}
-    <p class="note">Letzte zwölf Monate der Auswahl · fehlende Daten werden nicht als 0 gewertet.</p><a class="player-link" href="#/wars/analysis/war-stats">Vertiefende Clankriegsstatistik und Export</a>
+    return `<section class="card"><h2 class="card-title">${uiText("Kampfentwicklung")}</h2><p class="card-sub">${uiText("Ausgewählter Zeitraum und Filter · reguläre Clankriege")}</p><div class="scout-kpis">${tile(uiText("Siegquote"),r.total?rate(r.win/r.total):'—',r.win+(" "+uiText("Siege ·")+" ")+r.draw+' Remis · '+r.loss+(" "+uiText("Niederlagen")))}${tile(uiText("Angriffsquote"),rate(usage.rate),usage.count+' / '+r.total+(" "+uiText("Kriege mit bestätigter Angriffsanzahl")))}${tile(uiText("Sternquote"),rate(scores.length?scores.reduce((n,e)=>n+e.rate,0)/scores.length:null),scores.length+(" "+uiText("Kriege mit bestätigtem Sternestand")))}${tile(uiText("Ø Zerstörung"),destruction.length?num(destruction.reduce((n,e)=>n+e.clanDest,0)/destruction.length,1)+'%':'—',destruction.length+(" "+uiText("Kriege mit Daten")))}${tile(uiText("Dreisternequote"),rate(attacks.length?attacks.filter(a=>a.stars===3).length/attacks.length:null),attacks.length+(" "+uiText("Angriffe in")+" ")+detailed.length+(" "+uiText("vollständig erfassten Kriegen")))}</div>
+    <h3 class="card-title">${uiText("Monatliche Leistungsentwicklung")}</h3>${historyTrendChart(rows.map(([month,entries])=>{const r=record(entries),s=warStarHistory(entries),u=averageAttackUsage(known.filter(x=>entries.some(e=>match(e,x))));return {month,count:r.total,win:r.win/r.total,stars:s.length?s.reduce((n,e)=>n+e.rate,0)/s.length:null,usage:u.rate};}))}
+    <p class="note">${uiText("Letzte zwölf Monate der Auswahl · fehlende Daten werden nicht als 0 gewertet.")}</p><a class="player-link" href="#/wars/analysis/war-stats">${uiText("Vertiefende Clankriegsstatistik und Export")}</a>
     </section>`;
 
 }
@@ -103,11 +104,11 @@ export function render(root, {tab = 'current'} = {}) {
     root.innerHTML = `
         <div class="page-head">
             <div><h1 class="page-title">${tr("Wars")}</h1>
-            <p class="page-sub">${rec.total ? rec.total+' bestätigte Kriege insgesamt' : tr("No finished wars yet")}</p></div>
+            <p class="page-sub">${rec.total ? rec.total+(" "+uiText("bestätigte Kriege insgesamt")) : tr("No finished wars yet")}</p></div>
         </div>
         ${warNav(tab)}
         <div class="stack cw-layout">
-            <div class="controls cw-history-period">${select('period','Zeitraum',[{value:'all',label:'Gesamter Zeitraum'},{value:'30',label:'Letzte 30 Tage'},{value:'90',label:'Letzte 90 Tage'},{value:'180',label:'Letzte 180 Tage'}],state.period)}</div>
+            <div class="controls cw-history-period">${select('period',uiText("Zeitraum"),[{value:'all',label:uiText("Gesamter Zeitraum")},{value:'30',label:uiText("Letzte 30 Tage")},{value:'90',label:'Letzte 90 Tage'},{value:'180',label:'Letzte 180 Tage'}],state.period)}</div>
             <div id="historyOverview"></div>
             <section class="card" aria-labelledby="hist-h">
                 <div class="card-head"><div><h2 class="card-title" id="hist-h">${tr("War history")}</h2>
@@ -139,7 +140,7 @@ export function render(root, {tab = 'current'} = {}) {
                 return state.match === 'all' ? state.members.every(t => lineup.has(t)) : state.members.some(t => lineup.has(t));
             });
         root.querySelector('#historyOverview').innerHTML=historyOverview(list,attackUsageRows(store.wars,store.history?.warlog||[],store.clan.tag));
-        root.querySelector('#warListCount').textContent=list.length+' Kriege in der Auswahl';
+        root.querySelector('#warListCount').textContent=list.length+(" "+uiText("Kriege in der Auswahl"));
         warList.setItems(list.map(e=>warRow(e,{visual:true})));
     };
 

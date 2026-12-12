@@ -23,10 +23,10 @@ function cleanRules(r) {
 }
 
 export const SECOND_ATTACK_LABELS={free:'Freie Zielwahl',assigned:'Nur zugewiesene Ziele',cleanup:'Nur Aufräumangriffe'};
-export function warRuleDescription(rules){
+export function warRuleDescription(rules,localize=x=>x){
     const mode=rules?.secondAttack||'free';
-    const first=rules?.firstAttack==='free'?'Erster Angriff frei.':'Erster Angriff auf ein zugewiesenes Ziel'+(rules?.targetRelease==='any'?', frei nach Fremdangriff':rules?.targetRelease==='three'?', frei nach fremden 3★':'')+'.';
-    return first+' Zweiter Angriff: '+(SECOND_ATTACK_LABELS[mode]||SECOND_ATTACK_LABELS.free)+'; Pflichtangriff.';
+    const first=rules?.firstAttack==='free'?localize('Erster Angriff frei.'):localize('Erster Angriff auf ein zugewiesenes Ziel')+(rules?.targetRelease==='any'?localize(', frei nach Fremdangriff'):rules?.targetRelease==='three'?localize(', frei nach fremden 3★'):'')+'.';
+    return first+' '+localize('Zweiter Angriff:')+' '+localize(SECOND_ATTACK_LABELS[mode]||SECOND_ATTACK_LABELS.free)+'; '+localize('Pflichtangriff.');
 }
 export function effectivePlan(stored, defaults) {
     return {

@@ -41,10 +41,13 @@ const base='https://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
 const errors=[];
 const checks=[];
+const uiLanguage=process.env.UI_LANGUAGE==='en'?'en':'de';
+const widths=process.env.UI_QUICK==='1'?[1440,390]:[1440,768,390,320];
 await mkdir('ui-artifacts',{recursive:true});
 try{
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
   const headers={Origin:base,'X-Requested-With':'fetch'};
   const demo=await (await context.request.get(base+'/api/auth/me')).json();
   if(role==='member-admin'){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag)sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}
@@ -67,12 +70,12 @@ try{
   const common=['','members','members/composition','members/'+playerTag,'wars','cwl','raids','games','games/history','games/players','account',...warRoutes];
   if(role==='member-admin')assert.equal(user.shared,true);
   const routes=role==='member-admin'?['','members/'+playerTag,'members/donations','members/assessment','cwl','games','games/history','games/players']:role==='guest'?['','members/'+playerTag,'cwl','games','games/history','games/players']:role==='admin'?[...common,'members/matrix','members/assessment','members/donations','members/rules','cwl/planner/'+season,'cwl/rounds/'+season]:common;
-  for(const width of [1440,768,390,320]){
+  for(const width of widths){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
     await page.goto(base+'/?audit='+width+'-'+encodeURIComponent(route)+'#/'+route,{waitUntil:'domcontentloaded'});
     await page.locator('main h1').first().waitFor({state:'attached',timeout:20000});
-    await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.includes('Laden'));
+    await page.waitForFunction(()=>!document.querySelector('main .page-title')?.textContent?.match(/Laden|Loading/));
     await page.waitForFunction(()=>document.querySelector('.siderail a')!==null);
     if(route===''){
      if(role==='member-admin')assert.equal(await page.locator('.member-live-card').count(),1);
@@ -137,7 +140,7 @@ try{
      assert.equal(await page.locator('.event-subnav a[aria-current="page"]').count(),1);
      if(route==='games'&&await page.locator('.cg-player').count()){
       assert.equal(await page.locator('[data-game-tiers]').count(),['admin','member-admin'].includes(role)?1:0);
-      if(['admin','guest'].includes(role))assert.equal(await page.locator('[data-cg-body]').getByText('Mein Event',{exact:true}).count(),0);
+      if(['admin','guest'].includes(role))assert.equal(await page.locator('[data-cg-body]').getByText(uiLanguage==='en'?'My event':'Mein Event',{exact:true}).count(),0);
      }
     }
     if(route==='members/donations'){
@@ -173,7 +176,7 @@ try{
      assert.equal(await page.locator('[data-overview-round]').count(),7);
      assert.equal(await page.locator('.member-cwl-round').count(),1);
      await page.locator('[data-overview-round="7"]').click();
-     assert.match(await page.locator('.member-cwl-round').innerText(),/Runde 7/);
+     assert.match(await page.locator('.member-cwl-round').innerText(),uiLanguage==='en'?/Round 7/:/Runde 7/);
     }
     const result=await page.evaluate(()=>{
      const main=document.querySelector('main');
@@ -183,9 +186,10 @@ try{
      }).map(e=>[e.className,Math.round(e.getBoundingClientRect().right)]).slice(0,8);
      return {title:main.querySelector('h1')?.textContent,scroll:document.documentElement.scrollWidth,viewport:innerWidth,overflow};
     });
+    if(uiLanguage==='en') {const visible=await page.locator('main').innerText();const german=visible.split('\n').filter(line=>/\b(?:Angriffsplan|Aufstellung|Aufstellungen|Kriegsdetails|Mitglieder|Spenden|Kampfleistung|Kampftag|Vorbereitung|Erwartete Sterne|Keine Daten|Nicht aufgestellt|Vorläufig|Ausgetreten|Kader|Verteidigung|Überfälle|Belohnungsstufen|Regelverstoß|Verwarnung|Handlungsbedarf|Clanspiele|Daten fehlen|Historie)\b/.test(line));if(german.length)console.log('L10N '+JSON.stringify({role,route,german:[...new Set(german)].slice(0,40)}));}
     checks.push({role,width,route,...result});
     console.log(JSON.stringify(checks.at(-1)));
-    if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+role+'-'+width+'-'+(route.replaceAll('/','-')||'overview')+'.png',fullPage:true});
+    if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-'+role+'-'+width+'-'+(route.replaceAll('/','-')||'overview')+'.png',fullPage:true});
    }
   }
   if(role==='admin'||role==='member'){
@@ -226,13 +230,14 @@ try{
  env.PREVIEW_SCENARIO='regular';
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
   const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json();
   const shared=role==='admin'||role==='guest';
   if(!shared){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag){if(role==='member')sqlite.prepare(previewSql('DELETE FROM player_admins WHERE tag=?')).run(tag);else sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}}
   const response=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(response.status(),200);
   const page=await context.newPage();page.on('pageerror',e=>errors.push('regular '+role+': '+e.message));
-  for(const width of [1440,768,390,320]){
+  for(const width of widths){
    await page.setViewportSize({width,height:900});
    for(const route of ['','wars']){
     await page.goto(base+'/?regular='+width+'#/'+route,{waitUntil:'domcontentloaded'});

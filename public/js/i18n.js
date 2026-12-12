@@ -1,6 +1,7 @@
 /** Per-browser UI language. A reload on switch also rebuilds module-level labels,
  * charts and export definitions. No clan data, credentials or URLs are translated. */
 import de from './i18n-de.js';
+import enStatic from './i18n-en-static.js';
 
 // Preserve the existing English message keys while standardising compact UI labels.
 const englishLabels = {
@@ -52,6 +53,11 @@ export function t(message, ...args) {
         ? (Number(args[0]) === 1 && Object.hasOwn(singularDe, message) ? singularDe[message] : de[message])
         : (Object.hasOwn(englishLabels, message) ? englishLabels[message] : message).replace(/clan value|member value/gi, match => /^[A-Z]/.test(match) ? 'Score' : 'score');
     return translated.replace(/\{(\d+)\}/g, (match, pos) => pos < args.length ? String(args[pos]) : match);
+}
+
+// Used only for explicitly marked static German UI messages. Do not pass API or user data.
+export function uiText(message) {
+    return language === 'en' && Object.hasOwn(enStatic,message) ? enStatic[message] : message;
 }
 
 export function setLanguage(next) {

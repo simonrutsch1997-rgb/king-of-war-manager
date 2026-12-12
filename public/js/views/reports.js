@@ -1,3 +1,4 @@
+import {uiText,locale} from '../i18n.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {leagueRank as capitalLeagueRank} from '../predict.js';
 import {liveRaidMetrics,raidAttackLimit,confirmedRaidMembers} from '../event-evidence.js';
@@ -84,7 +85,7 @@ function mountCapitalHistory(body, raids) {
     section.className='card raid-history-panel';
     body.append(section);
     if(!weekends.length){
-        section.innerHTML='<h2 class="card-title">Clanstadt-Entwicklung</h2><p class="note">'+(store.dataAvailability.history===false?'Clanhistorie konnte nicht geladen werden.':'Noch kein abgeschlossenes Überfallwochenende erfasst.')+'</p>';
+        section.innerHTML=("<h2 class=\"card-title\">"+uiText("Clanstadt-Entwicklung")+"</h2><p class=\"note\">")+(store.dataAvailability.history===false?uiText("Clanhistorie konnte nicht geladen werden."):uiText("Noch kein abgeschlossenes Überfallwochenende erfasst."))+'</p>';
         return;
     }
     const byDate=new Map(weekends.map(d=>[d.date,d]));
@@ -111,14 +112,14 @@ function mountCapitalHistory(body, raids) {
         return '<tr><th scope="row"><img alt="" width="20" height="20" src="'+esc(icon)+'"> '+esc(leagueName(first.name).replace(/ III$/,''))+'</th>'+
             tiers.map(t=>'<td'+(t===current?' class="is-current"':'')+'>'+num(t.min)+'</td>').join('')+'</tr>';
     }).join('');
-    const legend='<details class="capital-limits"><summary>Ligagrenzen</summary><table><caption>Trophäen ab Ligastufe</caption><thead><tr><th>Liga</th><th>III</th><th>II</th><th>I</th></tr></thead><tbody>'+rows+'</tbody></table><p class="note">Ohne Liga unter '+num(capitalTiers[1].min)+' · '+leagueDisplay({name:capitalTiers.at(-1).name},'capital',20)+' ab '+num(capitalTiers.at(-1).min)+'</p></details>';
-    section.innerHTML='<div class="raid-week-heading"><div><h2 class="card-title">Clanstadt-Entwicklung</h2><span class="note">'+fmtDate(dates[0])+' – '+fmtDate(dates.at(-1))+'</span></div></div>'+
-        '<div class="raid-week-kpis">'+kpi('Trophäen',num(last?.capital_points),last?fmtDate(last.date):'')+
-        kpi('Veränderung',delta==null?'—':(delta>0?'+':'')+num(delta),'Erster bis letzter Messwert')+
-        kpi('Höchststand',scored.length?num(scored.reduce((n,d)=>Math.max(n,d.capital_points),0)):'—')+
-        kpi('Liga',current?leagueDisplay({name:current.name},'capital',24):'—',next?num(next.min-last.capital_points)+' bis '+leagueName(next.name):current?'Höchste Liga':'')+'</div>'+
-        '<div class="chart-box"><canvas aria-label="Clanstadt-Verlauf"></canvas></div><p class="note" data-capital-note></p>'+legend+
-        (changes.length?'<details><summary>Ligawechsel · '+changes.length+'</summary>'+changes.slice().reverse().map(c=>'<div class="raid-week-heading"><strong>'+fmtDate(c.date)+' · '+(c.adjacent?(c.up?'Aufstieg':'Abstieg'):'Änderung seit letztem Ligastand')+'</strong><span>'+leagueDisplay({name:c.from},'capital',20)+' → '+leagueDisplay({name:c.to},'capital',20)+'</span></div>').join('')+'</details>':'');
+    const legend=(("<details class=\"capital-limits\"><summary>"+uiText("Ligagrenzen")+"</summary><table><caption>")+uiText("Trophäen ab Ligastufe")+"</caption><thead><tr><th>"+uiText("Liga")+"</th><th>III</th><th>II</th><th>I</th></tr></thead><tbody>")+rows+("</tbody></table><p class=\"note\">"+uiText("Ohne Liga unter")+" ")+num(capitalTiers[1].min)+' · '+leagueDisplay({name:capitalTiers.at(-1).name},'capital',20)+' ab '+num(capitalTiers.at(-1).min)+'</p></details>';
+    section.innerHTML=("<div class=\"raid-week-heading\"><div><h2 class=\"card-title\">"+uiText("Clanstadt-Entwicklung")+"</h2><span class=\"note\">")+fmtDate(dates[0])+' – '+fmtDate(dates.at(-1))+'</span></div></div>'+
+        '<div class="raid-week-kpis">'+kpi(uiText("Trophäen"),num(last?.capital_points),last?fmtDate(last.date):'')+
+        kpi(uiText("Veränderung"),delta==null?'—':(delta>0?'+':'')+num(delta),uiText("Erster bis letzter Messwert"))+
+        kpi(uiText("Höchststand"),scored.length?num(scored.reduce((n,d)=>Math.max(n,d.capital_points),0)):'—')+
+        kpi(uiText("Liga"),current?leagueDisplay({name:current.name},'capital',24):'—',next?num(next.min-last.capital_points)+(" "+uiText("bis")+" ")+leagueName(next.name):current?uiText("Höchste Liga"):'')+'</div>'+
+        ("<div class=\"chart-box\"><canvas aria-label=\""+uiText("Clanstadt-Verlauf")+"\"></canvas></div><p class=\"note\" data-capital-note></p>")+legend+
+        (changes.length?("<details><summary>"+uiText("Ligawechsel ·")+" ")+changes.length+'</summary>'+changes.slice().reverse().map(c=>'<div class="raid-week-heading"><strong>'+fmtDate(c.date)+' · '+(c.adjacent?(c.up?uiText("Aufstieg"):uiText("Abstieg")):uiText("Änderung seit letztem Ligastand"))+'</strong><span>'+leagueDisplay({name:c.from},'capital',20)+' → '+leagueDisplay({name:c.to},'capital',20)+'</span></div>').join('')+'</details>':'');
     const canvas=section.querySelector('canvas');
     const values=dates.map(date=>byDate.get(date)?.capital_points??null);
     const markers=[];
@@ -133,10 +134,10 @@ function mountCapitalHistory(body, raids) {
     if(lastRanked&&markers.at(-1)?.index!==lastRanked.index)markers.push(lastRanked);
     canvas.parentElement.hidden=!scored.length;
     section.querySelector('[data-capital-note]').textContent=scored.length
-        ?'Stand je abgeschlossenem Wochenende'+(weekends.at(-1).capital_points==null?' · Letzter Abschluss wartet auf Trophäenstand.':'.')
-        :'Für die abgeschlossenen Wochenenden liegt noch kein Trophäenstand vor.';
+        ?uiText("Stand je abgeschlossenem Wochenende")+(weekends.at(-1).capital_points==null?(" "+uiText("· Letzter Abschluss wartet auf Trophäenstand.")):'.')
+        :uiText("Für die abgeschlossenen Wochenenden liegt noch kein Trophäenstand vor.");
     if(!scored.length)return;
-    const config=lineConfig(dates.map(fmtDay),values,{label:'Clanstadt-Trophäen',yFormat:numValue=>num(numValue),tooltipTitle:items=>fmtDate(dates[items[0].dataIndex])});
+    const config=lineConfig(dates.map(fmtDay),values,{label:uiText("Clanstadt-Trophäen"),yFormat:numValue=>num(numValue),tooltipTitle:items=>fmtDate(dates[items[0].dataIndex])});
     Object.assign(config.data.datasets[0],{tension:0,spanGaps:false,pointRadius:dates.length>45?1:3,pointHitRadius:10});
     if(low&&high){
         const y=config.options.scales.y;
@@ -151,7 +152,7 @@ function mountCapitalHistory(body, raids) {
     config.options.layout={padding:{top:34,right:12}};
     config.options.plugins.tooltip.callbacks.afterLabel=ctx=>{
         const name=byDate.get(dates[ctx.dataIndex])?.capital_league;
-        return name?leagueName(name):'Liga nicht erfasst';
+        return name?leagueName(name):uiText("Liga nicht erfasst");
     };
     config.plugins=[capitalCrestMarkers(markers)];
     chart(canvas,config);
@@ -159,12 +160,12 @@ function mountCapitalHistory(body, raids) {
 
 function mountRaidHistory(body, raids, state) {
     if (!raids.length) {
-        body.innerHTML='<p class="card">'+(store.dataAvailability.raids===false?'Wochenenden konnten nicht geladen werden.':'Noch kein abgeschlossenes Wochenende erfasst.')+'</p>';
+        body.innerHTML='<p class="card">'+(store.dataAvailability.raids===false?uiText("Wochenenden konnten nicht geladen werden."):uiText("Noch kein abgeschlossenes Wochenende erfasst."))+'</p>';
         return ()=>{};
     }
     const metrics=[
-        {value:'participationRate',label:'Beteiligung'},
-        {value:'attackUsage',label:'Angriffsnutzung'},
+        {value:'participationRate',label:uiText("Beteiligung")},
+        {value:'attackUsage',label:uiText("Angriffsnutzung")},
         {value:'gold',label:'Gold'}
     ];
     const timeline=[];
@@ -178,21 +179,21 @@ function mountRaidHistory(body, raids, state) {
     state.raidWeekend=raids.find(r=>r.startTime===state.raidWeekend)?.startTime || raids.at(-1).startTime;
     state.raidMetric??='participationRate';
     let evidence=new Map(), loadStatus='loading';
-    body.innerHTML='<section class="card raid-history-panel"><div class="raid-week-heading"><h2 class="card-title">Überfallverlauf</h2>'+
-        seg('raidMetric','Kennzahl',metrics,state.raidMetric)+'</div>'+
-        '<div class="chart-box"><canvas id="rdChart" aria-label="Überfallverlauf"></canvas></div><p class="note" role="status" data-raid-note></p>'+
-        '<div class="raid-history-selection"><div class="raid-week-heading"><h3 class="card-title">Wochenendergebnis</h3><div class="controls">'+
-        select('raidWeekend','Wochenende',[...raids].reverse().map(r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime))})),state.raidWeekend)+
-        '<a class="btn" data-raid-link>Wochenende öffnen</a></div></div><div class="raid-week-kpis" data-raid-result></div></div></section>';
+    body.innerHTML=("<section class=\"card raid-history-panel\"><div class=\"raid-week-heading\"><h2 class=\"card-title\">"+uiText("Überfallverlauf")+"</h2>")+
+        seg('raidMetric',uiText("Kennzahl"),metrics,state.raidMetric)+'</div>'+
+        ("<div class=\"chart-box\"><canvas id=\"rdChart\" aria-label=\""+uiText("Überfallverlauf")+"\"></canvas></div><p class=\"note\" role=\"status\" data-raid-note></p>")+
+        ("<div class=\"raid-history-selection\"><div class=\"raid-week-heading\"><h3 class=\"card-title\">"+uiText("Wochenendergebnis")+"</h3><div class=\"controls\">")+
+        select('raidWeekend',uiText("Wochenende"),[...raids].reverse().map(r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime))})),state.raidWeekend)+
+        ("<a class=\"btn\" data-raid-link>"+uiText("Wochenende öffnen")+"</a></div></div><div class=\"raid-week-kpis\" data-raid-result></div></div></section>");
     const canvas=body.querySelector('#rdChart');
     function draw(){
         const key=state.raidMetric, gold=key==='gold';
         const selected=raids.find(r=>r.startTime===state.raidWeekend);
         const row=evidence.get(selected.startTime);
         const fraction=(n,d)=>n!=null && d!=null?num(n)+' / '+num(d):'—';
-        body.querySelector('[data-raid-result]').innerHTML=kpi('Beteiligung',fraction(row?.memberParticipants,row?.rosterCount),'Mitglieder am Starttag')+
-            kpi('Angriffsnutzung',fraction(row?.used,row?.available),'Angriffe der Teilnehmer')+
-            kpi('Hauptstadtgold',num(selected.capitalTotalLoot))+kpi('Hauptstädte geräumt',num(selected.raidsCompleted));
+        body.querySelector('[data-raid-result]').innerHTML=kpi(uiText("Beteiligung"),fraction(row?.memberParticipants,row?.rosterCount),uiText("Mitglieder am Starttag"))+
+            kpi(uiText("Angriffsnutzung"),fraction(row?.used,row?.available),uiText("Angriffe der Teilnehmer"))+
+            kpi(uiText("Hauptstadtgold"),num(selected.capitalTotalLoot))+kpi(uiText("Hauptstädte geräumt"),num(selected.raidsCompleted));
         body.querySelector('[data-raid-link]').href='#/raids/'+encodeURIComponent(selected.startTime);
         body.querySelector('[data-select="raidWeekend"]').value=selected.startTime;
         const values=timeline.map(({raid})=>{
@@ -200,9 +201,9 @@ function mountRaidHistory(body, raids, state) {
             return gold?raid?.capitalTotalLoot??null:rate==null?null:rate*100;
         });
         const available=values.some(v=>v!=null);
-        const note=gold?'Hauptstadtgold des gesamten Wochenendes.':key==='participationRate'?'Aktive Mitglieder im Verhältnis zum Kader am Starttag.':'Genutzte Angriffe im Verhältnis zum verfügbaren Kontingent der Teilnehmer, auch bei Teilnahme außerhalb des Startkaders.';
-        body.querySelector('[data-raid-note]').textContent=(store.dataAvailability.raids===false?'Wochenenden konnten nicht aktualisiert werden. ':'')+
-            (!gold&&loadStatus==='loading'?'Beteiligungsdaten werden geladen …':!gold&&loadStatus==='error'?'Beteiligungsdaten konnten nicht geladen werden.':available?note:'Für diese Kennzahl fehlen belegte Werte.');
+        const note=gold?uiText("Hauptstadtgold des gesamten Wochenendes."):key==='participationRate'?uiText("Aktive Mitglieder im Verhältnis zum Kader am Starttag."):uiText("Genutzte Angriffe im Verhältnis zum verfügbaren Kontingent der Teilnehmer, auch bei Teilnahme außerhalb des Startkaders.");
+        body.querySelector('[data-raid-note]').textContent=(store.dataAvailability.raids===false?(uiText("Wochenenden konnten nicht aktualisiert werden.")+" "):'')+
+            (!gold&&loadStatus==='loading'?'Beteiligungsdaten werden geladen …':!gold&&loadStatus==='error'?uiText("Beteiligungsdaten konnten nicht geladen werden."):available?note:uiText("Für diese Kennzahl fehlen belegte Werte."));
         canvas.parentElement.hidden=!available;
         if(!available){clearChart(canvas);return;}
         const config=lineConfig(timeline.map(d=>fmtDay(d.date)),values,{label:metrics.find(m=>m.value===key).label,yMin:0,yMax:gold?undefined:100,yFormat:v=>gold?num(v):num(v)+' %',tooltipTitle:items=>fmtDate(timeline[items[0].dataIndex].date)});
@@ -247,42 +248,42 @@ function renderRaidPlayers(body, state) {
         const live=latest?.state==='ongoing'&&+parseCoc(latest.endTime)>Date.now();
         let chartConfig;
         const mode = state.raidMode || 'week';
-        const controls = seg('raidMode', 'Zeitraum', options([['week','Wochenende'],['history','Verlauf']]), mode, {submenu:true});
+        const controls = seg('raidMode', uiText("Zeitraum"), options([['week',uiText("Wochenende")],['history',uiText("Verlauf")]]), mode, {submenu:true});
         let content = '';
-        sheet = {name:'Überfälle', header:[], body:[]};
-        if (store.dataAvailability.raids === false) content += '<p class="note">Raid-Daten konnten nicht aktualisiert werden.</p>';
-        if (!latest) content += '<p class="card">Kein Wochenende zur Anzeige verfügbar.</p>';
+        sheet = {name:uiText("Überfälle"), header:[], body:[]};
+        if (store.dataAvailability.raids === false) content += ("<p class=\"note\">"+uiText("Raid-Daten konnten nicht aktualisiert werden.")+"</p>");
+        if (!latest) content += ("<p class=\"card\">"+uiText("Kein Wochenende zur Anzeige verfügbar.")+"</p>");
         else if (mode === 'week') {
             const recorded = confirmedRaidMembers(latest.members, latest.totalAttacks);
             const metrics = live && recorded ? liveRaidMetrics(latest, members()) : null;
             const outsiders = metrics ? recorded.filter(m => !metrics.players.some(p => p.tag === m.tag)) : [];
             const rows = metrics ? [...metrics.players,...outsiders.map(m => ({...m,limit:raidAttackLimit(m),outside:true}))] :
                 (recorded || []).map(m => ({...m,limit:raidAttackLimit(m)}));
-            const status = m => m.outside ? 'Erfasst' : !live ? (m.limit==null?'Limit offen':m.attacks===m.limit?'Fertig':'Erfasst') : ({done:'Fertig',started:'In Arbeit',notStarted:'Nicht begonnen'})[m.raidStatus] || 'Limit offen';
+            const status = m => m.outside ? uiText("Erfasst") : !live ? (m.limit==null?uiText("Limit offen"):m.attacks===m.limit?uiText("Fertig"):uiText("Erfasst")) : ({done:uiText("Fertig"),started:uiText("In Arbeit"),notStarted:uiText("Nicht begonnen")})[m.raidStatus] || uiText("Limit offen");
             const eligible=latest.state==='ended' && Array.isArray(latest.rosterTags)?new Set(latest.rosterTags):null;
             const played=recorded?.filter(m=>m.attacks>0);
             const finished=recorded?.filter(m=>m.attacks>0 && raidAttackLimit(m)===m.attacks).length;
-            content += '<section class="card"><div class="raid-week-heading"><div><h2 class="card-title">Wochenendbilanz</h2><span class="note">'+(live?'Laufend':latest.state==='ended'?'Abgeschlossen':'Endstand ausstehend')+'</span></div>'+
-                select('playerWeekend','Wochenende',raids.map(r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime))})),latest.startTime)+'</div>';
-            content += '<div class="raid-week-kpis raid-player-kpis">'+kpi('Teilnahme',metrics?metrics.participants+' / '+metrics.rosterCount:eligible&&played?played.filter(m=>eligible.has(m.tag)).length+' / '+eligible.size:num(played?.length),metrics?'Aktueller Kader':eligible?'Kader am Starttag':'Erfasste Angreifer')+
-                kpi('Fertig',num(metrics?metrics.done:finished),'Kontingent ausgeschöpft')+
-                (metrics?kpi('Angriffe offen',(metrics.minimum&&metrics.remaining!=null?'≥ ':'')+num(metrics.remaining),'Aktueller Kader'):kpi('Angriffe',num(latest.totalAttacks),'Gesamtes Wochenende'))+'</div></section>';
-            content+='<section class="card"><div class="raid-week-heading"><h2 class="card-title">Spieler</h2>';
-            if(metrics)content+=seg('raidFilter','Spielerfilter',options([['all','Alle'],['open','Offen'],['done','Fertig']]),state.raidFilter||'all');
+            content += ("<section class=\"card\"><div class=\"raid-week-heading\"><div><h2 class=\"card-title\">"+uiText("Wochenendbilanz")+"</h2><span class=\"note\">")+(live?uiText("Laufend"):latest.state==='ended'?uiText("Abgeschlossen"):uiText("Endstand ausstehend"))+'</span></div>'+
+                select('playerWeekend',uiText("Wochenende"),raids.map(r=>({value:r.startTime,label:fmtDate(parseCoc(r.startTime))})),latest.startTime)+'</div>';
+            content += '<div class="raid-week-kpis raid-player-kpis">'+kpi(uiText("Teilnahme"),metrics?metrics.participants+' / '+metrics.rosterCount:eligible&&played?played.filter(m=>eligible.has(m.tag)).length+' / '+eligible.size:num(played?.length),metrics?uiText("Aktueller Kader"):eligible?uiText("Kader am Starttag"):uiText("Erfasste Angreifer"))+
+                kpi(uiText("Fertig"),num(metrics?metrics.done:finished),uiText("Kontingent ausgeschöpft"))+
+                (metrics?kpi(uiText("Angriffe offen"),(metrics.minimum&&metrics.remaining!=null?'≥ ':'')+num(metrics.remaining),uiText("Aktueller Kader")):kpi(uiText("Angriffe"),num(latest.totalAttacks),uiText("Gesamtes Wochenende")))+'</div></section>';
+            content+=("<section class=\"card\"><div class=\"raid-week-heading\"><h2 class=\"card-title\">"+uiText("Spieler")+"</h2>");
+            if(metrics)content+=seg('raidFilter',uiText("Spielerfilter"),options([['all',uiText("Alle")],['open',uiText("Offen")],['done',uiText("Fertig")]]),state.raidFilter||'all');
             content+='</div>';
-            if(!recorded)content+='<p class="note">Teilnehmerdaten unvollständig.</p>';
+            if(!recorded)content+=("<p class=\"note\">"+uiText("Teilnehmerdaten unvollständig.")+"</p>");
             const hall=m=>raidTownHall(m,latest)??0;
             const groupOrder=raidMembershipOrder(rows.map(m=>m.tag),latest);
             const visible = rows.filter(m => !metrics || !state.raidFilter || state.raidFilter==='all' || (state.raidFilter==='open'?m.remaining>0:m.raidStatus==='done'))
                 .sort((a,b)=>groupOrder(a.tag,b.tag)||Number(b.tag===store.session?.tag)-Number(a.tag===store.session?.tag)||hall(b)-hall(a)||a.name.localeCompare(b.name));
             content += '<div class="raid-participants">'+visible.map(m=>raidMemberCard(m,latest,status(m))).join('')+'</div>';
-            if (recorded && !visible.length) content += '<p class="note">Keine Spieler für diese Auswahl.</p>';
+            if (recorded && !visible.length) content += ("<p class=\"note\">"+uiText("Keine Spieler für diese Auswahl.")+"</p>");
             content+='</section>';
-            sheet = {name:'Wochenende',header:['Spieler','Mitgliedschaft','Status','Angriffe','Limit','Gold'],body:rows.map(m=>[m.name,raidMembershipLabel(m.tag,latest),m.outside?'Erfasst':status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
-        } else if (!history.length) content += '<p class="card">Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.</p>';
+            sheet = {name:uiText("Wochenende"),header:[uiText("Spieler"),uiText("Mitgliedschaft"),'Status',uiText("Angriffe"),'Limit','Gold'],body:rows.map(m=>[m.name,uiText(raidMembershipLabel(m.tag,latest)),m.outside?uiText("Erfasst"):status(m),m.attacks,m.limit,m.capitalResourcesLooted])};
+        } else if (!history.length) content += ("<p class=\"card\">"+uiText("Der Verlauf beginnt mit dem ersten abgeschlossenen Wochenende.")+"</p>");
         else {
             const groupOrder=raidMembershipOrder(names.keys());
-            const orderedNames=[...names].sort((a,b)=>groupOrder(a[0],b[0])||a[1].localeCompare(b[1],'de'));
+            const orderedNames=[...names].sort((a,b)=>groupOrder(a[0],b[0])||a[1].localeCompare(b[1],locale));
             const tag=[state.raidPlayer,store.session?.tag,orderedNames[0]?.[0]].find(t=>names.has(t));
             const data = history.map(r=>{
                 const records = confirmedRaidMembers(r.members,r.totalAttacks);
@@ -299,22 +300,22 @@ function renderRaidPlayers(body, state) {
             const th=raidTownHall({tag});
             const membership=raidMembershipLabel(tag);
             content+='<section class="card"><div class="raid-week-heading"><div class="member-identity">'+(th?'<img class="th-img" src="'+thImg(th)+'" alt="">':'')+
-                '<div><h2 class="card-title">'+esc(names.get(tag)||'Spieler')+'</h2><span class="note">'+(membership?raidMembershipBadge(membership)+' · ':'')+(th?(member?'TH ':'Zuletzt erfasst: TH ')+th+' · ':'')+history.length+' Wochenenden</span></div></div>'+
-                select('raidPlayer','Spieler',orderedNames.map(([value,label])=>({value,label:[label,raidMembershipLabel(value)].filter(Boolean).join(' · ')})),tag)+'</div>'+
-                '<div class="raid-week-kpis raid-player-kpis">'+kpi('Teilnahme',eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—','Belegte Kaderwochenenden')+
-                kpi('Angriffe genutzt',usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—','Einsätze mit bekanntem Limit')+
-                kpi('Gold je Angriff',gold.length?num(sum(gold,'gold')/sum(gold,'used')):'—','Einsätze mit bekanntem Gold')+'</div></section>';
-            const status=d=>d.used==null?(d.eligible===false?'Nicht im Kader':'Daten fehlen'):d.used===0?(d.eligible===true?'Ausgesetzt':d.eligible===false?'Nicht im Kader':'Keine Angriffe erfasst'):d.eligible===false?'Teilnahme außerhalb des Startkaders':'Teilgenommen';
+                '<div><h2 class="card-title">'+esc(names.get(tag)||uiText("Spieler"))+'</h2><span class="note">'+(membership?raidMembershipBadge(membership)+' · ':'')+(th?(member?'TH ':(uiText("Zuletzt erfasst: TH")+" "))+th+' · ':'')+history.length+(" "+uiText("Wochenenden")+"</span></div></div>")+
+                select('raidPlayer',uiText("Spieler"),orderedNames.map(([value,label])=>({value,label:[label,uiText(raidMembershipLabel(value))].filter(Boolean).join(' · ')})),tag)+'</div>'+
+                '<div class="raid-week-kpis raid-player-kpis">'+kpi(uiText("Teilnahme"),eligible.length?eligible.filter(d=>d.used>0).length+' / '+eligible.length:'—',uiText("Belegte Kaderwochenenden"))+
+                kpi(uiText("Angriffe genutzt"),usage.length?sum(usage,'used')+' / '+sum(usage,'limit'):'—',uiText("Einsätze mit bekanntem Limit"))+
+                kpi(uiText("Gold je Angriff"),gold.length?num(sum(gold,'gold')/sum(gold,'used')):'—',uiText("Einsätze mit bekanntem Gold"))+'</div></section>';
+            const status=d=>d.used==null?(d.eligible===false?uiText("Nicht im Kader"):uiText("Daten fehlen")):d.used===0?(d.eligible===true?uiText("Ausgesetzt"):d.eligible===false?uiText("Nicht im Kader"):uiText("Keine Angriffe erfasst")):d.eligible===false?uiText("Teilnahme außerhalb des Startkaders"):uiText("Teilgenommen");
             const any=data.some(d=>d.used!=null);
-            content+='<section class="card raid-history-panel"><h2 class="card-title">Angriffe je Wochenende</h2>'+
-                (any?'<div class="chart-box"><canvas aria-label="Genutzte und verbleibende Angriffe je Wochenende"></canvas></div>':'<p class="note">Keine belegten Angriffszahlen.</p>')+
-                '<details><summary>Wochenenden im Detail</summary>'+data.map(d=>'<div class="raid-player-period"><span>'+d.date+'</span><span class="note">'+status(d)+'</span><strong>'+num(d.used)+' / '+num(d.limit)+'</strong></div>').join('')+'</details></section>';
+            content+=("<section class=\"card raid-history-panel\"><h2 class=\"card-title\">"+uiText("Angriffe je Wochenende")+"</h2>")+
+                (any?("<div class=\"chart-box\"><canvas aria-label=\""+uiText("Genutzte und verbleibende Angriffe je Wochenende")+"\"></canvas></div>"):("<p class=\"note\">"+uiText("Keine belegten Angriffszahlen.")+"</p>"))+
+                ("<details><summary>"+uiText("Wochenenden im Detail")+"</summary>")+data.map(d=>'<div class="raid-player-period"><span>'+d.date+'</span><span class="note">'+status(d)+'</span><strong>'+num(d.used)+' / '+num(d.limit)+'</strong></div>').join('')+'</details></section>';
             if(any)chartConfig={type:'bar',data:{labels:history.map(r=>fmtDay(parseCoc(r.startTime))),datasets:[
-                {label:'Genutzt',data:data.map(d=>d.used),backgroundColor:cssVar('--series-1'),maxBarThickness:36},
-                {label:'Ungenutzt',data:data.map(d=>d.limit!=null&&d.used!=null?d.limit-d.used:null),backgroundColor:cssVar('--chart-neutral'),maxBarThickness:36}
+                {label:uiText("Genutzt"),data:data.map(d=>d.used),backgroundColor:cssVar('--series-1'),maxBarThickness:36},
+                {label:uiText("Ungenutzt"),data:data.map(d=>d.limit!=null&&d.used!=null?d.limit-d.used:null),backgroundColor:cssVar('--chart-neutral'),maxBarThickness:36}
             ]},options:{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,suggestedMax:6,ticks:{stepSize:1}}},
                 plugins:{legend:{display:true},tooltip:{callbacks:{afterBody:items=>status(data[items[0].dataIndex])}}}}};
-            sheet = {name:'Spielerverlauf',header:['Spieler','Wochenende','Angriffe','Limit','Gold'],body:data.map(d=>[[names.get(tag),membership].filter(Boolean).join(' · '),d.date,d.used,d.limit,d.gold])};
+            sheet = {name:uiText("Spielerverlauf"),header:[uiText("Spieler"),uiText("Wochenende"),uiText("Angriffe"),'Limit','Gold'],body:data.map(d=>[[names.get(tag),membership].filter(Boolean).join(' · '),d.date,d.used,d.limit,d.gold])};
         }
         body.innerHTML = controls + content;
         const picker=body.querySelector('[data-select="raidPlayer"]');
@@ -329,7 +330,7 @@ function renderRaidPlayers(body, state) {
         bindSelect(body,'raidPlayer',v=>{state.raidPlayer=v;draw();});
     }
     draw();
-    return {xlsx:()=>exportExcel('Überfälle',[sheet]),pdf:()=>exportPdf('Überfälle',sheet.name,[{...sheet,title:sheet.name}])};
+    return {xlsx:()=>exportExcel(uiText("Überfälle"),[sheet]),pdf:()=>exportPdf(uiText("Überfälle"),sheet.name,[{...sheet,title:sheet.name}])};
 }
 
 const pctCell = (v, digits = 0) => v == null ? '—' : `${(v * 100).toFixed(digits)}%`;
@@ -359,17 +360,17 @@ export function reportDataCard(row,columns){
     const primary=details.filter(c=>['date','usage','rate','triple','avg','stars','result','violations','penalty','managementEvents','verdict','reason','right','proj','actual','starError','missed','used'].includes(c.key));
     const extra=details.filter(c=>!primary.includes(c));
     const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
-    return `<article class="cw-report-data-card"><div class="cw-report-data-head">${heading?value(heading):''}</div><div class="cw-report-data-grid">${(primary.length?primary:extra).map(metric).join('')}</div>${primary.length&&extra.length?`<details class="scout-more"><summary>Weitere Kennzahlen</summary><div class="cw-report-data-grid">${extra.map(metric).join('')}</div></details>`:''}</article>`;
+    return `<article class="cw-report-data-card"><div class="cw-report-data-head">${heading?value(heading):''}</div><div class="cw-report-data-grid">${(primary.length?primary:extra).map(metric).join('')}</div>${primary.length&&extra.length?`<details class="scout-more"><summary>${uiText("Weitere Kennzahlen")}</summary><div class="cw-report-data-grid">${extra.map(metric).join('')}</div></details>`:''}</article>`;
 }
 function mountWarReportCards(container,{columns,rows,sort,caption,limit=10,noun='rows'}){
     const sortable=columns.filter(c=>!c.hidden&&c.sortable!==false);
     let list=rows, key=sort?.key||sortable[0]?.key,dir=sort?.dir||'asc';
-    container.innerHTML=`<div class="controls cw-report-sort"><label class="field"><span>Sortieren nach</span><select class="select" data-report-sort>${sortable.map(c=>`<option value="${esc(c.key)}" ${c.key===key?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label><button class="btn" type="button" data-report-direction aria-label="Sortierrichtung ändern">${dir==='desc'?'Absteigend':'Aufsteigend'}</button></div><div data-report-cards aria-label="${esc(caption||'')}"></div>`;
+    container.innerHTML=`<div class="controls cw-report-sort"><label class="field"><span>${uiText("Sortieren nach")}</span><select class="select" data-report-sort>${sortable.map(c=>`<option value="${esc(c.key)}" ${c.key===key?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label><button class="btn" type="button" data-report-direction aria-label="${uiText("Sortierrichtung ändern")}">${dir==='desc'?uiText("Absteigend"):uiText("Aufsteigend")}</button></div><div data-report-cards aria-label="${esc(caption||'')}"></div>`;
     const paged=mountPagedList(container.querySelector('[data-report-cards]'),{className:'cw-report-card-list',pageSize:limit,noun});
     const getSorted=()=>{const col=columns.find(c=>c.key===key);return [...list].sort((a,b)=>{const x=col?.value(a),y=col?.value(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(dir==='desc'?-1:1);});};
     const draw=()=>paged.setItems(getSorted().map(r=>reportDataCard(r,columns)));
     container.querySelector('[data-report-sort]').addEventListener('change',e=>{key=e.target.value;draw();});
-    container.querySelector('[data-report-direction]').addEventListener('click',e=>{dir=dir==='desc'?'asc':'desc';e.target.textContent=dir==='desc'?'Absteigend':'Aufsteigend';draw();});
+    container.querySelector('[data-report-direction]').addEventListener('click',e=>{dir=dir==='desc'?'asc':'desc';e.target.textContent=dir==='desc'?uiText("Absteigend"):uiText("Aufsteigend");draw();});
     draw();return {getSorted,setRows(rows){list=rows;draw();}};
 }
 function drawReportChart(body,id,config) {
@@ -571,19 +572,19 @@ const REPORTS = [
             s.limit ??= '10';
             s.kind ??= 'regular';
             body.innerHTML = `<div class="controls">${chips('limit', tr("Wars"), [{ value: '10', label: tr("Last 10") }, { value: '25', label: tr("Last 25") }, { value: 'all', label: tr("All tracked") }], s.limit)} ${chips('kind',tr("Wars"),warKinds,s.kind)}</div>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">Unser aktuelles Prognosemodell</h2><p class="card-sub">Rückrechnung vor Kampfbeginn · keine gespeicherten damaligen Prognosen</p></div><span class="badge gold">Matchup-Modell</span></div>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${uiText("Unser aktuelles Prognosemodell")}</h2><p class="card-sub">${uiText("Rückrechnung vor Kampfbeginn · keine gespeicherten damaligen Prognosen")}</p></div><span class="badge gold">${uiText("Matchup-Modell")}</span></div>
                     <div class="cw-report-data-grid cw-forecast-method">
-                        <div class="cw-report-metric"><strong>1 · Matchups</strong><span class="note">TH-Stufen, individuelle Stern- und Zerstörungsleistung gegen vergleichbare Ziele; Clanwerte als Rückfall bei wenig Daten.</span></div>
-                        <div class="cw-report-metric"><strong>2 · Ausbau &amp; Teilnahme</strong><span class="note">Rush-Korrektur aus ausreichend datierten lokalen Messungen; erwartete Angriffsquote und Kriegsformat.</span></div>
-                        <div class="cw-report-metric"><strong>3 · Simulation</strong><span class="note">2.000 simulierte Verläufe, bestes Ergebnis jeder Basis zählt; bei Sterngleichheit entscheidet Zerstörung.</span></div>
-                        <div class="cw-report-metric"><strong>4 · Kalibrierung</strong><span class="note">Bis zu 20 frühere vollständig erfasste Kriege korrigieren die Ausgangsstärke; nach Kampfbeginn fließen tatsächliche Angriffe ein.</span></div>
+                        <div class="cw-report-metric"><strong>1 · Matchups</strong><span class="note">${uiText("TH-Stufen, individuelle Stern- und Zerstörungsleistung gegen vergleichbare Ziele; Clanwerte als Rückfall bei wenig Daten.")}</span></div>
+                        <div class="cw-report-metric"><strong>${uiText("2 · Ausbau &amp; Teilnahme")}</strong><span class="note">${uiText("Rush-Korrektur aus ausreichend datierten lokalen Messungen; erwartete Angriffsquote und Kriegsformat.")}</span></div>
+                        <div class="cw-report-metric"><strong>3 · Simulation</strong><span class="note">${uiText("2.000 simulierte Verläufe, bestes Ergebnis jeder Basis zählt; bei Sterngleichheit entscheidet Zerstörung.")}</span></div>
+                        <div class="cw-report-metric"><strong>4 · Kalibrierung</strong><span class="note">${uiText("Bis zu 20 frühere vollständig erfasste Kriege korrigieren die Ausgangsstärke; nach Kampfbeginn fließen tatsächliche Angriffe ein.")}</span></div>
                     </div>
-                    <details class="scout-more"><summary>Wie wird die Prognose bewertet?</summary><div class="stack"><p class="note">Richtig vorhergesagt bedeutet: Das wahrscheinlichste Einzelergebnis (Sieg, Unentschieden oder Niederlage) stimmt mit dem tatsächlichen Ergebnis überein. Das ist keine Garantie. Ein Sieg mit 60 % Wahrscheinlichkeit kann auch ausbleiben.</p><p class="note">Der Brier-Score bewertet alle drei Wahrscheinlichkeiten: 0 ist perfekt, 0,67 entspricht je einem Drittel. Der mittlere absolute Sternfehler zählt die Abweichung der erwarteten Sterne beider Clans, ohne dass sich Über- und Unterschätzungen aufheben.</p><p class="note">Die Rückrechnung verwendet datierte historische Informationen vor Kriegsbeginn, soweit verfügbar, und die rekonstruierte Aufstellung. Später erfasste historische Daten können inzwischen ergänzt worden sein. Das ist keine unveränderliche damalige Prognose.</p></div></details>
+                    <details class="scout-more"><summary>${uiText("Wie wird die Prognose bewertet?")}</summary><div class="stack"><p class="note">${uiText("Richtig vorhergesagt bedeutet: Das wahrscheinlichste Einzelergebnis (Sieg, Unentschieden oder Niederlage) stimmt mit dem tatsächlichen Ergebnis überein. Das ist keine Garantie. Ein Sieg mit 60 % Wahrscheinlichkeit kann auch ausbleiben.")}</p><p class="note">${uiText("Der Brier-Score bewertet alle drei Wahrscheinlichkeiten: 0 ist perfekt, 0,67 entspricht je einem Drittel. Der mittlere absolute Sternfehler zählt die Abweichung der erwarteten Sterne beider Clans, ohne dass sich Über- und Unterschätzungen aufheben.")}</p><p class="note">${uiText("Die Rückrechnung verwendet datierte historische Informationen vor Kriegsbeginn, soweit verfügbar, und die rekonstruierte Aufstellung. Später erfasste historische Daten können inzwischen ergänzt worden sein. Das ist keine unveränderliche damalige Prognose.")}</p></div></details>
                 </section>
                 <div class="kpis" id="prKpis" aria-live="polite"></div>
-                <section class="card"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div><p class="note">Das Referenzmodell verwendet die bisherige Grundsimulation ohne individuelle gelernte Matchup- und Rush-Korrektur. Es ist kein archivierter früherer Softwarestand.</p></section>
+                <section class="card"><h2 class="card-title">${tr("Model comparison")}</h2><p class="card-sub">${tr("Model comparison explanation")}</p><div id="prComparison" aria-live="polite"></div><p class="note">${uiText("Das Referenzmodell verwendet die bisherige Grundsimulation ohne individuelle gelernte Matchup- und Rush-Korrektur. Es ist kein archivierter früherer Softwarestand.")}</p></section>
                 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Pre-war prediction vs result")}</h2>
-                    <p class="card-sub">${"Aktuelles Modell gegen tatsächliches Ergebnis – Farbmarkierung und Haken kennzeichnen das eingetretene Ergebnis."}</p></div></div>
+                    <p class="card-sub">${uiText("Aktuelles Modell gegen tatsächliches Ergebnis – Farbmarkierung und Haken kennzeichnen das eingetretene Ergebnis.")}</p></div></div>
                     <div id="prTable" aria-live="polite"><p class="note">${tr("Checking past predictions…")}</p></div></section>`;
             const call = { win: tr("Win"), draw: tr("Draw"), loss: tr("Loss") };
             const columns = [
@@ -596,11 +597,11 @@ const REPORTS = [
                 { key: 'proj', label: tr("Projected"), num: true, value: r => r.pre.us.mean - r.pre.them.mean, render: r => `${Math.round(r.pre.us.mean)}–${Math.round(r.pre.them.mean)}`, exportValue: r => `${Math.round(r.pre.us.mean)}-${Math.round(r.pre.them.mean)}` },
                 { key: 'actual', label: tr("Actual"), num: true, value: r => r.war.clan.stars - r.war.opponent.stars, render: r => `${r.war.clan.stars}–${r.war.opponent.stars}`, exportValue: r => `${r.war.clan.stars}-${r.war.opponent.stars}` },
                 { key: 'result', label: tr("Result"), value: r => r.result, render: r => resultBadge(r.result), exportValue: r => call[r.result] },
-                { key: 'right', label: tr("Called it"), value: r => r.pre.outcome === r.result ? 1 : 0, render: r => `<span class="badge ${r.pre.outcome===r.result?'win':'loss'}">${r.pre.outcome===r.result?'Richtig':'Falsch'}</span><div class="note">Prognose: ${call[r.pre.outcome]} · ${pctCell(Math.max(r.pre.pWin,r.pre.pDraw,r.pre.pLoss),1)}</div>`, exportValue: r => r.pre.outcome === r.result ? tr("Yes") : tr("No (said {0})", call[r.pre.outcome]) },
+                { key: 'right', label: tr("Called it"), value: r => r.pre.outcome === r.result ? 1 : 0, render: r => `<span class="badge ${r.pre.outcome===r.result?'win':'loss'}">${r.pre.outcome===r.result?uiText("Richtig"):uiText("Falsch")}</span><div class="note">Prognose: ${call[r.pre.outcome]} · ${pctCell(Math.max(r.pre.pWin,r.pre.pDraw,r.pre.pLoss),1)}</div>`, exportValue: r => r.pre.outcome === r.result ? tr("Yes") : tr("No (said {0})", call[r.pre.outcome]) },
                 {key:'starError',label:'Ø Sternabweichung',num:true,value:r=>(Math.abs(r.pre.us.mean-r.war.clan.stars)+Math.abs(r.pre.them.mean-r.war.opponent.stars))/2,render:r=>fix((Math.abs(r.pre.us.mean-r.war.clan.stars)+Math.abs(r.pre.them.mean-r.war.opponent.stars))/2,1)},
-                {key:'coverage',label:'Individuelle Matchup-Daten (wir / Gegner)',value:r=>r.pre.inputs.ourMatchupPlayers,render:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`,exportValue:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`},
+                {key:'coverage',label:uiText("Individuelle Matchup-Daten (wir / Gegner)"),value:r=>r.pre.inputs.ourMatchupPlayers,render:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`,exportValue:r=>`${r.pre.inputs.ourMatchupPlayers}/${r.war.teamSize} · ${r.pre.inputs.theirMatchupPlayers}/${r.war.teamSize}`},
                 {key:'reference',label:'Referenzmodell · Prognose',value:r=>r.legacy?call[r.legacy.outcome]:'—',render:r=>r.legacy?`${call[r.legacy.outcome]} · ${Math.round(r.legacy.us.mean)}–${Math.round(r.legacy.them.mean)} ★`:'—',exportValue:r=>r.legacy?`${call[r.legacy.outcome]} · ${Math.round(r.legacy.us.mean)}–${Math.round(r.legacy.them.mean)}`:'—'},
-                {key:'interval',label:'80 % Sternintervall (wir / Gegner)',value:r=>r.pre.us.hi-r.pre.us.lo,render:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`,exportValue:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`}
+                {key:'interval',label:uiText("80 % Sternintervall (wir / Gegner)"),value:r=>r.pre.us.hi-r.pre.us.lo,render:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`,exportValue:r=>`${r.pre.us.lo}–${r.pre.us.hi} / ${r.pre.them.lo}–${r.pre.them.hi}`}
             ];
             let table = null, rows = [], run = 0;
             const draw = () => {
@@ -623,16 +624,16 @@ const REPORTS = [
                     ];
                     body.querySelector('#prComparison').innerHTML=paired.length?`<p class="note">${tr("{0} wars",paired.length)} · ${tr("Retrospective comparison, not saved historical forecasts")}</p><div class="cw-model-compare">${metrics.map(([label,old,current])=>`<div class="cw-report-data-card"><strong>${label}</strong><div class="cw-report-data-grid"><div class="cw-report-metric"><span class="note">${tr("Previous model")}</span><strong>${old}</strong></div><div class="cw-report-metric"><span class="note">${tr("New model")}</span><strong>${current}</strong></div></div></div>`).join('')}</div>${paired.length<20?'<p class="note">'+tr("Small comparison sample")+'</p>':''}`:'<p class="note">'+tr("No finished tracked wars yet.")+'</p>';
                     body.querySelector('#prKpis').innerHTML = [
-                        kpi(tr("Called it"), a.n ? `${a.hits}/${a.n}` : '—', a.n ? tr("{0}% of wars", Math.round(a.hits / a.n * 100)) : 'Keine vollständig erfassten Kriege'),
-                        kpi(tr("Chance given to the result"), a.given == null ? '—' : pctCell(a.given), 'Durchschnitt · höher ist besser'),
-                        kpi(tr("Brier score"), a.brier == null ? '—' : a.brier.toFixed(2), '0 ist optimal · 0,67 entspricht Raten'),
-                        kpi(tr("Misses"), a.n ? a.n - a.hits : '—', a.n ? 'Kriege mit falscher Ergebnisprognose' : ''),
-                        kpi('Ø Sternabweichung',fix(error(rows,'pre'),2),'Pro Clan · niedriger ist besser')
+                        kpi(tr("Called it"), a.n ? `${a.hits}/${a.n}` : '—', a.n ? tr("{0}% of wars", Math.round(a.hits / a.n * 100)) : uiText("Keine vollständig erfassten Kriege")),
+                        kpi(tr("Chance given to the result"), a.given == null ? '—' : pctCell(a.given), uiText("Durchschnitt · höher ist besser")),
+                        kpi(tr("Brier score"), a.brier == null ? '—' : a.brier.toFixed(2), uiText("0 ist optimal · 0,67 entspricht Raten")),
+                        kpi(tr("Misses"), a.n ? a.n - a.hits : '—', a.n ? uiText("Kriege mit falscher Ergebnisprognose") : ''),
+                        kpi('Ø Sternabweichung',fix(error(rows,'pre'),2),uiText("Pro Clan · niedriger ist besser"))
                     ].join('');
                     if (!rows.length) { box.innerHTML = ("<p class=\"empty\">" + tr("No finished tracked wars yet.") + "</p>"); table = null; return; }
                     if (!table) { box.innerHTML = ''; table = mountWarReportCards(box, { columns, rows, sort: { key: 'date', dir: 'desc' }, caption: tr("Pre-war prediction vs result"), noun: 'wars' }); }
                     else table.setRows(rows);
-                }).catch(error=>{if(id===run&&box.isConnected){console.error(error);table=null;rows=[];box.innerHTML='<p class="note">Prognoseauswertung konnte nicht berechnet werden.</p>';body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';}});
+                }).catch(error=>{if(id===run&&box.isConnected){console.error(error);table=null;rows=[];box.innerHTML=("<p class=\"note\">"+uiText("Prognoseauswertung konnte nicht berechnet werden.")+"</p>");body.querySelector('#prKpis').innerHTML='';body.querySelector('#prComparison').innerHTML='';}});
             };
             bindToggle(body, 'limit', v => { s.limit = v; draw(); });
             bindToggle(body, 'kind', v => { s.kind = v; draw(); });
@@ -646,7 +647,7 @@ const REPORTS = [
     },
     {
         id: 'war-plan', icon: icons.plan, title: tr("War plan violations"),
-        desc: "Historische Zielregeln, tatsächliche Pflichtangriffe und bewertete Planverstöße getrennt prüfen.",
+        desc: uiText("Historische Zielregeln, tatsächliche Pflichtangriffe und bewertete Planverstöße getrennt prüfen."),
         render(body, s) {
             const wars = store.wars.filter(w => planApplies(w) && warPhase(w) !== 'preparation').sort((a,b)=>b.startTime.localeCompare(a.startTime));
             if (!wars.length) { body.innerHTML = ("<div class=\"card empty\"><strong>" + tr("No regular wars to check yet") + "</strong>" + tr("The report fills in once battle day starts.") + "</div>"); return null; }
@@ -676,32 +677,32 @@ const REPORTS = [
             }
             const summary = [...byTag.values()];
             const one = results[0],unsaved=results.filter(r=>r.source!=='saved').length;
-            const sourceLabel=r=>r.source==='saved'?'Gespeicherter Kriegsplan':r.source==='frozen'?'Historische Standardregeln · kein verbindlicher Plan':'Kein historischer Plan belegt';
-            const penaltyLabel=r=>({loss:'Nur bei Niederlage',always:'Bei jedem Kriegsergebnis',never:'Keine negative Bewertung'}[r.plan.rules.planPenalty]);
-            const rulesText=r=>r.source==='missing'?'Historische Regeln nicht belegt':warRuleDescription(r.plan.rules)+' · Management: '+penaltyLabel(r);
-            const planCard=single?`<div class="card-head"><div><h2 class="card-title">Regelgrundlage</h2><p class="card-sub">${sourceLabel(one)}</p></div><a class="btn" href="#/wars/${encodeURIComponent(s.war)}">Krieg ansehen</a></div>
-                <div class="stack">${reportClanCell(one.war.opponent,one.war.id)}<p class="note">${esc(rulesText(one))}</p><p class="note">${one.confirmed?'Angriffserfassung bestätigt.':'Teilnahme noch nicht abschließend belegt.'}</p></div>`:
-                `<h2 class="card-title">Regelgrundlage</h2><p class="note">${results.length} Kriege · ${results.length-unsaved} gespeicherte Pläne · ${unsaved} ohne verbindlichen Plan. Jeder Krieg wird anhand seiner eigenen historischen Regeln geprüft.</p>`;
+            const sourceLabel=r=>r.source==='saved'?uiText("Gespeicherter Kriegsplan"):r.source==='frozen'?uiText("Historische Standardregeln · kein verbindlicher Plan"):uiText("Kein historischer Plan belegt");
+            const penaltyLabel=r=>({loss:uiText("Nur bei Niederlage"),always:uiText("Bei jedem Kriegsergebnis"),never:uiText("Keine negative Bewertung")}[r.plan.rules.planPenalty]);
+            const rulesText=r=>r.source==='missing'?uiText("Historische Regeln nicht belegt"):warRuleDescription(r.plan.rules,uiText)+' · Management: '+penaltyLabel(r);
+            const planCard=single?`<div class="card-head"><div><h2 class="card-title">${uiText("Regelgrundlage")}</h2><p class="card-sub">${sourceLabel(one)}</p></div><a class="btn" href="#/wars/${encodeURIComponent(s.war)}">${uiText("Krieg ansehen")}</a></div>
+                <div class="stack">${reportClanCell(one.war.opponent,one.war.id)}<p class="note">${esc(rulesText(one))}</p><p class="note">${one.confirmed?uiText("Angriffserfassung bestätigt."):uiText("Teilnahme noch nicht abschließend belegt.")}</p></div>`:
+                `<h2 class="card-title">${uiText("Regelgrundlage")}</h2><p class="note">${results.length} ${uiText("Kriege ·")} ${results.length-unsaved} ${uiText("gespeicherte Pläne ·")} ${unsaved} ${uiText("ohne verbindlichen Plan. Jeder Krieg wird anhand seiner eigenen historischen Regeln geprüft.")}</p>`;
             body.innerHTML = `<div class="controls">
                     ${seg('scope', tr("Wars"), [{ value: 'one', label: tr("One war") }, { value: '5', label: tr("Last 5") }, { value: '10', label: tr("Last 10") }, { value: 'all', label: tr("All tracked") }], s.scope)}
                     ${single ? select('war', tr("War"), wars.map(w => ({ value: w.id, label: warLabel(w) })), s.war) : ''}
                 </div>
-                <section class="card">${planCard}<details class="scout-more"><summary>Wie wird bewertet?</summary><p class="note">Freie Angriffe und freigegebene Ziele sind zulässig. Zieländerungen gelten nur ab dem nachweisbaren Zeitpunkt. Tatsächlich fehlende Angriffe werden erst nach bestätigtem Kriegsende gezählt. Ein bewerteter Planverstoß zählt nach den gespeicherten Regeln als verpasster Angriff; für die Managementbewertung zählt maximal ein Ereignis pro Spieler und Krieg, auch wenn beide Angriffe fehlen.</p></details></section>
+                <section class="card">${planCard}<details class="scout-more"><summary>${uiText("Wie wird bewertet?")}</summary><p class="note">${uiText("Freie Angriffe und freigegebene Ziele sind zulässig. Zieländerungen gelten nur ab dem nachweisbaren Zeitpunkt. Tatsächlich fehlende Angriffe werden erst nach bestätigtem Kriegsende gezählt. Ein bewerteter Planverstoß zählt nach den gespeicherten Regeln als verpasster Angriff; für die Managementbewertung zählt maximal ein Ereignis pro Spieler und Krieg, auch wenn beide Angriffe fehlen.")}</p></details></section>
                 <div class="kpis five" id="wpKpis"></div>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("By member")}</h2><p class="card-sub">${single ? 'Letzter gespeicherter Plan; Angriffe werden nach der jeweils gültigen Planversion geprüft.' : 'Summen über die gewählten Kriege'}</p></div></div><div id="wpMembersTable"></div></section>
-                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Every attack")}</h2><p class="card-sub">Mit Begründung der Regelbewertung</p></div>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("By member")}</h2><p class="card-sub">${single ? uiText("Letzter gespeicherter Plan; Angriffe werden nach der jeweils gültigen Planversion geprüft.") : uiText("Summen über die gewählten Kriege")}</p></div></div><div id="wpMembersTable"></div></section>
+                <section class="card"><div class="card-head"><div><h2 class="card-title">${tr("Every attack")}</h2><p class="card-sub">${uiText("Mit Begründung der Regelbewertung")}</p></div>
                     ${chips('wpFilter', tr("Show attacks"), [{ value: 'all', label: tr("All") }, { value: 'issues', label: tr("Only issues") }], s.filter)}</div><div id="wpAttacksTable"></div></section>`;
 
             const count = (...v) => rows.filter(r => v.includes(r.verdict)).length;
             const made = rows.filter(r => r.attack).length;
             body.querySelector('#wpKpis').innerHTML = [
-                kpi('Plan eingehalten', count('onTarget'), `von ${made} erfassten Angriffen`),
-                kpi(tr("Allowed"), count('open', 'free', 'cleanup'), 'Freie Zielwahl'),
-                kpi(tr("Violations"), count('violation'), 'Nachweisbare Verstöße gegen Zielregeln', count('violation') ? 'down' : ''),
-                kpi(tr("Can’t tell"), count('unclear'), 'Angriffsdaten nicht eindeutig'),
-                kpi('Nicht ausgeführte Angriffe', results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.missed,0):'—', 'Nur bestätigte Kriegsenden'),
-                kpi('Bewertete Planverstöße',summary.reduce((n,m)=>n+m.penalty,0),'Nach gespeicherter Sanktionsregel'),
-                kpi('Management-Ereignisse',results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.managementEvents,0):'—','Max. eins pro Spieler und Krieg')
+                kpi(uiText("Plan eingehalten"), count('onTarget'), `${uiText("von")} ${made} ${uiText("erfassten Angriffen")}`),
+                kpi(tr("Allowed"), count('open', 'free', 'cleanup'), uiText("Freie Zielwahl")),
+                kpi(tr("Violations"), count('violation'), uiText("Nachweisbare Verstöße gegen Zielregeln"), count('violation') ? 'down' : ''),
+                kpi(tr("Can’t tell"), count('unclear'), uiText("Angriffsdaten nicht eindeutig")),
+                kpi(uiText("Nicht ausgeführte Angriffe"), results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.missed,0):'—', uiText("Nur bestätigte Kriegsenden")),
+                kpi(uiText("Bewertete Planverstöße"),summary.reduce((n,m)=>n+m.penalty,0),uiText("Nach gespeicherter Sanktionsregel")),
+                kpi(uiText("Management-Ereignisse"),results.some(r=>r.confirmed)?summary.reduce((n,m)=>n+m.managementEvents,0):'—',uiText("Max. eins pro Spieler und Krieg"))
             ].join('');
 
             const flag = (n) => n ? `<b class="down">${n}</b>` : '0';
@@ -709,32 +710,32 @@ const REPORTS = [
                 { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, render: r => playerCell(r) },
                 ...(single ? [
                     { key: 'pos', label: tr("Pos"), num: true, value: r => r.pos },
-                    {key:'target1',label:'Letzter Plan · Angriff 1',value:r=>one.source==='saved'?r.slotLabels[0]:'Nicht belegt'},
-                    {key:'target2',label:'Letzter Plan · Angriff 2',value:r=>one.source==='saved'?r.slotLabels[1]:'Nicht belegt'}
+                    {key:'target1',label:uiText("Letzter Plan · Angriff 1"),value:r=>one.source==='saved'?r.slotLabels[0]:uiText("Nicht belegt")},
+                    {key:'target2',label:uiText("Letzter Plan · Angriff 2"),value:r=>one.source==='saved'?r.slotLabels[1]:uiText("Nicht belegt")}
                 ] : [{key:'wars',label:tr("Wars"),num:true,value:r=>r.wars}]),
                 { key: 'attacks', label: tr("Attacks"), num: true, value: r => r.attacks },
                 { key: 'onTarget', label: tr("On target"), num: true, value: r => r.onTarget },
                 { key: 'allowed', label: tr("Allowed"), num: true, title: tr("Open bases and clean-ups"), value: r => r.allowed },
                 { key: 'violations', label: tr("Violations"), num: true, value: r => r.violations, render: r => flag(r.violations) },
                 { key: 'unclear', label: tr("Can’t tell"), num: true, value: r => r.unclear },
-                {key:'missed',label:'Nicht ausgeführt',num:true,value:r=>r.confirmedWars?r.missed:null,render:r=>r.confirmedWars?flag(r.missed):'—'},
-                {key:'penalty',label:'Bewertete Planverstöße',num:true,value:r=>r.penalty,render:r=>flag(r.penalty)},
-                {key:'managementEvents',label:'Management-Ereignisse',num:true,value:r=>r.confirmedWars?r.managementEvents:null,render:r=>r.confirmedWars?flag(r.managementEvents):'—'},
-                {key:'confirmedWars',label:'Bestätigte Kriegsenden',num:true,value:r=>r.confirmedWars}
+                {key:'missed',label:uiText("Nicht ausgeführt"),num:true,value:r=>r.confirmedWars?r.missed:null,render:r=>r.confirmedWars?flag(r.missed):'—'},
+                {key:'penalty',label:uiText("Bewertete Planverstöße"),num:true,value:r=>r.penalty,render:r=>flag(r.penalty)},
+                {key:'managementEvents',label:uiText("Management-Ereignisse"),num:true,value:r=>r.confirmedWars?r.managementEvents:null,render:r=>r.confirmedWars?flag(r.managementEvents):'—'},
+                {key:'confirmedWars',label:uiText("Bestätigte Kriegsenden"),num:true,value:r=>r.confirmedWars}
             ];
             const who = (m) => m ? `#${m.mapPosition} ${m.name}` : '';
-            const verdictLabels={onTarget:'Plan eingehalten',open:'Offenes Ziel',free:'Freie Zielwahl',cleanup:'Erlaubter Aufräumangriff',violation:'Regelverstoß',unclear:'Nicht eindeutig prüfbar',optedOut:'Historische Ausnahme',missed:'Nicht ausgeführt'};
+            const verdictLabels={onTarget:uiText("Plan eingehalten"),open:uiText("Offenes Ziel"),free:uiText("Freie Zielwahl"),cleanup:uiText("Erlaubter Aufräumangriff"),violation:uiText("Regelverstoß"),unclear:uiText("Nicht eindeutig prüfbar"),optedOut:uiText("Historische Ausnahme"),missed:uiText("Nicht ausgeführt")};
             const attackCols = [
                 ...(single ? [] : [{ key: 'war', label: tr("War"), value: r => r.war.startTime,
                     render: r => reportClanCell(r.war.opponent,r.war.id,'—',`${fmtDay(parseCoc(r.war.startTime))} · `), exportValue: r => warLabel(r.war) }]),
                 { key: 'seq', label: tr("Order"), num: true, title: tr("Attack order in the war"), value: r => r.seq, render: r => r.attack ? r.attack.order : '—', exportValue: r => r.attack?.order ?? '' },
                 { key: 'attacker', label: tr("Attacker"), sticky: true, value: r => r.attacker.name, render: r => playerCell({ tag: r.attacker.tag, name: who(r.attacker), th: r.attacker.townhallLevel }), exportValue: r => who(r.attacker) },
-                { key: 'nth', label: tr("Attack"), num: true, value: r => r.nth, render: r => r.nth ? r.nth+'. Angriff' : 'Unklar' },
+                { key: 'nth', label: tr("Attack"), num: true, value: r => r.nth, render: r => r.nth ? r.nth+uiText(". Angriff") : uiText("Unklar") },
                 { key: 'target', label: tr("Target"), value: r => r.base ? r.base.mapPosition : null, render: r => r.base ? reportTargetCell(r.base,who(r.base)) : '—', exportValue: r => r.base ? `#${r.base.mapPosition} ${r.base.name}` : '' },
                 { key: 'stars', label: tr("Result"), num: true, value: r => r.attack ? r.attack.stars * 1000 + r.attack.destructionPercentage : null,
                     render: r => r.attack ? `${starsHtml(r.attack.stars)} ${r.attack.destructionPercentage}%` : '—', exportValue: r => r.attack ? `${r.attack.stars} stars, ${r.attack.destructionPercentage}%` : '' },
                 { key: 'verdict', label: tr("Verdict"), value: r => verdictLabels[r.verdict], render: r => `<span class="badge ${VERDICTS[r.verdict].tone}">${verdictLabels[r.verdict]}</span>` },
-                { key: 'reason', label: tr("Why"), sortable: false, className: 'wrap', value: r => r.reason, render: r => `<div class="why">${esc(r.reason)}</div>` }
+                { key: 'reason', label: tr("Why"), sortable: false, className: 'wrap', value: r => uiText(r.reason), render: r => `<div class="why">${esc(uiText(r.reason))}</div>` }
             ];
             const issues = new Set(['violation', 'unclear', 'optedOut', 'missed']);
             const shown = () => s.filter === 'issues' ? rows.filter(r => issues.has(r.verdict)) : rows;
@@ -750,13 +751,13 @@ const REPORTS = [
             bindToggle(body, 'wpFilter', v => { s.filter = v; attacks.setRows(shown()); });
 
             const title = tr("War plan violations");
-            const sub=()=>single?warLabel(one.war)+' · '+sourceLabel(one):results.length+' Kriege · '+unsaved+' ohne verbindlichen Plan';
-            const planRows=()=>results.map(r=>[cocDay(r.war.startTime),r.war.opponent.name,sourceLabel(r),rulesText(r),r.confirmed?'Ja':'Nein']);
+            const sub=()=>single?warLabel(one.war)+' · '+sourceLabel(one):results.length+(" "+uiText("Kriege ·")+" ")+unsaved+(" "+uiText("ohne verbindlichen Plan"));
+            const planRows=()=>results.map(r=>[cocDay(r.war.startTime),r.war.opponent.name,sourceLabel(r),rulesText(r),r.confirmed?uiText("Ja"):uiText("Nein")]);
             return {
                 xlsx: () => exportExcel(title, [
                     { name: tr("By member"), ...tableData(memberCols, members.getSorted()) },
                     { name: tr("Attacks"), ...tableData(attackCols, rows), cols: [...(single ? [] : [28]), 8, 24, 8, 24, 16, 26, 90] },
-                    { name: tr("Plans"), header: [tr("War start"), tr("Opponent"), "Regelgrundlage", "Regeln", "Teilnahme bestätigt"], body: planRows() }
+                    { name: tr("Plans"), header: [tr("War start"), tr("Opponent"), uiText("Regelgrundlage"), uiText("Regeln"), uiText("Teilnahme bestätigt")], body: planRows() }
                 ], { subtitle: sub() }),
                 pdf: () => exportPdf(title, sub(), [
                     { title: tr("By member"), ...tableData(memberCols, members.getSorted()) },
@@ -765,16 +766,16 @@ const REPORTS = [
             };
         }
     },
-    {id:'membership',icon:icons.members,title:'Kaderentwicklung',desc:'Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung',render:renderRosterAnalytics},
-    {id:'donations',icon:icons.gift,title:'Spenden',desc:'Saisonspenden und beobachtete Entwicklung',render:renderDonationAnalytics},
+    {id:'membership',icon:icons.members,title:uiText("Kaderentwicklung"),desc:uiText("Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung"),render:renderRosterAnalytics},
+    {id:'donations',icon:icons.gift,title:uiText("Spenden"),desc:uiText("Saisonspenden und beobachtete Entwicklung"),render:renderDonationAnalytics},
     {
-        id: 'inactive', icon: icons.clock, title: "Mitgliederbewertung",
-        desc: "Regelstatus, Aktivität und Handlungsbedarf",
+        id: 'inactive', icon: icons.clock, title: uiText("Mitgliederbewertung"),
+        desc: uiText("Regelstatus, Aktivität und Handlungsbedarf"),
         render: renderActivityMonitor
     },
     {
         id: 'raids', icon: icons.raids, title: tr("Raid Weekends"),
-        desc: "Teilnahme, Angriffe und Hauptstadtgold je Wochenende",
+        desc: uiText("Teilnahme, Angriffe und Hauptstadtgold je Wochenende"),
         render(body,s) {
             if (s.eventTab === 'players') return renderRaidPlayers(body,s);
             const raids = [...store.raids].filter(r=>r.state==='ended').reverse();
@@ -797,7 +798,7 @@ const REPORTS = [
                 { key: 'districts', label: tr("Districts destroyed"), num: true, value: r => r.enemyDistrictsDestroyed }
             ];
             const mxCols = [
-                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,raidMembershipLabel(r.tag)].filter(Boolean).join(' · '), render: r => r.th ? playerCell(r) : `<div class="cell-player"><span title="${esc(r.name)}">${esc(r.name)}</span></div>` },
+                { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,uiText(raidMembershipLabel(r.tag))].filter(Boolean).join(' · '), render: r => r.th ? playerCell(r) : `<div class="cell-player"><span title="${esc(r.name)}">${esc(r.name)}</span></div>` },
                 ...recent.map((r, i) => ({ key: `w${i}`, label: fmtDay(parseCoc(r.startTime)), num: true, value: p => p.gold[i], render: p => p.gold[i] == null ? '<span class="muted">—</span>' : num(p.gold[i]) })),
                 { key: 'total', label: tr("Total"), num: true, value: r => r.gold.some(v=>v!=null)?r.total:null, render: r => `<b>${num(r.gold.some(v=>v!=null)?r.total:null)}</b>` },
                 {key:'attacks',label:tr('Attacks'),num:true,value:r=>r.attacks},
@@ -817,7 +818,7 @@ const REPORTS = [
             };
         }
     },
-    {id:'roster',icon:icons.shield,title:'Kaderentwicklung',desc:'Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung',render:renderRosterAnalytics}
+    {id:'roster',icon:icons.shield,title:uiText("Kaderentwicklung"),desc:uiText("Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung"),render:renderRosterAnalytics}
 
 ];
 
@@ -836,11 +837,11 @@ export function render(root, { id, arg, memberSection = false, warSection = fals
     }
     if (!report) {
         root.innerHTML = `<div class="page-head"><div><h1 class="page-title">${tr("War analysis")}</h1><p class="page-sub">${tr("Pick a report to view it and export to Excel or PDF.")}</p></div></div>${warNav('analysis')}
-            <div class="cw-analysis-grid">${visibleReports.filter(r=>r.id!=='war-stats').map((r,i)=>`<a class="card cw-analysis-tile" href="#/wars/analysis/${r.id}"><div class="cw-analysis-tile-top"><span class="report-icon">${r.icon}</span><span class="note">${({'member-performance':'Kampfleistung','attack-usage':'Teilnahme',predictions:'Modellqualität','war-plan':'Regelprüfung'})[r.id]||'Analyse'}</span></div><h2 class="card-title">${r.title}</h2><p class="card-sub">${r.desc}</p><div class="cw-analysis-link">Analyse öffnen <span aria-hidden="true">→</span></div></a>`).join('')}</div><a class="note" href="#/wars/analysis/war-stats">Statistikexport öffnen</a>`;
+            <div class="cw-analysis-grid">${visibleReports.filter(r=>r.id!=='war-stats').map((r,i)=>`<a class="card cw-analysis-tile" href="#/wars/analysis/${r.id}"><div class="cw-analysis-tile-top"><span class="report-icon">${r.icon}</span><span class="note">${({'member-performance':uiText("Kampfleistung"),'attack-usage':uiText("Teilnahme"),predictions:uiText("Modellqualität"),'war-plan':uiText("Regelprüfung")})[r.id]||uiText("Analyse")}</span></div><h2 class="card-title">${r.title}</h2><p class="card-sub">${r.desc}</p><div class="cw-analysis-link">${uiText("Analyse öffnen")} <span aria-hidden="true">→</span></div></a>`).join('')}</div><a class="note" href="#/wars/analysis/war-stats">${uiText("Statistikexport öffnen")}</a>`;
         return;
     }
 
-    root.innerHTML = `${warSection?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel('Kriegsanalyse',tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?'Überfallhistorie':eventSection==='raids'&&eventTab==='players'?'Spielerstatistik':report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?'Abgeschlossene Wochenenden und Entwicklung der Clanstadt':report.desc}</p></div>${exportButtons()}</div>
+    root.innerHTML = `${warSection?'<a class="back-link" href="'+esc(backHref('#/wars/analysis'))+'">'+icons.back+esc(backLabel(uiText("Kriegsanalyse"),tr('Back')))+'</a>':''}<div class="page-head"><div><h1 class="page-title">${eventSection==='raids'&&eventTab==='history'?uiText("Überfallhistorie"):eventSection==='raids'&&eventTab==='players'?uiText("Spielerstatistik"):report.title}</h1><p class="page-sub">${eventSection==='raids'&&eventTab==='history'?uiText("Abgeschlossene Wochenenden und Entwicklung der Clanstadt"):report.desc}</p></div>${exportButtons()}</div>
         ${warSection?warNav('analysis'):eventSection?eventNav(eventSection,eventTab):memberSection?memberNav(({inactive:'activity',roster:'composition',membership:'composition',donations:'donations'})[id]||'history'):''}
         <div id="reportBody" class="stack ${warSection?'cw-layout cw-report-body':''}"></div>`;
     const s = viewState("report:"+report.id+":"+String(eventTab),()=>({}));

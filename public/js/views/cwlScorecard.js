@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import { t as tr } from "../i18n.js";
 /**
  * CWL scorecard: every lineup slot per round, scored with adjustable rules.
@@ -71,7 +72,7 @@ export function mountScorecard(root, season, { summaryFirst = false, bonusRoot =
                 render: r => {
                     const x = r.rounds[i + 1];
                     if (!x) return '<span class="muted">—</span>';
-                    if (x.unknown) return '<span class="muted">Unbekannt</span>';
+                    if (x.unknown) return ("<span class=\"muted\">"+uiText("Unbekannt")+"</span>");
                     if (x.missed) return ("<span class=\"badge loss\">" + tr("Missed") + "</span>");
                     if (x.pending) return ("<span class=\"badge prep\">" + tr("To attack") + "</span>");
                     const exp = x.expected == null ? '' : ` title="Expected ${round1(x.expected)} stars in this matchup (${signed1(x.vsExpected)} vs expected)"`;

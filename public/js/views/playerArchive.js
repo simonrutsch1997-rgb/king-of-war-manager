@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,fmtDate,num,starsHtml} from '../util.js';
 import {renderWarSummary} from './playerSummary.js';
@@ -34,7 +35,7 @@ export async function renderPlayerArchive(root,tag,alive=()=>true,onData=()=>{},
         ${raw('archiveChanges','Recorded offense upgrades','Publicly recorded upgrades grouped by date and category. Historical upgrade data may be incomplete.')}
         <p class="note">${demo?tr('Demo: no external calls.'):esc(note(changes))}</p>`;
     const el=id=>detailsRoot.querySelector('#'+id);
-    mountTable(el('archiveSnapshots'),{rows:snapshots,columns:[dateCol,{key:'th',label:'TH',value:r=>r.th},{key:'score',label:'Rush',value:r=>r.score,render:r=>scoreText(r.score)},...Object.entries(categoryLabels).map(([key,label])=>({key,label:tr(label),num:true,value:r=>r.categories?.[key]?.score,render:r=>scoreText(r.categories?.[key]?.score)})),{key:'build',label:tr('Reference'),value:r=>r.build}],limit:10,sort:{key:'date',dir:'desc'}});
+    mountTable(el('archiveSnapshots'),{rows:snapshots,columns:[dateCol,{key:'th',label:'TH',value:r=>r.th},{key:'score',label:uiText("Rush"),value:r=>r.score,render:r=>scoreText(r.score)},...Object.entries(categoryLabels).map(([key,label])=>({key,label:tr(label),num:true,value:r=>r.categories?.[key]?.score,render:r=>scoreText(r.categories?.[key]?.score)})),{key:'build',label:tr('Reference'),value:r=>r.build}],limit:10,sort:{key:'date',dir:'desc'}});
     const metric=(v,unit='',digits=1)=>v==null?'—':num(v,digits)+unit;
     const base=[{key:'kind',label:tr('Wars'),value:r=>r.kind}];
     const performance=[{key:'n',label:tr('Attacks'),num:true,value:r=>r.n},{key:'stars',label:tr('Avg stars'),num:true,value:r=>r.stars,render:r=>metric(r.stars,'',2)},{key:'dest',label:tr('Avg destruction'),num:true,value:r=>r.destruction,render:r=>metric(r.destruction,'%')},{key:'triple',label:tr('Three-star rate'),num:true,value:r=>r.triple,render:r=>metric(r.triple,'%')}];

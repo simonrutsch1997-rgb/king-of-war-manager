@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {riskBadge,rushReason} from './rushRisk.js';
 import {performanceProfiles} from '../member-performance.js';
@@ -51,9 +52,9 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
     const kick=showValue&&['recruitKick','kickReview'].includes(assessment?.recommendation);
     const inactive=showValue&&activity?.state==='flagged';
     const prominent=showValue&&(assessment?['recruitKick','kickReview','warn','watch'].includes(assessment.recommendation):inactive||status==='violation');
-    const statusShort={active:'Aktiv',review:'Auffällig',violation:'Regelverstoß',unknown:'Unklar',grace:'Schonfrist',unrated:'Unbewertet'};
+    const statusShort={active:uiText("Aktiv"),review:uiText("Auffällig"),violation:uiText("Regelverstoß"),unknown:uiText("Unklar"),grace:uiText("Schonfrist"),unrated:uiText("Unbewertet")};
     const alert=assessment&&showValue?tr(recommendationLabels[assessment.recommendation]):statusShort[status];
-    const alertDetail=[statusLabel,showValue&&assessment?.recommendation?tr(recommendationLabels[assessment.recommendation]):null,inactive?'Keine beobachtete Aktivität seit '+activity.days+' Tagen (kein Login-Zeitpunkt)':null].filter(Boolean).join(' · ');
+    const alertDetail=[statusLabel,showValue&&assessment?.recommendation?tr(recommendationLabels[assessment.recommendation]):null,inactive?(uiText("Keine beobachtete Aktivität seit")+" ")+activity.days+(" "+uiText("Tagen (kein Login-Zeitpunkt)")):null].filter(Boolean).join(' · ');
     const modern=!!mode&&showValue;
     const rushValue=assessment?.rush?assessment.rush.offense:profile?.th===m.townHallLevel?profile?.score:null;
     const categoryLabels = {heroes:'Heroes',troops:'Troops',spells:'Spells',pets:'Pets',...(mode?{equipment:'Hero equipment'}:{})};
@@ -77,14 +78,14 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
             </div>
         </div>
         ${showOffense ? `<div class="member-card-metrics">
-            ${modern?`<div class="member-alert-strip ${prominent?'is-alert':''}" title="${esc(alertDetail)}"><strong>${esc(alert||statusShort[status]||'Status offen')}</strong><span>${inactive&&(kick||status==='violation')?esc(activity.days+' T. ohne Aktivität'):alert&&statusShort[status]&&alert!==statusShort[status]?esc(statusShort[status]):''}</span></div>
+            ${modern?`<div class="member-alert-strip ${prominent?'is-alert':''}" title="${esc(alertDetail)}"><strong>${esc(alert||statusShort[status]||uiText("Status offen"))}</strong><span>${inactive&&(kick||status==='violation')?esc(activity.days+(" "+uiText("T. ohne Aktivität"))):alert&&statusShort[status]&&alert!==statusShort[status]?esc(statusShort[status]):''}</span></div>
             <div class="member-card-badges member-core-kpis">
-              <div class="member-kpi" title="${esc(valueTitle)}"><span>Score</span><strong>${value?.score==null?'—':num(value.score,0)+'<small>/100</small>'}${value?.provisional?' ~':''}</strong>${kpiBar(value?.score,'var(--accent)')}</div>
-              <div class="member-kpi" title="${esc('Offensivfortschritt · Referenz TH ' +(profile?.target??'—')+(profile?.stale?' · Veraltet':'')+' · hoher Wert = besser')}"><span>Offensivausbau</span><strong style="color:${offenseScoreColor(rushValue)}">${scoreText(rushValue)}</strong>${kpiBar(rushValue,offenseScoreColor(rushValue))}</div>
+              <div class="member-kpi" title="${esc(valueTitle)}"><span>${uiText("Score")}</span><strong>${value?.score==null?'—':num(value.score,0)+'<small>/100</small>'}${value?.provisional?' ~':''}</strong>${kpiBar(value?.score,'var(--accent)')}</div>
+              <div class="member-kpi" title="${esc((uiText("Offensivfortschritt · Referenz TH")+" ") +(profile?.target??'—')+(profile?.stale?' · Veraltet':'')+(" "+uiText("· hoher Wert = besser")))}"><span>${uiText("Offensivausbau")}</span><strong style="color:${offenseScoreColor(rushValue)}">${scoreText(rushValue)}</strong>${kpiBar(rushValue,offenseScoreColor(rushValue))}</div>
             </div>
-            ${assessment?.rush?`<div class="member-tool-status" title="${esc(rushReason(assessment.rush))}">Defensivrisiko · ${riskBadge(assessment.rush.defense)} ${assessment.rush.defense.score==null?'—':assessment.rush.defense.score+'/100'}</div>`:''}
+            ${assessment?.rush?`<div class="member-tool-status" title="${esc(rushReason(assessment.rush))}">${uiText("Defensivrisiko ·")} ${riskBadge(assessment.rush.defense)} ${assessment.rush.defense.score==null?'—':assessment.rush.defense.score+'/100'}</div>`:''}
             ${performanceMetrics(mode,performance,assessment,profile,showValue,categories)}
-            ${showSignins?`<div class="member-tool-status" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">Tool · ${signedIn===true?'Aktiv':signedIn===false?'Offen':'—'}</div>`:''}
+            ${showSignins?`<div class="member-tool-status" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">Tool · ${signedIn===true?uiText("Aktiv"):signedIn===false?uiText("Offen"):'—'}</div>`:''}
             `:`<div class="member-card-badges">
                 ${showValue ? `<span class="badge" title="${esc(valueTitle)}">${tr('Clan value')} ${value?.score==null?'—':num(value.score,0)+'/100'}${value?.provisional?' ~':''}</span>` : ''}
                 ${rushBadge(profile,m.townHallLevel)}
@@ -92,7 +93,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
                 ${showValue&&assessment&&['watch','warn','kickReview','absence','recruitKick'].includes(assessment.recommendation)?`<span class="badge ${recommendationTones[assessment.recommendation]}" title="${esc(tr('Rule violations')+': '+assessment.failures)}">${tr(recommendationLabels[assessment.recommendation])}</span>`:''}
                 ${showSignins?`<span class="badge member-signin-badge${signedIn===true?' win':''}" title="${esc(tr(signedIn===true?'Member has signed in at least once with a village export':signedIn===false?'Member has not signed in with a village export yet':'Member sign-in status unavailable'))}">${tr(signedIn===true?'Tool: signed in':signedIn===false?'Tool: pending':'Tool: unknown')}</span>`:''}
             </div>
-            ${showValue&&assessment?.recruitment?`<div class="recruitment-summary"><strong>${tr(assessment.recruitment.status==='reject'?'Aufnahmekriterien nicht erfüllt':assessment.recruitment.status==='unknown'?'Recruitment evidence incomplete':assessment.recruitment.status==='review'?'Review recruitment fit':'Recruitment fit')}</strong><span>${assessment.recruitment.status==='reject'?tr('Below clan, growth and promotion targets'):tr('Recruitment assessment')}</span></div>`:''}
+            ${showValue&&assessment?.recruitment?`<div class="recruitment-summary"><strong>${tr(assessment.recruitment.status==='reject'?uiText("Aufnahmekriterien nicht erfüllt"):assessment.recruitment.status==='unknown'?'Recruitment evidence incomplete':assessment.recruitment.status==='review'?'Review recruitment fit':'Recruitment fit')}</strong><span>${assessment.recruitment.status==='reject'?tr('Below clan, growth and promotion targets'):tr('Recruitment assessment')}</span></div>`:''}
             ${mode && mode!=='development'?performanceMetrics(mode,performance,assessment,profile,showValue):''}
             ${(!mode||mode==='development')? `<div class="member-offense-mini">${Object.entries(categoryLabels).map(([k,label])=>`<div class="member-offense-stat"><span>${tr(label)}</span><strong style="color:${offenseScoreColor(categories?.[k]?.score)}">${scoreText(categories?.[k]?.score)}</strong></div>`).join('')}</div>` : ''}`}
         </div>` : ''}
@@ -105,10 +106,10 @@ const kpiBar=(n,color='var(--good)')=>`<div class="member-kpi-bar" aria-hidden="
 const metric=(label,value,detail)=>`<div class="member-kpi" title="${esc(detail||label)}"><span>${esc(label)}</span><strong>${value}</strong></div>`;
 function performanceMetrics(mode,p,r,profile,admin,categories){
     const row=(items)=>`<div class="member-kpi-row">${items.map(a=>metric(...a)).join('')}</div>`;
-    if(mode==='development')return `<div class="member-kpi-section"><span class="member-section-label">Ausbau</span>${[['heroes','Helden'],['troops','Truppen'],['spells','Zauber'],['pets','Begleiter'],['equipment','Equipment']].map(([key,label])=>{const n=categories?.[key]?.score;return `<div class="member-progress"><span>${label}</span>${kpiBar(n,offenseScoreColor(n))}<strong>${scoreText(n)}</strong></div>`;}).join('')}</div>`;
-    if(mode==='combat')return `<div class="member-kpi-section"><span class="member-section-label">Leistung</span><div class="member-kpi-hero"><span>Ø Sterne</span><strong>${display(p?.avgStars,2,' ★')}</strong><small>${display(p?.attacks)} Angriffe</small></div>${row([['3-Sterne',pct(p?.triples),'Dreisternequote'],['Zerstörung',display(p?.destruction,0,'%'),'Ø Zerstörung']])}${kpiBar(Number.isFinite(p?.triples)?p.triples*100:null)}</div>`;
-    if(mode==='activity'&&admin)return `<div class="member-kpi-section"><span class="member-section-label">Aktivität</span><div class="member-kpi-hero"><span title="Bestätigte historische Angriffe aller verfügbaren Clans">Angriffsquote</span><strong>${pct(p?.observedUsage)}</strong><small>${p?.observedAvailable?display(p.observedUsed)+' / '+display(p.observedAvailable):'—'} · Historie</small></div>${kpiBar(Number.isFinite(p?.observedUsage)?p.observedUsage*100:null)}${row([['Nichtangriffe',display(r?.missed)],['Planverstöße',display(r?.penalizedPlanWars)],['Raids',display(r?.raidRate,0,'%'),'Raid-Teilnahme'],['Clanspiele',display(r?.currentPoints)+(r?.gamesPartial?' ~':'')]])}</div>`;
-    return `<div class="member-kpi-section"><span class="member-section-label">Prognose</span>${row([['Kampfstärke',display(p?.combat,2,' ★'),'Erwartete Sterne gegen gleiches TH bei ausgeführtem Angriff'],['Zuverlässigkeit',pct(p?.reliability),'Prognostizierte Angriffszuverlässigkeit']])}<span class="member-section-label">Leistung</span>${row([['Ø Sterne',display(p?.avgStars,2,' ★'),'Historischer Sternedurchschnitt'],['3-Sterne',pct(p?.triples),'Historische Dreisternequote']])}</div>`;
+    if(mode==='development')return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Ausbau")}</span>${[['heroes',uiText("Helden")],['troops',uiText("Truppen")],['spells',uiText("Zauber")],['pets',uiText("Begleiter")],['equipment','Equipment']].map(([key,label])=>{const n=categories?.[key]?.score;return `<div class="member-progress"><span>${label}</span>${kpiBar(n,offenseScoreColor(n))}<strong>${scoreText(n)}</strong></div>`;}).join('')}</div>`;
+    if(mode==='combat')return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Leistung")}</span><div class="member-kpi-hero"><span>${uiText("Ø Sterne")}</span><strong>${display(p?.avgStars,2,' ★')}</strong><small>${display(p?.attacks)} ${uiText("Angriffe")}</small></div>${row([[uiText("3-Sterne"),pct(p?.triples),uiText("Dreisternequote")],[uiText("Zerstörung"),display(p?.destruction,0,'%'),uiText("Ø Zerstörung")]])}${kpiBar(Number.isFinite(p?.triples)?p.triples*100:null)}</div>`;
+    if(mode==='activity'&&admin)return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Aktivität")}</span><div class="member-kpi-hero"><span title="${uiText("Bestätigte historische Angriffe aller verfügbaren Clans")}">${uiText("Angriffsquote")}</span><strong>${pct(p?.observedUsage)}</strong><small>${p?.observedAvailable?display(p.observedUsed)+' / '+display(p.observedAvailable):'—'} ${uiText("· Historie")}</small></div>${kpiBar(Number.isFinite(p?.observedUsage)?p.observedUsage*100:null)}${row([[uiText("Nichtangriffe"),display(r?.missed)],[uiText("Planverstöße"),display(r?.penalizedPlanWars)],['Raids',display(r?.raidRate,0,'%'),uiText("Raid-Teilnahme")],[uiText("Clanspiele"),display(r?.currentPoints)+(r?.gamesPartial?' ~':'')]])}</div>`;
+    return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Prognose")}</span>${row([[uiText("Kampfstärke"),display(p?.combat,2,' ★'),uiText("Erwartete Sterne gegen gleiches TH bei ausgeführtem Angriff")],[uiText("Zuverlässigkeit"),pct(p?.reliability),uiText("Prognostizierte Angriffszuverlässigkeit")]])}<span class="member-section-label">${uiText("Leistung")}</span>${row([[uiText("Ø Sterne"),display(p?.avgStars,2,' ★'),uiText("Historischer Sternedurchschnitt")],[uiText("3-Sterne"),pct(p?.triples),uiText("Historische Dreisternequote")]])}</div>`;
 }
 // A separate public renderer never consumes management assessments or thresholds.
 export function sportingCard(m,performance=null,mode='overall'){
@@ -119,10 +120,10 @@ export function sportingCard(m,performance=null,mode='overall'){
     return identity.replace(/<\/a>\s*$/, '<div class="member-performance-metrics public-member-metrics">'+visible.map(([label,value])=>'<div><span>'+tr(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div></a>');
 }
 const matrixZones=[
-    {id:'reliable',title:'Zuverlässig',description:'Kampfstärke ausbauen',tone:'info',criteria:'< 2 ★ · ≥ 90 %'},
-    {id:'top',title:'Leistungsträger',description:'Stark und zuverlässig',tone:'good',criteria:'≥ 2 ★ · ≥ 90 %'},
-    {id:'development',title:'Entwicklungsbedarf',description:'Kampf und Teilnahme verbessern',tone:'bad',criteria:'< 2 ★ · < 90 %'},
-    {id:'attendance',title:'Kampfstark',description:'Teilnahme verbessern',tone:'warn',criteria:'≥ 2 ★ · < 90 %'}
+    {id:'reliable',title:uiText("Zuverlässig"),description:uiText("Kampfstärke ausbauen"),tone:'info',criteria:'< 2 ★ · ≥ 90 %'},
+    {id:'top',title:uiText("Leistungsträger"),description:uiText("Stark und zuverlässig"),tone:'good',criteria:'≥ 2 ★ · ≥ 90 %'},
+    {id:'development',title:uiText("Entwicklungsbedarf"),description:uiText("Kampf und Teilnahme verbessern"),tone:'bad',criteria:'< 2 ★ · < 90 %'},
+    {id:'attendance',title:uiText("Kampfstark"),description:uiText("Teilnahme verbessern"),tone:'warn',criteria:'≥ 2 ★ · < 90 %'}
 ];
 // Keep tactical forecasts separate from verified nominal participation.
 export const MATRIX_MIN_MATCHUPS=3, MATRIX_MIN_WARS=3;
@@ -140,13 +141,13 @@ export function matrixHtml(roster,profiles){
     for(const m of roster)groups.get(matrixZone(profiles.get(m.tag))).push(m);
     for(const list of groups.values())list.sort(matrixSort(profiles));
     const unknown=groups.get('unknown'),provisional=groups.get('provisional');
-    return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">Leistungsfelder</h2><p class="card-sub">Kampfstärke und bestätigte Teilnahme</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
-    <div class="kpis matrix-kpis">${[['all','Kader',roster.length],['rated','Bewertet',roster.length-unknown.length-provisional.length],['provisional','Vorläufig',provisional.length],['unknown','Keine Daten',unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false"><span class="kpi-label">${label}</span><strong class="kpi-value">${n}</strong></button>`).join('')}</div>
-    <div class="matrix-axis-heading">Angriffsquote ↑</div>
-    <div class="matrix-quadrants">${matrixZones.map(z=>{const list=groups.get(z.id);return `<button type="button" class="matrix-cell matrix-cell-${z.tone}" data-matrix-zone="${z.id}" aria-pressed="false"><span class="matrix-cell-head"><strong>${z.title}</strong><b>${list.length}</b></span><span class="matrix-cell-desc">${z.description}</span><span class="matrix-cell-criteria">${esc(z.criteria)}</span><span class="matrix-cell-preview">${list.length?list.slice(0,3).map(m=>`<span>${esc(m.name)}</span>`).join('')+(list.length>3?`<span>+${list.length-3}</span>`:''):'<span>Keine Spieler</span>'}</span><span class="matrix-cell-action">Spieler ansehen →</span></button>`;}).join('')}</div>
-    <div class="matrix-axis-heading matrix-axis-bottom">Kampfstärke gegen gleiches TH →</div>
-    <p class="note">Vier gleichwertige Bewertungsfelder, keine lineare Skala. Grenzen: 2 erwartete Sterne und 90 % bestätigte Angriffsquote (alle verfügbaren Clans, reguläres Angriffskontingent). Mindestens ${MATRIX_MIN_MATCHUPS} Vergleichsangriffe und ${MATRIX_MIN_WARS} bestätigte Kriege für eine belastbare Einordnung. Keine automatische Regelbewertung.</p>
-    <div class="matrix-selection" data-matrix-detail aria-live="polite"><p class="note">Wähle ein Bewertungsfeld, um die zugehörigen Spieler mit ihren genauen Werten zu sehen.</p></div>
+    return `<section class="card member-matrix"><div class="card-head"><div><h2 class="card-title">${uiText("Leistungsfelder")}</h2><p class="card-sub">${uiText("Kampfstärke und bestätigte Teilnahme")}</p></div><span class="badge">${roster.length-unknown.length-provisional.length}/${roster.length} belastbar</span></div>
+    <div class="kpis matrix-kpis">${[['all',uiText("Kader"),roster.length],['rated',uiText("Bewertet"),roster.length-unknown.length-provisional.length],['provisional',uiText("Vorläufig"),provisional.length],['unknown',uiText("Keine Daten"),unknown.length]].map(([id,label,n])=>`<button class="kpi member-status-button" type="button" data-matrix-zone="${id}" aria-pressed="false"><span class="kpi-label">${label}</span><strong class="kpi-value">${n}</strong></button>`).join('')}</div>
+    <div class="matrix-axis-heading">${uiText("Angriffsquote ↑")}</div>
+    <div class="matrix-quadrants">${matrixZones.map(z=>{const list=groups.get(z.id);return `<button type="button" class="matrix-cell matrix-cell-${z.tone}" data-matrix-zone="${z.id}" aria-pressed="false"><span class="matrix-cell-head"><strong>${z.title}</strong><b>${list.length}</b></span><span class="matrix-cell-desc">${z.description}</span><span class="matrix-cell-criteria">${esc(z.criteria)}</span><span class="matrix-cell-preview">${list.length?list.slice(0,3).map(m=>`<span>${esc(m.name)}</span>`).join('')+(list.length>3?`<span>+${list.length-3}</span>`:''):("<span>"+uiText("Keine Spieler")+"</span>")}</span><span class="matrix-cell-action">${uiText("Spieler ansehen →")}</span></button>`;}).join('')}</div>
+    <div class="matrix-axis-heading matrix-axis-bottom">${uiText("Kampfstärke gegen gleiches TH →")}</div>
+    <p class="note">${uiText("Vier gleichwertige Bewertungsfelder, keine lineare Skala. Grenzen: 2 erwartete Sterne und 90 % bestätigte Angriffsquote (alle verfügbaren Clans, reguläres Angriffskontingent). Mindestens")} ${MATRIX_MIN_MATCHUPS} ${uiText("Vergleichsangriffe und")} ${MATRIX_MIN_WARS} ${uiText("bestätigte Kriege für eine belastbare Einordnung. Keine automatische Regelbewertung.")}</p>
+    <div class="matrix-selection" data-matrix-detail aria-live="polite"><p class="note">${uiText("Wähle ein Bewertungsfeld, um die zugehörigen Spieler mit ihren genauen Werten zu sehen.")}</p></div>
 </section>`;
 }
 function bindMatrix(grid,roster,profiles){
@@ -157,9 +158,9 @@ function bindMatrix(grid,roster,profiles){
         const id=b.dataset.matrixZone,active=b.getAttribute('aria-pressed')==='true';
         buttons.forEach(x=>x.setAttribute('aria-pressed',String(!active&&x===b)));
         selected.zone=active?null:id;
-        if(active){detail.innerHTML='<p class="note">Wähle ein Bewertungsfeld.</p>';return;}
+        if(active){detail.innerHTML=("<p class=\"note\">"+uiText("Wähle ein Bewertungsfeld.")+"</p>");return;}
         const list=roster.filter(m=>id==='all'||(id==='rated'?!['unknown','provisional'].includes(matrixZone(profiles.get(m.tag))):matrixZone(profiles.get(m.tag))===id)).sort(matrixSort(profiles));
-        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:'Kader',rated:'Bewertet',provisional:'Vorläufig',unknown:'Keine Daten'}[id]||'Keine Daten')}</h3><span class="badge">${list.length} Spieler</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>Prognose</span></span><span><b>${pct(p?.observedUsage)}</b><span>Angriffsquote</span></span></div><small>${p?.matchupSamples??0} Vergleiche · ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} Angriffe · ${p?.observedWars??0} Kriege</small></a>`;}).join('')||'<p class="note">Keine Spieler in diesem Feld.</p>'}</div>`;
+        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>${uiText("Prognose")}</span></span><span><b>${pct(p?.observedUsage)}</b><span>${uiText("Angriffsquote")}</span></span></div><small>${p?.matchupSamples??0} ${uiText("Vergleiche ·")} ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} ${uiText("Angriffe ·")} ${p?.observedWars??0} ${uiText("Kriege")}</small></a>`;}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
     }));
     buttons.find(b=>b.dataset.matrixZone===selected.zone)?.click();
 }
@@ -175,7 +176,7 @@ export function render(root,params={}) {
     if(params.matrix){
         const roster=members(),cutoff=new Date().toISOString().replace(/[-:]/g,'');
         const profiles=performanceProfiles([...store.wars,...store.cwl.flatMap(s=>s.wars||[])],store.clan.tag,cutoff,roster,store.archiveWars,{matchupProfiles:store.matchupProfiles});
-        root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Performance matrix')}</h1><p class="page-sub">Aktueller Kader · ${roster.length} Spieler</p></div></div><div class="stack">${memberNav('matrix')}<div id="memberGrid">${matrixHtml(roster,profiles)}</div></div>`;
+        root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Performance matrix')}</h1><p class="page-sub">${uiText("Aktueller Kader ·")} ${roster.length} ${uiText("Spieler")}</p></div></div><div class="stack">${memberNav('matrix')}<div id="memberGrid">${matrixHtml(roster,profiles)}</div></div>`;
         bindMatrix(root.querySelector('#memberGrid'),roster,profiles);return;
     }
     const latest = store.memberDates[0];
@@ -192,7 +193,7 @@ export function render(root,params={}) {
             <div id="memberSummary"></div>
             <div class="controls">
 
-                ${params.matrix?'':select('mode','Ansicht',[{value:'overall',label:'Übersicht'},{value:'combat',label:'Kampf'},...(showValue?[{value:'activity',label:'Aktivität'},{value:'development',label:'Ausbau'}]:[])],state.mode)}
+                ${params.matrix?'':select('mode',uiText("Ansicht"),[{value:'overall',label:uiText("Übersicht")},{value:'combat',label:uiText("Kampf")},...(showValue?[{value:'activity',label:uiText("Aktivität")},{value:'development',label:uiText("Ausbau")}]:[])],state.mode)}
                 ${showValue?select('recommendation',tr('Recommendation'),[{value:'all',label:tr('All')},...Object.entries(recommendationLabels).map(([value,label])=>({value,label:tr(label)}))],state.recommendation):''}
                 ${select('sort', tr("Sort by"), SORTS.filter(s=>showValue||!['value','priority'].includes(s.value)), state.sort)}
                 ${select('date', tr("Roster on"), store.memberDates.map((d, i) => ({ value: d, label: i === 0 ? tr("{0} (latest)", fmtDate(d)) : fmtDate(d) })), state.date)}
@@ -214,7 +215,7 @@ export function render(root,params={}) {
     const draw = () => {
 
         const all = roster();
-        summary.innerHTML=showValue&&state.date===latest?`<div class="kpis member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="kpi member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span class="kpi-label">${esc(({all:'Mitglieder',active:'Aktiv',review:'Auffällig',violation:'Verstöße',unknown:'Unklar',grace:'Schonfrist',unrated:'Unbewertet'})[k]||tr(label))}</span><strong class="kpi-value">${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
+        summary.innerHTML=showValue&&state.date===latest?`<div class="kpis member-status-summary">${[['all',['', 'All']],...Object.entries(statuses)].map(([k,[tone,label]])=>`<button class="kpi member-status-button ${tone}" data-status="${k}" aria-pressed="${state.status===k}"><span class="kpi-label">${esc(({all:uiText("Mitglieder"),active:uiText("Aktiv"),review:uiText("Auffällig"),violation:uiText("Verstöße"),unknown:uiText("Unklar"),grace:uiText("Schonfrist"),unrated:uiText("Unbewertet")})[k]||tr(label))}</span><strong class="kpi-value">${k==='all'?all.length:assessments.size?all.filter(m=>assessments.get(m.tag)?.status===k).length:'—'}</strong></button>`).join('')}</div>`:'';
 
         const hint=root.querySelector('#memberValueHint');if(hint)hint.hidden=state.sort!=='value'||state.date===latest;
         const current=state.date===latest, values=current&&showValue?new Map([...assessments].map(([tag,r])=>[tag,r.value])):new Map();

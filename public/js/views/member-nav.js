@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import { t as tr } from '../i18n.js';
 import { esc } from '../util.js';
 import { canViewMemberSettings } from '../store.js';
@@ -6,8 +7,8 @@ import { canViewMemberSettings } from '../store.js';
 export function memberNav(current) {
     const tabs = [
         ['roster', '#/members', tr("Squad")],
-        ...(canViewMemberSettings() ? [['matrix', '#/members/matrix', tr("Performance matrix")],['activity', '#/members/assessment', 'Mitgliederbewertung']] : []),
-        ['composition', '#/members/composition', 'Kaderentwicklung'],
+        ...(canViewMemberSettings() ? [['matrix', '#/members/matrix', tr("Performance matrix")],['activity', '#/members/assessment', uiText("Mitgliederbewertung")]] : []),
+        ['composition', '#/members/composition', uiText("Kaderentwicklung")],
         ...(canViewMemberSettings() ? [['donations', '#/members/donations', tr("Donations")],['rules', '#/members/rules', tr("Rulebook")]] : [])
     ];
     return `<nav class="seg submenu member-subnav" aria-label="${esc(tr("Members"))}">${tabs.map(([id, href, label]) =>
@@ -16,5 +17,5 @@ export function memberNav(current) {
 
 export function memberSettingsNav(current){
     if(!canViewMemberSettings())return '';
-    return `<nav class="seg submenu member-subnav" aria-label="Bewertungsparameter">${[['rules','#/members/rules','Clanregeln'],['value','#/members/value','Score-Gewichtung'],['recruitment','#/members/recruitment','Aufnahmekriterien']].map(([id,href,label])=>`<a href="${href}"${current===id?' aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
+    return `<nav class="seg submenu member-subnav" aria-label="${uiText("Bewertungsparameter")}">${[['rules','#/members/rules',uiText("Clanregeln")],['value','#/members/value',uiText("Score-Gewichtung")],['recruitment','#/members/recruitment',uiText("Aufnahmekriterien")]].map(([id,href,label])=>`<a href="${href}"${current===id?' aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
 }

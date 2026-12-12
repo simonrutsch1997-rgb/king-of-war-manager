@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,num} from '../util.js';
 import {store,canViewMemberValue,canViewMemberSettings} from '../store.js';
@@ -7,7 +8,7 @@ import {valueLabels} from '../member-value-data.js';
 import {mountTable,noDataMessage,kpi} from '../ui.js';
 import {readManagementAssessment} from '../management-data.js';
 
-const metricNotes={historical:'Historical data',mixed:'Historical and tracked data',model:'Model estimate', 'war-inactivity':'No war participation for 21 days','raid-no-data':'No raid data for 14 days','raid-inactivity':'14 Tage ohne bestätigte Überfallteilnahme','cg-inactivity':'No CG participation for 30 days','missing-after-grace':'No data after 30 days'};
+const metricNotes={historical:'Historical data',mixed:'Historical and tracked data',model:'Model estimate', 'war-inactivity':'No war participation for 21 days','raid-no-data':'No raid data for 14 days','raid-inactivity':uiText("14 Tage ohne bestätigte Überfallteilnahme"),'cg-inactivity':'No CG participation for 30 days','missing-after-grace':'No data after 30 days'};
 const metricNote=m=>m===null?'Missing data':metricNotes[m.reason]||metricNotes[m.source]||(m.estimated?'Provisional rating':null);
 export const scoreText=v=>v?.score==null?'—':num(v.score,0)+'/100';
 export function valueDetailsHtml(v){
@@ -19,7 +20,7 @@ export function valueDetailsHtml(v){
 
 export function render(root){
     if(!canViewMemberValue()){root.innerHTML=`<a class="btn" href="#/members">${tr("Members")}</a>`;return;}
-    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">Score-Gewichtung</h1><p class="page-sub">Gewichte und Bewertungsgrundlagen</p></div></div><div class="stack">${memberNav('value')}${memberSettingsNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
+    root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${uiText("Score-Gewichtung")}</h1><p class="page-sub">${uiText("Gewichte und Bewertungsgrundlagen")}</p></div></div><div class="stack">${memberNav('value')}${memberSettingsNav('value')}<div id="memberValueContent" class="stack">${store.clan?`<p class="note">${tr('Loading…')}</p>`:noDataMessage()}</div></div>`;
     if(!store.clan)return;
     const content=root.querySelector('#memberValueContent');
     let alive=true,doc=null,saving=false,loading=false,assessment=null,table=null;
@@ -31,17 +32,17 @@ export function render(root){
         if(!alive)return;
         const {settings,canEdit}=doc;
         const showSettings=canViewMemberSettings();
-        content.innerHTML=`<div class="kpis matrix-kpis">${kpi("Gesamtgewicht",'<span id="scoreWeightTotal">100%</span>')}${kpi("Zeitraum",'<span id="scoreWeightPeriod">'+settings.periodDays+' Tage</span>')}${kpi("Aktive Kriterien",'<span id="scoreWeightActive">'+VALUE_KEYS.filter(k=>settings.weights[k]>0).length+' / '+VALUE_KEYS.length+'</span>')}${kpi("Score-Skala","0–100")}</div>${showSettings?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
+        content.innerHTML=`<div class="kpis matrix-kpis">${kpi(uiText("Gesamtgewicht"),'<span id="scoreWeightTotal">100%</span>')}${kpi(uiText("Zeitraum"),'<span id="scoreWeightPeriod">'+settings.periodDays+(" "+uiText("Tage")+"</span>"))}${kpi(uiText("Aktive Kriterien"),'<span id="scoreWeightActive">'+VALUE_KEYS.filter(k=>settings.weights[k]>0).length+' / '+VALUE_KEYS.length+'</span>')}${kpi(uiText("Score-Skala"),"0–100")}</div>${showSettings?`<section class="card"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div><span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span></div>
         <form class="stack" id="valueForm"><fieldset class="activity-fieldset" ${canEdit?'':'disabled'}>
             <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
             <label class="field"><span>${tr('CW/CWL participation target per 30 days')}</span><input name="cw" class="input input-num" type="number" min="1" max="30" value="${settings.cwTarget}" required></label>
             <label class="field"><span>${tr('CG points target')}</span><input name="cg" class="input input-num" type="number" min="1" max="10000" value="${settings.cgTarget}" required></label></div>
-            <div class="score-weight-bar" id="scoreWeightBar" aria-label="Gewichtsverteilung"></div><div class="activity-rule-list score-weight-list">${VALUE_KEYS.map(k=>`<div class="activity-rule-row"><label for="weight-${k}">${tr(valueLabels[k])}</label><div class="atk-bar"><span id="bar-${k}" style="width:${settings.weights[k]}%;background:var(--accent-solid)"></span></div><label class="row"><input id="weight-${k}" name="${k}" type="number" class="input input-num" min="0" max="100" step="1" required value="${settings.weights[k]}"> %</label></div>`).join('')}</div>
+            <div class="score-weight-bar" id="scoreWeightBar" aria-label="${uiText("Gewichtsverteilung")}"></div><div class="activity-rule-list score-weight-list">${VALUE_KEYS.map(k=>`<div class="activity-rule-row"><label for="weight-${k}">${tr(valueLabels[k])}</label><div class="atk-bar"><span id="bar-${k}" style="width:${settings.weights[k]}%;background:var(--accent-solid)"></span></div><label class="row"><input id="weight-${k}" name="${k}" type="number" class="input input-num" min="0" max="100" step="1" required value="${settings.weights[k]}"> %</label></div>`).join('')}</div>
             <p class="note" id="valueTotal" role="status">${tr('Total weight: {0} / 100%',100)}</p>
             <p class="note">${tr('A weight of 0 excludes that criterion. Weights must add up to 100%. Settings do not change clan rules.')}</p>
             <div class="row activity-rule-actions"><button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr('Save changes')}</button><button type="button" class="btn" id="valueReset" ${canEdit?'':'disabled'}>${tr('Restore defaults')}</button></div>
         </fieldset><p id="valueMessage" class="note" role="status"></p></form></section>`:''}
-        <details class="card"><summary class="card-title">Score-Rangliste</summary><p class="card-sub">Gespeicherte Gewichtung · aktuelle Daten</p><div id="valueTable"></div></details>
+        <details class="card"><summary class="card-title">${uiText("Score-Rangliste")}</summary><p class="card-sub">${uiText("Gespeicherte Gewichtung · aktuelle Daten")}</p><div id="valueTable"></div></details>
         <details class="card"><summary class="card-title">${tr('How clan value is calculated')}</summary><p class="note">${tr('Combat strength uses 85% offensive expectation (stars, destruction, TH matchups) and 15% defensive development. CW and CWL have equal weight. Missing village data is replaced by reliable observed defense; otherwise neutral and provisional.')}</p><p class="note">${tr('War metrics use historical records until five own observations replace them, with a gradual transition. Three weeks without war participation, two weeks without raid data and one month without CG participation can reduce the respective metrics to zero.')}</p><p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p></details>`;
         if(showSettings){
         const form=content.querySelector('#valueForm'), message=content.querySelector('#valueMessage'), submit=form.querySelector('[type=submit]');
@@ -52,7 +53,7 @@ export function render(root){
             content.querySelector('#valueTotal').textContent=tr('Total weight: {0} / 100%',total);
             content.querySelector('#scoreWeightTotal').textContent=total+'%';
             content.querySelector('#scoreWeightTotal').className=total===100?'up':'down';
-            content.querySelector('#scoreWeightPeriod').textContent=draft.periodDays+' Tage';
+            content.querySelector('#scoreWeightPeriod').textContent=draft.periodDays+(" "+uiText("Tage"));
             content.querySelector('#scoreWeightActive').textContent=VALUE_KEYS.filter(k=>draft.weights[k]>0).length+' / '+VALUE_KEYS.length;
             content.querySelector('#scoreWeightBar').innerHTML=VALUE_KEYS.map((k,i)=>`<i style="width:${Math.max(0,draft.weights[k]||0)/Math.max(100,total)*100}%;background:var(${['--accent-solid','--info','--good','--series-2','--muted'][i]})" title="${esc(tr(valueLabels[k]))}: ${draft.weights[k]}%"></i>`).join('');
             for(const k of VALUE_KEYS)content.querySelector('#bar-'+k).style.width=Math.max(0,Math.min(100,draft.weights[k]||0))+'%';

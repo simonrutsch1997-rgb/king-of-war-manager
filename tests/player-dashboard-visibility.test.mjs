@@ -22,8 +22,8 @@ test('private profile notes remain visible independently of the collapsed editor
     assert.match(profile,/id="playerNoteJump"[^>]*aria-expanded="false"/);
     assert.match(profile,/id="playerNoteForm" hidden/);
     assert.match(profile,/<\/form><p[^>]*id="playerNoteMessage"[^>]*><\/p><div id="playerNoteList">/);
-    assert.match(profile,/noteForm\.reset\(\);setEditor\(false\);status\('Eintrag gespeichert\.'\);await refresh\(\)/);
-    assert.match(profile,/data-entry-kind="warning"/);assert.match(profile,/data-entry-action="revoke"/);assert.match(profile,/data-entry-action="delete"/);
+    assert.match(profile,/noteForm\.reset\(\);setEditor\(false\);status\(uiText\("Eintrag gespeichert\."\)\);await refresh\(\)/);
+    assert.match(profile,/data-entry-kind=\\?"warning\\?"/);assert.match(profile,/data-entry-action=\\?"revoke\\?"/);assert.match(profile,/data-entry-action=\\?"delete\\?"/);
     assert.match(profile,/cancel\.addEventListener\('click',\(\)=>\{noteForm\.reset\(\);setEditor\(false\)/);
 });
 

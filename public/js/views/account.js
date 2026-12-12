@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import { t as tr } from '../i18n.js';
 import { icons, esc } from '../util.js';
 import { locale } from '../i18n.js';
@@ -29,7 +30,7 @@ export function accountOverviewHtml(session){
                 <p class="note">${esc(description)}</p>
                 ${player?`<a class="btn account-profile-link" href="#/members/${encodeURIComponent(session.tag.slice(1))}">${icons.user}${tr('My player profile')}</a>`:''}
             </section>
-            ${primary||player?'<section class="card account-panel"><h2 class="card-title">Dorf-Fortschritt</h2><div id="accountVillageImport"></div></section>':''}
+            ${primary||player?("<section class=\"card account-panel\"><h2 class=\"card-title\">"+uiText("Dorf-Fortschritt")+"</h2><div id=\"accountVillageImport\"></div></section>"):''}
             ${primary?'<section class="card account-panel account-data" id="clashspotImport" aria-labelledby="clashspotTitle"></section>':''}
             ${primary?'<section class="card account-panel account-benchmark" id="clanBenchmarkImport"></section>':''}
             <section class="card account-panel account-security" aria-labelledby="accountSecurityTitle">

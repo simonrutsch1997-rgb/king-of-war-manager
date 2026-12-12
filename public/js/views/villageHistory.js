@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {apiPost} from '../store.js';
 import {t as tr} from '../i18n.js';
 import {esc,fmtDate} from '../util.js';
@@ -26,18 +27,18 @@ export async function renderVillageHistory(root,tag,alive){
 }
 
 export function mountVillageImport(root,{tag=null,onSaved=()=>{},alive=()=>true}={}){
-    root.innerHTML=`<details class="village-import-editor"><summary class="btn">Dorf-JSON importieren</summary><form class="stack"><p class="note">Im Spiel: Einstellungen → Weitere Einstellungen → Daten exportieren → Kopieren. Export höchstens 24 Stunden alt.${tag?'':' Der Spieler wird anhand des Tags im Export erkannt.'}</p><label class="field"><span>Dorf-JSON</span><textarea class="input village-json-input" maxlength="240000" required placeholder="Dorf-JSON einfügen"></textarea></label><div><button class="btn btn-primary" type="submit">Importieren</button></div><p class="note" role="status"></p></form></details>`;
+    root.innerHTML=`<details class="village-import-editor"><summary class="btn">Dorf-JSON importieren</summary><form class="stack"><p class="note">${uiText("Im Spiel: Einstellungen → Weitere Einstellungen → Daten exportieren → Kopieren. Export höchstens 24 Stunden alt.")}${tag?'':(" "+uiText("Der Spieler wird anhand des Tags im Export erkannt."))}</p><label class="field"><span>${uiText("Dorf-JSON")}</span><textarea class="input village-json-input" maxlength="240000" required placeholder="${uiText("Dorf-JSON einfügen")}"></textarea></label><div><button class="btn btn-primary" type="submit">${uiText("Importieren")}</button></div><p class="note" role="status"></p></form></details>`;
     const form=root.querySelector('form'),input=form.querySelector('textarea'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
     form.addEventListener('submit',async e=>{
         e.preventDefault();if(button.disabled)return;
-        let village;try{village=JSON.parse(input.value);}catch{status.textContent='Ungültiges JSON.';return;}
+        let village;try{village=JSON.parse(input.value);}catch{status.textContent=uiText("Ungültiges JSON.");return;}
         const target=tag||village?.tag;
-        if(typeof target!=='string'||!target.startsWith('#')){status.textContent='Spieler-Tag fehlt.';return;}
-        button.disabled=true;status.textContent='Import läuft…';
+        if(typeof target!=='string'||!target.startsWith('#')){status.textContent=uiText("Spieler-Tag fehlt.");return;}
+        button.disabled=true;status.textContent=uiText("Import läuft…");
         const res=await apiPost('api/village-history/'+encodeURIComponent(target),{village});
         if(!alive())return;
         button.disabled=false;
-        if(res.ok){input.value='';status.textContent='Dorf gespeichert.';onSaved(res.data,target);}
-        else status.textContent=tr(res.data.error||'Import fehlgeschlagen.');
+        if(res.ok){input.value='';status.textContent=uiText("Dorf gespeichert.");onSaved(res.data,target);}
+        else status.textContent=tr(res.data.error||uiText("Import fehlgeschlagen."));
     });
 }

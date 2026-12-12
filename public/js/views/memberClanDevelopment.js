@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {comparisonTile,comparisonLeague} from './overviewComparison.js';
 import {developmentDaily,developmentPeriods} from '../clan-development.js';
@@ -20,7 +21,7 @@ export function memberClanDevelopmentHtml({current,previous},days){
         ['members','Members','#/members','number'],
         ['th','Avg Town Hall','#/members/composition','decimal'],
         ['cw','CW attack usage','#/wars/history','pct'],
-        ['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid','Raid-Angriffsquote','#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct']
+        ['cwl','CWL attack usage','#/cwl/scorecard','pct'],['raid',uiText("Raid-Angriffsquote"),'#/raids/history','pct'],['cg','CG participation (recorded members)','#/games','pct']
     ];
     const format=(row,type)=>row.value==null?'—':type==='league'?leagueDisplay({name:row.value},'cwl',30):type==='pct'?num(row.value*100,1)+'%':num(row.value,type==='decimal'?1:0);
     const coverage=row=>row.season?fmtSeason(row.season)+' · '+tr('Confirmed season result'):row.date?esc(row.date)+' · '+row.count+'/'+days+' '+tr('Days'):tr('{0} recorded events',row.count);

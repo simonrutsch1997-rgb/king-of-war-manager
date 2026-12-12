@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {cwlMatchupListHtml,cwlRoundOdds} from './cwlMatchupList.js';
 import {warAttackSlots} from '../combat-statistics.js';
 import {cwlReleaseConfirmed} from '../cwl-tactics.js';
@@ -19,5 +20,5 @@ export function cwlPlanOutput(war,odds,published=store.warPlans?.cwlPublished?.[
     const data=roundData||{war,comparison,own:viewRoster,enemy,opponent:war.opponent,ownSource:provisional?'released':actual.length===war.teamSize?'actual':'partial',enemySource:enemy.length===war.teamSize?'actual':'partial'};
     const provider=cwlRoundOdds({war,clan:war.clan,opponent:data.opponent,own:data.own,enemy:data.enemy,round:war.round,season:war.season})||odds;
     const list=cwlMatchupListHtml({comparison:data.comparison,war,clan:war.clan,opponent:data.opponent,tactic:actualTactic,ownSource:data.ownSource,enemySource:data.enemySource,phase:data.phase,odds:provider});
-    return `<div data-plan-card class="stack"><div class="card-head"><div><h3 class="card-title">Gesamter Angriffsplan · R${war.round}</h3><p class="card-sub">Ein Angriff pro Spieler · ${valid?(t.binding?'Verbindliche Ziele':'Empfehlungen'):provisional?'Vorläufig veröffentlichte Ziele · nicht verbindlich':'Keine bestätigte taktische Freigabe'}</p></div><span class="badge ${valid?'win':'prep'}">${valid?'Freigegeben':provisional?'Vorläufig freigegeben':ended?'Abgeschlossen':'Nicht freigegeben'}</span></div>${!valid&&!ended&&store.session?.shared===true?`<a class="btn" href="#/cwl/planner/${encodeURIComponent(war.season)}">Kriegsplanung öffnen</a>`:''}${list}</div>`;
+    return `<div data-plan-card class="stack"><div class="card-head"><div><h3 class="card-title">${uiText("Gesamter Angriffsplan · R")}${war.round}</h3><p class="card-sub">${uiText("Ein Angriff pro Spieler ·")} ${valid?(t.binding?uiText("Verbindliche Ziele"):uiText("Empfehlungen")):provisional?uiText("Vorläufig veröffentlichte Ziele · nicht verbindlich"):uiText("Keine bestätigte taktische Freigabe")}</p></div><span class="badge ${valid?'win':'prep'}">${valid?uiText("Freigegeben"):provisional?uiText("Vorläufig freigegeben"):ended?uiText("Abgeschlossen"):uiText("Nicht freigegeben")}</span></div>${!valid&&!ended&&store.session?.shared===true?`<a class="btn" href="#/cwl/planner/${encodeURIComponent(war.season)}">${uiText("Kriegsplanung öffnen")}</a>`:''}${list}</div>`;
 }

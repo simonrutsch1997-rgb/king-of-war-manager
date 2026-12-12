@@ -1,3 +1,4 @@
+import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,leagueName,assetUrl,BLANK_IMG} from '../util.js';
 import {seg,bindToggle} from '../ui.js';
@@ -141,5 +142,5 @@ export function renderClanSummary(root,context,current,warClans=[]){
 export function renderCompactLeagueComparison(root,{reference,current,th,isCurrent=true,catalog=new Map()}={}){
     if(!root)return;
     const d=isCurrent?distributionForTH(reference,th,current?.id):null;
-    root.innerHTML=`<div class="card-head"><h2 class="card-title">Ligavergleich</h2><button class="btn" type="button" data-overview-tab="history">Details</button></div>${d?distributionSvg(d,current.id,catalog):note(tr('Ranked comparison not available for this league.'))}${d?note(tr('Share of TH {0}',th)+' · '+tr('Top {0}',topShareLabel(d))):''}`;
+    root.innerHTML=`<div class="card-head"><h2 class="card-title">${uiText("Ligavergleich")}</h2><button class="btn" type="button" data-overview-tab="history">Details</button></div>${d?distributionSvg(d,current.id,catalog):note(tr('Ranked comparison not available for this league.'))}${d?note(tr('Share of TH {0}',th)+' · '+tr('Top {0}',topShareLabel(d))):''}`;
 }
