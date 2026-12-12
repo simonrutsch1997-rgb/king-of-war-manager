@@ -75,7 +75,7 @@ test('a win counts the missed first attack as a violation and excuses unused fre
  const w=war();
  w.clan.stars=5;
  w.opponent.stars=2;
- const audit=auditWarPlan(w,{...plan,rules:{...plan.rules,secondAttack:'free'}});
+ const audit=auditWarPlan(w,{...plan,slots:{A:[{target:'Y'}],B:[{target:'X'}]},rules:{...plan.rules,secondAttack:'free'}});
  assert.equal(audit.rows.filter(r=>!r.provisional&&['violation','missed'].includes(r.verdict)).length,1);
  assert.deepEqual(audit.rows.filter(r=>!r.attack).map(r=>[r.attacker.tag,r.nth,r.verdict]),[
   ['A',2,'excused'],['B',1,'missed'],['B',2,'excused']
