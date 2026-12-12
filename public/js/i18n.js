@@ -5,6 +5,7 @@ import enStatic from './i18n-en-static.js';
 
 // Preserve the existing English message keys while standardising compact UI labels.
 const englishLabels = {
+    Games: "Clan Games",
     'Town Hall': 'TH',
     'Town Hall {0}': 'TH {0}',
     'Town Hall levels': 'TH levels',

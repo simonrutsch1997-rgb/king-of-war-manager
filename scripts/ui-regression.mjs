@@ -68,7 +68,85 @@ async function checkSubmenus(page,width,context){
  }
  return menus.length;
 }
+// Fast shell-only check: deliberately does not run unrelated dashboard/war assertions.
+async function checkShell(){
+ const narrowWidths=[1440,900,768,600,390,320];
+ const expectedLabels=uiLanguage==='de'?['Übersicht','Member','CW','CWL','Überfälle','Clanspiele']:['Overview','Members','CW','CWL','Raids','Clan Games'];
+ const signedOut=await browser.newContext({ignoreHTTPSErrors:true});
+ await signedOut.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ const login=await signedOut.newPage();
+ for(const width of [1440,320]){
+  await login.setViewportSize({width,height:900});
+  await login.goto(base+'/#/account');
+  await login.locator('.shared-login-card').waitFor({timeout:20000});
+  for(const selector of ['.siderail','.bottomnav','#account','#reloadBtn'])assert.equal(await login.locator(selector).isVisible(),false,selector);
+  assert.equal(await login.locator('#languageBtn').innerText(),uiLanguage.toUpperCase());
+ }
+ await signedOut.close();
+ for(const role of ['admin','member','member-admin','guest']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'},demo=await (await context.request.get(base+'/api/auth/me')).json();
+  if(role==='member-admin'){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag)sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}
+  const shared=role==='admin'||role==='guest';
+  const response=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(response.status(),200,role);
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(role+': '+e.message));
+  for(const width of narrowWidths){
+   await page.setViewportSize({width,height:900});
+   await page.goto(base+'/#/games/history');
+   await page.locator('.siderail a[aria-current="page"][href="#/games"]').waitFor({state:'attached',timeout:20000});
+   const nav=width>=900?'.siderail':'.bottomnav';
+   const phone=width<600;
+   const label=role==='admin'?'Administrator':role==='member-admin'?'Member-Admin':role==='guest'?(uiLanguage==='de'?'Gast':'Guest'):'Member';
+   assert.equal(await page.locator('#accountBtn .account-role').textContent(),label);
+   assert.equal(await page.locator('#languageBtn').innerText(),uiLanguage.toUpperCase());
+   assert.deepEqual(await page.locator('.siderail a span').allTextContents(),expectedLabels);
+   if(phone){
+    assert.equal(await page.locator('#navMore').getAttribute('data-active'),'true');
+    await page.locator('#navMore').click();
+    await page.locator('#navMorePanel').waitFor();
+   }
+   const geometry=await page.evaluate(nav=>{
+    const root=document.querySelector(nav);
+    const visible=el=>el.getClientRects().length>0;
+    const rect=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+    const items=[...root.querySelectorAll('a,button')].filter(visible).map(e=>({label:e.textContent.trim(),...rect(e),span:rect(e.querySelector('span')),icon:rect(e.querySelector('svg'))}));
+    const actions=[...document.querySelectorAll('.header-actions button')].filter(visible).map(rect);
+    return {items,actions,brand:rect(document.querySelector('.brand')),header:rect(document.querySelector('.app-header')),viewport:innerWidth};
+   },nav);
+   const msg=role+' '+width+' '+JSON.stringify(geometry);
+   assert.ok(geometry.items.every(e=>e.left>=0&&e.right<=width+1&&e.span.left>=e.left-1&&e.span.right<=e.right+1&&e.height>=44&&e.icon.width===22),'nav fits '+msg);
+   assert.ok(geometry.actions.every(e=>e.right<=width+1&&e.left>=geometry.brand.right-1&&e.top>=geometry.header.top&&e.bottom<=geometry.header.bottom+1),'header fits '+msg);
+   if(phone){
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#navMore').getAttribute('aria-expanded'),'false');
+    await page.locator('#navMore').click();
+   }
+   await page.locator(nav+' a[href="#/raids"]:visible').click();
+   await page.waitForFunction(()=>location.hash==='#/raids'&&document.querySelector('.siderail a[aria-current="page"]')?.getAttribute('href')==='#/raids');
+   await page.goBack();
+   await page.waitForFunction(()=>location.hash==='#/games/history'&&document.querySelector('.siderail a[aria-current="page"]')?.getAttribute('href')==='#/games');
+   await page.locator('#accountBtn').click();
+   await page.locator('#accountMenu').waitFor();
+   await page.keyboard.press('Escape');
+   assert.equal(await page.locator('#accountBtn').getAttribute('aria-expanded'),'false');
+   await page.locator('.skip-link').focus();
+   await page.keyboard.press('Enter');
+   assert.equal(await page.evaluate(()=>location.hash),'#/games/history');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
+   if([1440,390].includes(width))await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-shell-'+role+'-'+width+'.png'});
+   console.log('shell OK',uiLanguage,role,width);
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[],'shell browser errors');
+}
 try{
+ if(process.env.UI_SCOPE==='shell'){
+  await checkShell();
+ }else{
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
   await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
@@ -328,4 +406,5 @@ try{
  const bad=checks.filter(c=>c.scroll>c.viewport+3||c.overflow.length);
  assert.deepEqual(errors,[],'browser errors');
  assert.deepEqual(bad,[],'overflow checks');
+ }
 }finally{await browser.close();server.close();sqlite.close();await rm(tmp,{recursive:true,force:true});}

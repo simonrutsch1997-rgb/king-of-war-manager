@@ -7,7 +7,7 @@ import { t as tr, language, setLanguage, applyStaticTranslations } from "./i18n.
 import { store, loadAll, loadSession, collectError, canViewMemberValue, canViewMemberSettings, apiPost } from './store.js';
 import { icons, timeAgo, esc, assetUrl, safeDecode } from './util.js';
 import { destroyCharts } from './charts.js';
-import { navigationLink, renderBottomNav } from './mobile-nav.js';
+import { NAV, navigationLink, renderBottomNav, accountIdentity } from './mobile-nav.js';
 import * as overview from './views/overview.js';
 import * as members from './views/members.js';
 import * as player from './views/player.js';
@@ -22,15 +22,6 @@ import * as account from './views/account.js';
 import * as memberValue from './views/memberValue.js';
 import * as activity from './views/activity.js';
 import * as clan from './views/clan.js';
-
-const NAV = [
-    { path: '', label: tr("Overview"), icon: icons.overview },
-    { path: 'members', label: tr("Members"), icon: icons.members },
-    { path: 'wars', label: 'CW', icon: icons.wars },
-    { path: 'cwl', label: tr("CWL"), icon: icons.cwl },
-    { path: 'raids', label: tr("Raids"), icon: icons.raids },
-    { path: 'games', label: tr("Games"), icon: icons.games }
-];
 
 function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(safeDecode);
@@ -81,7 +72,10 @@ function route() {
 
 function renderNav(section) {
     const rail = document.querySelector('.siderail'), bottom = document.querySelector('.bottomnav');
-    if (!store.session) { rail.innerHTML=''; bottom.innerHTML=''; return; }
+    if (!store.session) { rail.innerHTML=''; bottom.innerHTML=''; delete rail.dataset.section; return; }
+    // Data refreshes of the current view must not close the mobile disclosure or steal focus.
+    if (rail.dataset.section === section && rail.childElementCount) return;
+    rail.dataset.section = section;
     rail.innerHTML = NAV.map(n => navigationLink(n, section)).join('');
     renderBottomNav(bottom, NAV, section);
 }
@@ -251,12 +245,12 @@ function renderAccount() {
     const el = document.getElementById('account');
     const s = store.session;
     if (!s) { el.innerHTML=''; return; }
-    const role = tr(s.shared ? "Administrator" : s.tag==='shared-guest' ? "Guest" : "Member");
-    const accountName=s.tag==='shared-guest'?tr("Guest"):s.name;
+    const {name:accountName,role,label}=accountIdentity(s);
+    if (el.querySelector('#accountBtn')?.getAttribute('aria-label')===label) return;
     // A fresh wrapper per render, so listeners never pile up on #account.
     el.innerHTML = `<div class="account-wrap">
         <button type="button" class="btn account-btn" id="accountBtn" aria-expanded="false" aria-controls="accountMenu"
-            aria-label="Account: ${esc(accountName)}, ${esc(role)}">
+            aria-label="${esc(label)}">
             ${icons.user}<span class="account-label"><span class="account-name">${esc(accountName)}</span><span class="account-role">${esc(role)}</span></span>
         </button>
         <div class="account-menu" id="accountMenu" hidden>
@@ -303,6 +297,8 @@ async function boot() {
     document.documentElement.classList.add('shared-signed-out');
     renderNav(route().section);
     document.addEventListener('click', (e) => {
+        const skip=e.target.closest('a.skip-link');
+        if(skip){e.preventDefault();const main=document.getElementById('main');main.focus({preventScroll:true});main.scrollIntoView({block:'start'});return;}
         const back=e.target.closest('a.back-link');
         const origin=navigation.origin();
         if(back&&origin&&back.getAttribute('href')===origin.hash&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();history.back();return;}

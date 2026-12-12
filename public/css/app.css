@@ -44,7 +44,7 @@
     --radius: 14px;
     --radius-sm: 10px;
     --nav-h: 64px;
-    --rail-w: 68px;
+    --rail-w: 96px;
     --header-h: 64px;
     --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -103,10 +103,10 @@ table { border-collapse: collapse; }
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; text-decoration: none; }
 .brand img { width: 36px; height: 36px; flex: none; }
-.brand-name { font-weight: 800; font-size: 18px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-name { display: block; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand > span { min-width: 0; }
 .brand-sub { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.header-actions { margin-left: auto; flex: none; display: flex; align-items: center; gap: 8px; }
 
 .siderail { display: none; }
 /* Desktop: a rail of square buttons down the left, icon over a small label. */
@@ -114,6 +114,7 @@ table { border-collapse: collapse; }
     /* The header runs the full width; the rail sits below it on the left.
        The rail grows by the left safe area so its buttons sit beside the camera island, not under it. */
     body { padding-left: 0; }
+    html { scroll-padding-top: calc(var(--header-h) + 10px); }
     /* Centred in the space right of the rail. */
     body > main, body > .site-foot {
         --rail: calc(var(--rail-w) + env(safe-area-inset-left));
@@ -129,18 +130,15 @@ table { border-collapse: collapse; }
     }
     .siderail a {
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-        padding: 12px 0; border-radius: 8px; text-decoration: none; color: var(--muted);
+        height: 62px; flex: 0 0 62px; padding: 6px 2px; border: 1px solid transparent; border-radius: 8px; text-decoration: none; color: var(--muted);
         transition: background 0.15s, color 0.15s;
     }
-    .siderail a svg { width: 18px; height: 18px; flex: none; }
-    .siderail a span { font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase; }
     .siderail a:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-    .siderail a[aria-current="page"] { color: var(--accent); background: var(--accent-bg); }
 }
 
 .bottomnav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--line);
@@ -148,15 +146,16 @@ table { border-collapse: collapse; }
 }
 .bottomnav a {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    height: var(--nav-h); text-decoration: none; font-size: 11px; font-weight: 600; color: var(--muted);
+    height: var(--nav-h); text-decoration: none; color: var(--muted); border: 1px solid transparent;
 }
-.bottomnav a svg { width: 22px; height: 22px; }
-.bottomnav a[aria-current="page"] { color: var(--accent); }
+.siderail a svg, .bottomnav a svg, .nav-more svg { width: 22px; height: 22px; flex: none; }
+.siderail a span, .bottomnav a span, .nav-more span { font: 600 11px/1.15 var(--font); white-space: nowrap; text-align: center; }
+.siderail a[aria-current="page"], .bottomnav a[aria-current="page"], .nav-more[data-active="true"] { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
 @media (min-width: 900px) { .bottomnav { display: none; } }
 
 .status-pill {
     display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
-    border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+    border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface);
     font-size: 13px; font-weight: 500; color: var(--text-2); white-space: nowrap;
 }
 .status-pill:hover { border-color: var(--line-strong); }
@@ -629,14 +628,14 @@ details.disclosure > div { padding-bottom: 14px; }
 .strong { font-weight: 700; color: var(--text); }
 [hidden] { display: none !important; }
 
-@media (max-width: 520px) {
+@media (max-width: 699px) {
     .brand-sub { display: none; }
     .status-pill { padding: 0 10px; }
     .status-pill #freshness {
         position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
     }
-    .page-title { font-size: 22px; }
 }
+@media (max-width: 520px) { .page-title { font-size: 22px; } }
 
 
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; }
@@ -691,13 +690,13 @@ details.disclosure > div { padding-bottom: 14px; }
 
 /* ---------- Accounts ---------- */
 .account { position: relative; }
-.account-btn { height: 36px; border-radius: 999px; padding: 0 12px; color: var(--text-2); max-width: 220px; }
+.account-btn { height: 36px; border-radius: var(--radius-sm); padding: 0 12px; color: var(--text-2); max-width: 220px; }
 .account-btn svg { width: 16px; height: 16px; flex: none; }
 .account-label { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
 .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; color: var(--text); }
 .account-role { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
-/* Icon only where the header is tight: phones, and desktop widths with the top navigation (the text stays the accessible name). */
-@media (max-width: 599px), (min-width: 900px) and (max-width: 1199px) {
+/* Icon only where the header is tight; desktop has a separate rail. */
+@media (max-width: 699px) {
     .account-btn { width: 36px; padding: 0; justify-content: center; }
     .account-label {
         position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
@@ -767,8 +766,7 @@ details.disclosure > div { padding-bottom: 14px; }
 
 /* The language toggle fits alongside the existing compact header controls. */
 .language-btn { font-size: 11px; font-weight: 700; flex: none; }
-html[lang="de"] .bottomnav a span { font-size: 9px; text-align: center; overflow-wrap: anywhere; }
-html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-wrap: anywhere; }
+.header-actions .icon-btn { border-radius: var(--radius-sm); }
 
 /* Clan management uses the existing card, table and form design tokens. */
 .activity-fieldset { display: grid; gap: 18px; border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -779,7 +777,6 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 .activity-rule-actions { flex-wrap: wrap; }
 .activity-hint { margin: 12px 0; }
 .activity-reasons { font-size: 12px; white-space: normal; max-width: 220px; margin-top: 4px; color: var(--muted); line-height: 1.4; }
-@media (max-width: 440px) { .bottomnav a svg { width: 19px; height: 19px; } .bottomnav a span { font-size: 9px; text-align:center; overflow-wrap:anywhere; } html[lang="de"] .bottomnav a span { font-size: 8px; } }
 
 /* Shared status colours for member-card borders and entire management rows. */
 .activity-status-active { --activity-status-color: var(--good); }
@@ -791,7 +788,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
 #activityTable tbody tr td .player-link,
 #activityTable tbody tr td .activity-reasons { color: var(--activity-status-color, var(--text)); }
 
-/* Password screen retains theme/language controls but hides clan navigation. */
+/* Password screen retains language control but hides clan navigation. */
 .shared-signed-out .siderail, .shared-signed-out .bottomnav, .shared-signed-out #reloadBtn,
 .shared-signed-out #account { display:none; }
 .shared-login-card { max-width:440px; margin:clamp(24px,8vw,100px) auto; }
@@ -936,8 +933,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
     }
     .shared-signed-out body.app-shell { padding-bottom: 0; }
 
-    .bottomnav a { min-width: 0; gap: 4px; padding: 5px 2px; }
-    .bottomnav a span, html[lang="de"] .bottomnav a span { font-size: 11px; line-height: 1.15; text-align:center; }
+    .bottomnav a { min-width: 0; gap: 4px; padding: 5px 2px; border-radius: 8px; }
     .app-header { padding-top: env(safe-area-inset-top); }
     .brand { flex: 1; }
     .brand-name { display:block; }
@@ -972,7 +968,8 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
     }
     .bottomnav > a svg, .nav-more svg { width:22px; height:22px; flex:none; }
     .nav-more[data-active="true"], .nav-more[aria-expanded="true"] { color:var(--accent); }
-    .bottomnav > a[aria-current="page"], .nav-more[data-active="true"] { background:var(--accent-bg); }
+    .bottomnav > a, .nav-more { border-radius:8px; border:1px solid transparent; }
+    .bottomnav > a[aria-current="page"], .nav-more[data-active="true"] { background:var(--accent-bg); border-color:var(--accent); }
     .nav-more-panel:not([hidden]) {
         display:grid; gap:2px; position:absolute; bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px);
         right:calc(12px + env(safe-area-inset-right)); width:min(240px,calc(100vw - 32px));
@@ -980,7 +977,7 @@ html[lang="de"] .siderail a span { font-size: 8px; text-align: center; overflow-
         background:var(--surface); box-shadow:0 12px 32px rgba(0,0,0,.4);
     }
     .nav-more-panel a { flex-direction:row; justify-content:flex-start; min-height:48px; height:auto; gap:12px; padding:10px 12px; border-radius:8px; }
-    .nav-more-panel a span, html[lang="de"] .nav-more-panel a span { font-size:14px; text-align:left; }
+    .nav-more-panel a span { font-size:14px; text-align:left; }
     .nav-more-panel a[aria-current="page"] { background:var(--accent-bg); }
     .shared-signed-out body { padding-bottom:0; }
 

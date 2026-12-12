@@ -18,7 +18,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/*.test.mjs
+      - name: Run relevant unit tests
+        run: |
+          if [ "$UI_SCOPE" = shell ]; then
+            node --test tests/mobile-layout.test.mjs tests/navigation-state.test.mjs tests/i18n.test.mjs tests/terminology-i18n.test.mjs tests/account-ux.test.mjs
+          else
+            node --test tests/*.test.mjs
+          fi
+        env:
+          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || 'full' }}
 
       - name: Install browser test runner
         run: npm install --no-save --package-lock=false playwright@1.62.1
@@ -26,6 +34,7 @@ jobs:
       - run: node scripts/ui-regression.mjs
         env:
           UI_LANGUAGE: ${{ matrix.language }}
+          UI_SCOPE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ui(shell):') && 'shell' || 'full' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -129,3 +129,11 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 ### Nächster Schritt
 
 6.3.2: zuerst gemeinsame Rundennavigation (Dashboard, Tabellen & Runden, Planer), danach Link-/Button-Untermenüs und gemeinsames Hauptnavigationsmuster. Key-/Routenverträge und planner-only Freigabeinformationen unverändert. Bei jedem Schritt: Integration aller Fundstellen und Abnahme, keine Änderungen an anderen Komponentenfamilien.
+
+### 6.3.2.3 – Hauptnavigation und Header
+
+- Desktop-Rail, Tablet-Navigation und mobiles Mehr-Menü verwenden dieselbe zentrale Zieldefinition (Route, Icon, Label) in `mobile-nav.js`. Links bleiben unverändert.
+- Lesbare einzeilige Labels: DE „Überfälle“ / „Clanspiele“, EN „Raids“ / „Clan Games“. Rail 96 px statt 68 px, gleiche Iconstufe (22 px) und Hauptnav-Schrift (11 px) in beiden Sprachen. Aktiver Zustand mit bestehender Akzentfarbe, Hintergrund und Rahmen. Mehr-Menü behält die größeren Zeilenlabels.
+- Header-Aktionen bleiben bündig; schmale Ansichten verwenden kompakte Konten-/Aktualisieren-Steuerelemente. Hauptadmin, Member-Admin, Member, Gast werden korrekt lokalisiert; angemeldet/nicht angemeldet bleiben getrennt. Kein zusätzlicher Theme-Schalter (Tool hat ein festes dunkles Theme).
+- Navigation und Account-Disclosure werden bei unverändertem Zustand nicht unnötig ersetzt; Sprung zum Inhalt ändert die Hash-Route nicht. Keine Änderungen an den abgenommenen Untermenüs/Rundenwählern.
+- Für isolierte Shell-Commits: `UI_SCOPE=shell` prüft nur Header, Hauptnavigation, Event-Ziele, Login-Shell, Rollen, Breakpoints, Mehr-Menü und Zurück/Skip-Link; vollständige Regression bleibt Standard für übrige Commits und manuelle Workflow-Ausführung. Gezielte Unit-Tests statt vollständiger Datenlogik-Regression bei dieser UI-Änderung.

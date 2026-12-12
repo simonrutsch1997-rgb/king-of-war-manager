@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bottomNavHtml,renderBottomNav,navigationLink} from '../public/js/mobile-nav.js';
+import {bottomNavHtml,renderBottomNav,navigationLink,NAV,accountIdentity} from '../public/js/mobile-nav.js';
 const items=['','members','wars','cwl','raids','games'].map(path=>({path,label:path,icon:'<svg></svg>'}));
 
 test('phone overflow navigation retains every destination and highlights secondary routes',()=>{
@@ -56,4 +56,21 @@ test('mobile shell anchors both bars without turning body into a separate scroll
     assert.match(mobile,/\.app-shell > \.app-header \{[^}]*position: fixed/);
     assert.match(mobile,/\.bottomnav \{[^}]*position: fixed; inset: auto 0 0/);
     assert.match(readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),/<body class="app-shell">/);
+});
+
+test('main navigation has six canonical routes and compact German event labels',()=>{
+    assert.deepEqual(NAV.map(n=>n.path),['','members','wars','cwl','raids','games']);
+    assert.equal(NAV.find(n=>n.path==='games').label,'Clanspiele');
+    assert.equal(NAV.find(n=>n.path==='raids').label,'Überfälle');
+    assert.ok(NAV.every(n=>n.icon&&n.label));
+});
+
+test('header distinguishes all four account identities and localizes its accessible label',()=>{
+    for(const [tag,shared,role] of [['shared-admin',true,'Administrator'],['#PYP',true,'Member-Admin'],['#PYP',false,'Member'],['shared-guest',false,'Gast']]){
+        const identity=accountIdentity({tag,shared,name:'Acorn'});
+        assert.equal(identity.role,role);
+        assert.equal(identity.label,'Konto: '+identity.name+', '+role);
+    }
+    const source=readFileSync(new URL('../public/js/main.js',import.meta.url),'utf8');
+    assert.match(source,/if\(skip\)\{e.preventDefault\(\);/);
 });
