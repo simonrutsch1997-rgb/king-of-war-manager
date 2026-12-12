@@ -195,7 +195,7 @@ export function fillPredictions(root, { detailed = false } = {}) {
                 }else if (detailed && phase !== 'preparation') drawTimeline(slot, war);
             } catch (e) {
                 console.error(tr("Prediction failed"), e);
-                slot.innerHTML = ("<p class=\"note\">" + tr("The prediction couldn’t be worked out for this war.") + "</p>");
+                slot.innerHTML=slot.closest(".dashboard-unified-war")?dashboardForecastHtml(null,tr("The prediction couldn’t be worked out for this war."),true):("<p class=\"note\">"+tr("The prediction couldn’t be worked out for this war.")+"</p>");
             }
         }
     }, 30);
