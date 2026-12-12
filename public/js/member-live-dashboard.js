@@ -8,7 +8,7 @@ import {gameObservation,gameBaselineKnown,liveRaidMetrics,gameRewardConfig} from
 import {activeOverviewWars,overviewRaid,overviewGames} from './overview-events.js';
 import {time} from './overview-management.js';
 import {warPhase} from './util.js';
-import {effectivePlan,planApplies} from './warPlan.js';
+import {effectivePlan,planApplies,cwOpenAttackCount} from './warPlan.js';
 import {recordedCombat} from './clan-benchmark.js';
 const DAY=86400000;
 export function personalMember(session,roster){
@@ -25,13 +25,14 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         const slots=warAttackSlots(w,w.clan,{preparation:phase==='preparation'});
         const limit=slots.limit, personal=slots.players?.find(m=>m.tag===tag), known=!!personal;
         const used=known?limit-personal.remaining:null;
+        const remaining=known&&phase==='inWar'&&plansState!=='error'?cwOpenAttackCount(w,member,plans[w.id],limit-used):known?limit-used:null;
         const complete=Array.isArray(roster)&&roster.length===w.teamSize;
         const plan=plansState==='ok'&&plans[w.id]?.slots&&!plans[w.id].frozen&&planApplies(w)&&complete&&w.opponent?.members?.length===w.teamSize?effectivePlan(plans[w.id]):null;
         let targets=[],targetSlots=[];
         if(w.kind!=='cwl'&&member&&known&&limit>used&&complete&&w.opponent?.members?.length===w.teamSize&&planApplies(w)&&(plansState==null||plansState==='ok')){
             let odds=null;try{odds=oddsFor(w);}catch{}
             const {plan:display,slots,recommendations}=displayedCwSlots(w,plan?plans[w.id]:null,odds,now);
-            targetSlots=Array.from({length:limit-used},(_,i)=>{
+            targetSlots=Array.from({length:remaining},(_,i)=>{
                 const result=resolveCwSlot(w,member,display,slots,recommendations,used+i,now);
                 return {slot:used+i+1,tag:result.id,confirmed:result.binding,assigned:result.assigned,provisional:!!result.rec?.provisional,invalidTarget:result.invalidTarget&&!result.id,suggested:!!result.rec&&result.id===result.rec.target,free:result.allowed.free};
             });
@@ -60,7 +61,7 @@ export function memberLiveTasks({tag,clanTag,wars=[],seasons=[],raids=[],games,p
         if(target&&!done)targets.push(target);
         else if(mirror)targets.push(mirror);
         const actualTargets=(member?.attacks||[]).map(a=>enemyOrder.find(e=>e.tag===a.defenderTag)).filter(Boolean);
-        tasks.push({lineupSource:data?.ownSource??(lineupProvisional?'released':complete?'actual':'partial'),suggested:!!mirror||lineupProvisional||!!estimatedEnemy.length,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,season:w.season,opponent:w.opponent?.name,round:w.round,selected,position,roundData:data,own:data?.own.find(m=>m.tag===tag)||member||season?.group?.clans?.find(c=>c.tag===clanTag)?.members?.find(m=>m.tag===tag)||null,war:w,remaining:lineupProvisional&&selected?1:known?limit-used:null,limit:lineupProvisional&&selected?1:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,targetSlots,actualTargets,planKnown:!!plan||!!matching||!!provisional});
+        tasks.push({lineupSource:data?.ownSource??(lineupProvisional?'released':complete?'actual':'partial'),suggested:!!mirror||lineupProvisional||!!estimatedEnemy.length,cwlBinding:!!target&&matching&&tactic.binding,type:w.kind==='cwl'?'CWL':'CW',phase,id:w.id,season:w.season,opponent:w.opponent?.name,round:w.round,selected,position,roundData:data,own:data?.own.find(m=>m.tag===tag)||member||season?.group?.clans?.find(c=>c.tag===clanTag)?.members?.find(m=>m.tag===tag)||null,war:w,remaining:lineupProvisional&&selected?1:remaining,used,limit:lineupProvisional&&selected?1:known?limit:null,end:time(phase==='preparation'?w.startTime:w.endTime),targets,targetSlots,actualTargets,planKnown:!!plan||!!matching||!!provisional});
 
     }
     // Future rounds are tasks only when a lineup was actually released.
