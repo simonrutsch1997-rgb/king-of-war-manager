@@ -6,7 +6,7 @@ import {kpi} from '../ui.js';
 export function operationalPlayer(m,{metric='',secondary='',hallLabel='',status='',limit=null}={}) {
     const th=m.townHallLevel??m.townhallLevel??m.town_hall??m.th;
     const meta=[Number.isInteger(th)&&th>0?(hallLabel||'TH '+th):status,secondary].filter(Boolean).join(' · ');
-    if(Number.isInteger(limit)&&Number.isInteger(m.remaining))return playerStatCardHtml({name:m.name,tag:m.tag,th,meta,href:playerProfileHref(m.tag),className:'operational-person',metrics:[{label:uiText('Angriffe offen'),value:num(m.remaining)},{label:uiText('Angriffe genutzt'),value:num(limit-m.remaining)+'/'+num(limit)}],footerHtml:Number.isInteger(m.mapPosition)?uiText('Position')+' #'+num(m.mapPosition):uiText('Position unbekannt')});
+    if(Number.isInteger(limit)&&Number.isInteger(m.remaining))return playerStatCardHtml({name:m.name,tag:m.tag,th,meta,href:playerProfileHref(m.tag),className:'operational-person',metrics:[{label:uiText('Angriffe offen'),value:num(m.remaining)},{label:uiText('Angriffe genutzt'),value:num(m.used??limit-m.remaining)+'/'+num(limit)}],footerHtml:Number.isInteger(m.mapPosition)?uiText('Position')+' #'+num(m.mapPosition):uiText('Position unbekannt')});
     return playerCardHtml({name:m.name,tag:m.tag,th,meta,href:playerProfileHref(m.tag),metric,className:'operational-person'});
 }
 
