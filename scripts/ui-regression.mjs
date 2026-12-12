@@ -965,8 +965,8 @@ async function checkSectionHeaders(){
   const profile='members/'+(admin?clan.memberList[0].tag:user.tag).slice(1);
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const routes=['members',profile,'members/composition','wars','wars/history','wars/analysis','wars/analysis/member-performance','wars/analysis/attack-usage','wars/analysis/war-stats','cwl/'+season,'cwl/'+season+'/scorecard','cwl/history','raids','raids/combat','raids/history','raids/players','games','games/history','games/players',...(admin?['members/matrix','members/assessment','members/donations','members/rules','members/value','members/recruitment','wars/plan','wars/analysis/predictions','wars/analysis/war-plan','cwl/planner/'+season,'cwl/rounds/'+season,'cwl/forecast/'+season]:[])];
-  // Two representative widths; no unrelated model reruns.
-  for(const width of [1440,390]){
+  // Desktop, tablet and both standard/narrow phones.
+  for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    const headerSizes=new Map();
    for(const route of admin?routes:routes.filter(r=>['members',profile,'members/composition','wars','wars/history','wars/analysis','wars/analysis/attack-usage','cwl/'+season,'cwl/history','raids','raids/history','games','games/players'].includes(r))){
@@ -985,7 +985,9 @@ async function checkSectionHeaders(){
     assert.ok(geometry.left>=0&&geometry.right<=width+1,route+' frame fits');
     const size={height:geometry.height,navTop:geometry.menus[0].top-geometry.top};
     const prior=headerSizes.get(geometry.scope);
-    if(prior){if(Math.abs(size.height-prior.height)>=2||Math.abs(size.navTop-prior.navTop)>=2)sizeDifferences.push({route,prior,size,width,role});}
+    // Desktop retains fixed within-section chrome; mobile follows actual content
+    // and only includes a real filter row, never an empty export/height reserve.
+    if(prior){if(width>899&&(Math.abs(size.height-prior.height)>=2||Math.abs(size.navTop-prior.navTop)>=2))sizeDifferences.push({route,prior,size,width,role});}
     else headerSizes.set(geometry.scope,size);
     for(const n of geometry.menus){
      assert.ok(Math.abs(n.left-geometry.titleLeft)<2&&Math.abs(n.right-geometry.titleRight)<2,route+' nav full width');
@@ -1003,6 +1005,27 @@ async function checkSectionHeaders(){
      assert.equal(await page.locator('.cw-analysis-tile,.cw-analysis-grid').count(),0,'no redundant menu');
     }
     const allExports=page.locator('main .page-head [data-export]');assert.equal(await allExports.count(),await frame.locator('[data-export]').count(),route+' exports in frame');
+    if(width<=899){
+     assert.equal(await allExports.filter({visible:true}).count(),0,route+' exports hidden on mobile');
+     const compact=await frame.evaluate(el=>{
+      const head=el.querySelector('.page-head'),r=head.getBoundingClientRect();
+      const children=[...head.children].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
+      const selectors=[...head.querySelectorAll('.field')].map(e=>e.getClientRects().length>0);
+      return {minHeight:getComputedStyle(head).minHeight,titleSize:getComputedStyle(head.querySelector('h1')).fontSize,
+       blankBelow:r.bottom-Math.max(...children.map(e=>e.bottom)),selectors,
+       icon:head.querySelector('.player-profile-townhall')?.getBoundingClientRect().width,
+       nav:[...el.querySelectorAll('.section-page-nav > :is(a,button)')].map(e=>({h:e.getBoundingClientRect().height,overflow:e.scrollWidth-e.clientWidth}))};
+     });
+     assert.equal(compact.minHeight,'0px',route+' no desktop heading height on mobile');
+     assert.equal(compact.titleSize,'20px',route+' compact title');
+     assert.ok(compact.blankBelow<3,route+' no empty action row '+JSON.stringify(compact));
+     assert.ok(compact.selectors.every(Boolean),route+' header period/season controls visible');
+     assert.ok(compact.nav.every(n=>n.h>=43.9&&n.overflow<=2),route+' nav tap areas and no overflow');
+     if(compact.icon!=null)assert.equal(compact.icon,52,route+' compact TH icon');
+    }else if(await allExports.count()){
+     assert.equal(await allExports.filter({visible:true}).count(),await allExports.count(),route+' desktop exports retained');
+    }
+
     if(route===profile){
      let profileHeight;
      for(const tab of ['overview','combat','activity','development']){

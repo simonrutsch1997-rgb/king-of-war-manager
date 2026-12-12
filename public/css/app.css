@@ -3742,22 +3742,31 @@ main .section-context-nav>.section-page-nav{margin:0;min-height:var(--section-na
 .section-page-header[data-header-scope="profile"]{--section-heading-height:144px}
 .section-page-header[data-header-scope="profile"] .player-profile-identity{min-height:var(--section-heading-height)}
 main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
+/* Mobile page headers use actual content, not desktop height reserves.
+   Export controls stay available on desktop; selectors remain interactive.
+   An exports-only or empty action container must not leave a grid row. */
 @media(max-width:899px){
- .section-page-header>.section-page-head{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--section-heading-height),auto) minmax(var(--section-action-height),auto);gap:8px}
- .section-page-header>.section-page-head>.section-header-actions{width:100%;margin:0;grid-row:2;justify-content:flex-end}
- .section-page-header>.section-page-head>:first-child:not(.section-header-actions){grid-row:1}
- .section-page-header>.section-page-head{min-height:0}
- .section-page-header:is([data-header-scope="wars"],[data-header-scope="cwl"]){--section-heading-height:128px}
- .section-page-header[data-header-scope="profile"]{--section-heading-height:160px}
+ .page-head .export-actions{display:none}
+ .page-head .controls:not(:has(>:not(.export-actions))){display:none}
+ .page-head .page-title{font-size:20px;line-height:1.2}
+ .page-head .page-sub{font-size:12px;line-height:1.35}
+ .section-page-header,.section-context-nav{padding:10px;gap:6px;margin-bottom:10px}
+ .section-page-header>.section-page-head{min-height:0;gap:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+ .section-page-header>.section-page-head:has(>.section-header-actions:not(.export-actions):has(>:not(.export-actions))){grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+ .section-page-header .section-header-actions{gap:6px}
+ .section-page-header .section-header-actions .field{flex:1 1 auto}
+ .section-page-header .section-page-nav,main .section-context-nav>.section-page-nav{min-height:0;grid-auto-rows:minmax(44px,auto);gap:4px}
+ .section-page-header .section-page-nav>:is(a,button),.section-context-nav .section-page-nav>:is(a,button){min-height:44px;padding:4px 6px;font-size:12px;line-height:1.25}
+ .section-page-head .back-link{min-height:20px;margin:0 0 2px;font-size:12px}
+ .section-page-header[data-header-scope="profile"] .player-profile-identity{min-height:0;gap:10px}
+ .section-page-header .player-profile-townhall{width:52px;height:52px;flex-basis:52px;border-radius:8px}
+ .section-page-header .player-profile-townhall img{width:48px;height:48px}
+ .section-page-header .player-profile-copy .page-title{font-size:20px;margin-bottom:2px}
+ .section-page-header .player-profile-copy #plStatus{margin-top:4px;gap:4px}
 }
 @media(max-width:599px){
- .section-page-header .section-page-nav,.section-context-nav .section-page-nav{grid-auto-rows:48px}
+ .section-page-header>.section-page-head:has(>.section-header-actions:not(.export-actions):has(>:not(.export-actions))){grid-template-columns:minmax(0,1fr)}
+ .section-page-header .section-header-actions{width:100%;margin:0;justify-content:flex-start}
  .section-page-header .section-header-actions .field{flex:1 1 115px}
-}
-@media(max-width:350px){
- .section-page-header:is([data-header-scope="cwl"],[data-header-scope="raids"],[data-header-scope="games"]){--section-action-height:96px}
-}
-@media(max-width:899px){
- .section-page-header[data-header-scope="raids"]{--section-heading-height:96px}
- .section-page-header:is([data-header-scope="raids"],[data-header-scope="games"]){--section-action-height:96px}
+ .dashboard-hero .page-title{font-size:20px}
 }

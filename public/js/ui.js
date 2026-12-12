@@ -115,7 +115,7 @@ export function empty(title, text = '') {
 }
 
 export function exportButtons() {
-    return `<div class="row no-print">
+    return `<div class="row no-print export-actions">
         <button type="button" class="btn" data-export="xlsx">${icons.excel}<span>Excel</span></button>
         <button type="button" class="btn" data-export="pdf">${icons.pdf}<span>PDF</span></button>
     </div>`;
