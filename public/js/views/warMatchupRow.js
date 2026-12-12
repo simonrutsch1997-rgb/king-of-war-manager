@@ -27,6 +27,18 @@ export function warMatchupRow({own,enemy,center,quality='unknown',open=false,don
     return '<article class="dashboard-detail-matchup" data-matchup-quality="'+quality+'" data-cwl-open="'+open+'" data-cwl-done="'+done+'" data-matchup-done="'+done+'"'+(ownMatchup?' data-own-matchup':'')+(attributes?' '+attributes:'')+'>'+own+'<div class="dashboard-lineup-center '+quality+'">'+center+'</div>'+enemy+(extra?'<div class="war-matchup-extra">'+extra+'</div>':'')+'</article>';
 }
 
+// A player is the visual unit of planning, regardless of the number of attacks.
+export function warPlannerPlayer({player,position,capacity,slots,actions='',link='',selection='',empty=uiText("Freier Platz")}){
+    const used=player?.attacks?.length??0;
+    return '<section class="member-plan-row war-planner-player" data-war-planner-player><header class="war-planner-player-head">'+warPlayerCell(player,position,{link,empty,detail:player?'<span class="note">'+used+' / '+capacity+' '+uiText("Angriffe")+'</span>':''})+selection+'</header><div class="shared-war-slots">'+slots+'</div>'+(actions?'<div class="war-planner-player-actions">'+actions+'</div>':'')+'</section>';
+}
+export function warPlannerSlotIdentity(index,status='',tone=''){
+    return '<div class="dashboard-detail-player war-planner-slot-label"><strong>'+uiText("Angriff")+' '+index+'</strong>'+(status?'<span class="badge '+esc(tone)+'">'+esc(status)+'</span>':'')+'</div>';
+}
+export function warPlannerTargetLock(attributes,checked,disabled=false){
+    return '<label class="war-planner-target-lock"><input type="checkbox" '+attributes+(checked?' checked':'')+(disabled?' disabled':'')+'> '+uiText("Ziel fixieren")+'</label>';
+}
+
 // Observed attacks only. Aggregate scores cannot reconstruct attack averages.
 export function warSideAttackStatistics(side){
     return attackStatistics((side?.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({stars:a.stars,destruction:a.destructionPercentage}))));
