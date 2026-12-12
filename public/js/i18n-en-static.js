@@ -1681,6 +1681,7 @@ export default {
     "Regelverstöße verwalten":"Manage rule violations",
     "Aufhebungen ändern keine tatsächlichen Statistiken.":"Waivers do not change actual statistics.",
     "Aufgehoben":"Waived",
+    "Gewertet":"Counted",
     "Aufheben":"Waive",
     "Wiederherstellen":"Restore",
     "Keine Regelverstöße":"No rule violations",
