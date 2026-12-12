@@ -446,3 +446,16 @@ test('waiving a confirmed war event changes rule score but not actual attacks an
  assert.equal(after.missed,before.missed);assert.equal(after.avgStars,before.avgStars);assert.equal(after.attackCount,before.attackCount);
  assert.ok(after.ruleEvents.filter(e=>e.rule==='missed').every(e=>e.waived));
 });
+
+test('live full clear removes only optional second tasks and preserves physical slots',async()=>{
+ const {cwOpenAttackCount,cwMissedAttackDecision}=await import('../public/js/warPlan.js');
+ const w={kind:'regular',state:'inWar',teamSize:2,startTime:'20261201T100000.000Z',clan:{stars:6,destructionPercentage:100},opponent:{stars:5,destructionPercentage:95}};
+ const m={tag:'A'};
+ assert.equal(cwOpenAttackCount(w,m,null,2),1);
+ assert.equal(cwOpenAttackCount(w,m,null,1),0);
+ assert.equal(cwOpenAttackCount({...w,kind:'cwl'},m,null,1),1);
+ assert.equal(cwOpenAttackCount({...w,clan:{stars:5,destructionPercentage:95}},m,null,1),1);
+ const binding={slots:{A:[{}, {target:'B'}]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T09:00:00Z'};
+ assert.equal(cwOpenAttackCount(w,m,binding,1),1);
+ assert.equal(cwMissedAttackDecision({...w,state:'warEnded'},m,{...binding,updatedAt:'2026-12-01T11:00:00Z'},2),'unclear');
+});
