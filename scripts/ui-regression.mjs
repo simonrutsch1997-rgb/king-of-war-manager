@@ -806,16 +806,21 @@ async function checkCwPersonalTasks(){
 async function checkClanCards(){
  const context=await browser.newContext({ignoreHTTPSErrors:true});
  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ await context.request.get(base+'/api/auth/me');
  const response=await context.request.post(base+'/api/auth/login',{headers:{Origin:base,'X-Requested-With':'fetch'},data:{password:'admin'}});
  assert.equal(response.status(),200);
  const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+ const raids=await (await context.request.get(base+'/api/raids')).json();
+ const raid=raids.find(r=>r.attackLog?.length);
+ assert.ok(raid,'fixture contains raid opponents');
  const page=await context.newPage();
  page.on('pageerror',e=>errors.push(e.message));
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:900});
-  for(const route of ['','cwl/rounds/'+season+'/3','cwl/forecast/'+season,'wars/history','raids/combat']){
+  for(const route of ['','cwl/'+season,'cwl/rounds/'+season+'/3','cwl/forecast/'+season,'wars/history','raids/combat/'+encodeURIComponent(raid.startTime)]){
    await page.goto(base+'/?clan-cards='+width+'#/'+route);
-   await page.waitForFunction(()=>[...document.querySelectorAll('main .clan-badge')].some(b=>b.getBoundingClientRect().width>0),{},{timeout:20000});
+   console.log('Clan badges',route||'dashboard',width);
+   await page.waitForFunction(()=>[...document.querySelectorAll('main .clan-badge')].some(b=>b.getBoundingClientRect().width>0),{},{timeout:20000}).catch(async error=>{throw new Error(route+' '+width+' '+(await page.locator('main').innerText()).slice(0,500)+' '+errors.join('; '),{cause:error});});
    const issues=await page.evaluate(()=>[...document.querySelectorAll('main .clan-badge')].filter(b=>b.getClientRects().length).flatMap(b=>{
     const r=b.getBoundingClientRect();
     return Math.abs(r.width-r.height)>1||r.width<20||r.width>54?[{cls:b.className,width:r.width,height:r.height}]:[];
