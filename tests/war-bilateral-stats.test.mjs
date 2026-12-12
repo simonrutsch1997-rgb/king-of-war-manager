@@ -15,3 +15,10 @@ test('aggregate war logs and malformed attacks are not converted into per-attack
  assert.equal(warSideAttackStatistics({members:[{attacks:[{stars:3,destructionPercentage:90}]}]}).used,0);
  assert.match(warBilateralAttackStatisticsHtml({clan:{},opponent:{}},'ended'),/—/);
 });
+test('malformed actual CWL attack never becomes a suggested mirror target',async()=>{
+ const {cwlTargetFor}=await import('../public/js/views/cwlMatchupList.js');
+ const enemy={tag:'#E'};
+ const slots=[{position:1,enemy}];
+ assert.equal(cwlTargetFor({tag:'#A',attacks:[{defenderTag:'#E',stars:3,destructionPercentage:90}]},1,slots,null,'#R'),null);
+ assert.equal(cwlTargetFor({tag:'#A',attacks:[{defenderTag:'#E',stars:3,destructionPercentage:100}]},1,slots,null,'#R'),enemy);
+});
