@@ -565,8 +565,49 @@ async function checkCwlPlannerFollowup(){
  await context.close();
  console.log('CWL planner follow-up OK',uiLanguage);
 }
+async function checkPlayerCards(){
+ for(const role of ['admin','member','member-admin','guest']){
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+  const headers={Origin:base,'X-Requested-With':'fetch'};
+  const demo=await (await context.request.get(base+'/api/auth/me')).json();
+  if(role==='member-admin'){const tag=sqlite.prepare(previewSql('SELECT tag FROM member_sessions LIMIT 1')).get()?.tag;if(tag)sqlite.prepare(previewSql('INSERT OR IGNORE INTO player_admins(tag,granted_at) VALUES (?,?)')).run(tag,new Date().toISOString());}
+  const shared=role==='admin'||role==='guest';
+  const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
+  assert.equal(res.status(),200,role);
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  const routes=[['members','.member-card .player-identity'],['raids','.raid-participant.player-card-compact'],['games','.cg-player.player-card-compact'],...(role==='admin'||role==='member-admin'?[['members/assessment','.assessment-player .player-identity'],['members/donations','.donation-rank-row .player-identity']]:[])];
+  for(const width of [1440,320]){
+   await page.setViewportSize({width,height:900});
+   for(const [route,selector] of routes){
+    await page.goto(base+'/?player-card-audit='+width+'#/'+route);
+    await page.locator(selector).first().waitFor({state:'attached',timeout:20000});
+    // Some event participant lists are collapsed by default.
+    await page.locator(selector).evaluateAll(cards=>{for(const card of cards){let details=card.closest('details');while(details){if(card!==details)details.open=true;details=details.parentElement?.closest('details');}}});
+    const geometry=await page.locator(selector).evaluateAll(cards=>cards.filter(c=>c.getClientRects().length).map(c=>{
+     const identity=c.matches('.player-identity')?c:c.querySelector('.player-identity'),icon=identity.querySelector('.player-identity-icon'),content=identity.querySelector('.player-identity-content'),result=c.querySelector('.player-card-result');
+     const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height}};
+     return {card:rect(c),identity:rect(identity),icon:rect(icon),content:rect(content),result:result?rect(result):null,scroll:c.scrollWidth,client:c.clientWidth,text:c.textContent.slice(0,80)};
+    }));
+    assert.ok(geometry.length,role+' '+route);
+    for(const g of geometry){
+     const msg=role+' '+route+' '+width+' '+JSON.stringify(g);
+     assert.ok(g.card.left>=-1&&g.card.right<=width+1&&g.scroll<=g.client+2,msg);
+     assert.ok(g.icon.width>=25&&Math.abs(g.icon.width-g.icon.height)<1,msg);
+     assert.ok(g.content.left>=g.icon.right-1&&g.content.right<=g.identity.right+1,msg);
+     if(g.result)assert.ok(g.result.left>=g.identity.right-1&&g.result.right<=g.card.right+1,msg);
+    }
+   }
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[]);
+ console.log('Shared player cards OK',uiLanguage);
+}
 try{
- if(process.env.UI_SCOPE==='planner-fix'){
+ if(process.env.UI_SCOPE==='player-cards'){
+  await checkPlayerCards();
+ }else if(process.env.UI_SCOPE==='planner-fix'){
   await checkCwlPlannerFollowup();
  }else if(process.env.UI_SCOPE==='warcards'){
   await checkWarCards();

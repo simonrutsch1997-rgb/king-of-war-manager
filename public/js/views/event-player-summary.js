@@ -1,7 +1,8 @@
+import {playerIdentityHtml} from './playerCard.js';
 /** Shared player identity, selection and summary for CG and raid statistics.
  * Event-specific performance calculations remain with their respective views. */
 import {store} from '../store.js';
-import {esc,thImg,icons,cocDay} from '../util.js';
+import {esc,cocDay} from '../util.js';
 import {uiText,locale} from '../i18n.js';
 import {membershipStatus,membershipTone} from '../membership-status.js';
 import {select} from '../ui.js';
@@ -43,9 +44,8 @@ export function eventPlayerChoices(players,data=store){
 
 export function eventPlayerSummary({player,players,selectName,period,kpis}){
     const {tag,name,th,membership}=player;
-    const icon=th?`<img class="th-img" src="${thImg(th)}" alt="TH ${th}">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`;
     const hall=th?(membership==='Im Clan'?'TH '+th:uiText('Zuletzt erfasst: TH')+' '+th):'';
-    const title=`<div class="member-identity">${icon}<div class="event-player-identity-text"><h2 class="card-title">${esc(name||tag)}</h2><div class="event-player-meta"><span class="badge ${membershipTone(membership)}">${esc(uiText(membership))}</span>${hall?`<span>${esc(hall)}</span>`:''}<span>${esc(period)}</span></div></div></div>`;
+    const title=playerIdentityHtml({name,tag,th,size:'large',className:'member-identity',contentClass:'event-player-identity-text',contentHtml:`<h2 class="card-title">${esc(name||tag)}</h2><div class="event-player-meta"><span class="badge ${membershipTone(membership)}">${esc(uiText(membership))}</span>${hall?`<span>${esc(hall)}</span>`:''}<span>${esc(period)}</span></div>`});
     const options=players.map(p=>({value:p.tag,label:p.name+(p.th?' · TH '+p.th:''),status:uiText(p.membership),tone:membershipTone(p.membership)}));
     const picker=select(selectName,uiText('Spieler'),options,tag);
     const profile=membership==='Im Clan'?`<a class="btn" href="#/members/${encodeURIComponent(tag.replace(/^#/,''))}">${esc(uiText('Profil'))}</a>`:'';

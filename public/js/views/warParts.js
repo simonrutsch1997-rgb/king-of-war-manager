@@ -1,3 +1,4 @@
+import {playerCardHtml} from './playerCard.js';
 import {uiText,locale} from '../i18n.js';
 import {cwMatchupListHtml} from './cwMatchupList.js';
 import {cwlMatchupListHtml,cwlRoundOdds} from './cwlMatchupList.js';
@@ -43,10 +44,7 @@ export function dashboardDepartedPlayersHtml(players,{season=false}={}){
     const rows=players.map(identity).sort((a,b)=>(b.hall??0)-(a.hall??0)||a.name.localeCompare(b.name,locale));
     return ("<section class=\"card dashboard-round-departed\"><div class=\"raid-week-heading\"><div><h2 class=\"card-title down\">"+uiText("Kriegsteilnehmer haben den Clan verlassen")+"</h2>")+
         '<p class="card-sub">'+(season?uiText("CWL-Kader · gesamte Saison"):uiText("Offene Angriffe bleiben verpflichtend."))+'</p></div><span class="badge loss">'+rows.length+(" "+uiText("Spieler")+"</span></div>")+
-        '<div class="dashboard-departed-players">'+rows.map(m=>'<article class="dashboard-departed-player">'+
-        (Number.isInteger(m.hall)&&m.hall>0?'<img src="'+thImg(m.hall)+'" alt="">':'')+
-        '<div><strong>'+esc(m.name)+'</strong>'+(Number.isInteger(m.hall)&&m.hall>0?'<small class="note">TH '+m.hall+'</small>':'')+'</div>'+
-        ("<span class=\"badge loss\">"+uiText("Ausgetreten")+"</span></article>")).join('')+'</div></section>';
+        '<div class="dashboard-departed-players">'+rows.map(m=>playerCardHtml({name:m.name,tag:m.tag,th:m.hall,className:'dashboard-departed-player',tone:'loss',resultHtml:'<span class="badge loss">'+esc(uiText("Ausgetreten"))+'</span>'})).join('')+'</div></section>';
 }
 
 export function dashboardOpponentRosterHtml({opponent,warId,roster=[],subtitle='',containerId=null}){

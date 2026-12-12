@@ -1,3 +1,4 @@
+import {playerIdentityHtml} from './playerCard.js';
 import {uiText} from '../i18n.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {bindCwlOpponentProfiles} from './memberCwl.js';
@@ -12,7 +13,7 @@ import { t as tr, locale } from "../i18n.js";
  * War detail: scoreboard, prediction, both sides' attacks and the base-by-base matchup.
  */
 import { store } from '../store.js';
-import { esc, thImg, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '../util.js';
+import { esc, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, exportButtons, mountPagedList } from '../ui.js';
 import { warHero, fillPredictions, startCountdowns, drawTimeline } from './warParts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
@@ -48,7 +49,7 @@ function attackCell(a,targets,index,phase,confirmed,enemy,attacker,verdict){
 }
 export function rosterRow(m,targets,apm,enemy=false,phase='inWar',confirmed=true,verdicts=new Map()){
     const atks=(m.attacks||[]).slice().sort((a,b)=>a.order-b.order),total=atks.reduce((s,a)=>s+(Number.isInteger(a.stars)?a.stars:0),0);
-    return `<article class="cw-combat-card"><div class="cw-combat-head"><div class="row min-w-0"><img class="th-img" src="${thImg(m.townhallLevel)}" alt=""><div class="min-w-0"><strong>#${m.mapPosition} · ${playerLink(m,enemy)}</strong><p class="note">TH ${m.townhallLevel} · ${atks.length}/${apm} ${uiText("Angriffe")}${confirmed?'':(" "+uiText("· Erfassung unvollständig"))}</p></div></div><div class="cw-attack-result"><strong>${total} ★</strong><small class="note">${uiText("Angriffssterne")}</small></div></div><div class="cw-combat-grid shared-war-slots">${Array.from({length:apm},(_,i)=>attackCell(atks[i],targets,i,phase,confirmed,enemy,m,verdicts.get(m.tag+'|'+atks[i]?.order))).join('')}</div></article>`;
+    return `<article class="cw-combat-card"><div class="cw-combat-head">${playerIdentityHtml({name:m.name,tag:m.tag,th:m.townhallLevel,nameHtml:'#'+m.mapPosition+' · '+playerLink(m,enemy),meta:`${Number.isInteger(m.townhallLevel)&&m.townhallLevel>0?'TH '+m.townhallLevel+' · ':''} ${atks.length}/${apm} ${uiText("Angriffe")}${confirmed?'':(" "+uiText("· Erfassung unvollständig"))}`})}<div class="cw-attack-result"><strong>${total} ★</strong><small class="note">${uiText("Angriffssterne")}</small></div></div><div class="cw-combat-grid shared-war-slots">${Array.from({length:apm},(_,i)=>attackCell(atks[i],targets,i,phase,confirmed,enemy,m,verdicts.get(m.tag+'|'+atks[i]?.order))).join('')}</div></article>`;
 }
 export function matchupRow(ours,theirs,odds=null,{phase='inWar',confirmed=true,position=(ours||theirs)?.mapPosition,compacted=false,estimated=false,cwl=false}={}){
     const fit=ours&&theirs?targetDifficulty(ours,theirs,odds):null,reverse=ours&&theirs?targetDifficulty(theirs,ours,odds):null;

@@ -1,3 +1,4 @@
+import {playerIdentityHtml} from './playerCard.js';
 import {uiText} from '../i18n.js';
 import {backHref,backLabel,viewState} from '../navigation-state.js';
 import {forecastAttackHistory,defenseRisk} from '../matchup-history.js';
@@ -160,7 +161,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         el('scoutTable').innerHTML=tableRows.map(r=>{
             const s=r.stats, c=scope==='war'?current.get(r.tag):null, defense=defenseFor(r);
             return `<button type="button" class="scout-roster-card" data-player="${esc(r.tag)}" aria-pressed="${selected===r.tag}">
-                <div class="scout-card-top"><img class="th-img" src="${thImg(r.townHallLevel)}" alt=""><div><strong>${scope==='war'&&r.mapPosition?'#'+r.mapPosition+' · ':''}${esc(r.name)}</strong><small>TH ${r.townHallLevel} · ${s?s.wars+(" "+uiText("Kriege ·")+" ")+s.used+(" "+uiText("Angriffe"))+(external.get(r.tag)?.stats?' · '+historyLabel(r.tag):' · lokal'):historyLabel(r.tag)}</small></div>${rushBadge(profiles[r.tag],r.townHallLevel).replace((">"+uiText("Rush")+" "), (">"+uiText("Ausbau")+" "))}</div>
+                <div class="scout-card-top">${playerIdentityHtml({name:r.name,tag:r.tag,th:r.townHallLevel,nameHtml:(scope==='war'&&r.mapPosition?'#'+r.mapPosition+' · ':'')+esc(r.name),meta:`${Number.isInteger(r.townHallLevel)&&r.townHallLevel>0?'TH '+r.townHallLevel+' · ':''} ${s?s.wars+(" "+uiText("Kriege ·")+" ")+s.used+(" "+uiText("Angriffe"))+(external.get(r.tag)?.stats?' · '+historyLabel(r.tag):' · lokal'):historyLabel(r.tag)}`})}${rushBadge(profiles[r.tag],r.townHallLevel).replace((">"+uiText("Rush")+" "), (">"+uiText("Ausbau")+" "))}</div>
                 <div class="row-wrap"><span class="note">${uiText("Defensivrisiko")}</span>${riskBadge(defense)}<b>${defense.score==null?'—':defense.score+'/100'}</b></div><div class="scout-card-metrics"><span><small>${uiText("Ø Sterne")}</small><b>${s?.used?num(s.stars/s.used,2):'—'}</b></span><span><small>${uiText("3-Sterne")}</small><b>${percent(s?.used?s.triples/s.used:null)}</b></span><span><small>${uiText("Angriffsquote")}</small><b>${s?.available?percent(s.knownUsed/s.available):'—'}</b></span></div>
                 ${c?`<div class="scout-card-live"><span>${c.used} ${uiText("Angriffe genutzt")}</span><span>${c.remaining===null?uiText("Daten unvollständig"):c.remaining+' '+(war.state==='warEnded'?uiText("verpasst"):uiText("offen"))}</span></div>`:''}
             </button>`;

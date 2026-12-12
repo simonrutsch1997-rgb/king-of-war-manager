@@ -1,3 +1,4 @@
+import {playerIdentityHtml} from './playerCard.js';
 import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import {riskBadge,rushReason} from './rushRisk.js';
@@ -8,7 +9,7 @@ import { t as tr } from "../i18n.js";
  * Members: filterable roster for any snapshot date.
  */
 import { store, members, fetchMembersOn, fetchMemberSignins, canViewMemberValue, canSeeSignins } from '../store.js';
-import { esc, assetUrl, num, thImg, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
+import { esc, assetUrl, num, roleNames, roleWeight, fmtDate, icons, leagueName } from '../util.js';
 import { select, bindSelect, noDataMessage, kpiContent } from '../ui.js';
 import { statuses } from '../activity-data.js';
 import {readManagementAssessment} from '../management-data.js';
@@ -62,15 +63,12 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
     const valueTitle = tr('Clan value')+(value?.provisional?' · '+tr('Provisional rating'):'');
     return `<a class="member-card${modern?' member-kpi-card':''}${modern&&prominent?(kick?' member-alert-kick':(assessment?.recommendation==='warn'||!assessment&&status==='violation')?' member-alert-violation':' member-alert-inactive'):''}${showValue&&assessment?.recommendation==='recruitKick'?' member-recruit-reject':''}${status ? ` activity-status-${status}` : ''}"${statusLabel ? ` title="${esc(statusLabel)}"` : ''} href="#/members/${encodeURIComponent(m.tag.slice(1))}">
         <div class="member-card-head">
-            <div class="member-identity">
-                <img class="th-img" src="${thImg(m.townHallLevel)}" alt="${tr("Town Hall {0}", m.townHallLevel)}">
-                <div class="li-main">
+            ${playerIdentityHtml({name:m.name,tag:m.tag,th:m.townHallLevel,size:'large',className:'member-identity',contentClass:'li-main',contentHtml:`
                     ${modern?`<div class="member-name-row"><p class="li-title" title="${esc(m.name)}">${esc(m.name)}</p>${newBadge}</div>`:`<p class="li-title" title="${esc(m.name)}">${esc(m.name)}</p>`}
                     ${statusLabel ? `<span class="sr-only">${esc(tr("Status"))}: ${esc(statusLabel)}</span>` : ''}
                     ${newBadge&&!modern? `<p class="li-sub member-role-line"><span>${roleNames[m.role] || ''}</span>${newBadge}</p>` : `<p class="li-sub">${roleNames[m.role] || ''}</p>`}
                     <p class="li-sub">TH ${m.townHallLevel} · XP ${m.expLevel}</p>
-                </div>
-            </div>
+                `})}
             <div class="league">
                 ${leagueIconHtml(league,"player",24)||'<span class="league-icon-gap"></span>'}
                 <span class="league-name" title="${esc(leagueName(league?.name))}">${esc(leagueName(league?.name))}</span>
@@ -160,7 +158,7 @@ function bindMatrix(grid,roster,profiles){
         selected.zone=active?null:id;
         if(active){detail.innerHTML=("<p class=\"note\">"+uiText("Wähle ein Bewertungsfeld.")+"</p>");return;}
         const list=roster.filter(m=>id==='all'||(id==='rated'?!['unknown','provisional'].includes(matrixZone(profiles.get(m.tag))):matrixZone(profiles.get(m.tag))===id)).sort(matrixSort(profiles));
-        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}"><div class="matrix-player-identity"><img src="${thImg(m.townHallLevel)}" alt=""><strong>${esc(m.name)}</strong></div><div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>${uiText("Prognose")}</span></span><span><b>${pct(p?.observedUsage)}</b><span>${uiText("Angriffsquote")}</span></span></div><small>${p?.matchupSamples??0} ${uiText("Vergleiche ·")} ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} ${uiText("Angriffe ·")} ${p?.observedWars??0} ${uiText("Kriege")}</small></a>`;}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
+        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return `<a class="matrix-selected-player" href="#/members/${encodeURIComponent(m.tag.slice(1))}">${playerIdentityHtml({name:m.name,tag:m.tag,th:m.townHallLevel,size:"small",className:"matrix-player-identity"})}<div class="matrix-player-values"><span><b>${display(p?.combat,2)} ★</b><span>${uiText("Prognose")}</span></span><span><b>${pct(p?.observedUsage)}</b><span>${uiText("Angriffsquote")}</span></span></div><small>${p?.matchupSamples??0} ${uiText("Vergleiche ·")} ${p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—'} ${uiText("Angriffe ·")} ${p?.observedWars??0} ${uiText("Kriege")}</small></a>`;}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
     }));
     buttons.find(b=>b.dataset.matrixZone===selected.zone)?.click();
 }

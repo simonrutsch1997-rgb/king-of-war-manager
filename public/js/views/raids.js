@@ -1,3 +1,4 @@
+import {playerIdentityHtml,playerCardHtml,playerProfileHref} from './playerCard.js';
 import {eventTownHalls,validEventHall,playerEventHall} from './event-player-summary.js';
 import {membershipStatus,membershipTone} from '../membership-status.js';
 import {uiText,locale} from '../i18n.js';
@@ -87,9 +88,7 @@ export function raidMembershipOrder(tags,raid) {
 
 function raidIdentity(m,raid,status) {
     const th=raidTownHall(m,raid);
-    const hasHall=Number.isInteger(th)&&th>0;
-    const icon=hasHall?`<img class="th-img" src="${thImg(th)}" alt="TH ${th}">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`;
-    return `<div class="member-identity">${icon}<div class="li-main"><p class="li-title">${esc(m.name)}</p><p class="li-sub">${[hasHall?'TH '+th:'',status].filter(Boolean).map(esc).join(' · ')}</p></div></div>`;
+    return playerIdentityHtml({name:m.name,tag:m.tag,th,size:'large',className:'member-identity',meta:[th?'TH '+th:'',status].filter(Boolean).join(' · ')});
 }
 
 export function raidMemberCard(m,raid,status) {
@@ -97,12 +96,7 @@ export function raidMemberCard(m,raid,status) {
     const th=raidTownHall(m,raid);
     const membership=raidMembershipLabel(m.tag,raid);
     const label=[eventTh?'TH '+th:th?(uiText("Zuletzt TH")+" ")+th:'',status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?uiText(status):''].filter(Boolean).join(' · ');
-    return `<a class="raid-participant" href="#/members/${encodeURIComponent(m.tag.slice(1))}">
-        ${th?`<img class="th-img" src="${thImg(th)}" alt="">`:`<span class="th-sm" aria-hidden="true">${icons.members}</span>`}
-        <span class="raid-participant-id"><strong>${esc(m.name)}</strong><small>${raidMembershipBadge(membership)}${label?' · '+esc(label):''}</small></span>
-        <span class="raid-participant-result"><strong>${fraction(m.attacks,m.limit)} ${uiText("Angriffe")}</strong><small>${num(m.capitalResourcesLooted)} Gold</small></span>
-    </a>`;
-
+    return playerCardHtml({name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',metaHtml:raidMembershipBadge(membership)+(label?' · '+esc(label):''),metric:fraction(m.attacks,m.limit)+' '+uiText("Angriffe"),metricLabel:num(m.capitalResourcesLooted)+' Gold'});
 }
 
 export function playerRows(raid) {

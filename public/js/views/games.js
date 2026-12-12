@@ -1,10 +1,11 @@
+import {playerCardHtml} from './playerCard.js';
 import {eventPlayerChoices,eventPlayerSummary} from './event-player-summary.js';
 import {uiText} from '../i18n.js';
 import {gameObservation,gameBaselineKnown,gameEventSummary,GAME_MAX_POINTS,GAME_BONUS_POINTS,GAME_TIERS,gameRewardConfig} from '../event-evidence.js';
 import {gamesTasks} from '../operational.js';
 import {eventNav} from './event-nav.js';
 import {store,members,apiPost} from '../store.js';
-import {esc,num,thImg,fmtSeason,icons} from '../util.js';
+import {esc,num,fmtSeason} from '../util.js';
 import {select,bindSelect,kpi,exportButtons,noDataMessage} from '../ui.js';
 import {exportExcel,exportPdf,bindExports} from '../export.js';
 import {chart,lineConfig} from '../charts.js';
@@ -55,10 +56,8 @@ function playerStatus(r,s){
 }
 function playerTile(r,s,href=playerLink(r.tag)){
     const c=gameRewardConfig(s),value=pointsText(r.points,r.partial),label=playerStatus(r,s),pct=r.points==null?0:Math.min(100,100*r.points/c.maxPoints);
-    return '<a class="raid-participant cg-player" href="'+href+'">'+(r.townHall?'<img class="th-img" src="'+thImg(r.townHall)+'" alt="TH '+r.townHall+'">':'<span class="th-sm">'+icons.members+'</span>')+
-        '<span class="raid-participant-id"><strong title="'+esc(r.name)+'">'+esc(r.name)+'</strong><small>'+(r.townHall?'TH '+r.townHall:'')+(r.inClan?'':' '+badge(uiText("Ausgetreten"),'loss'))+'</small></span>'+
-        '<span class="raid-participant-result"><strong>'+value+("</strong><small>"+uiText("Punkte")+"</small></span>")+
-        '<span class="cg-player-progress"><span class="bar-track"><span class="bar-fill" style="width:'+pct+'%"></span></span><span class="note">'+esc(label)+(r.eligible===false?(" "+uiText("· Nicht im Startkader")):'')+'</span></span></a>';
+    return playerCardHtml({name:r.name,tag:r.tag,th:r.townHall,href,className:'raid-participant cg-player',metaHtml:(r.townHall?'TH '+r.townHall:'')+(r.inClan?'':' <span class="player-card-status-loss">'+esc(uiText("Ausgetreten"))+'</span>'),metric:value,metricLabel:uiText("Punkte"),
+        footerHtml:'<span class="cg-player-progress"><span class="bar-track"><span class="bar-fill" style="width:'+pct+'%"></span></span><span class="note">'+esc(label)+(r.eligible===false?(" "+uiText("· Nicht im Startkader")):'')+'</span></span>'});
 }
 /** Same KPI tiles in the dashboard and the event detail. Only the border
  * indicates reached thresholds; the observed score/limit calculation is unchanged. */

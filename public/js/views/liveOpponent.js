@@ -1,3 +1,4 @@
+import {playerIdentityHtml} from './playerCard.js';
 import {uiText,locale} from '../i18n.js';
 import {esc,thImg,num} from '../util.js';
 import {store} from '../store.js';
@@ -40,7 +41,7 @@ function alternativesHtml(war,enemy,fit,options){
     const stored=store.warPlans?.plans?.[war.id];
     const plan=options.plan??(planApplies(war)?effectivePlan(stored,store.warPlans?.defaults):null);
     const rows=attackerAlternatives(war,enemy,odds,plan);
-    return rows.length?("<h4 class=\"card-title\">"+uiText("Mögliche Angreifer")+"</h4><p class=\"note\">"+uiText("Nach freien Angriffen und erwarteten Sternen sortiert. Kein neuer Aufstellungsvorschlag.")+"</p>")+rows.map(({m,o,assigned,free})=>`<div class="cw-profile-attack cw-alternative"><div class="cw-alternative-person"><img class="th-sm" src="${thImg(m.townhallLevel)}" alt="TH ${esc(m.townhallLevel)}"><div class="min-w-0"><strong>#${m.mapPosition} · ${esc(m.name)}</strong><p class="note">TH ${m.townhallLevel} · ${m.remaining} ${uiText("Angriffe offen ·")} ${assigned} ${uiText("andere offene Ziele")}</p></div></div><div class="cw-alternative-result"><strong>${num(o.p3*100,0)}% 3★ · ${num(o.mu,1)} ★</strong><p class="note">${free>0?uiText("Freie Kapazität"):uiText("Zielkonflikt prüfen")}</p></div></div>`).join(''):'';
+    return rows.length?("<h4 class=\"card-title\">"+uiText("Mögliche Angreifer")+"</h4><p class=\"note\">"+uiText("Nach freien Angriffen und erwarteten Sternen sortiert. Kein neuer Aufstellungsvorschlag.")+"</p>")+rows.map(({m,o,assigned,free})=>`<div class="cw-profile-attack cw-alternative">${playerIdentityHtml({name:m.name,tag:m.tag,th:m.townhallLevel,size:'small',className:'cw-alternative-person',nameHtml:'#'+m.mapPosition+' · '+esc(m.name),meta:`TH ${m.townhallLevel} · ${m.remaining} ${uiText("Angriffe offen ·")} ${assigned} ${uiText("andere offene Ziele")}`})}<div class="cw-alternative-result"><strong>${num(o.p3*100,0)}% 3★ · ${num(o.mu,1)} ★</strong><p class="note">${free>0?uiText("Freie Kapazität"):uiText("Zielkonflikt prüfen")}</p></div></div>`).join(''):'';
 }
 export function opponentWarContextHtml(war,enemy,fit,history=[],options={}){
     const slots=warAttackSlots(war,war.opponent,{preparation:war.state==='preparation'});

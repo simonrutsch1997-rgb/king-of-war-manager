@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {playerIdentityHtml,playerCardHtml,playerProfileHref} from '../public/js/views/playerCard.js';
+import {card,sportingCard} from '../public/js/views/members.js';
+import {operationalPlayer} from '../public/js/views/operational.js';
+import {raidMemberCard} from '../public/js/views/raids.js';
+import {dashboardDepartedPlayersHtml} from '../public/js/views/warParts.js';
+import {store} from '../public/js/store.js';
+
+const player={tag:'#ABC',name:'Long <name> & text',townHallLevel:17,role:'member',expLevel:10,trophies:1234,attacks:3,limit:6,capitalResourcesLooted:12345};
+test('player identity uses known TH or a fixed placeholder, escaped names, and no assumed TH1',()=>{
+    const known=playerIdentityHtml({name:player.name,th:17});
+    assert.match(known,/Town_Hall17\.webp/);
+    assert.match(known,/TH 17/);
+    assert.match(known,/Long &lt;name&gt; &amp; text/);
+    for(const th of [null,undefined,0,-1]){
+        const unknown=playerIdentityHtml({name:player.name,th});
+        assert.match(unknown,/player-identity-placeholder/);
+        assert.doesNotMatch(unknown,/Town_Hall1\.webp|TH undefined|TH null/);
+    }
+    assert.equal(playerProfileHref('#ABC'),'#/members/ABC');
+});
+test('compact tiles use one layout with preserved actions, metrics and status',()=>{
+    const prev=store.clan;store.clan={memberList:[player]};
+    try{
+        const task=operationalPlayer(player,{metric:'3 Angriffe'});
+        const raid=raidMemberCard(player,{rosterTownHalls:{'#ABC':17}},'Erfasst');
+        for(const html of [task,raid]){
+            assert.match(html,/class="player-card-compact /);
+            assert.match(html,/player-identity-icon/);
+            assert.match(html,/player-card-result/);
+            assert.match(html,/href="#\/members\/ABC"/);
+        }
+        assert.match(task,/3 Angriffe/);
+        assert.match(raid,/3\/6 Angriffe/);
+        assert.match(raid,/data-raid-membership="Im Clan"/);
+        const passive=dashboardDepartedPlayersHtml([player]);
+        assert.match(passive,/player-card-loss/);
+        assert.match(passive,/Ausgetreten/);
+        assert.doesNotMatch(passive,/href="#\/members/);
+        const event=playerCardHtml({name:player.name,th:17,metric:'3.000',metricLabel:'Punkte',footerHtml:'<span>Bonus</span>'});
+        assert.match(event,/player-card-footer/);
+        assert.match(event,/3\.000/);
+    }finally{store.clan=prev}
+});
+test('full roster cards retain the separate role-specific content',()=>{
+    const full=card(player,'active',null,true,{score:90},null,Date.now(),true,null,false,null,null,'overall',{});
+    assert.match(full,/player-identity-large member-identity/);
+    assert.match(full,/member-card-metrics/);
+    const publicCard=sportingCard(player,{attacks:2,avgStars:2.5},'combat');
+    assert.match(publicCard,/player-identity-large member-identity/);
+    assert.doesNotMatch(publicCard,/member-card-metrics|activity-status-|member-signin|recruitment/);
+});
+test('all individual-card renderers use the shared identity or compact tile rather than creating their own TH image',()=>{
+    for(const file of ['members','operational','raids','games','event-player-summary','activityMonitor','memberAnalytics','clan','war','warParts','liveOpponent']){
+        const source=readFileSync(new URL('../public/js/views/'+file+'.js',import.meta.url),'utf8');
+        assert.match(source,/from '\.\/playerCard\.js'/,file);
+        assert.match(source,/player(?:Identity|Card)Html\(/,file);
+    }
+    const css=readFileSync(new URL('../public/css/app.css',import.meta.url),'utf8');
+    assert.match(css,/\.player-card-compact\s*\{/);
+    assert.match(css,/\.player-card-compact\.player-card-loss\s*\{border-color:var\(--bad\)/);
+    assert.doesNotMatch(css,/\.raid-participant\s*\{|\.operational-person\s*\{/);
+});

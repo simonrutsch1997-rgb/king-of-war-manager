@@ -184,3 +184,9 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 - Isolierter Worker-Test der Vorschau: teilweise gespeicherter Saisonentwurf mit leeren R5–7 wird ergänzt, alle drei Runden lassen sich getrennt vorläufig veröffentlichen. Gezielte Browserprüfung im Preview-Workflow (Scope planner-fix).
 
 - Nachprüfung CW/CWL: gemeinsame Zielbewertungsgrenzen und Beschriftungen; CW bewertet den einzelnen offenen Angriff bei unveränderten übrigen Slots und respektiert die Zwei-Angriffs-Regeln. Bewertete Optionen erst beim Öffnen im bestehenden Dropdown generieren. Freigabefunktion für alle möglichen CWL-Vorbereitungstage R1–R7 einschließlich jeweils offener Folgetage und gesperrter abgeschlossener/aktiver unbestätigter Tage geprüft. Eventkarten und Raid-Seitenkopf verwenden die kurzen Navigationsnamen Überfälle / Clanspiele und einheitlichen kurzen Abschlussstatus.
+
+### 6.3.6.1 – Spielerkarten
+
+- Gemeinsamer Spieler-Identitätsrenderer für Einzelkarten: TH-Icon, Name, Metadaten, feste Icon-Fläche und neutraler Platzhalter bei fehlender TH-Evidenz. Kompakte Karten für offene Aufgaben, Überfälle, Clanspiele und ausgetretene Kriegsteilnehmer nutzen dieselbe Struktur mit optionalem Ergebnis und Fußbereich.
+- Kaderübersicht, Leistungsmatrix, Bewertung, Spendenrangliste, Gegneranalyse, alternative Angreifer und aktuelle Kriegsspieler nutzen die gemeinsame Identität; fachliche KPIs, Berechtigungen und Links bleiben erhalten. Statusrahmen nur vollständig; keine Teilrahmen.
+- Gezielte Regressionstests für Identität, Karteninhalt und Rollensichtbarkeit; Browserprüfung der Einzelkarten auf schmalen und breiten Viewports in DE/EN. Kader-/Clankarten, Tabellen und weitere Komponenten folgen getrennt.
