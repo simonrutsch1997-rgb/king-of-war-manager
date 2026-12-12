@@ -292,3 +292,10 @@ Chronologische Arbeitsschritte:
 - .6–.9: gemeinsame Renderer in den Kriegsansichten, Rollenprüfung, validierte tatsächliche Zielauflösung, Ausschluss anonymer Saisonaggregate aus Einzelkriegs-Feed, persistente Runden-/Filterzustände und Berichtsnavigation.
 - Automatisierte Prüfung: 641/641 lokale Tests erfolgreich; zweisprachiger Browserlauf 48997796040 erfolgreich (vor den letzten Navigation-/Feed-Nacharbeiten); abschließender Browserlauf auf dem Testbranch separat prüfen. Produktivdaten und Live-Deployment unverändert; manuelle vollständige Sichtprüfung aller Ansichten und Gerätekombinationen nicht als durchgeführt behauptet.
 - Weitere Arbeit außerhalb dieses Blocks: 6.3.6.5 und 6.3.7 ff. Nicht Bestandteil dieser Umsetzung.
+
+#### Korrekturprüfung 6.3.6.4 (nach Produktivabnahme)
+Die vorangegangene Einstufung als abgeschlossen war verfrüht. Die tatsächliche CW-Einbettung hatte bis zu vier Rahmenebenen; die CWL- und CW-Planerkarten verwendeten verschiedene Bedienmodelle. Die abgeschlossene Kriegskarte war im Browser 4,2 px höher als die übrigen Phasen.
+- Nacharbeit auf feature/cwl-planner: gemeinsame Spielerplanungskarte mit einer Identität, 1/2 Angriffsslots, rahmenlosen Slotzeilen, gemeinsamer Lock-Komponente und gleicher bewerteter Ziel-Dropdown-Bedienung (Spielertausch weiterhin nur dort, wo fachlich zulässig).
+- Eingebettete CW-Ansicht übernimmt Layoutklassen; keine zusätzlichen Außenrahmen der eingebetteten Funktionsgruppen. Gemeinsame Strategie-/Angriffsziele-Module und gleich positionierte Speicherzeilen.
+- Feste Höhen und Slots der Kriegskarte; zusätzliche Browserassertion misst tatsächliche Koordinaten und nicht nur Rundennavigationsbuttons. Prognoseverlauf einmal pro Krieg, rekonstruiert; vollständig beobachtete Kennzahlen nicht doppelt im Aufstellungsmodul.
+- Noch zu bestätigen: abschließende Browserprüfungen in DE/EN (auch reale Rahmenwerte, Zielauswahl, Phasenmaße), visuelle Prüfung sämtlicher Zielansichten. Die Vorschau verlangt nach Aktualisierung erneut eine Anmeldung. Keine neue Produktivfreigabe.
