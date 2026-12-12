@@ -1,9 +1,10 @@
 import {playerStatCardHtml} from './playerCard.js';
 import {eventPlayerChoices,eventPlayerSummary} from './event-player-summary.js';
-import {uiText} from '../i18n.js';
+import {uiText,locale} from '../i18n.js';
 import {gameObservation,gameBaselineKnown,gameEventSummary,GAME_MAX_POINTS,GAME_BONUS_POINTS,GAME_TIERS,gameRewardConfig} from '../event-evidence.js';
 import {gamesTasks} from '../operational.js';
 import {eventNav} from './event-nav.js';
+import {eventOverviewCard} from './event-overview.js';
 import {store,members,apiPost} from '../store.js';
 import {esc,num,fmtSeason} from '../util.js';
 import {select,bindSelect,kpi,exportButtons,noDataMessage} from '../ui.js';
@@ -17,7 +18,7 @@ export function playerRows(season){
 }
 const eventLink=s=>'#/games/'+encodeURIComponent(s.season);
 const playerLink=tag=>'#/games/players/'+encodeURIComponent(tag.replace(/^#/,''));
-const status=s=>isLive(s)?uiText("Läuft"):s.endConfirmed===false?uiText("Unbestätigt"):uiText("Beendet");
+const status=s=>isLive(s)?uiText("Laufend"):s.endConfirmed===false?uiText("Unbestätigt"):uiText("Beendet");
 const pointsText=(n,partial=false)=>n==null?'—':(partial?'≥ ':'')+num(n);
 const ratio=(a,b)=>a==null||b==null?'—':num(a)+' / '+num(b);
 const badge=(label,tone='draw')=>'<span class="badge '+tone+'">'+esc(label)+'</span>';
@@ -67,14 +68,13 @@ export function gameRewardTiersHtml(tiers,value){
         kpi(uiText("Stufe")+' '+(i+1),num(threshold),'','',{className:Number.isFinite(value)&&value>=threshold?'reached':''})
     ).join('')+'</div>';
 }
-function rewardCard(s,m){
+function rewardDetails(s,m){
     const c=gameRewardConfig(s),v=observed(m),top=c.tiers.at(-1),reached=v==null?null:c.tiers.filter(t=>v>=t).length;
-    return card(uiText("Belohnungsstufen"),c.confirmed?uiText("Bestätigte Eventgrenzen"):uiText("Richtwerte · Eventgrenzen nicht bestätigt"),
-        ("<div class=\"dashboard-event-lead\"><span class=\"note\">"+uiText("Erfasste Punkte")+"</span><strong>")+pointsText(v,m.partial)+' <small>/ '+num(top)+'</small></strong></div>'+
-        '<div class="bar-track"><div class="bar-fill" style="width:'+(v==null?0:Math.min(100,100*v/top))+'%"></div></div>'+
+    return '<div class="raid-week-heading"><div><h3 class="card-title">'+uiText("Belohnungsstufen")+'</h3><p class="card-sub">'+(c.confirmed?uiText("Bestätigte Eventgrenzen"):uiText("Richtwerte · Eventgrenzen nicht bestätigt"))+'</p></div><strong class="cg-reward-total">'+pointsText(v,m.partial)+' <span class="note">/ '+num(top)+'</span></strong></div>'+
+        '<div class="prob-bar cg-reward-progress" role="img" aria-label="'+esc(uiText("Erfasste Punkte")+' '+pointsText(v,m.partial)+' / '+num(top))+'">'+(v==null?'':'<span style="flex:0 0 '+Math.min(100,100*v/top)+'%;background:var(--series-1)"></span>')+'</div>'+
         gameRewardTiersHtml(c.tiers,v)+
         '<p class="note">'+(reached==null?uiText("Keine Punkte erfasst"):(m.partial?(uiText("Mindestens")+" "):'')+reached+' / '+c.tiers.length+(" "+uiText("Stufen nach erfassten Punkten")))+(" "+uiText("· Persönlicher Bonus ab")+" ")+num(c.bonusPoints)+(c.limitsConfirmed?'':(" "+uiText("(Richtwert)")))+'</p>'+
-        (store.session?.shared?(("<details class=\"cg-settings\"><summary>"+uiText("Eventgrenzen bearbeiten")+"</summary><form data-game-tiers class=\"cg-config\"><label>")+uiText("Punkte je Stufe")+"<input name=\"tiers\" value=\"")+c.tiers.join(', ')+("\" required></label><label>"+uiText("Persönlicher Bonus")+"<input name=\"bonus\" type=\"number\" min=\"1\" value=\"")+c.bonusPoints+("\" required></label><label>"+uiText("Persönliches Maximum")+"<input name=\"max\" type=\"number\" min=\"1\" value=\"")+c.maxPoints+("\" required></label><button class=\"btn\" type=\"submit\">"+uiText("Bestätigen")+"</button><p class=\"note\" data-game-tiers-status></p></form></details>"):''));
+        (store.session?.shared?(("<details class=\"cg-settings\"><summary>"+uiText("Eventgrenzen bearbeiten")+"</summary><form data-game-tiers class=\"cg-config\"><label>")+uiText("Punkte je Stufe")+"<input name=\"tiers\" value=\"")+c.tiers.join(', ')+("\" required></label><label>"+uiText("Persönlicher Bonus")+"<input name=\"bonus\" type=\"number\" min=\"1\" value=\"")+c.bonusPoints+("\" required></label><label>"+uiText("Persönliches Maximum")+"<input name=\"max\" type=\"number\" min=\"1\" value=\"")+c.maxPoints+("\" required></label><button class=\"btn\" type=\"submit\">"+uiText("Bestätigen")+"</button><p class=\"note\" data-game-tiers-status></p></form></details>"):'');
 }
 function bindRewards(root,s){
     root.querySelector('[data-game-tiers]')?.addEventListener('submit',async e=>{
@@ -90,7 +90,10 @@ function current(root,s){
     const m=summary(s),c=gameRewardConfig(s),rows=eventPlayerRows(s),count=m.observedParticipants,v=observed(m),me=rows.find(r=>r.tag===store.session?.tag),task=isLive(s)&&store.session?.shared?gamesTasks(s,members()):null;
     const own=me&&store.session?.role!=='guest'?card(uiText("Mein Event"),playerStatus(me,s),'<div class="kpis">'+kpi(uiText("Punkte"),pointsText(me.points,me.partial))+kpi(uiText("Bonusziel"),num(c.bonusPoints),c.limitsConfirmed?uiText("Bestätigt"):uiText("Richtwert"))+kpi(uiText("Bis zum Bonus"),me.points==null||me.partial?'—':num(Math.max(0,c.bonusPoints-me.points)))+'</div>'):'';
     const tasks=task?card(uiText("Offene Aufgaben"),uiText("Aktuelle Mitglieder · persönliches Bonusziel"),'<div class="kpis">'+kpi(uiText("Offen"),num(task.players.length))+kpi(uiText("Erfassung offen"),num(task.unobserved.length))+'</div>'+ (task.players.length?("<details><summary>"+uiText("Spieler mit offenen Aufgaben")+"</summary><div class=\"raid-participants\">")+rows.filter(r=>task.players.some(p=>p.tag===r.tag)).map(r=>playerTile(r,s)).join('')+'</div></details>':'')+(task.unobserved.length?("<details><summary>"+uiText("Spieler ohne sichere Daten")+"</summary><div class=\"raid-participants\">")+rows.filter(r=>task.unobserved.some(p=>p.tag===r.tag)).map(r=>playerTile(r,s)).join('')+'</div></details>':'')):'';
-    root.querySelector('[data-cg-body]').innerHTML='<div class="stack"><div class="kpis">'+kpi(uiText("Erfasste Punkte"),pointsText(v,m.partial),m.partial?uiText("Unvollständiger Stand"):uiText("Beobachteter Stand"))+kpi(uiText("Teilnahme"),ratio(m.playedEligible,m.rosterCount),coverage(m))+kpi('Bonus',pointsText(m.observedBonus,m.partial),num(c.bonusPoints)+(" "+uiText("Punkte"))+(c.limitsConfirmed?'':' · Richtwert'))+kpi(uiText("Ø Punkte"),v!=null&&count?num(v/count):'—',uiText("Je erfasstem Teilnehmer"))+'</div>'+own+rewardCard(s,m)+tasks+card(uiText("Spieler"),rows.length+(" "+uiText("Spieler · TH absteigend, Ausgetretene zuletzt")),'<div class="raid-participants">'+rows.map(r=>playerTile(r,s)).join('')+'</div>')+("<p class=\"note\">"+uiText("Erfasste Punkte stammen aus der Erfolgsdifferenz der API. Sie sind keine offiziellen Clanpunkte. Unbekannte Werte werden nicht als null gewertet.")+"</p></div>");
+    const metrics=kpi(uiText("Erfasste Punkte"),pointsText(v,m.partial),m.partial?uiText("Unvollständiger Stand"):uiText("Beobachteter Stand"))+kpi(uiText("Teilnahme"),ratio(m.playedEligible,m.rosterCount),coverage(m))+kpi('Bonus',pointsText(m.observedBonus,m.partial),num(c.bonusPoints)+(" "+uiText("Punkte"))+(c.limitsConfirmed?'':' · '+uiText('Richtwert')))+kpi(uiText("Ø Punkte"),v!=null&&count?num(v/count):'—',uiText("Je erfasstem Teilnehmer"));
+    const updated=Number.isFinite(Date.parse(s.lastChange))?uiText("Letzte Punkteänderung")+' · '+new Date(s.lastChange).toLocaleString(locale,{dateStyle:'short',timeStyle:'short'}):'';
+    const overview=eventOverviewCard({period:fmtSeason(s.season),updated,phase:status(s),tone:isLive(s)?'prep':s.endConfirmed===false?'warn':'',metrics,detailHtml:rewardDetails(s,m),className:'cg-event-overview'});
+    root.querySelector('[data-cg-body]').innerHTML='<div class="stack raid-week-layout">'+overview+own+tasks+card(uiText("Spieler"),rows.length+(" "+uiText("Spieler · TH absteigend, Ausgetretene zuletzt")),'<div class="raid-participants">'+rows.map(r=>playerTile(r,s)).join('')+'</div>')+("<p class=\"note\">"+uiText("Erfasste Punkte stammen aus der Erfolgsdifferenz der API. Sie sind keine offiziellen Clanpunkte. Unbekannte Werte werden nicht als null gewertet.")+"</p></div>");
     bindRewards(root,s);
     return {name:uiText("Spieler"),header:[uiText("Spieler"),'Tag','TH',uiText("Erfasste Punkte"),'Status',uiText("Mitgliedschaft")],body:rows.map(r=>[r.name,r.tag,r.townHall??'',pointsText(r.points,r.partial),playerStatus(r,s),r.inClan?uiText("Im Clan"):uiText("Ausgetreten")])};
 }
@@ -130,7 +133,7 @@ export function render(root,{season:wanted,tab='current',player}={}){
     if(!store.clan){root.innerHTML=noDataMessage();return;}
     const seasons=store.dataAvailability?.games===false?[]:[...(store.games?.seasons||[])].sort((a,b)=>b.season.localeCompare(a.season));
     const s=seasons.find(x=>x.season===wanted)||seasons[0];
-    root.innerHTML=("<div class=\"page-head\"><div><h1 class=\"page-title\">"+uiText("Clanspiele")+"</h1><p class=\"page-sub\">")+(tab==='current'&&s?esc(fmtSeason(s.season))+' · '+status(s):tab==='history'?uiText("Historie"):tab==='players'?uiText("Spielerstatistik"):'')+'</p></div><div class="controls">'+(tab==='current'&&s?select('season','Event',seasons.map(x=>({value:x.season,label:fmtSeason(x.season),status:status(x),tone:isLive(x)?'prep':x.endConfirmed===false?'warn':'draw'})),s.season,{hideLabel:true}):'')+(s?exportButtons():'')+'</div></div>'+eventNav('games',tab)+'<div data-cg-body></div>';
+    root.innerHTML=("<div class=\"page-head\"><div><h1 class=\"page-title\">"+uiText("Clanspiele")+"</h1><div class=\"page-sub\">")+(tab==='history'?uiText("Historie"):tab==='players'?uiText("Spielerstatistik"):'')+'</div></div><div class="controls">'+(tab==='current'&&s?select('season','Event',seasons.map(x=>({value:x.season,label:fmtSeason(x.season),status:status(x),tone:isLive(x)?'prep':x.endConfirmed===false?'warn':'draw'})),s.season,{hideLabel:true}):'')+(s?exportButtons():'')+'</div></div>'+eventNav('games',tab)+'<div data-cg-body></div>';
     if(!s){root.querySelector('[data-cg-body]').innerHTML=card(uiText("Keine Clanspiele erfasst"),'','<p class="note">'+(store.dataAvailability?.games===false?uiText("Daten derzeit nicht verfügbar."):uiText("Das Event erscheint nach der ersten erfassten Punkteänderung."))+'</p>');return;}
     bindSelect(root,'season',v=>{location.hash='#/games/'+v;});
     const sheet=tab==='history'?historyView(root,seasons):tab==='players'?playersView(root,seasons,player):current(root,s);

@@ -3384,6 +3384,8 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cg-history-item:hover,.cg-history-item:focus-visible{border-color:var(--accent)}
 .cg-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .cg-history-item .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.cg-event-overview .cg-reward-total{font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
+.cg-event-overview .dashboard-games-tiers{gap:10px;margin:12px 0 8px}
 .cg-settings{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .cg-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;align-items:end;margin-top:12px}
 .cg-config label{display:grid;gap:6px;color:var(--muted)}

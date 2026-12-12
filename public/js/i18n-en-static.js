@@ -812,6 +812,7 @@ export default {
     "Kumulierte Spielzähler · nicht nur Tagesänderungen": "Cumulative in-game counters · not daily changes only",
     "Laden…": "Loading…",
     "Laufend": "Ongoing",
+    "Letzte Punkteänderung": "Last points change",
     "Laufende Aufgaben": "Ongoing tasks",
     "Leistung": "Performance",
     "Leistungsentwicklung": "Performance trend",

@@ -286,7 +286,8 @@ async function checkKpis(){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const tag=(shared?clan.memberList[0].tag:user.tag).slice(1);
-  const routes=process.env.UI_SCOPE==='benchmark'?['']:process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  const routes=process.env.UI_SCOPE==='event-header'?['raids','games']:process.env.UI_SCOPE==='benchmark'?['']:process.env.UI_SCOPE==='rewards'?(shared?['','games','members','members/assessment','members/matrix']:['','games']):shared?['','members','members/matrix','members/assessment','members/composition','members/donations','members/'+tag,'wars/history','cwl','cwl/rounds/'+season+'/5','cwl/history','cwl/forecast/'+season,'raids/players','games/players']:['','members/'+tag,'cwl','raids/players','games/players'];
+  const eventHeaderSizes=new Map();
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of routes){
@@ -297,6 +298,28 @@ async function checkKpis(){
     if(route==='games/players'||route==='raids/players')await page.locator('.event-player-summary').waitFor();
     if(route.startsWith('members/')&&route.endsWith(tag))await page.locator('#profileDashboardKpis .kpi-value').first().waitFor();
     if(route==='members/assessment')await page.locator('.assessment-tile').first().waitFor();
+    if(process.env.UI_SCOPE==='event-header'){
+      await page.locator('.raid-week-overview > .raid-week-kpis > .kpi').first().waitFor();
+      const result=await page.locator('.raid-week-overview').evaluate(el=>{
+        const style=e=>getComputedStyle(e),r=e=>e.getBoundingClientRect(),header=el.querySelector(':scope>.raid-week-heading'),metrics=el.querySelector(':scope>.raid-week-kpis'),detail=el.querySelector(':scope>.raid-week-participation');
+        const bad=[el,header,metrics,detail,...metrics.children,...detail.querySelectorAll('.kpi')].filter(e=>e.scrollWidth>e.clientWidth+3||r(e).right>innerWidth+1).map(e=>e.textContent);
+        const m=style(metrics),d=style(detail),h=style(header),c=style(el);
+        const tiles=[...metrics.children],rewardTiles=[...detail.querySelectorAll('.dashboard-games-tiers>.kpi')];
+        return {bad,count:tiles.length,header:[c.paddingTop,c.paddingLeft,h.gap,m.gap,m.marginTop,m.marginBottom,d.paddingTop,d.borderTopWidth,style(tiles[0]).backgroundColor,style(tiles[0]).borderRadius],rewardCount:rewardTiles.length,rewardRows:new Set(rewardTiles.map(x=>r(x).top)).size,settings:!!detail.querySelector('[data-game-tiers]'),section:el.classList.contains('cg-event-overview')};
+      });
+      assert.deepEqual(result.bad,[],'event header overflow '+role+' '+route+' '+width);
+      assert.equal(result.count,4);
+      if(route==='raids')eventHeaderSizes.set(width,result.header);
+      else {
+        assert.deepEqual(result.header,eventHeaderSizes.get(width),'shared event spacing');
+        assert.ok(result.section&&result.rewardCount>0);
+        assert.equal(result.settings,shared,'preserved reward settings permissions');
+        if(width>=760&&result.rewardCount<=6)assert.equal(result.rewardRows,1,'reward thresholds in one desktop row');
+      }
+      if(width===1440||width===390)await page.locator('.raid-week-overview').screenshot({path:'ui-artifacts/'+uiLanguage+'-event-header-'+role+'-'+route+'-'+width+'.png'});
+      console.log('event header OK',uiLanguage,role,width,route);
+      continue;
+    }
     if(process.env.UI_SCOPE==='benchmark'){
       await page.locator('.dashboard-league-card .benchmark-bar-row[data-median="true"]').waitFor();
       await page.locator('#clanBenchmark .benchmark-bar-row.current').first().waitFor();
@@ -834,7 +857,7 @@ try{
   await checkCwlPlannerFollowup();
  }else if(process.env.UI_SCOPE==='warcards'){
   await checkWarCards();
- }else if(['kpi','rewards','benchmark'].includes(process.env.UI_SCOPE)){
+ }else if(['kpi','rewards','benchmark','event-header'].includes(process.env.UI_SCOPE)){
   await checkKpis();
  }else if(process.env.UI_SCOPE==='shell'){
   await checkShell();

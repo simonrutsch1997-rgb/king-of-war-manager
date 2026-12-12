@@ -5,6 +5,7 @@ import {uiText,locale} from '../i18n.js';
 import {raidTotals,raidAttackLimit,raidHitStatistics,liveRaidMetrics,raidLogRows} from '../event-evidence.js';
 import {leagueDisplay} from '../league-display.js';
 import {eventNav} from './event-nav.js';
+import {eventOverviewCard,eventSummaryHeading} from './event-overview.js';
 import { t as tr } from "../i18n.js";
 /**
  * Raid weekends: per-player summary, our raids on other capitals, and defenses.
@@ -168,11 +169,11 @@ export function render(root, { start, tab='current' }) {
         [uiText("Fertig"),live.done,'var(--chart-good)'],[uiText("In Arbeit"),live.started,'var(--series-1)'],
         [uiText("Nicht begonnen"),live.notStarted,'var(--chart-neutral)'],[uiText("Limit offen"),live.unknown,'var(--muted)']
     ] : activeCount!=null ? [[uiText("Teilgenommen"),activeCount,'var(--series-1)'],[uiText("Ausgesetzt"),roster.size-activeCount,'var(--chart-neutral)']] : [];
-    const metrics = '<div class="raid-week-kpis">'+kpi(uiText("Teilnahme"),participation,live?uiText("Aktueller Kader"):roster?uiText("Kader am Starttag"):uiText("Erfasste Angreifer"))+
+    const metrics = kpi(uiText("Teilnahme"),participation,live?uiText("Aktueller Kader"):roster?uiText("Kader am Starttag"):uiText("Erfasste Angreifer"))+
         (live?kpi(uiText("Angriffe offen"),(live.minimum && live.remaining!=null?'≥ ':'')+num(live.remaining),uiText("Aktueller Kader")):
         kpi(uiText("Angriffe genutzt"),fraction(totals.used,totals.available),uiText("Erfasste Teilnehmer")))+
         kpi(uiText("Hauptstadtgold"),num(raid.capitalTotalLoot),uiText("Gesamtes Wochenende"))+
-        kpi(uiText("Bezirke zerstört"),num(raid.enemyDistrictsDestroyed),num(raid.raidsCompleted)+(" "+uiText("Hauptstädte geräumt")))+'</div>';
+        kpi(uiText("Bezirke zerstört"),num(raid.enemyDistrictsDestroyed),num(raid.raidsCompleted)+(" "+uiText("Hauptstädte geräumt")));
     const statusNames={done:uiText("Fertig"),started:uiText("In Arbeit"),notStarted:uiText("Nicht begonnen"),unknown:uiText("Limit offen")};
     const personalState=personal && (live?statusNames[personal.raidStatus]:pending(raid)?uiText("Endstand ausstehend"):personal.attacks?uiText("Teilgenommen"):uiText("Ausgesetzt"));
     const phase=raid.state==='ended'?uiText("Beendet"):pending(raid)?uiText("Endstand ausstehend"):uiText("Laufend");
@@ -182,9 +183,9 @@ export function render(root, { start, tab='current' }) {
     const controls=`<div class="controls">${select('weekend', tr("Weekend"), raids.map(raidOption),raid.startTime,{hideLabel:true})}${exportButtons()}</div>`;
     const nav=eventNav('raids',tab,raid.startTime);
     const archivedOutside=activeCount==null?null:totals.participants-activeCount;
-    const progress=`<div class="raid-week-participation"><div class="raid-week-heading"><h3 class="card-title">${uiText("Beteiligung")}</h3>${live?.remaining>0?("<a class=\"btn\" href=\"#/raids/players/open\">"+uiText("Offene Spieler →")+"</a>"):''}</div>
+    const progress=`<div class="raid-week-heading"><h3 class="card-title">${uiText("Beteiligung")}</h3>${live?.remaining>0?("<a class=\"btn\" href=\"#/raids/players/open\">"+uiText("Offene Spieler →")+"</a>"):''}</div>
         ${groups.length?`<div class="prob-bar" aria-hidden="true">${groups.filter(g=>g[1]).map(([,n,color])=>`<span style="flex:${n};background:${color}"></span>`).join('')}</div>
-        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}${archivedOutside>0?`<span>${num(archivedOutside)} ${uiText("Teilnehmer außerhalb des Startkaders")}</span>`:''}</div>`:("<p class=\"note\">"+uiText("Kaderbeteiligung für dieses Wochenende nicht belegt.")+"</p>")}</div>`;
+        <div class="legend">${groups.filter(([,n],i)=>i<3||n).map(([name,n,color])=>`<span><i style="background:${color}"></i><strong>${n}</strong> ${name}</span>`).join('')}${archivedOutside>0?`<span>${num(archivedOutside)} ${uiText("Teilnehmer außerhalb des Startkaders")}</span>`:''}</div>`:("<p class=\"note\">"+uiText("Kaderbeteiligung für dieses Wochenende nicht belegt.")+"</p>")}`;
     const myStatus=personal?`<section class="card raid-week-own"><div><h2 class="card-title">${uiText("Mein Wochenende")}</h2><a class="player-link" href="#/members/${encodeURIComponent(personal.tag.slice(1))}">${raidIdentity(personal,raid,personalState)}</a></div>
         <div class="raid-week-value"><span class="note">${uiText("Angriffe")}</span><strong>${fraction(personal.attacks,personal.limit)}</strong></div>
         <div class="raid-week-value"><span class="note">${uiText("Hauptstadtgold")}</span><strong>${num(personal.capitalResourcesLooted)}</strong></div></section>`:'';
@@ -194,12 +195,12 @@ export function render(root, { start, tab='current' }) {
     const participants=`<section class="card raid-week-roster"><details open><summary><strong>${live?uiText("Kader und Teilnehmer"):uiText("Erfasste Spieler")}</strong> <span class="badge">${num(players.length)}</span></summary>
         <div class="raid-participants">${sorted.map(p=>raidMemberCard(p,raid,statusNames[p.raidStatus]||'')).join('')}</div></details></section>`;
     const heading=`<div class="page-head"><div><h1 class="page-title">${combat?uiText("Angriffe &amp; Verteidigung"):uiText("Überfälle")}</h1><div class="page-sub">${league}</div></div>${controls}</div>`;
+    const summaryHeader={period,updated,phase,tone:live?'prep':''};
     root.innerHTML=heading+nav+(combat?`<div class="stack raid-week-layout"><section class="card raid-combat-summary">
-        <div class="raid-week-heading"><div><h2 class="card-title">${period}</h2><span class="note">${updated}</span></div><span class="badge ${live?'prep':''}">${phase}</span></div>
+        ${eventSummaryHeading(summaryHeader)}
         ${seg('tab',uiText("Perspektive"),[{value:'attacks',label:uiText("Angriff")},{value:'defenses',label:uiText("Verteidigung")}],state.tab,{submenu:true})}
         <div class="raid-week-kpis" data-raid-combat-kpis></div></section><section class="raid-encounters" id="raidEncounters" aria-label="${uiText("Gefechte")}"></section></div>`:
-        `<div class="stack raid-week-layout"><section class="card raid-week-overview"><div class="raid-week-heading"><div><h2 class="card-title">${period}</h2><span class="note">${updated}</span></div><span class="badge ${live?'prep':''}">${phase}</span></div>
-        ${metrics}${progress}</section>${myStatus}${participants}</div>`);
+        `<div class="stack raid-week-layout">${eventOverviewCard({...summaryHeader,metrics,detailHtml:progress})}${myStatus}${participants}</div>`);
 
     const playerCols = [
         { key: 'name', label: tr("Player"), sticky: true, value: r => r.name, exportValue:r=>[r.name,uiText(raidMembershipLabel(r.tag,raid))].filter(Boolean).join(' · '), render: r => `<div class="cell-player">${r.th ? `<img src="${thImg(r.th)}" alt="TH ${r.th}">` : ''}<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}" title="${esc(r.name)}">${esc(r.name)}</a>${raidMembershipBadge(raidMembershipLabel(r.tag,raid))}</div>` },
