@@ -26,7 +26,7 @@ export const SECOND_ATTACK_LABELS={free:'Freie Zielwahl',assigned:'Nur zugewiese
 export function warRuleDescription(rules,localize=x=>x){
     const mode=rules?.secondAttack||'free';
     const first=rules?.firstAttack==='free'?localize('Erster Angriff frei.'):localize('Erster Angriff auf ein zugewiesenes Ziel')+(rules?.targetRelease==='any'?localize(', frei nach Fremdangriff'):rules?.targetRelease==='three'?localize(', frei nach fremden 3★'):'')+'.';
-    return first+' '+localize('Zweiter Angriff:')+' '+localize(SECOND_ATTACK_LABELS[mode]||SECOND_ATTACK_LABELS.free)+'; '+localize('Pflichtangriff.');
+    return first+' '+localize('Zweiter Angriff:')+' '+localize(SECOND_ATTACK_LABELS[mode]||SECOND_ATTACK_LABELS.free)+'; '+localize(mode==='assigned'?'Pflichtangriff.':'Bei Bedarf.');
 }
 export function effectivePlan(stored, defaults) {
     return {
@@ -265,19 +265,33 @@ export function planAttackProven(war,stored,attack){
 
 /** Report uses the same tactical classifier and management sanction; an absent
  * plan or uncertain revision must never masquerade as an enforceable target. */
+/** Rule outcome, not physical attack usage. Null means missing outcome evidence. */
+export function cwMissedAttackDecision(war,member,stored,nth){
+    if(nth===1||war.kind==='cwl')return 'missed';
+    if(nth!==2)return 'unclear';
+    const proven=preBattlePlan(war,stored);
+    const plan=proven?effectivePlan(proven):null;
+    const binding=plan&&(plan.rules.secondAttack==='assigned'||slotBinding(plan,member.tag,2));
+    if(binding)return 'missed';
+    const clear=Number.isInteger(war.teamSize)&&war.teamSize>0&&war.clan?.stars===war.teamSize*3&&war.clan?.destructionPercentage===100;
+    if(stored?.slots&&!stored.frozen&&!proven)return 'unclear';
+    if(clear)return 'excused';
+    if(![war.clan?.stars,war.opponent?.stars,war.clan?.destructionPercentage,war.opponent?.destructionPercentage].every(Number.isFinite))return 'unclear';
+    return warResult(war)==='win'?'excused':'missed';
+}
 export function auditWarPlan(war,stored,defaults){
     const plan=effectivePlan(stored,defaults),classified=classifyWar(war,plan);
     const confirmed=confirmedWarSide(war,war.clan);
     const penalties=lossPlanPenalties(war,stored);
     const sanctionsConfirmed=confirmed&&confirmedWarSide(war,war.opponent)&&[war.clan.stars,war.opponent.stars,war.clan.destructionPercentage,war.opponent.destructionPercentage].every(Number.isFinite);
-    const rows=classified.rows.map(r=>r.attack&&((war.state==='warEnded'&&!confirmed)||!planAttackProven(war,stored,r.attack))?
+    const rows=classified.rows.map(r=>!r.attack&&r.verdict==='missed'?(()=>{const verdict=cwMissedAttackDecision(war,r.attacker,stored,r.nth);return {...r,verdict,reason:verdict==='excused'?'Optionaler Zweitangriff nicht erforderlich.':verdict==='unclear'?'Pflicht oder Kriegsergebnis nicht sicher belegt.':r.reason};})():r.attack&&((war.state==='warEnded'&&!confirmed)||!planAttackProven(war,stored,r.attack))?
         {...r,verdict:'unclear',reason:stored&&!stored.frozen?'Plan zum Angriffszeitpunkt nicht sicher belegt.':'Kein verbindlicher historischer Plan belegt.'}:{...r,provisional:!confirmed&&r.verdict==='violation'});
     const members=classified.members.map(m=>{
         const mine=rows.filter(r=>r.attacker.tag===m.tag),count=(...v)=>mine.filter(r=>v.includes(r.verdict)).length;
         const missed=confirmed?Math.max(0,(war.attacksPerMember||2)-m.attacks):null;
         const penalty=penalties.get(m.tag)||0;
         const slotLabels=[1,2].map(nth=>{const assigned=slotOwn({...plan,slots:attackSlots(war,plan)},m.tag,nth);const positions=assigned.map(t=>war.opponent.members.find(e=>e.tag===t)?.mapPosition).filter(Number.isInteger);const mode=nth===1?plan.rules.firstAttack:plan.rules.secondAttack;return mode==='cleanup'?'Nur Aufräumangriff':mode==='free'&&!slotBinding(plan,m.tag,nth)?'Freie Zielwahl':positions.length?positions.map(p=>'#'+p).join(', '):'Freie Zielwahl';});
-        return {...m,slotLabels,onTarget:count('onTarget'),allowed:count('open','free','cleanup'),violations:count('violation'),unclear:count('unclear'),missed,penalty,managementEvents:confirmed?Number(missed+penalty>0):null};
+        return {...m,slotLabels,onTarget:count('onTarget'),allowed:count('open','free','cleanup'),violations:count('violation'),unclear:count('unclear'),missed,penalty,managementEvents:confirmed?Number(count('missed')+penalty>0):null,ruleMissed:confirmed?count('missed'):null,excused:count('excused')};
     });
     return {...classified,plan,rows,members,confirmed,sanctionsConfirmed,penalties,source:stored?.frozen?'frozen':stored?'saved':'missing'};
 }
