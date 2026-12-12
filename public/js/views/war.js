@@ -107,7 +107,7 @@ export function render(root, { id, current=false }) {
 
     root.innerHTML = `
         ${current?'':war.kind === 'cwl'
-            ? `<a class="back-link" href="${esc(backHref('#/cwl/'+encodeURIComponent(war.season)))}">${icons.back}${backLabel(tr("CWL"),tr("Back"))}</a>`
+            ? `<a class="back-link" href="${esc(backHref('#/cwl/'+encodeURIComponent(war.season)+(war.round?'/round-'+war.round:'')))}">${icons.back}${backLabel(tr("CWL"),tr("Back"))}</a>`
             : `<a class="back-link" href="${esc(backHref('#/wars'+(phase==='ended'||phase==='unconfirmed'?'/history':'')))}">${icons.back}${backLabel(tr("Wars"),tr("Back"))}</a>`}
         <div class="page-head">
             <div><h1 class="page-title">${current?tr("Current war"):tr("vs {0}", esc(war.opponent.name))}</h1>
@@ -209,11 +209,6 @@ export function render(root, { id, current=false }) {
     });
 
     fillPredictions(root, { detailed: store.session?.shared===true });
-    if(season&&phase==='inWar'&&store.session?.shared===true){
-        const hero=root.querySelector('.dashboard-unified-war');
-        hero.insertAdjacentHTML('afterend','<details class="card war-analysis-detail"><summary>Prognoseverlauf · Rekonstruktion</summary><div data-timeline></div></details>');
-        drawTimeline(hero.nextElementSibling,war);
-    }
     let forecastWorker=null;
     if(season&&['preparation','inWar'].includes(phase))try{
         const job=forecastWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
