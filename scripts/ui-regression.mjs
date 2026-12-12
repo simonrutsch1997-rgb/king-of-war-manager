@@ -46,7 +46,7 @@ const uiLanguage=process.env.UI_LANGUAGE==='en'?'en':'de';
 const widths=process.env.UI_QUICK==='1'?[1440,390]:[1440,768,390,320];
 await mkdir('ui-artifacts',{recursive:true});
 async function checkSubmenus(page,width,context){
- const menus=await page.locator('[data-ui-subnav]:visible').evaluateAll(elements=>elements.map(el=>{
+ const menus=await page.evaluate(()=>[...document.querySelectorAll('[data-ui-subnav]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(el=>{
   const rect=el.getBoundingClientRect(),children=[...el.children],style=getComputedStyle(el);
   return {label:el.getAttribute('aria-label'),tag:el.tagName,role:el.getAttribute('role'),left:rect.left,right:rect.right,
    display:style.display,gap:style.gap,active:children.filter(e=>e.matches('[aria-current="page"],[aria-pressed="true"]')).length,
@@ -204,10 +204,11 @@ try{
     }
     await checkSubmenus(page,width,role+' / '+route);
     // Same round selector, geometry and public status on each surface.
-    const roundNav=page.locator('[data-cwl-round-nav]:visible');
-    if(await roundNav.count()){
-     const nav=roundNav.first();
-     const geometry=await nav.evaluate(e=>{
+    // Forecast workers replace the round selector. Query and measure inside
+    // the same browser task, so the handle cannot detach between commands.
+    const geometry=await page.evaluate(()=>{
+      const e=[...document.querySelectorAll('[data-cwl-round-nav]')].find(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+      if(!e)return null;
       const buttons=[...e.querySelectorAll('[data-cwl-round]')];
       return {columns:getComputedStyle(e).gridTemplateColumns.split(' ').length,
        heights:buttons.map(b=>b.getBoundingClientRect().height),
@@ -216,6 +217,7 @@ try{
        selected:buttons.filter(b=>b.getAttribute('aria-pressed')==='true').length,
        release:buttons.some(b=>b.querySelector('.cwl-round-release-state').textContent.trim())};
      });
+    if(geometry){
      assert.equal(geometry.columns,width<=650?4:7,'shared round grid '+role+' '+route+' '+width);
      assert.ok(geometry.heights.length===7&&Math.max(...geometry.heights)-Math.min(...geometry.heights)<1,'equal round heights');
      assert.ok(geometry.overflow.every(v=>v<=2),'round label overflow '+JSON.stringify(geometry));
