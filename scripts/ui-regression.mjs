@@ -530,8 +530,8 @@ async function checkWarCards(){
        await page.locator('[data-overview-round="'+round+'"]').click();
        const hero=page.locator('#cwlSelectedRound .dashboard-unified-war');
        await hero.waitFor({state:'visible'});
-       await page.waitForFunction(()=>{const e=document.querySelector('#cwlSelectedRound .dashboard-unified-war');return e?.getBoundingClientRect().height>0&&e.querySelector('.scoreboard')?.getBoundingClientRect().height>0;});
-       samples.push(await hero.evaluate(e=>{const b=e.getBoundingClientRect();return ['.war-hero-top','.scoreboard','.prob-bar','.dashboard-war-usage','.dashboard-war-comparison'].map(sel=>{const r=e.querySelector(sel).getBoundingClientRect();return [Math.round(r.top-b.top),Math.round(r.height)]}).concat([[0,Math.round(b.height)]])}));
+       const geometry=await page.waitForFunction(()=>{const e=document.querySelector('#cwlSelectedRound .dashboard-unified-war');if(!e)return false;const b=e.getBoundingClientRect();if(!b.height)return false;const parts=['.war-hero-top','.scoreboard','.prob-bar','.dashboard-war-usage','.dashboard-war-comparison'].map(sel=>e.querySelector(sel)?.getBoundingClientRect());if(parts.some(r=>!r?.height))return false;return parts.map(r=>[Math.round(r.top-b.top),Math.round(r.height)]).concat([[0,Math.round(b.height)]]);});
+       samples.push(await geometry.jsonValue());
       }
       for(const x of samples) assert.deepEqual(x,samples[0],'same scoreboard geometry for all release and phase statuses');
      }
