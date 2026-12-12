@@ -1,5 +1,7 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Freier Platz": "Empty slot",
+
     "Rekonstruktion": "Reconstruction",
     "Kriegsdaten": "War data",
     "Kriegslog": "War log",
