@@ -188,7 +188,7 @@ export function render(root, { season: seasonParam, tab = 'standings', round: fo
         };
         body.innerHTML = `<div class="stack cwl-overview-layout">
             ${season.group.previewReplay?("<p class=\"note\">"+uiText("Testsimulation · Kampftag 3 · historische Saison")+"</p>"):''}
-            <div class="cwl-overview-kpis">${kpi(uiText("Platzierung"),rank?ordinal(rank)+' / '+table.length:'—')}${kpi(uiText("Liga-Sterne"),num(table[rank-1]?.stars||0))}${kpi(uiText("Angriffsquote"),possible?Math.round(used/possible*100)+'%':'—',used+' / '+possible)}${kpi(uiText("Abgeschlossene Runden"),completed.length+' / '+total)}</div>
+            <div class="kpis cwl-overview-kpis">${kpi(uiText("Platzierung"),rank?ordinal(rank)+' / '+table.length:'—')}${kpi(uiText("Liga-Sterne"),num(table[rank-1]?.stars||0))}${kpi(uiText("Angriffsquote"),possible?Math.round(used/possible*100)+'%':'—',used+' / '+possible)}${kpi(uiText("Abgeschlossene Runden"),completed.length+' / '+total)}</div>
             <section class="card overview-round-selector"><h2 class="card-title">${uiText("Rundenübersicht")}</h2><div id="cwlRoundNav">${roundNav()}</div></section>
             <div class="stack" id="cwlSelectedRound"></div>
             ${personal&&season.state!=='ended'?'<div id="memberCwlLineup"></div>':''}

@@ -2177,11 +2177,11 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 
 /* CWL operations: live first, standings always visible, compact round history. */
 .cwl-overview-layout { display:grid; gap:16px; }
-.cwl-overview-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.cwl-overview-kpis:not(.kpis) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .cwl-overview-kpis>* { min-width:0; overflow-wrap:anywhere; }
 .cwl-overview-round .cell-player { min-width:0; }
 .cwl-overview-round .cell-player img { width:28px; height:28px; object-fit:contain; flex:none; }
-@media(max-width:600px){ .cwl-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
 
 /* CWL round cards: consistent rhythm and explicit detail navigation. */
 #cwlBody .cwl-overview-layout { display:flex; flex-direction:column; gap:20px; }
@@ -3011,7 +3011,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-task-own>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .dashboard-task-own small{color:var(--muted)}
 .dashboard-task-versus .dashboard-task-opponent{flex-wrap:wrap}
-.dashboard-personal-task.is-war-task{grid-column:1/-1}
+
 .dashboard-membership-alert:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dashboard-clan-info-grid{display:block}
 .dashboard-clan-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
@@ -3040,7 +3040,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .overview-dashboard .dashboard-war-details>summary::after {content:'+';font-size:20px;line-height:1;color:var(--muted)}
 .overview-dashboard .dashboard-war-details[open]>summary::after {content:'−'}
 .dashboard-personal-tasks {grid-template-columns:repeat(2,minmax(0,1fr))}
-.dashboard-personal-task:last-child:nth-child(odd),.dashboard-personal-task.is-war-task+.dashboard-personal-task:last-child {grid-column:1/-1}
+.dashboard-personal-task:last-child:nth-child(odd) {grid-column:1/-1}
 .dashboard-membership-alert:has(>div:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
 .benchmark-gauge-description {line-height:1.45}
 .benchmark-gauge-track {margin:3px auto}
@@ -3122,9 +3122,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-season-compact{text-align:left}
 .dashboard-season-compact .card-title{margin:0}
 .dashboard-season-compact .card-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.dashboard-season-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 0 14px;border-bottom:1px solid var(--line);margin-bottom:10px}
-.dashboard-season-kpis>div{display:grid;gap:4px;min-width:0}
-.dashboard-season-kpis strong{font-size:22px;font-variant-numeric:tabular-nums}
+.dashboard-season-kpis{padding:8px 0 14px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .member-cwl-personal .member-cwl-match-players>div,.dashboard-target-matchup:not(.is-preview) .dashboard-task-own,.dashboard-target-matchup:not(.is-preview) .dashboard-task-opponent{border:0;background:transparent;padding:4px}
 .member-cwl-personal .member-cwl-match-players>div+div{padding:4px;border-left:1px solid var(--line)}
 .member-cwl-personal .member-cwl-player .th-sm{width:34px;height:34px}
@@ -3147,7 +3145,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-lineup-center .overview-meter{height:5px}
 .dashboard-lineup-center.good strong{color:var(--good)}.dashboard-lineup-center.critical strong{color:var(--bad)}.dashboard-lineup-center.fair strong{color:var(--warn)}
 .dashboard-lineup-center.good .overview-meter i{background:var(--good)}.dashboard-lineup-center.fair .overview-meter i{background:var(--warn)}.dashboard-lineup-center.critical .overview-meter i{background:var(--bad)}
-@media(max-width:500px){.dashboard-season-kpis strong{font-size:17px}.matchup-result-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-detail-identity{flex-wrap:wrap}.dashboard-detail-player:last-child .dashboard-detail-identity{justify-content:flex-end}.dashboard-detail-matchup,.dashboard-detail-head{grid-template-columns:minmax(0,1fr) minmax(62px,.7fr) minmax(0,1fr)}}
+@media(max-width:500px){.matchup-result-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-detail-identity{flex-wrap:wrap}.dashboard-detail-player:last-child .dashboard-detail-identity{justify-content:flex-end}.dashboard-detail-matchup,.dashboard-detail-head{grid-template-columns:minmax(0,1fr) minmax(62px,.7fr) minmax(0,1fr)}}
 .dashboard-opponent-roster .overview-th-summary{padding:0;border:0;background:transparent;box-shadow:none}
 .dashboard-opponent-roster .th-summary-clan{display:none}
 .dashboard-opponent-roster .th-summary-head{justify-content:flex-end;margin-bottom:8px}
@@ -3197,7 +3195,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 }
 
 .raid-participants { margin-top:12px; }
-:is(.matrix-detail-grid,.raid-participants) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
+:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
 
 .raid-week-layout { gap:16px; }
 .raid-week-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -3358,7 +3356,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 @media(max-width:560px){.dashboard-action-entry{flex-wrap:wrap;gap:4px}.dashboard-action-entry>.dashboard-action-row{flex-basis:100%}.dashboard-ack-button{margin-left:auto;margin-bottom:6px}}
 .dashboard-task-badges{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;min-width:0}
 [data-member-target-changes]:empty{display:none}
-[data-member-target-changes]:not(:empty){padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+[data-member-target-changes]:not(:empty){display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .war-matchup-extra{grid-column:1/-1;min-width:0;border-top:1px solid var(--line);padding-top:8px}
 .shared-war-slots{grid-template-columns:minmax(0,1fr)}
 .shared-war-slots .war-matchup-extra .note{margin:0}
@@ -3648,8 +3646,8 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .player-stat-footer .note {font-size:inherit}
 @media(max-width:480px){.player-card-stat {padding:8px;gap:6px}.player-stat-values {gap:4px}.player-stat-values>span {font-size:10px}}
 
-@media(max-width:480px){:is(.matrix-detail-grid,.raid-participants){grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:340px){:is(.matrix-detail-grid,.raid-participants){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:340px){:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:minmax(0,1fr)}}
 
 /* Roster cards: shared TH distribution (dashboard, planner and scouting). */
 .th-summary-levels.roster-distribution {display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;padding:0;margin:12px 0 0;border:0;min-height:0}
@@ -3666,3 +3664,17 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .cwl-round-summary-card .cwl-summary-block {min-width:0}
 .cwl-summary-metrics .compact-kpi {--kpi-value-size:22px;min-width:0}
 @media(max-width:480px){.roster-distribution .th-summary-level{flex-basis:55px}.roster-distribution .th-summary-level img{width:32px;height:32px}}
+
+/* Personal war tasks use the same mirrored matchup and KPI strip as My Matchup,
+   but without the full-width card and large default margins. */
+.member-live-card .dashboard-personal-tasks {gap:8px;margin-top:8px}
+.member-live-card .dashboard-personal-task {padding:10px 12px;gap:6px;min-width:0}
+.member-live-card .dashboard-task-head {gap:6px;font-size:13px;min-height:24px}
+.member-live-card .dashboard-task-targets {gap:4px}
+.member-live-card .dashboard-compact-matchup {gap:4px}
+.member-live-card .dashboard-matchup-kpis {margin:0;gap:4px;padding:5px 0;background:transparent;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0}
+.member-live-card .dashboard-matchup-kpis>div {background:transparent;border-radius:0}
+.member-live-card .dashboard-task-footer {padding-top:4px;border-top:0;gap:6px}
+.member-live-card .dashboard-task-footer .btn {min-height:30px;padding:5px 9px}
+.member-live-card .dashboard-task-change .badge {font-size:11px;white-space:normal}
+@media(max-width:899px){.member-live-card .dashboard-task-footer .btn{min-height:44px}}

@@ -82,3 +82,11 @@ test('matrix-style cards have two labeled slots with unknown and partial data pr
  const partial=playerTile({tag:'#A',name:'A',townHall:17,points:1000,partial:true,inClan:true},{season:'2026-11'});
  assert.match(partial,/<b>≥ 1.000<\/b>/);assert.match(partial,/<b>≥ \d+%<\/b>/);
 });
+
+test('open war tasks use the matrix-style player card and verified attack allowance',()=>{
+ const html=operationalPlayer({...player,remaining:1,mapPosition:3},{limit:2});
+ assert.match(html,/player-card-stat operational-person/);
+ assert.match(html,/<b>1<\/b><span>Angriffe offen/);
+ assert.match(html,/<b>1\/2<\/b><span>Angriffe genutzt/);
+ assert.match(html,/Position #3/);
+});

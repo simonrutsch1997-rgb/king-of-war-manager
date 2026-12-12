@@ -5,8 +5,8 @@ import {overviewRaid} from './overview-events.js';
 
 export function warTasks(w,now=Date.now()){
     if(w.state!=='inWar'||warPhase(w,now)!=='inWar')return null;
-    const {remaining,players}=warAttackSlots(w,w.clan);
-    return {remaining,players:players?.filter(m=>m.remaining>0)??null};
+    const {remaining,players,limit}=warAttackSlots(w,w.clan);
+    return {remaining,limit,players:players?.filter(m=>m.remaining>0)??null};
 }
 export function raidTasks(raid,roster,now=Date.now()){
     const info=overviewRaid([raid],now);

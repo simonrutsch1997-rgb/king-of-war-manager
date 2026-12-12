@@ -1,5 +1,6 @@
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
 import {uiText} from '../i18n.js';
+import {kpi} from '../ui.js';
 import {viewState} from '../navigation-state.js';
 import {setCwlComparisonMode,setCwlComparisonFilter} from './cwlMatchupList.js';
 import {resolveCwlRound} from '../cwl-round-data.js';
@@ -41,8 +42,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
     const departureCard=store.session?.shared?dashboardDepartedPlayersHtml(absentCwlPlayers(season,clan,published),{season:true}):'';
     const standings=cwlStandings(season),pos=standings.findIndex(r=>r.tag===clan.tag),completed=rounds.filter(r=>r.phase==='ended'),wins=completed.filter(r=>warResult(r.war)==='win').length;
     const points=completed.reduce((sum,r)=>sum+(r.war.clan.stars??0)+(warResult(r.war)==='win'?10:0),0);
-    const k=(label,value)=>'<div><span class="note">'+label+'</span><strong>'+value+'</strong></div>';
-    root.innerHTML='<section class="card overview-round-selector dashboard-season-compact"><div class="card-head"><div><h2 class="card-title">CWL · '+esc(fmtSeason(season.season))+'</h2><p class="card-sub">'+leagueDisplay(clan.warLeague,'cwl',24)+(size?' · '+size+' vs. '+size:'')+'</p></div><a class="btn" href="#/cwl/'+encodeURIComponent(season.season)+("\">"+uiText("Tabelle")+"</a></div><div class=\"dashboard-season-kpis\">")+k(uiText("Ligaplatz"),pos<0?'—':(pos+1)+' / '+standings.length)+k(uiText("Runden"),completed.length+' / '+rounds.length)+k(uiText("Siege"),wins)+k(uiText("Ligasterne"),completed.length?points:'—')+'</div><div data-dashboard-round-nav></div></section><div class="dashboard-round-panels" data-dashboard-round-body></div>';
+    root.innerHTML='<section class="card overview-round-selector dashboard-season-compact"><div class="card-head"><div><h2 class="card-title">CWL · '+esc(fmtSeason(season.season))+'</h2><p class="card-sub">'+leagueDisplay(clan.warLeague,'cwl',24)+(size?' · '+size+' vs. '+size:'')+'</p></div><a class="btn" href="#/cwl/'+encodeURIComponent(season.season)+("\">"+uiText("Tabelle")+"</a></div><div class=\"kpis dashboard-season-kpis\">")+kpi(uiText("Ligaplatz"),pos<0?'—':(pos+1)+' / '+standings.length)+kpi(uiText("Runden"),completed.length+' / '+rounds.length)+kpi(uiText("Siege"),wins)+kpi(uiText("Ligasterne"),completed.length?points:'—')+'</div><div data-dashboard-round-nav></div></section><div class="dashboard-round-panels" data-dashboard-round-body></div>';
     const nav=root.querySelector('[data-dashboard-round-nav]'),body=root.querySelector('[data-dashboard-round-body]');
     const drawNav=()=>{
         nav.innerHTML=cwlRoundNavHtml(rounds.map(r=>({...r,opponent:resolveCwlRound({season,clan,round:r.round,published,forecast,now}).opponent})),{selected,context:'dashboard',clans:season.group.clans,seasonEnded:season.state==='ended',now});

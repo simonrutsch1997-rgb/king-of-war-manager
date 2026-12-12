@@ -200,3 +200,9 @@ Die folgende Auswertung zählt Textmuster im Quellcode (nicht gerenderte Kompone
 
 - Gemeinsamer TH-Verteilungsrenderer für Dashboard, Kaderentwicklung, CW/CWL-Gegnerkader, CWL-Rundenplaner (gemeldeter Kader und aktuelle/geplante Aufstellung) und Gegnerprofil. TH absteigend, sichtbare Anzahl und Anteil am jeweiligen Kader, echte Icons; fehlende TH-Evidenz separat. KPI- und Freigabelogik unverändert.
 - Verteilung nutzt vollständige responsive Reihen mit gemeinsamen Icon-/Wertgrößen; die Planner-Vergleichsblöcke nutzen dasselbe Raster, Datenart/Zeitraum bleiben beschriftet.
+
+
+#### Nacharbeit – persönliche Aufgaben und CWL-Übersicht
+
+- Persönliche CW/CWL-Aufgaben nutzen kompakte Matchups im responsiven Aufgabenraster. Änderungen veröffentlichter Angriffsziele erscheinen ausschließlich in der zugehörigen Aufgabe (CW je Angriffsslot), ohne Quittierung. Sie fallen mit bestätigtem Angriff oder nicht mehr relevanter Freigabe automatisch weg.
+- CWL-Dashboardkopf nutzt die gemeinsamen KPI-Kacheln; offene Kriegsaufgaben in CW und CWL nutzen die analytische Matrix-Spielerkarte mit TH, offen/genutzt und Aufstellungsposition. Bestehende Rollen und Datenquellen bleiben erhalten.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publishedTargetChanges,relevantTargetChanges} from '../public/js/member-target-notifications.js';
+import {publishedTargetChanges,relevantTargetChanges,targetChangeScope} from '../public/js/member-target-notifications.js';
 import {handleMemberNotifications} from '../worker/member-notifications.js';
 import {DatabaseSync} from 'node:sqlite';
 import {STATEMENTS} from '../worker/schema.js';
@@ -27,7 +27,7 @@ test('member notification endpoint cannot be accessed by guest or shared admin',
   assert.equal((await handleMemberNotifications(new Request('https://example.test/api/my-target-changes'),{},user)).status,403);
  }
 });
-test('member acknowledgements are scoped to authenticated player and current revision',async()=>{
+test('member target changes cannot be dismissed and expire after the relevant attack',async()=>{
  const sqlite=new DatabaseSync(':memory:');for(const sql of STATEMENTS)sqlite.exec(sql);
  const db={prepare(sql){const stmt=sqlite.prepare(sql);const wrap=args=>({first:async()=>stmt.get(...args)??null,all:async()=>({results:stmt.all(...args)}),run:async()=>stmt.run(...args),bind:(...args)=>wrap(args)});return wrap([]);}};
  const now=Date.now(),iso=t=>new Date(t).toISOString(),coc=t=>iso(t).replace(/[-:]/g,''),date=iso(now).slice(0,10);
@@ -41,9 +41,12 @@ test('member acknowledgements are scoped to authenticated player and current rev
  const req=(tag,body)=>handleMemberNotifications(new Request('https://example.test/api/my-target-changes',body?{method:'POST',headers:{Origin:'https://example.test','X-Requested-With':'fetch','Content-Type':'application/json'},body:JSON.stringify(body)}:{}),{DB:db},{tag,role:'member'});
  const result=await (await req('#P')).json();assert.equal(result.changes.length,1);
  const change=result.changes[0];
- assert.equal((await req('#Q',{key:change.key,revision:change.revision})).status,409);
- assert.equal((await req('#P',{key:change.key,revision:'wrong'})).status,409);
- assert.equal((await req('#P',{key:change.key,revision:change.revision})).status,200);
+ assert.equal((await req('#Q',{key:change.key,revision:change.revision})).status,405);
+ assert.equal((await req('#P',{key:change.key,revision:change.revision})).status,405);
+ sqlite.prepare('INSERT INTO member_notification_ack(tag,key,revision,created_at) VALUES(?,?,?,?)').run('#P',change.key,change.revision,iso(now));
+ assert.equal((await (await req('#P')).json()).changes.length,1);
+ w.clan.members[0].attacks=[{defenderTag:'#B'}];w.clan.attacks=1;
+ sqlite.prepare('UPDATE wars SET data=?,updated_at=? WHERE id=?').run(JSON.stringify(w),iso(now+1000),'w');
  assert.equal((await (await req('#P')).json()).changes.length,0);
  assert.equal((await (await req('#Q')).json()).changes.length,1);
  sqlite.close();
@@ -62,4 +65,13 @@ test('free slots and withdrawal are changes but drafts, invalid targets and comp
  const p=(at,strategy)=>({at,lineups:{4:['#P']},tactics:{4:{strategy,targets:{'#P':'#A'}}}});
  const free=publishedTargetChanges({cwlPublished:{'2026-12':{history:[p(at,'mirror')],published:p(next,'free')}}},'#P');
  assert.equal(free.length,1);assert.equal(free[0].target,null);
+});
+
+test('CWL changes use the matching task scope and disappear after the attack',()=>{
+ const c={type:'CWL',season:'2026-12',round:4,target:'#B'};
+ const t={type:'CWL',season:'2026-12',round:4,selected:true,remaining:1,targets:[{tag:'#B'}]};
+ assert.equal(targetChangeScope(c),targetChangeScope(t));
+ assert.notEqual(targetChangeScope(c),targetChangeScope({...t,round:5}));
+ assert.equal(relevantTargetChanges([c],[t]).length,1);
+ assert.equal(relevantTargetChanges([c],[{...t,remaining:0}]).length,0);
 });

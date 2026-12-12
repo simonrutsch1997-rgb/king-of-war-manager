@@ -616,8 +616,26 @@ async function checkPlayerCards(){
     }
    }
   }
+  if(role==='member'||role==='member-admin'){
+   for(const width of [1440,320]){
+    await page.setViewportSize({width,height:900});await page.goto(base+'/?task-audit='+width+'#/');
+    await page.locator('.dashboard-personal-task.is-war-task').first().waitFor({state:'visible',timeout:20000});
+    const tasks=await page.locator('.dashboard-personal-task.is-war-task').evaluateAll(cards=>cards.map(c=>({scope:!!c.querySelector('[data-member-target-changes]'),overflow:c.scrollWidth-c.clientWidth,ack:!!c.querySelector('[data-target-ack]'),kpis:[...c.querySelectorAll('.dashboard-matchup-kpis')].map(k=>k.children.length),height:c.getBoundingClientRect().height})));
+    assert.ok(tasks.every(t=>t.scope&&!t.ack&&t.overflow<=2&&t.kpis.every(n=>n===3)),role+' '+width+' '+JSON.stringify(tasks));
+    if(width===1440)assert.equal(await page.locator('.dashboard-personal-tasks').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+   }
+  }
   if(role==='admin'){
    const season=(await (await context.request.get(base+'/api/cwl')).json()).find(s=>s.state!=='ended').season;
+   await page.setViewportSize({width:1440,height:900});
+   await page.goto(base+'/?task-audit=admin#/');
+   await page.locator('.dashboard-season-kpis .kpi').first().waitFor({state:'visible',timeout:20000});
+   assert.equal(await page.locator('.dashboard-season-kpis > .kpi').count(),4);
+   await page.goto(base+'/?task-audit=admin#/cwl/'+season);
+   await page.locator('[data-overview-round="3"]').click();
+   await page.locator('.operational-person.player-card-stat').first().waitFor({state:'visible',timeout:20000});
+   assert.ok(await page.locator('.operational-person.player-card-stat').evaluateAll(cards=>cards.every(c=>c.querySelector('.player-identity-icon')&&c.querySelector('.player-stat-values').children.length===2&&c.scrollWidth<=c.clientWidth+2)));
+
    for(const route of ['','members/composition','cwl/rounds/'+season+'/4']){
     await page.setViewportSize({width:1440,height:900});await page.goto(base+'/?roster-audit=1#/'+route);
     if(route.startsWith('cwl/'))await page.locator('#cwlRosterComparison summary').waitFor({state:'visible',timeout:20000});
