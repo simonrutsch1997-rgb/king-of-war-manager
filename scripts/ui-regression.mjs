@@ -952,6 +952,7 @@ async function checkCwAnalysis(){
 }
 // Page-chrome contract: scoped routes, real navigation and preserved controls.
 async function checkSectionHeaders(){
+ const sizeDifferences=[];
  env.PREVIEW_SCENARIO='regular';
  for(const role of ['admin','member']){
   const context=await browser.newContext({ignoreHTTPSErrors:true});
@@ -984,7 +985,7 @@ async function checkSectionHeaders(){
     assert.ok(geometry.left>=0&&geometry.right<=width+1,route+' frame fits');
     const size={height:geometry.height,navTop:geometry.menus[0].top-geometry.top};
     const prior=headerSizes.get(geometry.scope);
-    if(prior)assert.ok(Math.abs(size.height-prior.height)<2&&Math.abs(size.navTop-prior.navTop)<2,route+' stable header geometry '+JSON.stringify({prior,size,width,role}));
+    if(prior){if(Math.abs(size.height-prior.height)>=2||Math.abs(size.navTop-prior.navTop)>=2)sizeDifferences.push({route,prior,size,width,role});}
     else headerSizes.set(geometry.scope,size);
     for(const n of geometry.menus){
      assert.ok(Math.abs(n.left-geometry.titleLeft)<2&&Math.abs(n.right-geometry.titleRight)<2,route+' nav full width');
@@ -1038,6 +1039,7 @@ async function checkSectionHeaders(){
   }
   await context.close();
  }
+ assert.deepEqual(sizeDifferences,[],'stable header geometry');
  assert.deepEqual(errors,[]);
 }
 try{

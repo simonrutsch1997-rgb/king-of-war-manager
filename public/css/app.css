@@ -3757,3 +3757,7 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 @media(max-width:350px){
  .section-page-header:is([data-header-scope="cwl"],[data-header-scope="raids"],[data-header-scope="games"]){--section-action-height:96px}
 }
+@media(max-width:899px){
+ .section-page-header[data-header-scope="raids"]{--section-heading-height:96px}
+ .section-page-header:is([data-header-scope="raids"],[data-header-scope="games"]){--section-action-height:96px}
+}
