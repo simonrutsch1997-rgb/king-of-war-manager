@@ -517,6 +517,7 @@ export default {
     "Erhalten (erfasst)": "Received (recorded)",
     "Erhöht": "Elevated",
     "Erinnerung an offene Angriffe": "Open attack reminder",
+    "Erlaubt": "Allowed",
     "Erlaubt Änderungen an beiden offenen Angriffen, nur dem zweiten oder keinem. Abgeschlossene Angriffe bleiben unveränderlich.": "Allow changes to both open attacks, only second attack or neither. Completed attacks remain unchanged.",
     "Erlaubter Aufräumangriff": "Allowed cleanup attack",
     "Erledigt": "Done",

@@ -1,3 +1,4 @@
+import {analysisDetailsHtml,bindAnalysisDetails} from './analysisDetails.js';
 import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels} from '../management-policy.js';
 import {reportManagementEvidence,reportWarScope} from '../war-report-evidence.js';
@@ -364,7 +365,11 @@ export function reportDataCard(row,columns,{variant='player'}={}){
     const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
     const disclosure=keys=>{
         const remaining=visible.filter(c=>!keys.includes(c.key));
-        return remaining.length?`<details class="scout-more report-card-details"><summary>${uiText("Weitere Kennzahlen")}</summary><div class="cw-report-data-grid">${remaining.map(metric).join('')}</div></details>`:'';
+        if (!remaining.length) return '';
+        const grid=`<div class="cw-report-data-grid">${remaining.map(metric).join('')}</div>`;
+        if (variant==='attack') return `<details class="scout-more report-card-details"><summary>${uiText("Weitere Kennzahlen")}</summary>${grid}</details>`;
+        const identity=col('name')||col('opp')||col('opponent');
+        return analysisDetailsHtml(identity?.value(row),grid);
     };
     if(variant==='attack'){
         const a=row.attacker,b=row.base;
@@ -395,7 +400,9 @@ function mountWarReportCards(container,{columns,rows,sort,caption,limit=10,noun=
     const sortable=columns.filter(c=>!c.hidden&&c.sortable!==false);
     let list=rows, key=(sortable.some(c=>c.key===remember?.key)?remember.key:null)||sort?.key||sortable[0]?.key,dir=remember?.dir||sort?.dir||'asc';
     container.innerHTML=`<div class="controls section-filters cw-report-sort">${select("report-sort",uiText("Sortieren nach"),sortable.map(c=>({value:c.key,label:c.label})),key)}<button class="btn" type="button" data-report-direction aria-label="${uiText("Sortierrichtung ändern")}">${dir==='desc'?uiText("Absteigend"):uiText("Aufsteigend")}</button></div><div data-report-cards aria-label="${esc(caption||'')}"></div>`;
-    const paged=mountPagedList(container.querySelector('[data-report-cards]'),{className:'cw-report-card-list '+(variant==='attack'?'report-matchup-list':variant==='player'||variant==='plan-member'?'report-player-list':'report-clan-list'),pageSize:limit,noun,remember});
+    const reportCards=container.querySelector('[data-report-cards]');
+    if(variant!=='attack')bindAnalysisDetails(reportCards);
+    const paged=mountPagedList(reportCards,{className:'cw-report-card-list '+(variant==='attack'?'report-matchup-list':variant==='player'||variant==='plan-member'?'report-player-list':'report-clan-list'),pageSize:limit,noun,remember});
     const getSorted=()=>{const col=columns.find(c=>c.key===key);return [...list].sort((a,b)=>{const x=col?.value(a),y=col?.value(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(dir==='desc'?-1:1);});};
     const draw=()=>paged.setItems(getSorted().map(r=>reportDataCard(r,columns,{variant})));
     bindSelect(container,"report-sort",v=>{key=v;if(remember)remember.key=key;draw();});

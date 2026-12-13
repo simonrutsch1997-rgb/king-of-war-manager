@@ -351,3 +351,10 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - .18: Test für Live-Clear, ersten Pflichtangriff, CWL, belegte und zeitlich unklare Planbindung ergänzt.
 - .19: Optionaler ereignisbezogener Grund in beiden Ansichten, dauerhafte Speicherung und idempotente Aufhebung/Wiederherstellung geprüft; administrative Sanktionen von unveränderten tatsächlichen Planverstoß- und Angriffszahlen getrennt. 
 - Produktivfreigabe nicht erfolgt. Finale browserbasierte Sichtprüfung aller Fundstellen und neuester Commits sowie produktive D1-Daten bleiben ausstehend. 
+
+### 6.3.6.5 – Ausklappbare analytische Spieler- und Clankarten (13.12.2026)
+
+- Die Kriegsanalyse verwendet für zusätzliche Kennzahlen in Spieler- und Clankarten einen gemeinsamen Detailbereich direkt unter der ausgewählten Kartenreihe. Pro Raster kann eine Karte geöffnet sein. Bei Breitenwechsel folgt der Bereich der neuen Zeile. Erneuter Klick, Schließen und Escape schließen ihn.
+- Geprüft wurden Kampfleistung, Angriffsquote, Statistiken, Prognosebilanz und Verstöße. Die Aktion erscheint nur bei zusätzlichen sichtbaren Kennzahlen. Einzelangriffe, Profilverlinkungen, reine KPI-Karten und bereits einspaltige Details behalten ihre Bedienung.
+- Lokal bestanden 652 Tests sowie die Browserprüfung cw-analysis mit Demo-Daten in DE/EN für Admin und Mitglied bei 1440, 768, 390 und 320 px. Geprüft wurden Zeilenposition, Rasterbreite, stabile Kartenmaße, Wechsel, Schließen und Größenänderungen. Die Demo konnte einzelne externe Clanwappen nicht laden.
+- Nächster Punkt 6.3.7 – Tabellen und Listen.

@@ -1012,6 +1012,52 @@ async function checkPlayerCards(){
  assert.deepEqual(errors,[]);
  console.log('Shared player cards OK',uiLanguage);
 }
+async function checkAnalysisDetails(page, width, route, role) {
+ const list=page.locator('.cw-report-card-list').filter({has:page.locator('.analysis-toggle')}).first();
+ const buttons=list.locator('.analysis-toggle');
+ const panel=list.locator('.analysis-details');
+ const bounds=()=>list.locator('.player-card-stat').evaluateAll(cards=>cards.map(card=>[card.offsetLeft,card.offsetWidth,card.offsetHeight]));
+ const before=await bounds();
+ await buttons.first().click();
+ await panel.waitFor({timeout:3000});
+ assert.deepEqual(await bounds(),before,route+' opening preserves all card sizes');
+ const verify=async()=>{
+  assert.equal(await panel.count(),1);
+  assert.ok(await panel.evaluate(el=>{
+   const list=el.parentElement;
+   const selected=list.querySelector('[aria-expanded=true]').closest('.player-card-stat');
+   const last=el.previousElementSibling;
+   return last.offsetTop===selected.offsetTop && el.offsetTop>=last.offsetTop+last.offsetHeight &&
+     Math.abs(el.offsetWidth-list.clientWidth)<=1 && el.scrollWidth<=el.clientWidth+1;
+  }),route+' full row '+width);
+ };
+ await verify();
+ if(role==='admin' && ['member-performance','attack-usage'].includes(route)){
+  await list.screenshot({path:`ui-artifacts/${uiLanguage}-expanded-${route}-${width}.png`});
+ }
+ if(await buttons.count()>1){
+  await buttons.last().click();
+  await verify();
+  assert.equal(await buttons.first().getAttribute('aria-expanded'),'false');
+  if(width===1440){
+   for(const nextWidth of [390,320,768,width]){
+    await page.setViewportSize({width:nextWidth,height:900});
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    await verify();
+   }
+  }
+ }
+ await page.keyboard.press('Escape');
+ assert.equal(await panel.count(),0);
+ await buttons.first().click();
+ await panel.locator('[data-close-analysis]').click();
+ assert.equal(await panel.count(),0);
+ await buttons.first().click();
+ await buttons.first().click();
+ assert.equal(await panel.count(),0);
+ assert.deepEqual(await bounds(),before);
+}
+
 // CW analysis: all accessible report pages, shared filters and responsive frames.
 async function checkCwAnalysis(){
  env.PREVIEW_SCENARIO='regular';
@@ -1024,7 +1070,7 @@ async function checkCwAnalysis(){
   assert.equal(response.status(),200);
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
   const reports=[['member-performance','mpKpis','#mpTable'],['attack-usage','auKpis','#auChart'],['war-stats','wsKpis','#wsMonths,#wsStars'],...(admin?[['predictions','prKpis','#prComparison'],['war-plan','wpKpis','.summary-frame-detail']]:[])];
-  for(const width of [1440,390]){
+  for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    await page.goto(base+'/#/wars/analysis');
    await page.locator('#mpKpis .kpi').first().waitFor({timeout:20000});
@@ -1055,6 +1101,9 @@ async function checkCwAnalysis(){
       assert.ok(await page.locator('#wpAttacksTable .dashboard-detail-matchup').count(),'shared attack matchup');
     }else{
       assert.ok(await page.locator('.report-clan-stat .clan-card-identity').count(),'shared clan identity');
+    }
+    if(route==='member-performance'||route==='attack-usage'||await page.locator('.analysis-toggle').count()){
+      await checkAnalysisDetails(page,width,route,role);
     }
     if(width===1440)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-analysis-'+role+'-'+route+'.png'});
     console.log('CW analysis OK',uiLanguage,role,width,route);

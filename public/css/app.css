@@ -2136,7 +2136,7 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
 
 /* CW analysis: responsive, sortable evidence cards. */
-.cw-report-card-list{display:grid;gap:8px;align-items:stretch}
+.cw-report-card-list{display:grid;gap:8px;align-items:stretch;align-content:start}
 .cw-report-card-list.report-player-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .cw-report-card-list.report-clan-list{display:flex;flex-wrap:wrap;gap:10px}
 .report-clan-list>.player-card-stat{flex:1 1 max(min(100%,310px),calc((100% - 20px)/3))}
@@ -3700,7 +3700,17 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 }
 
 /* Analytical reports reuse the matrix card; disclosure is a fourth independent row. */
-.player-card-stat:has(>.report-card-details){grid-template-rows:auto 1fr auto auto}
+.report-player-list>.player-card-stat:only-of-type{grid-column:1/-1}
+.player-card-stat:has(>.analysis-toggle){grid-template-rows:auto 1fr auto auto}
+.analysis-toggle{display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;padding:6px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text-2);font:600 12px var(--font);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.analysis-toggle:is(:hover,[aria-expanded=true]){color:var(--accent)}
+.analysis-toggle[aria-expanded=true] span{transform:rotate(90deg)}
+.player-card-stat:has(>.analysis-toggle[aria-expanded=true]):not(.player-card-loss,.player-card-warn){border-color:var(--accent)}
+.analysis-details{flex:0 0 100%;min-width:0;padding:12px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface-2)}
+.analysis-details-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.analysis-details-head .card-title{font-size:14px;overflow-wrap:anywhere;min-width:0}
+.analysis-details .cw-report-data-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px}
+@media(max-width:480px){.analysis-details .cw-report-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-toggle{min-height:44px}}
 .report-clan-stat .player-stat-footer .badge{max-width:100%;white-space:normal}
 
 .dashboard-detail-matchup[data-report-violation]{border-color:var(--bad)}
