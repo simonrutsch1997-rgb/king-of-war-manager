@@ -917,6 +917,29 @@ async function checkClanCards(){
  assert.deepEqual(errors,[]);
 }
 
+async function checkRosterAlignment(page,width){
+ // Compare identical players so missing details are the only variable.
+ const positions=await page.locator('.member-grid').evaluate(grid=>{
+  const original=grid.querySelector('.roster-analysis:has(>.analysis-toggle)');
+  const plain=grid.querySelector(':scope > .member-card, :scope > .roster-analysis:not(:has(>.analysis-toggle))');
+  if(!plain)throw new Error('Missing roster fixture without details');
+  const pair=grid.cloneNode(false);
+  const withAction=original.cloneNode(true), withoutAction=plain.cloneNode(false);
+  const copy=original.querySelector('.member-card').cloneNode(true);
+  pair.append(withAction,plain.matches('.member-card')?copy:withoutAction);
+  if(!plain.matches('.member-card'))withoutAction.append(copy);
+  grid.before(pair);
+  const offsets=[...pair.querySelectorAll('.member-card')].map(card=>{
+   const top=card.getBoundingClientRect().top;
+   return [...card.querySelectorAll('.member-core-kpis,.member-section-label,.member-kpi-row,.member-tool-status')].map(el=>Math.round(el.getBoundingClientRect().top-top));
+  });
+  pair.remove();
+  return offsets;
+ });
+ assert.ok(positions[0].length>=5);
+ assert.deepEqual(positions[0],positions[1],'Roster section offsets at '+width);
+}
+
 async function checkDetailGrids(page,context,role){
  const routes=[['members','.member-grid'],['games','.raid-participants'],['raids','.raid-participants']];
  if(role==='admin'){
@@ -926,6 +949,7 @@ async function checkDetailGrids(page,context,role){
   routes.push(['members/'+clan.memberList[0].tag.slice(1),'.war-clan-grid'],['','.benchmark-combat'],['members/matrix','.matrix-detail-grid'],['raids/combat/'+encodeURIComponent(raid.startTime),'.raid-encounters'],['cwl/rounds/'+season+'/3','.cwl-round-summary']);
  }
  for(const [route,selector] of routes){
+  if(process.env.UI_SCOPE==='roster-layout'&&route!=='members')continue;
   console.log('Detail grids',role,route);
   await page.goto(base+'/?details='+role+'#/'+route);
   if(route==='members/matrix')await page.locator('[data-matrix-zone="all"]').click();
@@ -937,6 +961,7 @@ async function checkDetailGrids(page,context,role){
   await page.evaluate(()=>document.fonts.ready);
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
+   if(role==='admin'&&route==='members')await checkRosterAlignment(page,width);
    await checkAnalysisDetails(page,width,route,role,selector);
   }
  }
@@ -953,7 +978,7 @@ async function checkPlayerCards(){
   const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(res.status(),200,role);
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
-  if(process.env.UI_SCOPE==='analysis-details'){
+  if(['analysis-details','roster-layout'].includes(process.env.UI_SCOPE)){
    await checkDetailGrids(page,context,role);
    await context.close();
    continue;
@@ -1274,7 +1299,7 @@ try{
   await checkCwAnalysis();
  }else if(process.env.UI_SCOPE==='cw-tasks'){
   await checkCwPersonalTasks();
- }else if(['player-cards','analysis-details'].includes(process.env.UI_SCOPE)){
+ }else if(['player-cards','analysis-details','roster-layout'].includes(process.env.UI_SCOPE)){
   await checkPlayerCards();
  }else if(process.env.UI_SCOPE==='planner-fix'){
   await checkCwlPlannerFollowup();

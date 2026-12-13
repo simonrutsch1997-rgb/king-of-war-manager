@@ -117,7 +117,8 @@ function combatDetails(m,p,mode,admin=false){
 }
 function rosterEntry(m,p,mode,admin,html){
     const details=combatDetails(m,p,mode,admin);
-    return details?'<article class="roster-analysis">'+html+details+'</article>':html;
+    // Reserve the same footer for every current player, including missing evidence.
+    return p?'<article class="roster-analysis">'+html+details+'</article>':html;
 }
 function performanceMetrics(mode,p,r,profile,admin,categories){
     const row=(items)=>`<div class="member-kpi-row">${items.map(a=>metric(...a)).join('')}</div>`;
