@@ -437,22 +437,43 @@ export function warRow(e,{visual=false}={}) {
     return `<div class="war-row${visual?' cw-history-card':''}">${inner}</div>`;
 }
 
+export function offenseComparisonHtml(input){
+    const {rosters,size,phase,start}=input;
+    const now=Date.now(),cutoff=phase==='ended'?+parseCoc(start):now;
+    const pending=phase==='preparation'&&+parseCoc(start)>now;
+    const latest=new Map();
+    for(const p of store.matchupProfiles||[]){
+        const at=Date.parse(p.at),key=p.tag+'|'+p.th;
+        if(Number.isFinite(p.score)&&at<=cutoff&&cutoff-at<=6*86400000&&at>(latest.get(key)?.at??-Infinity)){
+            latest.set(key,{at,score:p.score});
+        }
+    }
+    const sides=rosters.map((members,i)=>{
+        const values=members.map(([tag,th])=>latest.get(tag+'|'+th)?.score).filter(Number.isFinite);
+        const count=values.length;
+        const mean=count?values.reduce((sum,n)=>sum+n,0)/count:null;
+        const coverage='<small class="note">('+count+'/'+size+')</small>';
+        const waiting=i===1&&pending&&members.length>0&&count<members.length;
+        const text=count?num(mean,1)+' % '+coverage:waiting?'<small>'+uiText("Erfassung läuft")+' '+coverage+'</small>':'—';
+        return {text,ratio:mean===null?null:mean/100,waiting};
+    });
+    const html=warComparisonMetricHtml(uiText("Offensivausbau"),sides[0].text,sides[1].text,sides[0].ratio,sides[1].ratio,'dashboard-war-metric');
+    // Preserve the exact comparison roster when refreshing an open plan in place.
+    return sides[1].waiting?html.replace('<div ', '<div data-pending-offense="'+esc(JSON.stringify(input))+'" '):html;
+}
+
 export function overviewWarComparison(war,phase,forecast=null,dashboard=false){
     const sides=[war.clan,war.opponent],th=sides.map(s=>townHallStats(s.members||[]));
     const stats=sides.map(s=>attackStatistics((s.members||[]).flatMap(m=>(m.attacks||[]).map(a=>({...a,destruction:a.destructionPercentage})))));
     const format=v=>v==null?'—':num(v,1);
     const row=(label,a,b,x,y)=>warComparisonMetricHtml(label,a,b,x,y,'dashboard-war-metric');
     const upcoming=['future','preparation'].includes(phase);
-    const now=Date.now(),cutoff=phase==='ended'?+parseCoc(war.startTime):now;
-    const profiles=store.matchupProfiles||[];
-    const offense=sides.map(side=>{
-        const values=(side.members||[]).map(m=>profiles.filter(p=>p.tag===m.tag&&p.th===(m.townhallLevel??m.townHallLevel??m.th)&&Number.isFinite(p.score)&&Date.parse(p.at)<=cutoff&&cutoff-Date.parse(p.at)<=6*86400000).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]?.score).filter(Number.isFinite);
-        return values.length?num(values.reduce((a,b)=>a+b,0)/values.length,1)+' % <small class="note">('+values.length+'/'+war.teamSize+')</small>':'—';
-    });
+    const rosters=sides.map(side=>(side.members||[]).map(m=>[m.tag,m.townhallLevel??m.townHallLevel??m.th]));
+    const offense=offenseComparisonHtml({rosters,size:war.teamSize,phase,start:war.startTime});
     const metrics=upcoming?[forecast?.us,forecast?.them]:stats.map((stat,i)=>Number.isInteger(sides[i].attacks)&&stat.used===sides[i].attacks?stat:null);
     return '<div class="dashboard-war-comparison'+(dashboard?' dashboard-round-comparison-slot':'')+("\"><div class=\"dashboard-war-metric-label\">"+uiText("Kadervergleich")+"</div>")+
         row(uiText("Ø TH"),...th.map(t=>war.teamSize&&t.known===war.teamSize?format(t.average):'—'),...th.map(t=>war.teamSize&&t.known===war.teamSize?t.average/18:null))+
-        row(uiText("Offensivausbau"),...offense,...offense.map(v=>v==='—'?null:parseFloat(v.replace(',','.'))/100))+
+        offense+
         row(upcoming?uiText("Ø Sterne / Angriff · Prognose"):uiText("Ø Sterne / Angriff"),...metrics.map(t=>format(t?.avgStars)),...metrics.map(t=>Number.isFinite(t?.avgStars)?t.avgStars/3:null))+
         row(upcoming?uiText("Dreierquote · Prognose"):uiText("Dreierquote"),...metrics.map(t=>Number.isFinite(t?.tripleRate)?num(t.tripleRate*100,1)+'%':'—'),...metrics.map(t=>t?.tripleRate))+'</div>';
 }

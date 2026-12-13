@@ -824,7 +824,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .cwl-planner-table .cwl-slot-assigned { color:var(--good); border-color:var(--good); font-weight:700; }
 .cwl-planner-table .cwl-slot-off { color:var(--bad); border-color:var(--bad); }
 
-.cwl-availability { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-top:12px; }
+.cwl-availability { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:12px; }
 .cwl-availability label { display:flex; align-items:center; gap:8px; }
 .cwl-opponent-forecast { margin-block:12px; }
 .cwl-opponent-forecast summary { cursor:pointer; }
@@ -1548,7 +1548,7 @@ details.disclosure > div { padding-bottom: 14px; }
 .matrix-cell-action {margin-top:auto;color:var(--zone);font-size:11px;font-weight:600}
 .matrix-selection {margin:0;min-width:0}
 .matrix-detail-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
-.matrix-detail-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+.matrix-detail-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}
 .matrix-unknown-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface-2);color:var(--text-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;font:inherit;cursor:pointer;text-align:left}
 .matrix-unknown-toggle[aria-pressed=true] {outline:2px solid var(--accent)}
 /* Profile-only layout. Do not change global cards/grids. */
@@ -1584,7 +1584,7 @@ details.disclosure > div { padding-bottom: 14px; }
 
 /* Compact selected-player cards; the four matrix fields remain unchanged. */
 .matrix-detail-head {margin-bottom:10px}
-.matrix-detail-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
+.matrix-detail-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
 
 
 
@@ -1750,10 +1750,10 @@ main .table-scroll-hint[hidden] {display:none;}
 .operational-card .kpis {grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .operational-card details {border-top:1px solid var(--line);padding-top:10px}
 .operational-card summary {cursor:pointer;font-weight:600}
-.operational-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:6px;margin-top:8px}
+.operational-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:6px;margin-top:8px}
 
 /* Enemy scouting: compact, responsive tactical roster. */
-.scout-roster-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px; }
+.scout-roster-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:10px; }
 .scout-roster-card { min-width:0; text-align:left; color:inherit; font:inherit; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:12px; cursor:pointer; display:grid; gap:10px; }
 .scout-roster-card:hover,.scout-roster-card[aria-pressed=true] { border-color:var(--accent); }
 .scout-card-top { display:flex; align-items:center; gap:9px; min-width:0; }
@@ -1825,7 +1825,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-plan-target{flex-wrap:wrap}
 .member-plan-target .li-main{flex:1;min-width:0;overflow-wrap:anywhere}
 @media(max-width:599px){.member-plan-row{grid-template-columns:minmax(0,1fr)}.member-plan-row>.stack{border-top:1px solid var(--line);padding-top:8px}}
-.live-opponent-dialog{width:min(720px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.live-opponent-dialog{width:min(800px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .live-opponent-dialog::backdrop{background:#0009}
 .opponent-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
 .opponent-levels>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line);min-width:0}
@@ -1893,11 +1893,8 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-player-name:hover,.tf-chip-text.player-link:hover,.member-plan-target .opponent-link:hover {color:var(--accent);text-decoration:underline}
 .cw-player-name:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 .cw-profile-section{display:grid;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-width:0}
-.cw-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
-.cw-profile-metric{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
-.cw-profile-metric strong{font-size:16px;line-height:1.35}
+.cw-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cw-profile-attack{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.cw-profile-levels{padding:10px;min-width:0}
 .live-opponent-dialog .card-head>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:599px){.cw-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cw-profile-attack{flex-wrap:wrap}.cw-profile-section{gap:10px}}
 .scout-result-strip{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
@@ -1947,7 +1944,6 @@ main .table-scroll-hint[hidden] {display:none;}
     margin:0;padding:16px;align-items:flex-start;
     background:var(--surface);border-bottom:1px solid var(--line);min-width:0;
 }
-.cw-opponent-head > .row {flex:1;min-width:0;align-items:center}
 .cw-opponent-head .th-img {flex:none}
 .cw-opponent-head [data-close] {flex:none;white-space:nowrap;min-height:44px}
 .cw-opponent-scroll {overflow:auto;overscroll-behavior:contain;min-height:0;min-width:0;padding:12px 16px 16px}
@@ -1971,8 +1967,6 @@ main .table-scroll-hint[hidden] {display:none;}
     .cw-target-action-row .tf-chip {height:auto;max-width:100%;min-height:32px}
     .cw-target-change {min-height:44px}
 }
-.cw-opponent-head {flex-wrap:nowrap}
-.cw-opponent-head .card-title {overflow-wrap:anywhere;white-space:normal}
 
 /* Target names must not wrap or force the action buttons out of their row. */
 .cw-plan-target-group {width:100%;min-width:0}
@@ -2136,13 +2130,16 @@ main .table-scroll-hint[hidden] {display:none;}
 @media(max-width:600px){.cw-strategy-grid{grid-template-columns:1fr}.cw-editor-step{padding:10px}.cw-editor-save{bottom:0}.cw-history-card{padding:10px}}
 
 /* CW analysis: responsive, sortable evidence cards. */
-.cw-report-card-list{display:grid;gap:8px;align-items:stretch}
-.cw-report-card-list.report-player-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
-.cw-report-card-list.report-clan-list{display:flex;flex-wrap:wrap;gap:10px}
-.report-clan-list>.player-card-stat{flex:1 1 max(min(100%,310px),calc((100% - 20px)/3))}
+.cw-report-card-list{display:grid;gap:8px;align-items:stretch;align-content:start}
+.cw-report-card-list.report-player-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
+.cw-report-card-list.report-clan-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(310px,calc((100% - 20px)/3))),1fr));gap:10px}
+.report-clan-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:32px}
+.report-clan-heading .card-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.report-clan-heading .report-outcome{grid-area:1/2;white-space:nowrap;display:flex;align-items:center}
+.report-clan-heading .badge{justify-self:end;white-space:nowrap}
+.report-clan-heading .cw-forecast-prob{grid-column:1/-1}
+.report-clan-stat .report-card-foot-item{display:inline-block}
 .report-matchup-list{grid-template-columns:minmax(0,1fr)}
-.report-card-details{margin:0;border-top:1px solid var(--line);padding-top:8px;min-width:0}
-.report-card-details summary{font-size:12px;font-weight:600;overflow-wrap:anywhere}
 .report-card-foot-item{display:inline;overflow-wrap:anywhere}
 .report-attack-verdict{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .report-attack-verdict .why{min-width:0;overflow-wrap:anywhere}
@@ -2204,7 +2201,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-action { grid-column:1 / -1; display:flex; justify-content:flex-end; }
 .cwl-future-match { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:var(--radius-sm); }
 /* Shared compact cards use the same responsive grid in event and task lists. */
-.operational-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
+.operational-list {grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
 @media(max-width:600px){ #cwlBody .cwl-overview-layout {gap:16px} .cwl-round-action .btn{width:100%;text-align:center} }
 
 /* CWL planner: visual hierarchy, compact cards, shared responsive table paging. */
@@ -2224,7 +2221,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-round-panel {gap:14px}
 .cwl-round-prognosis {padding:12px;background:var(--surface-2);border-radius:var(--radius-sm)}
 .cwl-round-prognosis .cwl-simulation-round {margin:0}
-.cwl-planner-match-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.cwl-planner-match-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
 .cwl-planner-match {display:grid;gap:12px;min-width:0}
 .cwl-planner-match-side {min-width:0}
 .cwl-planner-match-side + .cwl-planner-match-side {border-left:1px solid var(--line);padding-left:12px}
@@ -2234,7 +2231,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-planner-match .field,.cwl-planner-match .select {width:100%;min-width:0;max-width:100%}
 .cwl-reward-progress details {border-top:1px solid var(--line);padding-top:12px}
 .cwl-reward-progress summary {cursor:pointer;font-weight:600}
-.cwl-reward-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+.cwl-reward-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
 .cwl-reward-card {display:grid;gap:8px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;min-width:0}
 .cwl-reward-card .row strong {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cwl-reward-card .row-wrap {justify-content:space-between;font-size:12px}
@@ -2259,7 +2256,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-planner-layout .cwl-planner-scroll {overflow:visible}
 .cwl-planner-layout .cwl-planner-table {display:block;min-width:0!important;width:100%!important;table-layout:auto!important}
 .cwl-planner-layout .cwl-planner-table colgroup,.cwl-planner-layout .cwl-planner-table thead {display:none}
-.cwl-planner-layout .cwl-planner-table tbody {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.cwl-planner-layout .cwl-planner-table tbody {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .cwl-planner-layout .cwl-planner-table tbody tr {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;align-content:start}
 .cwl-planner-layout .cwl-planner-table tbody tr.cwl-selected {border-color:var(--accent-solid)}
 .cwl-planner-layout .cwl-planner-table tbody td {display:block;position:static!important;padding:0;border:0;min-width:0;white-space:normal!important;overflow-wrap:anywhere;background:transparent!important;grid-column:span 2}
@@ -2386,7 +2383,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .cwl-key-line {width:23px;border-top:3px solid var(--series-1)}
 .cwl-key-line.dashed {border-top-style:dashed}
 .cwl-key-band {width:23px;height:12px;background:var(--series-1);opacity:.2;border-radius:2px}
-.cwl-progression-legend {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
+.cwl-progression-legend {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
 .cwl-progression-clan {display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
 .cwl-progression-clan.is-own {border-color:var(--series-1)}
 .cwl-progression-clan > i {width:4px;height:22px;border-radius:2px;flex:none}
@@ -2460,7 +2457,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .member-kpi-card .member-identity .li-main {min-width:0}
 .member-kpi-card .member-identity .li-title {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .member-kpi-card .member-identity .member-new-badge {color:var(--info);border-color:var(--info);vertical-align:middle}
-.member-kpi-card .member-card-metrics {grid-template-rows:auto auto 1fr auto;gap:10px}
+.member-kpi-card .member-card-metrics {grid-auto-rows:max-content;align-content:start;gap:10px}
 .member-alert-strip {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:34px;padding:7px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--activity-status-color,var(--muted));font-size:12px;min-width:0}
 .member-alert-strip strong,.member-alert-strip span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .member-alert-strip span {font-size:11px;color:var(--muted)}
@@ -3185,7 +3182,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 }
 
 .raid-participants { margin-top:12px; }
-:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
+:is(.matrix-detail-grid,.war-clan-grid,.raid-participants,.operational-list.player-stat-grid) {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
 
 .raid-week-layout { gap:16px; }
 .raid-week-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -3214,7 +3211,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-encounter-numbers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .raid-encounter-numbers > div { display:grid; gap:3px; font-variant-numeric:tabular-nums; }
 .raid-encounter-details,.raid-district { border-top:1px solid var(--line); padding-top:8px; }
-.raid-encounter summary { cursor:pointer; }
+.raid-encounter summary,.raid-district summary { cursor:pointer; }
 .raid-district { margin-top:8px; }
 .raid-district summary,.raid-hit-list li { display:grid; grid-template-columns:minmax(0,1fr) 5rem 4rem; align-items:center; gap:6px; font-size:13px; font-variant-numeric:tabular-nums; }
 .raid-district summary strong { overflow-wrap:anywhere; }
@@ -3266,8 +3263,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .dashboard-forecast-grid .dashboard-war-metric>span{overflow-wrap:anywhere}
 .dashboard-war-usage-label strong{font-weight:600}
 
-.dashboard-departed-players{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.dashboard-departed-players>.dashboard-departed-player{flex:1 1 min(100%,240px)}
+.dashboard-departed-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
 
 /* Shared dashboard war card. CWL adds only subgrid placement above. */
 .dashboard-unified-war{display:grid;gap:0;padding:0;min-height:0;min-width:0;align-items:stretch}
@@ -3616,8 +3612,8 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .player-stat-footer .note {font-size:inherit}
 @media(max-width:480px){.player-card-stat {padding:8px;gap:6px}.player-stat-values {gap:4px}.player-stat-values>span {font-size:10px}}
 
-@media(max-width:480px){:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:340px){:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){:is(.matrix-detail-grid,.war-clan-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:340px){:is(.matrix-detail-grid,.war-clan-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:minmax(0,1fr)}}
 
 /* Roster cards: shared TH distribution (dashboard, planner and scouting). */
 .th-summary-levels.roster-distribution {display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;padding:0;margin:12px 0 0;border:0;min-height:0}
@@ -3700,7 +3696,15 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 }
 
 /* Analytical reports reuse the matrix card; disclosure is a fourth independent row. */
-.player-card-stat:has(>.report-card-details){grid-template-rows:auto 1fr auto auto}
+.analysis-toggle{display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;padding:6px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text-2);font:600 12px var(--font);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.analysis-toggle:is(:hover,[aria-expanded=true]){color:var(--accent)}
+.analysis-toggle[aria-expanded=true] span{transform:rotate(90deg)}
+.player-card-stat:has(>.analysis-toggle[aria-expanded=true]):not(.player-card-loss,.player-card-warn){border-color:var(--accent)}
+.analysis-details{flex:0 0 100%;min-width:0;padding:12px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface-2)}
+.analysis-details-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.analysis-details-head .card-title{font-size:14px;overflow-wrap:anywhere;min-width:0}
+.analysis-details .cw-report-data-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px}
+@media(max-width:480px){.analysis-details .cw-report-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-toggle{min-height:44px}}
 .report-clan-stat .player-stat-footer .badge{max-width:100%;white-space:normal}
 
 .dashboard-detail-matchup[data-report-violation]{border-color:var(--bad)}
@@ -3929,3 +3933,94 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 
 .rule-event-reason{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 .rule-event-main small{display:block;overflow-wrap:anywhere}
+
+/* Shared disclosures stay outside the profile link and occupy their own row. */
+.analysis-profile{display:grid;min-width:0;color:inherit;text-decoration:none}
+.analysis-profile:hover .player-identity-name{color:var(--accent)}
+.analysis-toggle{text-align:start;overflow-wrap:anywhere;line-height:1.3}
+.analysis-details{grid-column:1/-1}
+.war-clan-grid{margin-top:12px}
+.member-kpi-hero small .member-war-sample{white-space:normal;overflow-wrap:anywhere}
+.cg-player-progress.reached .note{color:var(--good)}
+.cg-player-progress.pending .note{color:var(--warn)}
+.raid-gold-rate{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;margin-bottom:6px;font-size:11px}
+.raid-gold-rate b{font-variant-numeric:tabular-nums;color:var(--text)}
+.raid-participant:has(.raid-gold-rate){grid-template-rows:auto auto 1fr auto}
+.public-member-metrics>.member-combat-sample{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:space-between;color:var(--muted)}
+
+/* Short evidence stays inside the card. Only the expanded panel spans the list. */
+.analysis-inline{border-top:1px solid var(--line);padding-top:8px;min-width:0}
+.analysis-inline>.cw-report-metric:only-child{grid-column:1/-1}
+.analysis-inline .cw-report-metric strong{font-size:13px}
+.player-card-stat:has(>.analysis-inline),.player-card-stat:has(>.analysis-toggle){grid-template-rows:auto auto 1fr auto}
+.player-card-stat:has(>.analysis-inline)>.analysis-inline{align-self:start}
+.war-clan-grid>.player-card-stat,.matrix-detail-grid>.player-card-stat,.cw-report-card-list>.player-card-stat{grid-template-rows:auto auto 1fr auto}
+.report-attack-context,.cwl-usage-evidence{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;overflow-wrap:anywhere;min-width:0}
+.report-attack-context{margin-bottom:7px}
+.report-attack-context>span,.report-attack-context .clan-card-identity{min-width:0;max-width:100%}
+.report-attack-context .card-title{font-size:12px}
+.cwl-usage-evidence{justify-content:space-between}
+.cwl-usage-evidence b{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.benchmark-combat-summary .analysis-inline{margin-top:12px;gap:12px}
+.benchmark-combat-summary .analysis-inline strong{font-size:18px}
+@supports (grid-template-rows:subgrid){
+  .war-clan-grid>.player-card-stat{grid-row:span 4;grid-template-rows:subgrid}
+  .war-clan-grid>.player-card-stat>:first-child{align-self:stretch}
+}
+
+/* Opponent profile: a single fixed header, independent of the selected panel. */
+.live-opponent-dialog[open]{height:min(790px,calc(100dvh - 24px))}
+.cw-opponent-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.cw-opponent-head [data-close]{width:44px;font-size:22px}
+.cw-opponent-head .player-identity-name{font-size:17px;white-space:normal;overflow-wrap:anywhere}
+.cw-opponent-head .seg{display:grid;grid-template-columns:1fr 1.4fr 1fr;width:100%;min-width:0}
+.cw-opponent-head .seg button{padding:5px 2px;min-width:0;min-height:40px}
+.cw-opponent-head .note{min-height:22px}
+.opp-line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;overflow-wrap:anywhere}
+.cw-opponent-scroll{scrollbar-gutter:stable;overflow-wrap:anywhere}
+.cw-opponent-scroll .note,.cw-opponent-scroll .card-title{margin:0}
+.cw-opponent-scroll .cw-profile-section:first-child{border-top:none;padding-top:0}
+.cw-opponent-scroll .cw-profile-section{gap:9px}
+.cw-profile-grid .compact-kpi{background:var(--surface-2);border-radius:var(--radius-sm);padding:10px;display:grid;grid-template-rows:auto 1fr auto}
+.cw-profile-grid .compact-kpi:only-child{grid-column:1/-1}
+.cw-profile-grid .kpi-value{align-self:center}
+.cw-profile-grid .kpi-sub{display:grid;gap:6px;justify-items:start}
+.cw-opponent-scroll .atk-bar{display:block;width:100%;height:5px;margin:0}
+.cw-opponent-scroll .atk-bar>span{display:block;height:100%}
+.opp-more{padding:8px 0}
+.opp-more summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--text);min-height:28px;line-height:28px}
+.opp-more[open]>summary{margin-bottom:8px}
+.opp-more summary .opp-line{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
+.opp-more summary .atk-bar{margin-top:5px}
+.opp-more + .opp-more{border-top:1px solid var(--line)}
+.cw-opponent-scroll .cw-profile-attack>strong{flex:none}
+@media(max-width:480px){
+ .cw-opponent-head .seg button{font-size:12px;min-height:44px}
+ .cw-profile-grid .compact-kpi{padding:8px;--kpi-value-size:18px}
+ .cw-opponent-scroll .badge{white-space:normal}
+ .cw-opponent-scroll .opp-line .badge{flex-shrink:0;max-width:45%}
+}
+@media(max-width:360px){
+ .cw-opponent-head .seg{grid-template-columns:1fr 1.55fr .85fr}
+ .cw-opponent-head .seg button{font-size:11px}
+}
+@supports (grid-template-rows:subgrid){
+ .cw-profile-grid .compact-kpi{grid-row:span 3;grid-template-rows:subgrid;row-gap:4px}
+ .cw-profile-grid .kpi-sub{align-self:end}
+}
+@media(min-width:740px){
+ .opp-overview:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+ .opp-overview>.opp-more{grid-column:1/-1;border-top:1px solid var(--line)}
+ .opp-overview .compact-kpi{--kpi-value-size:19px}
+ .opp-overview>[data-rating]:first-child+.cw-profile-section{border-top:none;padding-top:0}
+}
+/* Share the title, identity, metrics and disclosure tracks across both sides. */
+@media(min-width:740px){
+ @supports (grid-template-rows:subgrid){
+  .opp-overview>.opp-comparison:first-child + [data-rating]{display:contents}
+  .opp-overview:has(>.opp-comparison:first-child) .opp-comparison{
+   grid-row:span 4;grid-template-rows:subgrid;align-self:stretch;align-items:start
+  }
+  .opp-overview:has(>.opp-comparison:first-child) .opp-comparison>.cw-profile-grid{align-self:stretch}
+ }
+}

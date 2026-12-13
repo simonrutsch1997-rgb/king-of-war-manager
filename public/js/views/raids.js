@@ -1,3 +1,4 @@
+import {analysisMetrics,analysisDetailsHtml} from './analysisDetails.js';
 import {clanIdentityHtml} from './clanCard.js';
 import {playerIdentityHtml,playerStatCardHtml,playerProfileHref} from './playerCard.js';
 import {eventTownHalls,validEventHall,playerEventHall} from './event-player-summary.js';
@@ -97,7 +98,14 @@ export function raidMemberCard(m,raid,status) {
     const eventTh=m.townHallLevel??m.townhallLevel??raid.rosterTownHalls?.[m.tag];
     const th=raidTownHall(m,raid);
     const membership=raidMembershipLabel(m.tag,raid);
-    return playerStatCardHtml({name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',meta:eventTh?'TH '+th:th?uiText('Zuletzt TH')+' '+th:'',metrics:[{value:fraction(m.attacks,m.limit),label:uiText('Angriffe')},{value:num(m.capitalResourcesLooted),label:uiText('Hauptstadtgold')}],footerHtml:raidMembershipBadge(membership)+(status&&status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?' · '+esc(uiText(status)):''),tone:membership==='Ausgetreten'?'loss':null});
+    const rows=[];
+    const gold=m.attacks>0&&Number.isFinite(m.capitalResourcesLooted)?num(m.capitalResourcesLooted/m.attacks,1):'—';
+    if(m.attacks>0&&Number.isFinite(m.avgStars)){
+        if(Number.isFinite(m.stars))rows.push([tr('Stars'),num(m.stars)]);
+        if(m.attacks>1)rows.push([uiText('Ø Sterne'),num(m.avgStars,2)]);
+        if(Number.isFinite(m.damage))rows.push([uiText('Ø Zerstörung'),num(m.damage,1)+'%']);
+    }
+    return playerStatCardHtml({detailHtml:analysisMetrics(m.name||m.tag,rows),name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',meta:eventTh?'TH '+th:th?uiText('Zuletzt TH')+' '+th:'',metrics:[{value:fraction(m.attacks,m.limit),label:uiText('Angriffe')},{value:num(m.capitalResourcesLooted),label:uiText('Hauptstadtgold')}],footerHtml:'<span class="raid-gold-rate">'+uiText('Gold je Angriff')+' <b>'+gold+'</b></span>'+raidMembershipBadge(membership)+(status&&status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?' · '+esc(uiText(status)):''),tone:membership==='Ausgetreten'?'loss':null});
 }
 
 export function playerRows(raid) {
@@ -139,7 +147,7 @@ export function raidCombatCards(raid, defense) {
             <header>${clanIdentityHtml({name:r.clan,badgeUrls:{small:r.badge}},{headingLevel:3,subtitle:uiText("Clan-Level")+' '+num(r.level)})}</header>
             <div class="raid-encounter-numbers"><div><span class="note">${uiText("Angriffe")}</span><strong>${num(r.attacks)}</strong></div><div><span class="note">${districtLabel}</span><strong>${fraction(r.destroyed,r.districts)}</strong></div></div>
             <div class="overview-meter" aria-hidden="true">${ratio==null?'':`<i style="width:${ratio}%"></i>`}</div>
-            ${Array.isArray(districts)&&districts.length?`<details class="raid-encounter-details"><summary>${uiText("Bezirke ansehen")}</summary>${districts.map(d=>districtDetails(d,raid,defense)).join('')}</details>`:("<div class=\"raid-encounter-details note\">"+uiText("Keine Bezirksdetails erfasst.")+"</div>")}
+            ${Array.isArray(districts)&&districts.length?analysisDetailsHtml(r.clan,districts.map(d=>districtDetails(d,raid,defense)).join(''),uiText("Bezirke ansehen")):("<div class=\"raid-encounter-details note\">"+uiText("Keine Bezirksdetails erfasst.")+"</div>")}
         </article>`;
     }).join('');
     return {metrics, cards:cards || '<p class="card">'+(known?(defense?uiText("Keine Überfälle auf unsere Hauptstadt."):uiText("Keine eigenen Überfälle.")):(defense?uiText("Verteidigungsprotokoll fehlt."):uiText("Angriffsprotokoll fehlt.")))+'</p>'};

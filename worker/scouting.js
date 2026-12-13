@@ -2,7 +2,7 @@ import { CocApi, encodeTag } from './coc.js';
 import { getClan } from './api.js';
 import { clanWarProfile, summarizeWarLog } from './opponent.js';
 import { isDemoPreview, isSnapshotPreview } from './preview.js';
-import { offenseScore, profileStatement, historyStatement, PROFILE_TTL, demoPlayer, compactPlayer } from './offense.js';
+import { isPet, offenseScore, profileStatement, historyStatement, PROFILE_TTL, demoPlayer, compactPlayer } from './offense.js';
 
 const warSide = (war, tag) => war.clan?.tag === tag ? war.clan : war.opponent?.tag === tag ? war.opponent : null;
 
@@ -96,5 +96,5 @@ export async function liveOpponent(env, warId, tag, getPlayer = t => new CocApi(
     const raw=reusable?JSON.parse(cached.data):isSnapshotPreview(env)?null:demo?{...demoPlayer(tag,enemy.townhallLevel),name:enemy.name,clan:{tag:war.opponent.tag,name:war.opponent.name}}:await getPlayer(tag);
     if(!raw||raw.tag!==tag)return null;
     const p=compactPlayer(raw);
-    return {...p,league:raw.leagueTier?.name||raw.league?.name||null,offense:offenseScore(p),fetchedAt:reusable?cached.fetched_at:new Date().toISOString(),demo,snapshot:isSnapshotPreview(env)};
+    return {...p,petNames:p.troops?.filter(t=>isPet(t.name)).map(t=>t.name)??[],leagueId:raw.leagueTier?.id??raw.league?.id,league:raw.leagueTier?.name||raw.league?.name||null,offense:offenseScore(p),fetchedAt:reusable?cached.fetched_at:new Date().toISOString(),demo,snapshot:isSnapshotPreview(env)};
 }

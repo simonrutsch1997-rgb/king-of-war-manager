@@ -58,8 +58,12 @@ function playerStatus(r,s){
 export function playerTile(r,s,href=playerLink(r.tag)){
     const c=gameRewardConfig(s),value=pointsText(r.points,r.partial),label=playerStatus(r,s),pct=r.points==null?0:Math.min(100,100*r.points/c.maxPoints);
     const progress=r.points==null?'—':(r.partial&&pct<100?'≥ ':'')+num(Math.floor(pct),0)+'%';
+    const pending=isLive(s)&&!r.partial&&Number.isFinite(r.points)&&r.points>0&&r.points<c.bonusPoints;
+    const gap=pending?c.bonusPoints-r.points:null;
+    const caption=pending?(gap===1?uiText("Noch 1 Punkt bis zum Bonus"):uiText("Noch {0} Punkte bis zum Bonus").replace('{0}',num(gap)))+(c.limitsConfirmed?'':' '+uiText('(Richtwert)')):label;
+    const tone=r.points>=c.bonusPoints?'reached':pending?'pending':'';
     return playerStatCardHtml({name:r.name,tag:r.tag,th:r.townHall,href,className:'raid-participant cg-player',metaHtml:(r.townHall?'TH '+r.townHall:'')+(r.inClan?'':' <span class="player-card-status-loss">'+esc(uiText('Ausgetreten'))+'</span>'),metrics:[{value,label:uiText('Punkte')},{value:progress,label:uiText('Fortschritt')}],tone:r.inClan?null:'loss',
-        footerHtml:'<span class="cg-player-progress"><span class="bar-track">'+(r.points==null?'':'<span class="bar-fill" style="width:'+pct+'%"></span>')+'</span><span class="note">'+esc(label)+(r.eligible===false?(" "+uiText("· Nicht im Startkader")):'')+'</span></span>'});
+        footerHtml:'<span class="cg-player-progress '+tone+'"><span class="bar-track">'+(r.points==null?'':'<span class="bar-fill" style="width:'+pct+'%"></span>')+'</span><span class="note">'+esc(caption)+(r.eligible===false?(" "+uiText("· Nicht im Startkader")):'')+'</span></span>'});
 }
 /** Same KPI tiles in the dashboard and the event detail. Only the border
  * indicates reached thresholds; the observed score/limit calculation is unchanged. */
@@ -73,7 +77,7 @@ function rewardDetails(s,m){
     return '<div class="raid-week-heading"><div><h3 class="card-title">'+uiText("Belohnungsstufen")+'</h3><p class="card-sub">'+(c.confirmed?uiText("Bestätigte Eventgrenzen"):uiText("Richtwerte · Eventgrenzen nicht bestätigt"))+'</p></div><strong class="cg-reward-total">'+pointsText(v,m.partial)+' <span class="note">/ '+num(top)+'</span></strong></div>'+
         '<div class="prob-bar cg-reward-progress" role="img" aria-label="'+esc(uiText("Erfasste Punkte")+' '+pointsText(v,m.partial)+' / '+num(top))+'">'+(v==null?'':'<span style="flex:0 0 '+Math.min(100,100*v/top)+'%;background:var(--series-1)"></span>')+'</div>'+
         gameRewardTiersHtml(c.tiers,v)+
-        '<p class="note">'+(reached==null?uiText("Keine Punkte erfasst"):(m.partial?(uiText("Mindestens")+" "):'')+reached+' / '+c.tiers.length+(" "+uiText("Stufen nach erfassten Punkten")))+(" "+uiText("· Persönlicher Bonus ab")+" ")+num(c.bonusPoints)+(c.limitsConfirmed?'':(" "+uiText("(Richtwert)")))+'</p>'+
+        '<p class="note">'+(reached==null?uiText("Keine Punkte erfasst"):(m.partial?(uiText("Mindestens")+" "):'')+reached+' / '+c.tiers.length+(" "+uiText("Stufen nach erfassten Punkten")))+(" "+uiText("· Persönlicher Bonus ab")+" ")+num(c.bonusPoints)+' · '+uiText("Persönliches Maximum")+' '+num(c.maxPoints)+(c.limitsConfirmed?'':(" "+uiText("(Richtwert)")))+'</p>'+
         (store.session?.shared?(("<details class=\"cg-settings\"><summary>"+uiText("Eventgrenzen bearbeiten")+"</summary><form data-game-tiers class=\"cg-config\"><label>")+uiText("Punkte je Stufe")+"<input name=\"tiers\" value=\"")+c.tiers.join(', ')+("\" required></label><label>"+uiText("Persönlicher Bonus")+"<input name=\"bonus\" type=\"number\" min=\"1\" value=\"")+c.bonusPoints+("\" required></label><label>"+uiText("Persönliches Maximum")+"<input name=\"max\" type=\"number\" min=\"1\" value=\"")+c.maxPoints+("\" required></label><button class=\"btn\" type=\"submit\">"+uiText("Bestätigen")+"</button><p class=\"note\" data-game-tiers-status></p></form></details>"):'');
 }
 function bindRewards(root,s){

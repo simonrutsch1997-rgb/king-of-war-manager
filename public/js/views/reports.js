@@ -1,3 +1,4 @@
+import {reportMetrics} from './analysisDetails.js';
 import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels} from '../management-policy.js';
 import {reportManagementEvidence,reportWarScope} from '../war-report-evidence.js';
@@ -361,17 +362,21 @@ export function reportDataCard(row,columns,{variant='player'}={}){
     const visible=columns.filter(c=>!c.hidden&&!c.cardHidden);
     const value=c=>c.render?c.render(row):esc(String(c.value(row)??'—'));
     const col=k=>visible.find(c=>c.key===k);
-    const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
     const disclosure=keys=>{
-        const remaining=visible.filter(c=>!keys.includes(c.key));
-        return remaining.length?`<details class="scout-more report-card-details"><summary>${uiText("Weitere Kennzahlen")}</summary><div class="cw-report-data-grid">${remaining.map(metric).join('')}</div></details>`:'';
+        if(variant==='usage'||variant==='stats')return '';
+        const identity=col('name')||col('opp')||col('opponent');
+        return reportMetrics(identity?.value(row),visible.filter(c=>!keys.includes(c.key)),row);
     };
     if(variant==='attack'){
         const a=row.attacker,b=row.base;
         const link=a?.tag?`<a class="player-link" href="${esc(playerProfileHref(a.tag))}">${esc(a.name||a.tag)}</a>`:'';
         const verdict=col('verdict'),reason=col('reason');
-        const details=disclosure(['attacker','target','stars','verdict','reason']);
-        const extra=`<div class="report-attack-verdict">${verdict?value(verdict):''}${reason?value(reason):''}</div>${details}`;
+        const context=[];
+        if(col('war'))context.push(value(col('war')));
+        if(row.nth&&col('nth'))context.push(value(col('nth')));
+        if(row.attack?.order!=null&&col('seq'))context.push(esc(col('seq').label)+' '+esc(row.attack.order));
+        const meta=context.length?`<div class="report-attack-context note">${context.map(item=>'<span>'+item+'</span>').join('')}</div>`:'';
+        const extra=`${meta}<div class="report-attack-verdict">${verdict?value(verdict):''}${reason?value(reason):''}</div>`;
         return warMatchupRow({own:warPlayerCell(a,a?.mapPosition,{link}),enemy:warPlayerCell(b,b?.mapPosition,{enemy:true}),center:warMatchupMetric({attack:row.attack,historical:true,empty:row.verdict==='missed'?uiText('Nicht ausgeführt'):tr('Not recorded')}),extra,quality:'unknown',attributes:'data-report-attack'+(row.verdict==='violation'&&!row.provisional?' data-report-violation':'')});
     }
     const player=variant==='player'||variant==='plan-member';
@@ -380,7 +385,7 @@ export function reportDataCard(row,columns,{variant='player'}={}){
     // A sparse report still has two slots; never convert unknown data to zero.
     const metrics=mainKeys.map(k=>{const c=col(k);return c?{label:c.label,valueHtml:value(c)}:{label:k==='avg'?tr('Avg stars'):tr('Attack usage'),value:'—'};});
     const footerKeys=variant==='player'?['wars','used','knownUsed','triple']:variant==='plan-member'?['provisionalViolations','penalty','managementEvents']:variant==='prediction'?['date','result','right']:['date','kind','size',...(variant==='stats'?['result']:[])];
-    const footer=footerKeys.map(col).filter(Boolean).map(c=>`<span class="report-card-foot-item">${esc(c.label)}: ${value(c)}</span>`).join(' · ');
+    const footer=footerKeys.filter(k=>k!=='result').map(col).filter(Boolean).map(c=>`<span class="report-card-foot-item">${esc(c.label)}: ${value(c)}</span>`).join(' · ');
     const consumed=[...selected.map(c=>c.key),...footerKeys];
     if(player){
         const status=row.tag?membershipStatus(row.tag,store.clan,store.dataAvailability?.clan):null;
@@ -389,13 +394,17 @@ export function reportDataCard(row,columns,{variant='player'}={}){
         return playerStatCardHtml({className:'cw-report-data-card report-player-stat',name:row.name,tag:row.tag,th:row.th,metaHtml,nameHtml:row.tag?`<a class="player-link" href="${esc(playerProfileHref(row.tag))}">${esc(row.name||row.tag)}</a>`:undefined,metrics,footerHtml:footer,detailHtml:disclosure([...consumed,'name']),tone:departed?'loss':null});
     }
     const heading=col('opp')||col('opponent');
-    return analyticalStatCardHtml({className:'cw-report-data-card report-clan-stat',identityHtml:heading?value(heading):'',metrics,footerHtml:footer,detailHtml:disclosure([...consumed,heading?.key])});
+    const result=col('result');
+    const identity=heading?value(heading):'';
+    const identityHtml=result?`<div class="report-clan-heading">${identity}<span class="report-outcome" aria-label="${esc(result.label)}">${value(result)}</span></div>`:identity;
+    return analyticalStatCardHtml({className:'cw-report-data-card report-clan-stat',identityHtml,metrics,footerHtml:footer,detailHtml:disclosure([...consumed,heading?.key])});
 }
 function mountWarReportCards(container,{columns,rows,sort,caption,limit=10,noun='rows',variant='player',remember=null}){
     const sortable=columns.filter(c=>!c.hidden&&c.sortable!==false);
     let list=rows, key=(sortable.some(c=>c.key===remember?.key)?remember.key:null)||sort?.key||sortable[0]?.key,dir=remember?.dir||sort?.dir||'asc';
     container.innerHTML=`<div class="controls section-filters cw-report-sort">${select("report-sort",uiText("Sortieren nach"),sortable.map(c=>({value:c.key,label:c.label})),key)}<button class="btn" type="button" data-report-direction aria-label="${uiText("Sortierrichtung ändern")}">${dir==='desc'?uiText("Absteigend"):uiText("Aufsteigend")}</button></div><div data-report-cards aria-label="${esc(caption||'')}"></div>`;
-    const paged=mountPagedList(container.querySelector('[data-report-cards]'),{className:'cw-report-card-list '+(variant==='attack'?'report-matchup-list':variant==='player'||variant==='plan-member'?'report-player-list':'report-clan-list'),pageSize:limit,noun,remember});
+    const reportCards=container.querySelector('[data-report-cards]');
+    const paged=mountPagedList(reportCards,{className:'cw-report-card-list '+(variant==='attack'?'report-matchup-list':variant==='player'||variant==='plan-member'?'report-player-list':'report-clan-list'),pageSize:limit,noun,remember});
     const getSorted=()=>{const col=columns.find(c=>c.key===key);return [...list].sort((a,b)=>{const x=col?.value(a),y=col?.value(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(dir==='desc'?-1:1);});};
     const draw=()=>paged.setItems(getSorted().map(r=>reportDataCard(r,columns,{variant})));
     bindSelect(container,"report-sort",v=>{key=v;if(remember)remember.key=key;draw();});
@@ -493,7 +502,7 @@ const REPORTS = [
                 {key:'kind',label:tr('Type'),value:r=>r.kind==='cwl'?'CWL':'CW'},
                 {key:'size',label:tr('Size'),num:true,value:r=>r.teamSize,render:r=>`${r.teamSize}v${r.teamSize}`},
                 {key:'used',label:tr('Attacks'),num:true,value:r=>r.used,render:r=>`${r.used}/${r.available}`},
-                {key:'available',label:tr('Available'),num:true,value:r=>r.available},
+                {key:'available',cardHidden:true,label:tr('Available'),num:true,value:r=>r.available},
                 {key:'rate',label:tr('Attack usage'),num:true,value:r=>r.rate,render:r=>pctCell(r.rate,1),exportValue:r=>+(r.rate*100).toFixed(1)}
             ];
             let table;

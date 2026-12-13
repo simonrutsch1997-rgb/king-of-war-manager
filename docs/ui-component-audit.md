@@ -351,3 +351,32 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - .18: Test für Live-Clear, ersten Pflichtangriff, CWL, belegte und zeitlich unklare Planbindung ergänzt.
 - .19: Optionaler ereignisbezogener Grund in beiden Ansichten, dauerhafte Speicherung und idempotente Aufhebung/Wiederherstellung geprüft; administrative Sanktionen von unveränderten tatsächlichen Planverstoß- und Angriffszahlen getrennt. 
 - Produktivfreigabe nicht erfolgt. Finale browserbasierte Sichtprüfung aller Fundstellen und neuester Commits sowie produktive D1-Daten bleiben ausstehend. 
+
+### 6.3.6.5 – Analytische Spieler- und Clankarten (13.12.2026)
+
+Abgeschlossen auf dem Testbranch. Die Regeln gelten für zusätzliche Kennzahlen. Fachliche Aktionen wie „Bezirke ansehen“ und Profilverlinkungen bleiben eigenständig.
+
+- Kein Zusatzwert ergibt keinen Detailbereich. Ein oder zwei Werte stehen direkt auf der Karte. Ab drei relevanten Zusatzwerten kann „Weitere Kennzahlen“ die Details unter der Kartenreihe öffnen. Fehlende Werte und Wiederholungen entfallen, gemessene Nullen zählen.
+- CW → Kriegsanalyse. Angriffsquote und Statistiken bleiben ohne Zusatzaktion. „Verfügbar“ bleibt für Sortierung und Export erhalten. Einzelangriffe unter Verstöße zeigen Angriffsnummer, Reihenfolge und bei Bedarf den Krieg direkt. Kampfleistung, Prognosebilanz und Verstöße nutzen die gemeinsame Mengenregel.
+- CWL → Kadervergleich & Angriffsquoten. Kader und Aufstellung zeigen genutzte und verfügbare Angriffe sowie Spieler mit Daten direkt. Die TH-Verteilungen bleiben nebeneinander.
+- Spielerprofil → Historie → Clanhistorie. Die Karten zeigen Kriege, Angriffe, Sterne und ab zwei Angriffen den Durchschnitt. Einsätze belegen keine Mitgliedschaftsdauer. Auch mehrzeilige Namen lassen die Werte einer Kartenreihe auf gleicher Höhe.
+- Übersicht → Clanbenchmark. Ø Zerstörung und Dreisternequote stehen direkt bei der Kampfleistung und beziehen sich auf dieselben gewerteten CWL-Angriffe.
+- Mitglieder → Kader. Alle Ansichten führen direkt ins Profil. Die Leistungsmatrix vermeidet doppelte Angriffszahlen. Die Mitgliederbewertung behält Verstöße beim Spieler.
+- Clanspiele zeigen Bonus und Maximum in der Eventübersicht und den persönlichen Fortschritt unter dem Balken. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff direkt. Bei einem Angriff entfällt der doppelte Sternedurchschnitt.
+- Einzelne Karten behalten die Spaltenbreite. Ergebnis-Badges haben eine eigene Spalte. Pro Raster öffnet sich ein Detailbereich, der bei Größenwechsel der ausgewählten Zeile folgt. Erneuter Klick, Schließen oder Escape schließen ihn.
+- CW/CWL erfasst bis zu fünf fehlende Gegnerprofile nach Kriegserkennung und je fünfminütigem Durchlauf während der Vorbereitung. Nur passende Messwerte der letzten sechs Tage fließen in den Kadervergleich ein. Offene Bearbeitungsansichten aktualisieren nur die ausstehende Vergleichszeile.
+
+659 automatisierte Tests bestanden. Browserprüfungen mit Demodaten über cw-analysis und analysis-details in DE/EN bei 1440, 768, 390 und 320 px. profile-refresh simuliert fehlende, teilweise und vollständige Messungen. Einzelne externe Wappen waren lokal nicht verfügbar. Kein produktiver Spiel-API-Test.
+
+### 6.3.6.6 – Gegnerspielerprofile (13.12.2026)
+
+Umgesetzt im bestehenden Testbranch. Alle Einstiege nutzen liveOpponent.js mit playerIdentityHtml, seg und compactKpi. Die Navigation bleibt beim Scrollen sichtbar.
+
+- Übersicht zeigt im laufenden Krieg die Prognose für den ausgewählten Angreifer und bei Kriegsende zuerst das Ergebnis. Mögliche Angreifer bleiben auf berechtigte Rollen begrenzt. Defensivrisiko und Rush bleiben getrennte Größen.
+- Kampfleistung zeigt Angriffe und belegte TH-Vergleiche. Der lokale Kriegsvergleich berücksichtigt abgeschlossene CW/CWL im gegnerischen Clan ohne ausgewählten Krieg. Zusätzliche Daten aus der Clanansicht haben eine eigene Quellenangabe. Keine leeren TH-Balken.
+- Ausbau zeigt den Profilstand, die Referenz und die verfügbaren Kategorien. Im Krieg werden Einzelstufen auf Abruf geladen. Die Zuordnung der Begleiter kommt aus der bestehenden Referenz. Die Berechnung bleibt unverändert. Ohne Kriegskontext werden nur verfügbare Ausbaudaten verwendet.
+- Rush-Anzeige ab 85 % grün, ab 60 % gelb, darunter rot. Unbekannte Werte bleiben neutral. Der Defensivrisiko-Status folgt weiter der bestehenden Risikobewertung.
+- Gastzugriff ohne Live-Anfrage. Der technische CW-Selektor wird in Englisch nicht mehr übersetzt.
+- 662 Tests bestanden. UI_SCOPE=opponents prüft die Dialoge in der lokalen Demo auf Deutsch und Englisch, einschließlich 1440, 768, 390 und 320 px für Dashboard, CWL und Clan sowie zusätzlicher Einstiege und Rollen auf Mobilbreite. Kein produktiver API-Test.
+
+Nächster Punkt 6.3.7 – Tabellen und Listen. Modellempfehlung GPT-6.3 Astra · Mittel.

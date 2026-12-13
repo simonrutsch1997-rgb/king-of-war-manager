@@ -1,3 +1,4 @@
+import {analysisMetrics} from './analysisDetails.js';
 import {playerIdentityHtml,playerStatCardHtml,playerProfileHref} from './playerCard.js';
 import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
@@ -102,10 +103,21 @@ const display=(n,d=0,suffix='')=>Number.isFinite(n)?num(n,d)+suffix:'—';
 const pct=n=>Number.isFinite(n)?display(n*100,0,'%'):'—';
 const kpiBar=(n,color='var(--good)')=>`<div class="member-kpi-bar" aria-hidden="true"><i style="width:${Number.isFinite(n)?Math.max(0,Math.min(100,n)):0}%;background:${color}"></i></div>`;
 const metric=(label,value,detail)=>`<div class="member-kpi" title="${esc(detail||label)}"><span>${esc(label)}</span><strong>${value}</strong></div>`;
+function matrixDetails(m,p){
+    if(!p||!(p.attacks>0))return '';
+    return analysisMetrics(m.name||m.tag,[
+        [uiText("Angriffe"),p.observedAvailable&&p.observedUsed===p.attacks?null:display(p.attacks)],
+        [uiText("Ø Sterne"),display(p.avgStars,2)],
+        [uiText("Ø Zerstörung"),display(p.destruction,1,'%')],[uiText("Dreisternequote"),pct(p.triples)]
+    ]);
+}
+function warSample(p){
+    return '<span class="member-war-sample" title="'+esc(uiText("Kriege mit bestätigter Angriffsanzahl"))+'">'+uiText("Kriege mit Daten")+' · '+display(p?.observedWars)+'</span>';
+}
 function performanceMetrics(mode,p,r,profile,admin,categories){
     const row=(items)=>`<div class="member-kpi-row">${items.map(a=>metric(...a)).join('')}</div>`;
     if(mode==='development')return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Ausbau")}</span>${[['heroes',uiText("Helden")],['troops',uiText("Truppen")],['spells',uiText("Zauber")],['pets',uiText("Begleiter")],['equipment','Equipment']].map(([key,label])=>{const n=categories?.[key]?.score;return `<div class="member-progress"><span>${label}</span>${kpiBar(n,offenseScoreColor(n))}<strong>${scoreText(n)}</strong></div>`;}).join('')}</div>`;
-    if(mode==='combat')return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Leistung")}</span><div class="member-kpi-hero"><span>${uiText("Ø Sterne")}</span><strong>${display(p?.avgStars,2,' ★')}</strong><small>${display(p?.attacks)} ${uiText("Angriffe")}</small></div>${row([[uiText("3-Sterne"),pct(p?.triples),uiText("Dreisternequote")],[uiText("Zerstörung"),display(p?.destruction,0,'%'),uiText("Ø Zerstörung")]])}${kpiBar(Number.isFinite(p?.triples)?p.triples*100:null)}</div>`;
+    if(mode==='combat')return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Leistung")}</span><div class="member-kpi-hero"><span>${uiText("Ø Sterne")}</span><strong>${display(p?.avgStars,2,' ★')}</strong><small>${display(p?.attacks)} ${uiText("Angriffe")}<br>${warSample(p)}</small></div>${row([[uiText("3-Sterne"),pct(p?.triples),uiText("Dreisternequote")],[uiText("Zerstörung"),display(p?.destruction,0,'%'),uiText("Ø Zerstörung")]])}${kpiBar(Number.isFinite(p?.triples)?p.triples*100:null)}</div>`;
     if(mode==='activity'&&admin)return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Aktivität")}</span><div class="member-kpi-hero"><span title="${uiText("Bestätigte historische Angriffe aller verfügbaren Clans")}">${uiText("Angriffsquote")}</span><strong>${pct(p?.observedUsage)}</strong><small>${p?.observedAvailable?display(p.observedUsed)+' / '+display(p.observedAvailable):'—'} ${uiText("· Historie")}</small></div>${kpiBar(Number.isFinite(p?.observedUsage)?p.observedUsage*100:null)}${row([[uiText("Nichtangriffe"),display(r?.missed)],[uiText("Planverstöße"),display(r?.observedPlanPenaltyWars??r?.penalizedPlanWars)],['Raids',display(r?.raidRate,0,'%'),uiText("Raid-Teilnahme")],[uiText("Clanspiele"),display(r?.currentPoints)+(r?.gamesPartial?' ~':'')]])}</div>`;
     return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Prognose")}</span>${row([[uiText("Kampfstärke"),display(p?.combat,2,' ★'),uiText("Erwartete Sterne gegen gleiches TH bei ausgeführtem Angriff")],[uiText("Zuverlässigkeit"),pct(p?.reliability),uiText("Prognostizierte Angriffszuverlässigkeit")]])}<span class="member-section-label">${uiText("Leistung")}</span>${row([[uiText("Ø Sterne"),display(p?.avgStars,2,' ★'),uiText("Historischer Sternedurchschnitt")],[uiText("3-Sterne"),pct(p?.triples),uiText("Historische Dreisternequote")]])}</div>`;
 }
@@ -115,7 +127,8 @@ export function sportingCard(m,performance=null,mode='overall'){
     if(!performance)return identity;
     const metrics=[['Attacks',display(performance.attacks)],['Average stars',display(performance.avgStars,2)],['Destruction',display(performance.destruction,1,'%')],['Triple rate',pct(performance.triples)]];
     const visible=mode==='combat'?metrics:metrics.slice(0,2);
-    return identity.replace(/<\/a>\s*$/, '<div class="member-performance-metrics public-member-metrics">'+visible.map(([label,value])=>'<div><span>'+tr(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div></a>');
+    const sample=mode==='combat'?'<div class="member-combat-sample">'+warSample(performance)+'<span>'+tr('Attack usage')+' · '+pct(performance.observedUsage)+'</span></div>':'';
+    return identity.replace(/<\/a>\s*$/, '<div class="member-performance-metrics public-member-metrics">'+visible.map(([label,value])=>'<div><span>'+tr(label)+'</span><strong>'+value+'</strong></div>').join('')+sample+'</div></a>');
 }
 const matrixZones=[
     {id:'reliable',title:uiText("Zuverlässig"),description:uiText("Kampfstärke ausbauen"),tone:'info',criteria:'< 2 ★ · ≥ 90 %'},
@@ -158,7 +171,7 @@ function bindMatrix(grid,roster,profiles){
         selected.zone=active?null:id;
         if(active){detail.innerHTML=("<p class=\"note\">"+uiText("Wähle ein Bewertungsfeld.")+"</p>");return;}
         const list=roster.filter(m=>id==='all'||(id==='rated'?!['unknown','provisional'].includes(matrixZone(profiles.get(m.tag))):matrixZone(profiles.get(m.tag))===id)).sort(matrixSort(profiles));
-        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return playerStatCardHtml({href:playerProfileHref(m.tag),className:'matrix-selected-player',name:m.name,tag:m.tag,th:m.townHallLevel,metrics:[{value:display(p?.combat,2)+' ★',label:uiText('Prognose')},{value:pct(p?.observedUsage),label:uiText('Angriffsquote')}],footerHtml:esc((p?.matchupSamples??0)+' '+uiText('Vergleiche ·')+' '+(p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—')+' '+uiText('Angriffe ·')+' '+(p?.observedWars??0)+' '+uiText('Kriege'))});}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
+        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return playerStatCardHtml({href:playerProfileHref(m.tag),detailHtml:matrixDetails(m,p),className:'matrix-selected-player',name:m.name,tag:m.tag,th:m.townHallLevel,metrics:[{value:display(p?.combat,2)+' ★',label:uiText('Prognose')},{value:pct(p?.observedUsage),label:uiText('Angriffsquote')}],footerHtml:esc((p?.matchupSamples??0)+' '+uiText('Vergleiche ·')+' '+(p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—')+' '+uiText('Angriffe ·')+' '+(p?.observedWars??0)+' '+uiText('Kriege'))});}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
     }));
     buttons.find(b=>b.dataset.matrixZone===selected.zone)?.click();
 }

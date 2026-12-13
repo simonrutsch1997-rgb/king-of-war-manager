@@ -90,3 +90,32 @@ test('open war tasks use the matrix-style player card and verified attack allowa
  assert.match(html,/<b>1\/2<\/b><span>Angriffe genutzt/);
  assert.match(html,/Position #3/);
 });
+
+test('game tiles link directly and show only reliable live gaps',()=>{
+    const tile=(points,partial=false,event={})=>playerTile({...player,points,inClan:true,partial},{bonusPoints:4000,maxPoints:10000,...event},'#/members/ABC');
+    assert.match(tile(3150),/^<a .*href="#\/members\/ABC"/);
+    assert.doesNotMatch(tile(3150),/<name>|analysis-toggle|Persönliches Maximum/);
+    assert.match(tile(3150),/Noch 850 Punkte bis zum Bonus/);
+    assert.match(tile(3999),/Noch 1 Punkt bis zum Bonus/);
+    assert.match(tile(0),/Nicht begonnen/);
+    assert.match(tile(4000),/Bonus erreicht/);
+    assert.match(tile(10000),/Maximum erreicht/);
+    assert.match(tile(3150,false,{maxPoints:null}),/Richtwert/);
+    for(const html of [tile(null),tile(0),tile(3150,true),tile(3150,false,{end:'2026-11-28'}),tile(4000)])assert.doesNotMatch(html,/bis zum Bonus/);
+});
+test('combat shows confirmed war sample without an expandable card',()=>{
+    const html=sportingCard(player,{observedWars:7,observedUsage:0.8},'combat');
+    assert.match(html,/Kriege mit Daten · 7/);
+    assert.match(html,/80%/);
+    assert.doesNotMatch(html,/analysis-toggle/);
+});
+test('raid details distinguish zero results from missing hit data',()=>{
+    const tile=stats=>raidMemberCard({...player,...stats},{rosterTownHalls:{'#ABC':17}},'Erfasst');
+    assert.doesNotMatch(tile({attacks:0}),/analysis-toggle/);
+    assert.match(tile({attacks:0}),/Gold je Angriff <b>—/);
+    assert.match(tile({}),/Gold je Angriff <b>4.115,0/);
+    assert.doesNotMatch(tile({}),/analysis-toggle/);
+    assert.match(tile({avgStars:2,damage:75,stars:6}),/class="analysis-profile".*<\/a>.*raid-gold-rate.*analysis-toggle/s);
+    assert.doesNotMatch(tile({avgStars:null}),/Ø Sterne|Avg stars/);
+    assert.match(tile({avgStars:0,stars:0,damage:0}),/0[.,]00/);
+});
