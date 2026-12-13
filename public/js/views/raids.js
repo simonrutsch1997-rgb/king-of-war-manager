@@ -99,9 +99,9 @@ export function raidMemberCard(m,raid,status) {
     const th=raidTownHall(m,raid);
     const membership=raidMembershipLabel(m.tag,raid);
     const rows=[];
-    if(m.attacks>0&&Number.isFinite(m.capitalResourcesLooted))rows.push([uiText('Gold je Angriff'),num(m.capitalResourcesLooted/m.attacks,1)]);
+    const gold=m.attacks>0&&Number.isFinite(m.capitalResourcesLooted)?num(m.capitalResourcesLooted/m.attacks,1):'—';
     if(m.attacks>0&&Number.isFinite(m.avgStars))rows.push([tr('Stars'),num(m.stars)],[uiText('Ø Sterne'),num(m.avgStars,2)],[uiText('Ø Zerstörung'),num(m.damage,1)+'%']);
-    return playerStatCardHtml({detailHtml:analysisMetrics(m.name||m.tag,rows),name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',meta:eventTh?'TH '+th:th?uiText('Zuletzt TH')+' '+th:'',metrics:[{value:fraction(m.attacks,m.limit),label:uiText('Angriffe')},{value:num(m.capitalResourcesLooted),label:uiText('Hauptstadtgold')}],footerHtml:raidMembershipBadge(membership)+(status&&status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?' · '+esc(uiText(status)):''),tone:membership==='Ausgetreten'?'loss':null});
+    return playerStatCardHtml({detailHtml:analysisMetrics(m.name||m.tag,rows),name:m.name,tag:m.tag,th,href:playerProfileHref(m.tag),className:'raid-participant',meta:eventTh?'TH '+th:th?uiText('Zuletzt TH')+' '+th:'',metrics:[{value:fraction(m.attacks,m.limit),label:uiText('Angriffe')},{value:num(m.capitalResourcesLooted),label:uiText('Hauptstadtgold')}],footerHtml:'<span class="raid-gold-rate">'+uiText('Gold je Angriff')+' <b>'+gold+'</b></span>'+raidMembershipBadge(membership)+(status&&status!==uiText('Erfasst')&&status!=='Erfasst'&&status!==membership?' · '+esc(uiText(status)):''),tone:membership==='Ausgetreten'?'loss':null});
 }
 
 export function playerRows(raid) {

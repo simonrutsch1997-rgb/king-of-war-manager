@@ -328,6 +328,8 @@ export default {
     "Bis": "To",
     "Bis acht Sterne erreicht sind": "Until eight stars reached",
     "Bis zu 20 frühere vollständig erfasste Kriege korrigieren die Ausgangsstärke; nach Kampfbeginn fließen tatsächliche Angriffe ein.": "Up to 20 earlier fully recorded wars adjust baseline strength; actual attacks are included after battle starts.",
+    "Noch 1 Punkt bis zum Bonus": "1 point to bonus",
+    "Noch {0} Punkte bis zum Bonus": "{0} points to bonus",
     "Bis zum Bonus": "Until bonus",
     "Bitte eine ganze Zahl zwischen 1 und": "Choose a whole number between 1 and",
     "Bonus empfohlen": "Bonus recommended",

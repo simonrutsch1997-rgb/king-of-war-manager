@@ -361,9 +361,9 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 
 #### 6.3.6.5 – Weitere Kartenraster (Testbranch)
 
-- Mitglieder → Kader und Leistungsmatrix nach Feldauswahl. Zusätzliche historische Leistungswerte hängen von der Ansicht und Datenlage ab. Das Profil bleibt separat verlinkt.
+- Mitglieder → Kader verlinkt direkt ins Profil. Alle Ansichten kommen ohne Zusatzbutton und Platzreserve aus. Kampf zeigt die Anzahl der Kriege mit bestätigter Angriffsanzahl. Die Leistungsmatrix behält ihre Details nach Feldauswahl.
 - Spielerprofil → Historie → Clanhistorie → Clans mit erfassten Kriegsangriffen. Die Clankarten zeigen Kriege und Angriffe. Bei vorhandenen Angriffen ergänzen sie Sterne und Durchschnitt. Einsätze belegen keine Mitgliedschaftsdauer.
 - CWL → Kadervergleich & Angriffsquoten. TH-Verteilungen bleiben nebeneinander sichtbar. Die Details zeigen für Kader und Aufstellung separat die genutzten Angriffe und die Zahl der Spieler mit Daten. Übersicht → Clanbenchmark ergänzt Ø Zerstörung und Dreisternequote aus denselben gewerteten CWL-Angriffen.
-- Aktuelle Clanspiele zeigen Bonus und Maximum mit Kennzeichnung unbestätigter Grenzen. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff und bei vollständigem Protokoll die Angriffswerte. Bezirke öffnen unter der gewählten Clanreihe.
+- Clanspiele zeigen Bonus und Maximum in der Eventübersicht mit Kennzeichnung unbestätigter Grenzen. Der persönliche Fortschritt steht direkt unter dem Balken. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff direkt und bei vollständigem Protokoll die Angriffswerte im Detail. Bezirke öffnen unter der gewählten Clanreihe.
 - Mitgliederbewertung, operative Aufträge ohne Zusatzdaten, Tabellen und reine KPI-Kacheln behalten ihre Bedienung. Keine zweite Liste für Verstöße.
-- Regression mit UI_SCOPE=analysis-details, player-cards und cw-analysis in scripts/ui-regression.mjs. Für die neuen Raster werden Öffnen, Wechsel, Größenänderung, Schließen und Escape bei 1440, 768, 390 und 320 px geprüft.
+- Direkt sichtbare Karten mit UI_SCOPE=compact-cards prüfen. Regression mit UI_SCOPE=analysis-details, player-cards und cw-analysis in scripts/ui-regression.mjs. Für die neuen Raster werden Öffnen, Wechsel, Größenänderung, Schließen und Escape bei 1440, 768, 390 und 320 px geprüft.

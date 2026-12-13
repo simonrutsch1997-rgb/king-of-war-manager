@@ -4,6 +4,13 @@ Die Hauptnavigation bleibt Dashboard, Mitglieder, CW, CWL, Clanstadt, Clanspiele
 Eine Kennzahl hat eine fachliche Quelle; verdichtete Kennzahlen verlinken auf die
 zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfernen.
 
+## Analytische Karten (6.3.6.5)
+
+„Weitere Kennzahlen“ erscheint nur für zusätzliche, kontextrelevante Daten der jeweiligen Karte.
+Werte, die bereits über den Ansichtswechsel erreichbar sind, rechtfertigen keinen weiteren Klick.
+Gemeinsame Grenzen stehen in der Eventübersicht. Für Vergleiche wichtige Werte bleiben direkt
+sichtbar. Ohne Detailaktion entfällt auch deren Platzreserve im gesamten Raster.
+
 ## Admin
 - [x] 7 Reporting in Fachbereiche integrieren (siehe reporting-consolidation.md).
 - [ ] 8 Management-Cockpit (kompakter Header, bedingte Kriegskarten, Teilnahmehinweise und aufklappbarer Kontext umgesetzt; Statistik-UI neu gestaltet, Vergleich dauerhaft geöffnet; visuelle Preview-Abnahme offen): Handlungsbedarf vor laufenden Events, Entwicklung,
