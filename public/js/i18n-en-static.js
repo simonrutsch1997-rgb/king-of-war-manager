@@ -717,6 +717,7 @@ export default {
     "Kaderstruktur, Mitgliederwechsel und zeitliche Entwicklung": "Roster structure, membership changes and trend",
     "Kaderstärke": "Roster strength",
     "Kaderstärke und Angriffsleistung getrennt beurteilen; beide Werte sind keine Aufstiegsgarantie.": "Assess roster strength and attack performance separately; neither guarantees promotion.",
+    "Erfassung läuft": "Collecting",
     "Kadervergleich": "Roster comparison",
     "Kadervergleich & Angriffsquoten": "Roster comparison & attack rates",
     "Kaderwechsel": "Roster changes",

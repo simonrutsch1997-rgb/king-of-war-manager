@@ -1,3 +1,4 @@
+import {refreshMatchupOpponents} from './matchup-profiles.js';
 import {confirmedRaidMembers} from '../public/js/event-evidence.js';
 import {confirmedCwlSeason} from '../public/js/cwl-confirmed-history.js';
 /**
@@ -87,6 +88,9 @@ export async function refreshMembers(env) {
         let warState=null, warError=null;
         try { warState=await collectCurrentWar(api,db,env.CLAN_TAG,tag); }
         catch(e){warError=publicReason(e?.message);console.error('manual current war',e?.message);}
+        if(warState==='preparation'||warState==='cwl war (stored by cwl step)'){
+            await refreshMatchupOpponents(env).catch(e=>console.error('matchup profile refresh',e?.message));
+        }
         await rebuildHistory(db);
         // Own clan scouting must not keep an older roster for another hour.
         await db.prepare('DELETE FROM scouting_clans WHERE tag=?').bind(env.CLAN_TAG).run();
@@ -140,6 +144,7 @@ async function run(env, { warOnly, bootstrap }) {
     await step('cwl', () => collectCwl(api, db, clanTag, tag));
 
     await step('currentWar', () => collectCurrentWar(api, db, clanTag, tag));
+    await step('opponentProfiles', () => refreshMatchupOpponents(env));
 
     if (warOnly) {
         // The league group can disappear immediately after its last round.

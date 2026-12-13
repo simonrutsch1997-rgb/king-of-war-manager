@@ -61,12 +61,6 @@ function analysisGrid(list) {
         const cards = [...list.children];
         const rowTop = card.offsetTop;
         const last = cards.findLast(item => item.offsetTop === rowTop);
-        // Spanning empty auto-fit tracks would shrink a short page of player cards.
-        if (list.matches('.report-player-list,.matrix-detail-grid,.war-clan-grid,.raid-participants,.player-stat-grid') && window.matchMedia('(min-width:481px)').matches) {
-            const firstTop = cards[0].offsetTop;
-            const columns = cards.filter(item => item.offsetTop === firstTop).length;
-            panel.style.gridColumn = list.matches('.report-player-list') && cards.length === 1 ? '1 / -1' : '1 / span ' + columns;
-        } else panel.style.gridColumn = '1 / -1';
         last.after(panel);
     }
 

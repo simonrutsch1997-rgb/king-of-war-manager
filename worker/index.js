@@ -408,6 +408,7 @@ export default {
             const halfHour = !onTheHour && await halfHourWarDue(env.DB,at);
             const r = onTheHour ? await collect(env)
                 : halfHour || await warDeadlineSoon(env.DB, at) ? await collect(env, { warOnly: true }) : null;
+            if(!r)await refreshMatchupOpponents(env).catch(e=>console.error('matchup profile refresh',e?.message));
             if (r) console.log('collect', r.skipped || JSON.stringify(r.steps));
             if (onTheHour && r && !r.skipped) await saveMonitorSnapshot(env).catch(e=>console.error('activity monitor',e?.message));
             if(!onTheHour&&raidRefreshDue(at))await refreshRaids(env).catch(e=>console.error('raid refresh',e?.message));
@@ -417,7 +418,7 @@ export default {
             }
             const archived=r||at.getUTCMinutes()%15!==0?0:await refreshRosterArchive(env,at).catch(e=>{console.error('archive refresh',e?.message);return 0;});
             if(archived)console.log('ClashKing archive',archived,'players');
-            if(!r&&at.getUTCMinutes()%15===5)await refreshMatchupOpponents(env,at).catch(e=>console.error('matchup profile refresh',e?.message));
+
         }).catch(e => console.error('scheduled', e?.message)));
     }
 };

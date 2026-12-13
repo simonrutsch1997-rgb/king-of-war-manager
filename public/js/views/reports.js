@@ -364,6 +364,8 @@ export function reportDataCard(row,columns,{variant='player'}={}){
     const col=k=>visible.find(c=>c.key===k);
     const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
     const disclosure=keys=>{
+        // Usage already shows both the denominator and the percentage.
+        if(variant==='usage')return '';
         const remaining=visible.filter(c=>!keys.includes(c.key));
         if (!remaining.length) return '';
         const grid=`<div class="cw-report-data-grid">${remaining.map(metric).join('')}</div>`;
@@ -385,7 +387,7 @@ export function reportDataCard(row,columns,{variant='player'}={}){
     // A sparse report still has two slots; never convert unknown data to zero.
     const metrics=mainKeys.map(k=>{const c=col(k);return c?{label:c.label,valueHtml:value(c)}:{label:k==='avg'?tr('Avg stars'):tr('Attack usage'),value:'—'};});
     const footerKeys=variant==='player'?['wars','used','knownUsed','triple']:variant==='plan-member'?['provisionalViolations','penalty','managementEvents']:variant==='prediction'?['date','result','right']:['date','kind','size',...(variant==='stats'?['result']:[])];
-    const footer=footerKeys.map(col).filter(Boolean).map(c=>`<span class="report-card-foot-item">${esc(c.label)}: ${value(c)}</span>`).join(' · ');
+    const footer=footerKeys.filter(k=>k!=='result').map(col).filter(Boolean).map(c=>`<span class="report-card-foot-item">${esc(c.label)}: ${value(c)}</span>`).join(' · ');
     const consumed=[...selected.map(c=>c.key),...footerKeys];
     if(player){
         const status=row.tag?membershipStatus(row.tag,store.clan,store.dataAvailability?.clan):null;
@@ -394,7 +396,10 @@ export function reportDataCard(row,columns,{variant='player'}={}){
         return playerStatCardHtml({className:'cw-report-data-card report-player-stat',name:row.name,tag:row.tag,th:row.th,metaHtml,nameHtml:row.tag?`<a class="player-link" href="${esc(playerProfileHref(row.tag))}">${esc(row.name||row.tag)}</a>`:undefined,metrics,footerHtml:footer,detailHtml:disclosure([...consumed,'name']),tone:departed?'loss':null});
     }
     const heading=col('opp')||col('opponent');
-    return analyticalStatCardHtml({className:'cw-report-data-card report-clan-stat',identityHtml:heading?value(heading):'',metrics,footerHtml:footer,detailHtml:disclosure([...consumed,heading?.key])});
+    const result=col('result');
+    const identity=heading?value(heading):'';
+    const identityHtml=result?`<div class="report-clan-heading">${identity}<span class="report-outcome" aria-label="${esc(result.label)}">${value(result)}</span></div>`:identity;
+    return analyticalStatCardHtml({className:'cw-report-data-card report-clan-stat',identityHtml,metrics,footerHtml:footer,detailHtml:disclosure([...consumed,heading?.key])});
 }
 function mountWarReportCards(container,{columns,rows,sort,caption,limit=10,noun='rows',variant='player',remember=null}){
     const sortable=columns.filter(c=>!c.hidden&&c.sortable!==false);
@@ -499,7 +504,7 @@ const REPORTS = [
                 {key:'kind',label:tr('Type'),value:r=>r.kind==='cwl'?'CWL':'CW'},
                 {key:'size',label:tr('Size'),num:true,value:r=>r.teamSize,render:r=>`${r.teamSize}v${r.teamSize}`},
                 {key:'used',label:tr('Attacks'),num:true,value:r=>r.used,render:r=>`${r.used}/${r.available}`},
-                {key:'available',label:tr('Available'),num:true,value:r=>r.available},
+                {key:'available',cardHidden:true,label:tr('Available'),num:true,value:r=>r.available},
                 {key:'rate',label:tr('Attack usage'),num:true,value:r=>r.rate,render:r=>pctCell(r.rate,1),exportValue:r=>+(r.rate*100).toFixed(1)}
             ];
             let table;

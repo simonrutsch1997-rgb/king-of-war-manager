@@ -1,3 +1,4 @@
+import {offenseComparisonHtml} from './views/warParts.js';
 import {clanBadgeUrl} from './views/clanCard.js';
 import {frameSectionHeader} from './section-header.js';
 import {installDropdowns,closeDropdown} from './dropdown.js';
@@ -155,21 +156,40 @@ function updateFreshness() {
 // Never redraw the planner or an editor: their unsaved state belongs to the user.
 function autoRefreshRoute() {
     const {view,params} = route();
-    return view === overview || (view === cwl && !['planner','rounds','forecast'].includes(params?.season));
+    return view === overview || (view===wars&&params.tab==='current') || (view === cwl && !['planner','rounds','forecast'].includes(params?.season));
+}
+// Do not redraw editors or reset their selected round when measurements arrive.
+let profileVersion=null;
+async function refreshOpenComparisons(hash,version){
+    if(!version||version===profileVersion)return;
+    const res=await fetch('api/matchup-profiles',{cache:'no-store'});
+    if(!res.ok)return;
+    const profiles=await res.json();
+    if(hash!==location.hash||!Array.isArray(profiles))return;
+    store.matchupProfiles=profiles;
+    store.dataAvailability.matchupProfiles=true;
+    profileVersion=version;
+    for(const row of document.querySelectorAll('[data-pending-offense]')){
+        row.outerHTML=offenseComparisonHtml(JSON.parse(row.dataset.pendingOffense));
+    }
 }
 let autoRefreshing = false;
 async function refreshDashboard() {
-    if (!store.session || document.hidden || !autoRefreshRoute() || autoRefreshing || document.getElementById('reloadBtn').disabled) return;
+    if (!store.session || document.hidden || (!autoRefreshRoute()&&!document.querySelector('[data-pending-offense]')) || autoRefreshing || document.getElementById('reloadBtn').disabled) return;
     autoRefreshing = true;
     const hash = location.hash;
     try {
         const res = await fetch('api/status', {cache:'no-store'});
         if (!res.ok) return;
         const status = await res.json();
-        if (hash !== location.hash || !autoRefreshRoute() || document.getElementById('reloadBtn').disabled) return;
+        if (hash !== location.hash || document.getElementById('reloadBtn').disabled) return;
         const version = status.dataVersion || status.lastSuccess;
         const previous = store.status?.dataVersion || store.status?.lastSuccess;
-        if (version && (version !== previous || ['wars','cwl','history'].some(k=>!store.dataAvailability[k]))) {
+        if(!autoRefreshRoute()){
+            if(version!==previous||!store.dataAvailability.matchupProfiles)await refreshOpenComparisons(hash,version);
+            return;
+        }
+        if (version && (version !== previous || ['wars','cwl','history','matchupProfiles'].some(k=>!store.dataAvailability[k]))) {
             await loadAll();
             if (hash === location.hash && autoRefreshRoute()) {
                 renderHeader();

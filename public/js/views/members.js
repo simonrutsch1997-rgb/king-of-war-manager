@@ -125,8 +125,9 @@ export function sportingCard(m,performance=null,mode='overall'){
     const identity=card(m,null,null,false,null,null,Date.now(),false,null,false);
     if(!performance)return identity;
     const metrics=[['Attacks',display(performance.attacks)],['Average stars',display(performance.avgStars,2)],['Destruction',display(performance.destruction,1,'%')],['Triple rate',pct(performance.triples)]];
-    const visible=mode==='combat'?[...metrics,['Attack usage',pct(performance.observedUsage)]]:metrics.slice(0,2);
-    return identity.replace(/<\/a>\s*$/, '<div class="member-performance-metrics public-member-metrics">'+visible.map(([label,value])=>'<div><span>'+tr(label)+'</span><strong>'+value+'</strong></div>').join('')+(mode==='combat'?'<div>'+warSample(performance)+'</div>':'')+'</div></a>');
+    const visible=mode==='combat'?metrics:metrics.slice(0,2);
+    const sample=mode==='combat'?'<div class="member-combat-sample">'+warSample(performance)+'<span>'+tr('Attack usage')+' · '+pct(performance.observedUsage)+'</span></div>':'';
+    return identity.replace(/<\/a>\s*$/, '<div class="member-performance-metrics public-member-metrics">'+visible.map(([label,value])=>'<div><span>'+tr(label)+'</span><strong>'+value+'</strong></div>').join('')+sample+'</div></a>');
 }
 const matrixZones=[
     {id:'reliable',title:uiText("Zuverlässig"),description:uiText("Kampfstärke ausbauen"),tone:'info',criteria:'< 2 ★ · ≥ 90 %'},

@@ -43,10 +43,44 @@ test('opponent collection only reads preparation rosters, limits requests and re
   sql.prepare("INSERT INTO wars(id,kind,ours,state,start_time,data,updated_at) VALUES (?,'regular',1,?,?,?,?)").run(id,state,w.startTime,JSON.stringify(w),new Date(now).toISOString());
  }
  const calls=[];const get=async tag=>{calls.push(tag);return demoPlayer(tag,16)};
- assert.equal(await refreshMatchupOpponents({DB:db},new Date(now),get),3);
- assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+1000),get),2);
- assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+2000),get),0);
+ assert.equal(await refreshMatchupOpponents({DB:db},new Date(now),get),5);
+ const version=()=>sql.prepare("SELECT value FROM meta WHERE key='data_version'").get()?.value;
+ assert.ok(version());
+ const before=version();
+ assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+1000),get),0);
+ assert.equal(version(),before);
  assert.equal(calls.length,5);assert.ok(!calls.includes('#NO'));
  assert.equal((await matchupProfiles(db,now+3000)).length,5);
+ const enemy=Array.from({length:10},(_,i)=>({tag:'#CWL'+i,townhallLevel:16}));
+ const w={startTime:coc(now+3600000),opponent:{members:enemy}};
+ sql.prepare("INSERT INTO wars(id,kind,ours,state,start_time,data,updated_at) VALUES ('league','cwl',1,'preparation',?,?,?)").run(w.startTime,JSON.stringify(w),new Date(now).toISOString());
+ const fail=async tag=>{calls.push(tag);throw Error('offline')};
+ assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+2000),fail),0);
+ assert.equal(calls.length,10);
+ assert.equal(version(),before);
+ assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+300000),get),5);
+ assert.deepEqual(calls.slice(-5),enemy.slice(5).map(m=>m.tag));
+ assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+600000),get),5);
+ assert.equal(await refreshMatchupOpponents({DB:db},new Date(now+900000),get),0);
  sql.close();
+});
+
+test('offense coverage shows a pending measurement, then real partial and complete means',async()=>{
+ const {offenseComparisonHtml}=await import('../public/js/views/warParts.js');
+ const {store}=await import('../public/js/store.js');
+ const prior=store.matchupProfiles;
+ const input={rosters:[[],[['#X',16],['#Y',17]]],size:2,phase:'preparation',start:new Date(Date.now()+3600000).toISOString().replace(/[-:]/g,'')};
+ const html=()=>offenseComparisonHtml(input);
+ try{
+  store.matchupProfiles=[];
+  assert.match(html(),/Erfassung läuft.*0\/2/);
+  const at=new Date().toISOString();
+  store.matchupProfiles.push({tag:'#X',th:16,score:85,at},{tag:'#Y',th:16,score:65,at});
+  assert.match(html(),/85,0 %.*1\/2.*width:85%/);
+  store.matchupProfiles.push({tag:'#Y',th:17,score:95,at});
+  assert.match(html(),/90,0 %.*2\/2.*width:90%/);
+  assert.doesNotMatch(html(),/data-pending-offense/);
+  store.matchupProfiles=[];
+  for(const phase of ['future','inWar','ended'])assert.doesNotMatch(offenseComparisonHtml({...input,phase}),/Erfassung läuft/);
+ }finally{store.matchupProfiles=prior;}
 });

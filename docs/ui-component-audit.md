@@ -367,3 +367,10 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - Clanspiele zeigen Bonus und Maximum in der Eventübersicht mit Kennzeichnung unbestätigter Grenzen. Der persönliche Fortschritt steht direkt unter dem Balken. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff direkt und bei vollständigem Protokoll die Angriffswerte im Detail. Bezirke öffnen unter der gewählten Clanreihe.
 - Mitgliederbewertung, operative Aufträge ohne Zusatzdaten, Tabellen und reine KPI-Kacheln behalten ihre Bedienung. Keine zweite Liste für Verstöße.
 - Direkt sichtbare Karten mit UI_SCOPE=compact-cards prüfen. Regression mit UI_SCOPE=analysis-details, player-cards und cw-analysis in scripts/ui-regression.mjs. Für die neuen Raster werden Öffnen, Wechsel, Größenänderung, Schließen und Escape bei 1440, 768, 390 und 320 px geprüft.
+
+#### 6.3.6.5 – Vergleich und stabile Kartenbreiten
+
+- In Kartenrastern behalten einzelne Treffer und Restreihen die Spaltenbreite. Ausschließlich der geöffnete Detailbereich überspannt das Raster. Ergebnis-Badges stehen in einer eigenen Spalte des Kartenkopfs.
+- CW → Kriegsanalyse → Angriffsquote zeigt Quote und genutzte/verfügbare Angriffe direkt. „Verfügbar“ bleibt für Sortierung und Export erhalten. Statistiken benötigt ebenfalls keine Zusatzaktion. Kampfleistung, Prognosebilanz und Verstöße behalten eigenständige Detailinformationen.
+- CW/CWL erfasst bis zu fünf fehlende Gegnerprofile nach Kriegserkennung und je fünfminütigem Durchlauf während der Vorbereitung. Nur passende Messwerte der letzten sechs Tage fließen in den Kadervergleich ein. Die Datenversion wird mit den Messungen aktualisiert. Offene Bearbeitungsansichten aktualisieren nur die ausstehende Vergleichszeile.
+- Browserprüfungen mit UI_SCOPE=cw-analysis, analysis-details und profile-refresh. Die Profilprüfung simuliert fehlende, teilweise und vollständige Messungen im lokalen Demo-Modus.

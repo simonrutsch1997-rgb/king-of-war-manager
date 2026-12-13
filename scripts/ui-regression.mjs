@@ -706,6 +706,39 @@ async function checkCwlPlannerFollowup(){
  await context.close();
  console.log('CWL planner follow-up OK',uiLanguage);
 }
+async function checkProfileRefresh(){
+ env.PREVIEW_SCENARIO='regular';
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:900}});
+ await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ const headers={Origin:base,'X-Requested-With':'fetch'};
+ assert.equal((await context.request.post(base+'/api/auth/login',{headers,data:{password:'admin'}})).status(),200);
+ const wars=await (await context.request.get(base+'/api/wars')).json();
+ const w=wars.find(w=>w.id==='war_demo_preparation');
+ const page=await context.newPage();
+ page.on('pageerror',e=>errors.push(e.message));
+ let n=0;
+ await page.route('**/api/status',route=>route.fulfill({json:{dataVersion:'version-'+n}}));
+ await page.route('**/api/matchup-profiles',route=>route.fulfill({json:w.opponent.members.slice(0,n).map(m=>({tag:m.tag,th:m.townhallLevel??m.townHallLevel,score:85,at:new Date(Date.now()-1000).toISOString()}))}));
+ for(const path of ['wars','wars/'+w.id]){
+  n=0;
+  await page.goto(base+'/?profile-refresh='+encodeURIComponent(path)+'#/'+path);
+  const hero=page.locator('[data-war-hero-id="'+w.id+'"]').first();
+  const pending=hero.locator('[data-pending-offense]');
+  await pending.waitFor({timeout:6000});
+  assert.match(await pending.innerText(),/Erfassung läuft|Collecting/);
+  await hero.evaluate(el=>el.dataset.keepEditor='yes');
+  for(n of [2,w.teamSize]){
+   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   await hero.locator('.war-compare-metric').filter({hasText:'('+n+'/'+w.teamSize+')'}).first().waitFor({timeout:6000});
+   assert.equal(await pending.count(),n===w.teamSize?0:1);
+   if(path!=='wars')assert.equal(await hero.getAttribute('data-keep-editor'),'yes');
+  }
+ }
+ await context.close();
+ assert.deepEqual(errors,[]);
+ console.log('Profile refresh OK',uiLanguage);
+}
+
 // A real member in an isolated regular-CW preview: compare both notifications
 // to the same war rows, then verify an optional dismissal survives reload.
 async function checkCwPersonalTasks(){
@@ -971,6 +1004,7 @@ async function checkDetailGrids(page,context,role){
   await page.evaluate(()=>document.fonts.ready);
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
+   if(['.matrix-detail-grid','.war-clan-grid','.raid-participants'].includes(selector))await checkCardTracks(page,selector,route+' '+width);
    await checkAnalysisDetails(page,width,route,role,selector);
   }
  }
@@ -1076,6 +1110,35 @@ async function checkPlayerCards(){
  assert.deepEqual(errors,[]);
  console.log('Shared player cards OK',uiLanguage);
 }
+async function checkCardTracks(page,selector,context){
+ const list=page.locator(selector).filter({has:page.locator('.player-card-stat')}).first();
+ const issues=await list.evaluate(grid=>{
+  const sample=grid.querySelector('.player-card-stat');
+  const copy=grid.cloneNode(false);
+  copy.removeAttribute('id');
+  grid.after(copy);
+  try{
+   for(let i=0;i<13;i++){
+    const card=sample.cloneNode(true);
+    const name=card.querySelector('.clan-card-copy .card-title');
+    if(name&&i%2)name.textContent='Long Clan Name '.repeat(6);
+    copy.append(card);
+   }
+   const cards=[...copy.children],w=cards[0].offsetWidth;
+   const bad=cards.some(c=>Math.abs(c.offsetWidth-w)>1||c.scrollWidth>c.clientWidth+1);
+   const coords=cards.map(c=>{
+    const badge=c.querySelector('.report-outcome .badge');
+    if(!badge)return null;
+    const r=badge.getBoundingClientRect(),b=c.getBoundingClientRect();
+    return [Math.round(r.top-b.top),Math.round(b.right-r.right)];
+   }).filter(Boolean);
+   copy.replaceChildren(cards[0]);
+   return {bad,shift:new Set(coords.map(String)).size>1,solo:Math.abs(cards[0].offsetWidth-w)>1};
+  }finally{copy.remove();}
+ });
+ assert.deepEqual(issues,{bad:false,shift:false,solo:false},context);
+}
+
 async function checkAnalysisDetails(page, width, route, role, selector='.cw-report-card-list') {
  const list=page.locator(selector).filter({has:page.locator('.analysis-toggle')}).first();
  const buttons=list.locator('.analysis-toggle');
@@ -1101,7 +1164,7 @@ async function checkAnalysisDetails(page, width, route, role, selector='.cw-repo
   }),route+' full row '+width);
  };
  await verify();
- if(role==='admin' && ['member-performance','attack-usage'].includes(route)){
+ if(role==='admin' && ['member-performance','predictions'].includes(route)){
   await list.screenshot({path:`ui-artifacts/${uiLanguage}-expanded-${route}-${width}.png`});
  }
  if(await buttons.count()>1){
@@ -1171,7 +1234,14 @@ async function checkCwAnalysis(){
     }else{
       assert.ok(await page.locator('.report-clan-stat .clan-card-identity').count(),'shared clan identity');
     }
-    if(route==='member-performance'||route==='attack-usage'||await page.locator('.analysis-toggle').count()){
+    if(route==='attack-usage'){
+      assert.equal(await page.locator('#auTable .analysis-toggle').count(),0);
+      assert.match(await page.locator('#auTable .player-stat-values').first().innerText(),/\d+\/\d+/);
+    }
+    if(route==='war-stats'&&role==='admin'&&width===1440)await page.locator('#wsTable .report-clan-list').screenshot({path:'ui-artifacts/'+uiLanguage+'-stats-grid.png'});
+    if(route==='war-stats')assert.ok(await page.locator('#wsTable .report-clan-heading .report-outcome .badge').count());
+    await checkCardTracks(page,'.cw-report-card-list',route+' '+width);
+    if(await page.locator('.analysis-toggle').count()){
       await checkAnalysisDetails(page,width,route,role);
     }
     if(width===1440)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-analysis-'+role+'-'+route+'.png'});
@@ -1306,6 +1376,8 @@ try{
   await checkSectionHeaders();
  }else if(process.env.UI_SCOPE==='cw-analysis'){
   await checkCwAnalysis();
+ }else if(process.env.UI_SCOPE==='profile-refresh'){
+  await checkProfileRefresh();
  }else if(process.env.UI_SCOPE==='cw-tasks'){
   await checkCwPersonalTasks();
  }else if(['player-cards','analysis-details','compact-cards','roster-layout'].includes(process.env.UI_SCOPE)){

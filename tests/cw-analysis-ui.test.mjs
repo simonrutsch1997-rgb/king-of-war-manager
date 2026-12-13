@@ -48,3 +48,11 @@ test('attack evidence uses the shared actual matchup and does not invent a forec
  assert.match(html,/Belegt/);
  assert.doesNotMatch(html,/3★/);
 });
+
+test('attack usage never duplicates available attacks in a disclosure',()=>{
+ const cols=['opponent','used','available','rate'].map(key=>({key,label:key,value:r=>r[key]}));
+ const html=reportDataCard({opponent:'Sample Rival Yonder',used:'53/60',available:60,rate:'88.3%'},cols,{variant:'usage'});
+ assert.match(html,/53\/60/);
+ assert.match(html,/88.3%/);
+ assert.doesNotMatch(html,/analysis-toggle|available|<template>/);
+});
