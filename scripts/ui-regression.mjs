@@ -985,7 +985,7 @@ async function checkDetailGrids(page,context,role){
   const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
   const raid=(await (await context.request.get(base+'/api/raids')).json()).find(r=>r.attackLog?.length);
   const clan=await (await context.request.get(base+'/api/clan')).json();
-  routes.push(['members/'+clan.memberList[0].tag.slice(1),'.war-clan-grid'],['','.benchmark-combat'],['members/matrix','.matrix-detail-grid'],['raids/combat/'+encodeURIComponent(raid.startTime),'.raid-encounters'],['cwl/rounds/'+season+'/3','.cwl-round-summary']);
+  routes.push(['members/'+clan.memberList[0].tag.slice(1),'.war-clan-grid'],['','.benchmark-combat-summary'],['members/matrix','.matrix-detail-grid'],['raids/combat/'+encodeURIComponent(raid.startTime),'.raid-encounters'],['cwl/rounds/'+season+'/3','.cwl-round-summary']);
  }
  for(const [route,selector] of routes){
   if(process.env.UI_SCOPE==='roster-layout'&&route!=='members')continue;
@@ -997,6 +997,32 @@ async function checkDetailGrids(page,context,role){
    await checkCompactCards(page,route,role);
    if(route!=='raids'||!await page.locator(selector+' .analysis-toggle').count())continue;
   }
+  if(['.war-clan-grid','.benchmark-combat-summary','.cwl-round-summary'].includes(selector)){
+   const root=page.locator(selector).first();
+   const evidence=root.locator(selector==='.cwl-round-summary'?'.cwl-usage-evidence':'.analysis-inline').first();
+   await evidence.waitFor({state:'attached',timeout:8000});
+   await evidence.evaluate(el=>{for(let node=el;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;});
+   await evidence.waitFor({state:'visible',timeout:8000});
+   assert.equal(await root.locator('.analysis-toggle').count(),0);
+   for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:900});
+    assert.ok(await root.evaluate(grid=>[grid,...grid.querySelectorAll('.analysis-inline,.cw-report-metric,.cwl-usage-evidence,.player-card-stat')].every(e=>e.scrollWidth<=e.clientWidth+2&&e.getBoundingClientRect().right<=innerWidth+2)),route+' '+width);
+    if(selector==='.war-clan-grid'){
+     await checkCardTracks(page,selector,route+' '+width);
+     assert.ok(await root.evaluate(grid=>{
+      const rows=new Map();
+      for(const card of grid.children){
+       const y=card.querySelector('.player-stat-values').offsetTop;
+       if(rows.has(card.offsetTop)&&rows.get(card.offsetTop)!==y)return false;
+       rows.set(card.offsetTop,y);
+      }
+      return true;
+     }), 'Clan metrics aligned at '+width);
+    }
+    if(uiLanguage==='de'&&width===390)await root.screenshot({path:'ui-artifacts/'+selector.slice(1)+'-direct.png'});
+   }
+   continue;
+  }
   const button=page.locator(selector+' .analysis-toggle').first();
   await button.waitFor({state:'attached',timeout:8000});
   await button.evaluate(b=>{for(let node=b;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;});
@@ -1004,7 +1030,7 @@ async function checkDetailGrids(page,context,role){
   await page.evaluate(()=>document.fonts.ready);
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
-   if(['.matrix-detail-grid','.war-clan-grid','.raid-participants'].includes(selector))await checkCardTracks(page,selector,route+' '+width);
+   if(['.matrix-detail-grid','.raid-participants'].includes(selector))await checkCardTracks(page,selector,route+' '+width);
    await checkAnalysisDetails(page,width,route,role,selector);
   }
  }
@@ -1142,6 +1168,10 @@ async function checkCardTracks(page,selector,context){
 async function checkAnalysisDetails(page, width, route, role, selector='.cw-report-card-list') {
  const list=page.locator(selector).filter({has:page.locator('.analysis-toggle')}).first();
  const buttons=list.locator('.analysis-toggle');
+ assert.ok(await buttons.evaluateAll(items=>items.every(b=>{
+  const panel=b.nextElementSibling.content;
+  return panel.querySelector('.raid-district')||panel.querySelectorAll('.cw-report-metric').length>=3;
+ })),route+' no unnecessary disclosures');
  const panel=list.locator('.analysis-details');
  const bounds=()=>list.locator(':scope > :not(.analysis-details)').evaluateAll(cards=>cards.map(card=>[card.offsetLeft,card.offsetWidth,card.offsetHeight]));
  await buttons.first().waitFor({state:'visible'});
@@ -1231,6 +1261,9 @@ async function checkCwAnalysis(){
     }else if(route==='war-plan'){
       assert.ok(await page.locator('#wpMembersTable .player-card-stat').count(),'shared plan member card');
       assert.ok(await page.locator('#wpAttacksTable .dashboard-detail-matchup').count(),'shared attack matchup');
+      assert.ok(await page.locator('#wpAttacksTable .report-attack-context').count());
+      assert.equal(await page.locator('#wpAttacksTable details,#wpAttacksTable .analysis-toggle').count(),0);
+      if(uiLanguage==='de'&&width===390)await page.locator('#wpAttacksTable .dashboard-detail-matchup').first().screenshot({path:'ui-artifacts/attack-direct.png'});
     }else{
       assert.ok(await page.locator('.report-clan-stat .clan-card-identity').count(),'shared clan identity');
     }

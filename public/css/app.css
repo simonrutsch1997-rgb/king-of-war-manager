@@ -2146,8 +2146,6 @@ main .table-scroll-hint[hidden] {display:none;}
 .report-clan-heading .cw-forecast-prob{grid-column:1/-1}
 .report-clan-stat .report-card-foot-item{display:inline-block}
 .report-matchup-list{grid-template-columns:minmax(0,1fr)}
-.report-card-details{margin:0;border-top:1px solid var(--line);padding-top:8px;min-width:0}
-.report-card-details summary{font-size:12px;font-weight:600;overflow-wrap:anywhere}
 .report-card-foot-item{display:inline;overflow-wrap:anywhere}
 .report-attack-verdict{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .report-attack-verdict .why{min-width:0;overflow-wrap:anywhere}
@@ -3704,7 +3702,6 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 }
 
 /* Analytical reports reuse the matrix card; disclosure is a fourth independent row. */
-.player-card-stat:has(>.analysis-toggle){grid-template-rows:auto 1fr auto auto}
 .analysis-toggle{display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;padding:6px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text-2);font:600 12px var(--font);text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .analysis-toggle:is(:hover,[aria-expanded=true]){color:var(--accent)}
 .analysis-toggle[aria-expanded=true] span{transform:rotate(90deg)}
@@ -3948,10 +3945,7 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 .analysis-profile:hover .player-identity-name{color:var(--accent)}
 .analysis-toggle{text-align:start;overflow-wrap:anywhere;line-height:1.3}
 .analysis-details{grid-column:1/-1}
-.cwl-round-summary-card:has(>.analysis-toggle){grid-template-rows:auto 1fr 1fr auto}
 .war-clan-grid{margin-top:12px}
-.benchmark-combat>.analysis-details,.benchmark-combat .analysis-toggle{margin-top:10px}
-.benchmark-combat .analysis-toggle{width:100%}
 .member-kpi-hero small .member-war-sample{white-space:normal;overflow-wrap:anywhere}
 .cg-player-progress.reached .note{color:var(--good)}
 .cg-player-progress.pending .note{color:var(--warn)}
@@ -3959,3 +3953,23 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 .raid-gold-rate b{font-variant-numeric:tabular-nums;color:var(--text)}
 .raid-participant:has(.raid-gold-rate){grid-template-rows:auto auto 1fr auto}
 .public-member-metrics>.member-combat-sample{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:space-between;color:var(--muted)}
+
+/* Short evidence stays inside the card. Only the expanded panel spans the list. */
+.analysis-inline{border-top:1px solid var(--line);padding-top:8px;min-width:0}
+.analysis-inline>.cw-report-metric:only-child{grid-column:1/-1}
+.analysis-inline .cw-report-metric strong{font-size:13px}
+.player-card-stat:has(>.analysis-inline),.player-card-stat:has(>.analysis-toggle){grid-template-rows:auto auto 1fr auto}
+.player-card-stat:has(>.analysis-inline)>.analysis-inline{align-self:start}
+.war-clan-grid>.player-card-stat,.matrix-detail-grid>.player-card-stat,.cw-report-card-list>.player-card-stat{grid-template-rows:auto auto 1fr auto}
+.report-attack-context,.cwl-usage-evidence{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;overflow-wrap:anywhere;min-width:0}
+.report-attack-context{margin-bottom:7px}
+.report-attack-context>span,.report-attack-context .clan-card-identity{min-width:0;max-width:100%}
+.report-attack-context .card-title{font-size:12px}
+.cwl-usage-evidence{justify-content:space-between}
+.cwl-usage-evidence b{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.benchmark-combat-summary .analysis-inline{margin-top:12px;gap:12px}
+.benchmark-combat-summary .analysis-inline strong{font-size:18px}
+@supports (grid-template-rows:subgrid){
+  .war-clan-grid>.player-card-stat{grid-row:span 4;grid-template-rows:subgrid}
+  .war-clan-grid>.player-card-stat>:first-child{align-self:stretch}
+}

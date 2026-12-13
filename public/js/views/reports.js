@@ -1,4 +1,4 @@
-import {analysisDetailsHtml} from './analysisDetails.js';
+import {reportMetrics} from './analysisDetails.js';
 import {readManagementAssessment} from '../management-data.js';
 import {recommendationLabels} from '../management-policy.js';
 import {reportManagementEvidence,reportWarScope} from '../war-report-evidence.js';
@@ -362,23 +362,21 @@ export function reportDataCard(row,columns,{variant='player'}={}){
     const visible=columns.filter(c=>!c.hidden&&!c.cardHidden);
     const value=c=>c.render?c.render(row):esc(String(c.value(row)??'—'));
     const col=k=>visible.find(c=>c.key===k);
-    const metric=c=>`<div class="cw-report-metric"><span class="note">${esc(c.label)}</span><strong>${value(c)}</strong></div>`;
     const disclosure=keys=>{
-        // Usage already shows both the denominator and the percentage.
-        if(variant==='usage')return '';
-        const remaining=visible.filter(c=>!keys.includes(c.key));
-        if (!remaining.length) return '';
-        const grid=`<div class="cw-report-data-grid">${remaining.map(metric).join('')}</div>`;
-        if (variant==='attack') return `<details class="scout-more report-card-details"><summary>${uiText("Weitere Kennzahlen")}</summary>${grid}</details>`;
+        if(variant==='usage'||variant==='stats')return '';
         const identity=col('name')||col('opp')||col('opponent');
-        return analysisDetailsHtml(identity?.value(row),grid);
+        return reportMetrics(identity?.value(row),visible.filter(c=>!keys.includes(c.key)),row);
     };
     if(variant==='attack'){
         const a=row.attacker,b=row.base;
         const link=a?.tag?`<a class="player-link" href="${esc(playerProfileHref(a.tag))}">${esc(a.name||a.tag)}</a>`:'';
         const verdict=col('verdict'),reason=col('reason');
-        const details=disclosure(['attacker','target','stars','verdict','reason']);
-        const extra=`<div class="report-attack-verdict">${verdict?value(verdict):''}${reason?value(reason):''}</div>${details}`;
+        const context=[];
+        if(col('war'))context.push(value(col('war')));
+        if(row.nth&&col('nth'))context.push(value(col('nth')));
+        if(row.attack?.order!=null&&col('seq'))context.push(esc(col('seq').label)+' '+esc(row.attack.order));
+        const meta=context.length?`<div class="report-attack-context note">${context.map(item=>'<span>'+item+'</span>').join('')}</div>`:'';
+        const extra=`${meta}<div class="report-attack-verdict">${verdict?value(verdict):''}${reason?value(reason):''}</div>`;
         return warMatchupRow({own:warPlayerCell(a,a?.mapPosition,{link}),enemy:warPlayerCell(b,b?.mapPosition,{enemy:true}),center:warMatchupMetric({attack:row.attack,historical:true,empty:row.verdict==='missed'?uiText('Nicht ausgeführt'):tr('Not recorded')}),extra,quality:'unknown',attributes:'data-report-attack'+(row.verdict==='violation'&&!row.provisional?' data-report-violation':'')});
     }
     const player=variant==='player'||variant==='plan-member';

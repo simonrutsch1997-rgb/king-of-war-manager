@@ -1,4 +1,4 @@
-import {analysisMetrics} from './analysisDetails.js';
+import {inlineMetrics} from './analysisDetails.js';
 import {analyticalStatCardHtml} from './playerCard.js';
 import {clanIdentityHtml} from './clanCard.js';
 import {uiText} from '../i18n.js';
@@ -133,12 +133,15 @@ export function clanIntervals(events=[],current,now=Date.now()){
 }
 function warClanCard(r){
     const rows=[];
-    if(r.n>0&&Number.isFinite(r.stars))rows.push([tr('Stars'),num(r.stars)],[uiText('Ø Sterne'),num(r.stars/r.n,2)]);
+    if(r.n>0&&Number.isFinite(r.stars)){
+        rows.push([tr('Stars'),num(r.stars)]);
+        if(r.n>1)rows.push([uiText('Ø Sterne'),num(r.stars/r.n,2)]);
+    }
     return analyticalStatCardHtml({
         identityHtml:clanIdentityHtml(r,{variant:'compact',href:clanHref(r.tag)}),
         metrics:[{label:uiText('Kriege'),value:num(r.nWars)},{label:uiText('Angriffe'),value:num(r.n)}],
         footerHtml:esc(date(r.first)+' – '+date(r.last)),
-        detailHtml:analysisMetrics(r.name||r.tag,rows)
+        detailHtml:inlineMetrics(rows)
     });
 }
 

@@ -106,7 +106,8 @@ const metric=(label,value,detail)=>`<div class="member-kpi" title="${esc(detail|
 function matrixDetails(m,p){
     if(!p||!(p.attacks>0))return '';
     return analysisMetrics(m.name||m.tag,[
-        [uiText("Angriffe"),display(p.attacks)],[uiText("Ø Sterne"),display(p.avgStars,2)],
+        [uiText("Angriffe"),p.observedAvailable&&p.observedUsed===p.attacks?null:display(p.attacks)],
+        [uiText("Ø Sterne"),display(p.avgStars,2)],
         [uiText("Ø Zerstörung"),display(p.destruction,1,'%')],[uiText("Dreisternequote"),pct(p.triples)]
     ]);
 }

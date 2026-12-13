@@ -6,7 +6,9 @@ zuständige Detailansicht. Keine einzigartigen Daten, Exporte oder Rechte entfer
 
 ## Analytische Karten (6.3.6.5)
 
-„Weitere Kennzahlen“ erscheint nur für zusätzliche, kontextrelevante Daten der jeweiligen Karte.
+Ohne aussagekräftige Zusatzwerte entfällt der Detailbereich. Ein oder zwei Werte stehen direkt
+auf der Karte. „Weitere Kennzahlen“ ist erst ab drei eigenständigen, relevanten Zusatzwerten
+sinnvoll. Platzhalter und Wiederholungen zählen nicht. Gemessene Nullwerte bleiben sichtbar.
 Werte, die bereits über den Ansichtswechsel erreichbar sind, rechtfertigen keinen weiteren Klick.
 Gemeinsame Grenzen stehen in der Eventübersicht. Für Vergleiche wichtige Werte bleiben direkt
 sichtbar. Ohne Detailaktion entfällt auch deren Platzreserve im gesamten Raster.

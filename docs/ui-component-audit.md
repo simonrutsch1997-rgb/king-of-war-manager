@@ -352,25 +352,20 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - .19: Optionaler ereignisbezogener Grund in beiden Ansichten, dauerhafte Speicherung und idempotente Aufhebung/Wiederherstellung geprüft; administrative Sanktionen von unveränderten tatsächlichen Planverstoß- und Angriffszahlen getrennt. 
 - Produktivfreigabe nicht erfolgt. Finale browserbasierte Sichtprüfung aller Fundstellen und neuester Commits sowie produktive D1-Daten bleiben ausstehend. 
 
-### 6.3.6.5 – Ausklappbare analytische Spieler- und Clankarten (13.12.2026)
+### 6.3.6.5 – Analytische Spieler- und Clankarten (13.12.2026)
 
-- Die Kriegsanalyse verwendet für zusätzliche Kennzahlen in Spieler- und Clankarten einen gemeinsamen Detailbereich direkt unter der ausgewählten Kartenreihe. Pro Raster kann eine Karte geöffnet sein. Bei Breitenwechsel folgt der Bereich der neuen Zeile. Erneuter Klick, Schließen und Escape schließen ihn.
-- Geprüft wurden Kampfleistung, Angriffsquote, Statistiken, Prognosebilanz und Verstöße. Die Aktion erscheint nur bei zusätzlichen sichtbaren Kennzahlen. Einzelangriffe, Profilverlinkungen, reine KPI-Karten und bereits einspaltige Details behalten ihre Bedienung.
-- Lokal bestanden 652 Tests sowie die Browserprüfung cw-analysis mit Demo-Daten in DE/EN für Admin und Mitglied bei 1440, 768, 390 und 320 px. Geprüft wurden Zeilenposition, Rasterbreite, stabile Kartenmaße, Wechsel, Schließen und Größenänderungen. Die Demo konnte einzelne externe Clanwappen nicht laden.
-- Nächster Punkt 6.3.7 – Tabellen und Listen.
+Abgeschlossen auf dem Testbranch. Die Regeln gelten für zusätzliche Kennzahlen. Fachliche Aktionen wie „Bezirke ansehen“ und Profilverlinkungen bleiben eigenständig.
 
-#### 6.3.6.5 – Weitere Kartenraster (Testbranch)
+- Kein Zusatzwert ergibt keinen Detailbereich. Ein oder zwei Werte stehen direkt auf der Karte. Ab drei relevanten Zusatzwerten kann „Weitere Kennzahlen“ die Details unter der Kartenreihe öffnen. Fehlende Werte und Wiederholungen entfallen, gemessene Nullen zählen.
+- CW → Kriegsanalyse. Angriffsquote und Statistiken bleiben ohne Zusatzaktion. „Verfügbar“ bleibt für Sortierung und Export erhalten. Einzelangriffe unter Verstöße zeigen Angriffsnummer, Reihenfolge und bei Bedarf den Krieg direkt. Kampfleistung, Prognosebilanz und Verstöße nutzen die gemeinsame Mengenregel.
+- CWL → Kadervergleich & Angriffsquoten. Kader und Aufstellung zeigen genutzte und verfügbare Angriffe sowie Spieler mit Daten direkt. Die TH-Verteilungen bleiben nebeneinander.
+- Spielerprofil → Historie → Clanhistorie. Die Karten zeigen Kriege, Angriffe, Sterne und ab zwei Angriffen den Durchschnitt. Einsätze belegen keine Mitgliedschaftsdauer. Auch mehrzeilige Namen lassen die Werte einer Kartenreihe auf gleicher Höhe.
+- Übersicht → Clanbenchmark. Ø Zerstörung und Dreisternequote stehen direkt bei der Kampfleistung und beziehen sich auf dieselben gewerteten CWL-Angriffe.
+- Mitglieder → Kader. Alle Ansichten führen direkt ins Profil. Die Leistungsmatrix vermeidet doppelte Angriffszahlen. Die Mitgliederbewertung behält Verstöße beim Spieler.
+- Clanspiele zeigen Bonus und Maximum in der Eventübersicht und den persönlichen Fortschritt unter dem Balken. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff direkt. Bei einem Angriff entfällt der doppelte Sternedurchschnitt.
+- Einzelne Karten behalten die Spaltenbreite. Ergebnis-Badges haben eine eigene Spalte. Pro Raster öffnet sich ein Detailbereich, der bei Größenwechsel der ausgewählten Zeile folgt. Erneuter Klick, Schließen oder Escape schließen ihn.
+- CW/CWL erfasst bis zu fünf fehlende Gegnerprofile nach Kriegserkennung und je fünfminütigem Durchlauf während der Vorbereitung. Nur passende Messwerte der letzten sechs Tage fließen in den Kadervergleich ein. Offene Bearbeitungsansichten aktualisieren nur die ausstehende Vergleichszeile.
 
-- Mitglieder → Kader verlinkt direkt ins Profil. Alle Ansichten kommen ohne Zusatzbutton und Platzreserve aus. Kampf zeigt die Anzahl der Kriege mit bestätigter Angriffsanzahl. Die Leistungsmatrix behält ihre Details nach Feldauswahl.
-- Spielerprofil → Historie → Clanhistorie → Clans mit erfassten Kriegsangriffen. Die Clankarten zeigen Kriege und Angriffe. Bei vorhandenen Angriffen ergänzen sie Sterne und Durchschnitt. Einsätze belegen keine Mitgliedschaftsdauer.
-- CWL → Kadervergleich & Angriffsquoten. TH-Verteilungen bleiben nebeneinander sichtbar. Die Details zeigen für Kader und Aufstellung separat die genutzten Angriffe und die Zahl der Spieler mit Daten. Übersicht → Clanbenchmark ergänzt Ø Zerstörung und Dreisternequote aus denselben gewerteten CWL-Angriffen.
-- Clanspiele zeigen Bonus und Maximum in der Eventübersicht mit Kennzeichnung unbestätigter Grenzen. Der persönliche Fortschritt steht direkt unter dem Balken. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff direkt und bei vollständigem Protokoll die Angriffswerte im Detail. Bezirke öffnen unter der gewählten Clanreihe.
-- Mitgliederbewertung, operative Aufträge ohne Zusatzdaten, Tabellen und reine KPI-Kacheln behalten ihre Bedienung. Keine zweite Liste für Verstöße.
-- Direkt sichtbare Karten mit UI_SCOPE=compact-cards prüfen. Regression mit UI_SCOPE=analysis-details, player-cards und cw-analysis in scripts/ui-regression.mjs. Für die neuen Raster werden Öffnen, Wechsel, Größenänderung, Schließen und Escape bei 1440, 768, 390 und 320 px geprüft.
+659 automatisierte Tests bestanden. Browserprüfungen mit Demodaten über cw-analysis und analysis-details in DE/EN bei 1440, 768, 390 und 320 px. profile-refresh simuliert fehlende, teilweise und vollständige Messungen. Einzelne externe Wappen waren lokal nicht verfügbar. Kein produktiver Spiel-API-Test.
 
-#### 6.3.6.5 – Vergleich und stabile Kartenbreiten
-
-- In Kartenrastern behalten einzelne Treffer und Restreihen die Spaltenbreite. Ausschließlich der geöffnete Detailbereich überspannt das Raster. Ergebnis-Badges stehen in einer eigenen Spalte des Kartenkopfs.
-- CW → Kriegsanalyse → Angriffsquote zeigt Quote und genutzte/verfügbare Angriffe direkt. „Verfügbar“ bleibt für Sortierung und Export erhalten. Statistiken benötigt ebenfalls keine Zusatzaktion. Kampfleistung, Prognosebilanz und Verstöße behalten eigenständige Detailinformationen.
-- CW/CWL erfasst bis zu fünf fehlende Gegnerprofile nach Kriegserkennung und je fünfminütigem Durchlauf während der Vorbereitung. Nur passende Messwerte der letzten sechs Tage fließen in den Kadervergleich ein. Die Datenversion wird mit den Messungen aktualisiert. Offene Bearbeitungsansichten aktualisieren nur die ausstehende Vergleichszeile.
-- Browserprüfungen mit UI_SCOPE=cw-analysis, analysis-details und profile-refresh. Die Profilprüfung simuliert fehlende, teilweise und vollständige Messungen im lokalen Demo-Modus.
+Nächster Punkt 6.3.7 – Tabellen und Listen. Modellempfehlung GPT-6.3 Astra · Mittel.

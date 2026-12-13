@@ -1,4 +1,4 @@
-import {analysisMetrics} from './analysisDetails.js';
+import {inlineMetrics} from './analysisDetails.js';
 import {compactKpi} from '../ui.js';
 import {uiText} from '../i18n.js';
 import {cwlLeagueIcon} from '../cwl-league-assets.js';
@@ -36,7 +36,7 @@ export function benchmarkHtml(reference,clan,roster,lineup,scope,wars,archiveWar
     // local wars of the imported season and format can support this comparison.
     const eligible=wars.filter(w=>w.kind==='cwl'&&month(w)===season&&w.teamSize===format&&w.state==='warEnded'&&w.clan?.tag===clan.tag);
     const combat=recordedCombat(eligible,clan.tag,'cwl',[]);
-    const details=combat.attacks?analysisMetrics(clan.name||clan.tag,[
+    const details=combat.attacks?inlineMetrics([
         [uiText("Ø Zerstörung"),num(combat.dest,1)+'%'],
         [uiText("Dreisternequote"),num(combat.triples,1)+'%']
     ]):'';
@@ -50,7 +50,7 @@ export function benchmarkHtml(reference,clan,roster,lineup,scope,wars,archiveWar
     return ("<div class=\"benchmark-head\"><div><h2 class=\"card-title\">Clanbenchmark</h2><p class=\"card-sub\">"+uiText("Wettbewerbsfähigkeit innerhalb der Kriegsliga"))+(format?' · '+format+' vs. '+format:'')+(season?' · '+esc(fmtSeason(season)):'')+'</p></div></div>'+
     '<div class="benchmark-league-pair">'+compactKpi(uiText("Aktuelle Liga"),league?leagueLabel(league):'—',uiText("Eigene Referenzliga"))+compactKpi(uiText("Nächste Liga"),nextName?leagueLabel(nextName):'—',nextName?uiText("Aufstiegsziel"):order===leagueNames.length-1?uiText("Höchste Liga erreicht"):uiText("Nicht verfügbar"))+'</div>'+
     ("<section class=\"benchmark-section\"><h3 class=\"card-title\">"+uiText("Kaderstärke")+"</h3><p class=\"card-sub\">"+uiText("Ø TH im Ligavergleich")+"</p><div class=\"benchmark-bars\">")+rows.map(r=>bar(r,scale,1)).join('')+'</div>'+deltas(mean,actual?.meanTH,next?.meanTH,1,' TH')+'<p class="note">'+(matched?(uiText("Eigener Wert: letzter vollständig erfasster Spielkader ·")+" ")+selected.length+(" "+uiText("Spieler.")):uiText("Kein bestätigter CWL-Kader im Vergleichsmonat und Format."))+'</p></section>'+
-    ('<div class="benchmark-combat">'+"<section class=\"benchmark-section\"><h3 class=\"card-title\">"+uiText("Kampfleistung")+"</h3><p class=\"card-sub\">"+uiText("Durchschnittliche Sterne pro CWL-Angriff")+"</p><div class=\"benchmark-bars benchmark-stars\">")+starRows.map(r=>bar(r,3,2,' ★')).join('')+'<div class="benchmark-axis"><span></span><div><span>0 ★</span><span>1 ★</span><span>2 ★</span><span>3 ★</span></div><span></span></div></div>'+deltas(combat.stars,actual?.stars,next?.stars,2,' ★')+'<p class="note">'+combat.attacks+(" "+uiText("bestätigte Angriffe aus")+" ")+eligible.length+(" "+uiText("abgeschlossenen CWL-Kriegen im Vergleichsmonat. Archivdaten ohne bestätigte Kriegsgröße werden nicht zugerechnet.")+"</p>"+details+"</section></div>")+
+    ("<section class=\"benchmark-section benchmark-combat-summary\"><h3 class=\"card-title\">"+uiText("Kampfleistung")+"</h3><p class=\"card-sub\">"+uiText("Durchschnittliche Sterne pro CWL-Angriff")+"</p><div class=\"benchmark-bars benchmark-stars\">")+starRows.map(r=>bar(r,3,2,' ★')).join('')+'<div class="benchmark-axis"><span></span><div><span>0 ★</span><span>1 ★</span><span>2 ★</span><span>3 ★</span></div><span></span></div></div>'+deltas(combat.stars,actual?.stars,next?.stars,2,' ★')+'<p class="note">'+combat.attacks+(" "+uiText("bestätigte Angriffe aus")+" ")+eligible.length+(" "+uiText("abgeschlossenen CWL-Kriegen im Vergleichsmonat. Archivdaten ohne bestätigte Kriegsgröße werden nicht zugerechnet.")+"</p>"+details+"</section>")+
     ("<section class=\"benchmark-section\"><h3 class=\"card-title\">"+uiText("Einordnung des Clans")+"</h3><div class=\"benchmark-insights\">")+assessment(uiText("Kaderstärke"),mean,actual?.meanTH,1)+assessment(uiText("Angriffsleistung"),combat.stars,actual?.stars,2)+'<p class="note">'+esc(conclusion)+'</p></div></section><p class="note benchmark-gauge-source">'+(reference?(uiText("Importierte Ligareferenz ·")+" ")+esc(fmtSeason(reference.season)):uiText("Keine Ligareferenz importiert."))+(" "+uiText("· Fehlende Referenzen werden nicht geschätzt.")+"</p>");
 }
 export function mountClanBenchmark(root,onReference=()=>{}){

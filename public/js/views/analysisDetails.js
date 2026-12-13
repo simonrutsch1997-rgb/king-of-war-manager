@@ -1,10 +1,39 @@
 import {uiText} from '../i18n.js';
 import {esc} from '../util.js';
 
-export function analysisMetrics(name, rows) {
-    if (!rows.length) return '';
-    return analysisDetailsHtml(name, '<div class="cw-report-data-grid">' +
-        rows.map(([label,value]) => '<div class="cw-report-metric"><span class="note">'+esc(label)+'</span><strong>'+esc(value ?? '—')+'</strong></div>').join('')+'</div>');
+// Filter before formatting. Zero is evidence; unavailable values are not.
+const missing=new Set(['','—','–','-',uiText('Nicht belegt'),uiText('Unklar'),uiText('Keine Daten'),uiText('Nicht verfügbar')]);
+function usable(value){
+    return typeof value==='number'?Number.isFinite(value):typeof value==='string'&&!missing.has(value.trim());
+}
+function metricGrid(items,name=null){
+    if(!items.length)return '';
+    const expand=name!==null&&items.length>=3;
+    const html='<div class="cw-report-data-grid'+(expand?'':' analysis-inline')+'">'+items.join('')+'</div>';
+    return expand?analysisDetailsHtml(name,html):html;
+}
+function metric(label,html){
+    return '<div class="cw-report-metric"><span class="note">'+esc(label)+'</span><strong>'+html+'</strong></div>';
+}
+export function analysisMetrics(name,rows){
+    const unique=new Map();
+    for(const [label,value] of rows){
+        if(usable(value)&&!unique.has(label))unique.set(label,metric(label,esc(value)));
+    }
+    return metricGrid([...unique.values()],name);
+}
+export function inlineMetrics(rows){
+    return analysisMetrics(null,rows);
+}
+export function reportMetrics(name,columns,row){
+    const items=new Map();
+    for(const c of columns){
+        const raw=c.value(row);
+        if(!usable(raw)||items.has(c.key))continue;
+        const html=c.render?c.render(row):esc(raw);
+        if(usable(html))items.set(c.key,metric(c.label,html));
+    }
+    return metricGrid([...items.values()],name||'—');
 }
 
 export function analysisDetailsHtml(name, metricsHtml, label=uiText("Weitere Kennzahlen")) {
