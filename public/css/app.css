@@ -4014,3 +4014,13 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
  .opp-overview .compact-kpi{--kpi-value-size:19px}
  .opp-overview>[data-rating]:first-child+.cw-profile-section{border-top:none;padding-top:0}
 }
+/* Share the title, identity, metrics and disclosure tracks across both sides. */
+@media(min-width:740px){
+ @supports (grid-template-rows:subgrid){
+  .opp-overview>.opp-comparison:first-child + [data-rating]{display:contents}
+  .opp-overview:has(>.opp-comparison:first-child) .opp-comparison{
+   grid-row:span 4;grid-template-rows:subgrid;align-self:stretch;align-items:start
+  }
+  .opp-overview:has(>.opp-comparison:first-child) .opp-comparison>.cw-profile-grid{align-self:stretch}
+ }
+}

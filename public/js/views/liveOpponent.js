@@ -51,23 +51,27 @@ function alternativesHtml(war,enemy,fit,options){
 
 const l=(de,en)=>language==='en'?en:de;
 const note=text=>`<p class="note">${text}</p>`;
-const section=(title,body)=>`<section class="cw-profile-section"><h3 class="card-title">${title}</h3>${body}</section>`;
+const section=(title,body,extra='')=>`<section class="cw-profile-section${extra?' '+extra:''}"><h3 class="card-title">${title}</h3>${body}</section>`;
 const grid=(...items)=>`<div class="cw-profile-grid">${items.join('')}</div>`;
 const bar=(n,color='var(--accent-solid)')=>Number.isFinite(n)
     ?`<div class="atk-bar" aria-hidden="true"><span style="width:${Math.max(0,Math.min(n,100))}%;background:${color}"></span></div>`:'';
 const more=(title,body)=>body?`<details class="opp-more"><summary>${title}</summary>${body}</details>`:'';
 const emptyHistory=()=>note(uiText('Keine belastbare Historie verfügbar.'));
 
+function comparison(title,identity,badge,metrics,detail){
+    return section(title,`<div class="opp-line">${identity}${badge}</div>`+metrics+detail,'opp-comparison');
+}
+
 function forecast(fit,options){
     if(!fit)return '';
     const m=fit.attacker;
     const attacker=m?playerIdentityHtml({name:m.name,th:m.th,size:'small',nameHtml:esc((m.position?'#'+m.position+' · ':'')+(m.name||m.tag)),meta:[options.matchupContext,m.th?'TH '+m.th:'',fit.d===0?tr('Equal'):Number.isFinite(fit.d)?l('Ziel ','Target ')+(fit.d<0?'+':'−')+Math.abs(fit.d)+' TH':''].filter(Boolean).join(' · ')}):'';
     const detail=fit.matchupAttacks!=null?more(l('Datenbasis','Evidence'),note(num(fit.matchupAttacks)+l(' persönliche und ',' personal and ')+num(fit.poolAttacks??0)+l(' vergleichbare Clanangriffe. ',' comparable clan attacks. ')+((fit.matchupWeight??0)>=6?uiText("Persönliche Daten tragen zur Schätzung bei."):uiText("Modellannahmen haben bei geringer persönlicher Datenbasis mehr Gewicht.")))):'';
-    return section(l('Matchup · Prognose','Matchup · Forecast'),
-        `<div class="opp-line">${attacker}<span class="badge ${esc(fit.tone)}">${esc(fit.label)}</span></div>`+
+    return comparison(l('Matchup · Prognose','Matchup · Forecast'),attacker,
+        `<span class="badge ${esc(fit.tone)}">${esc(fit.label)}</span>`,
         (Number.isFinite(fit.mu)||Number.isFinite(fit.pct)?grid(
             compactKpi(uiText('Sternprognose'),Number.isFinite(fit.mu)?num(fit.mu,2)+' ★':'—',bar(fit.mu/3*100)),
-            compactKpi(uiText('Dreisternechance'),Number.isFinite(fit.pct)?num(fit.pct)+'%':'—',bar(fit.pct))):'')+detail);
+            compactKpi(uiText('Dreisternechance'),Number.isFinite(fit.pct)?num(fit.pct)+'%':'—',bar(fit.pct))):''),detail);
 }
 
 function battle(war,enemy){
@@ -124,14 +128,23 @@ export function opponentWarContextHtml(war,enemy,fit,history=[],options={}){
     return {overview,combat};
 }
 
-function rating(profile,defense,th,loading){
-    const score=profile?.th===th?profile.score:null;
+function rating(profile,defense,th,loading,enemy){
+    const score=profile?.th===th?profile?.score:null;
     const risk=defense.score;
     const color={normal:'var(--good)',watch:'var(--warn)',high:'var(--warn)',severe:'var(--bad)'}[defense.status]||'var(--muted)';
-    return section(l('Gegnerbewertung','Opponent assessment'),grid(
-        compactKpi(l('Offensivausbau','Offense'),loading&&!profile?'…':rushBadge(profile,th),bar(score,offenseScoreColor(score))),
-        compactKpi(uiText('Defensivrisiko'),risk==null?'—':num(risk)+'/100',bar(risk,color)+riskBadge(defense))))+
-        (risk!=null?note(num(defense.n)+l(' Kriege · höheres Risiko bedeutet schwächere Verteidigung.',' wars · higher risk indicates weaker defense.')):'');
+    const base=playerIdentityHtml({
+        name:l('Gegnerbasis','Enemy base')+(enemy.mapPosition?' #'+enemy.mapPosition:''),
+        th,size:'small',meta:[th?'TH '+th:'',defense.n?num(defense.n)+' '+(defense.n===1?l('Krieg','war'):l('Kriege','wars')):''].filter(Boolean).join(' · ')
+    });
+    const metric=(label,value,text,tone)=>compactKpi(label,
+        Number.isFinite(value)?`<span style="color:${tone}">${text}</span>`:text,
+        Number.isFinite(value)?bar(value,tone):'<span class="atk-bar" aria-hidden="true"></span>');
+    const detail=note(l('Ein hoher Rush-Score steht für guten Offensivausbau. Ein höheres Defensivrisiko deutet auf eine schwächere Verteidigung hin.',
+        'A high Rush score indicates strong offensive upgrades. Higher defensive risk suggests weaker defense.'));
+    return comparison(l('Gegnerbewertung','Opponent assessment'),base,riskBadge(defense),grid(
+        metric(l('Rush-Score','Rush score'),score,Number.isFinite(score)?num(score)+'%':loading?'…':'—',offenseScoreColor(score)),
+        metric(uiText('Defensivrisiko'),risk,risk==null?'—':num(risk)+'/100',color)),
+        more(l('Bewertung','Scoring'),detail));
 }
 
 export function opponentProfileHtml(p){
@@ -196,7 +209,7 @@ export function openLiveOpponent(war,tag,fit,options={}){
         if(!dialog.isConnected)return;
         const league=p?.league?{name:p.league,id:p.leagueId}:enemy.leagueTier||enemy.league;
         dialog.querySelector('[data-league]').innerHTML=league?leagueDisplay(typeof league==='string'?{name:league}:league,'player',20):'';
-        dialog.querySelector('[data-rating]').innerHTML=rating(p?.offense,defense,th,state==='loading');
+        dialog.querySelector('[data-rating]').innerHTML=rating(p?.offense,defense,th,state==='loading',enemy);
         const changed=[p?.name&&p.name!==enemy.name?p.name:'',p?.clan?.name&&p.clan.name!==war?.opponent?.name?p.clan.name:''].filter(Boolean);
         body.innerHTML=(changed.length?note(l('Aktuell · ','Current · ')+esc(changed.join(' · '))):'')+
             (p?opponentProfileHtml(p):'')+

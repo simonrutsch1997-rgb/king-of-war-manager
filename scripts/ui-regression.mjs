@@ -1472,6 +1472,13 @@ async function inspectOpponent(page,attr,role,route){
    await d.locator('[data-value='+tab+']').click();
    const panel=d.locator('[data-panel='+tab+']');
    assert.ok(await panel.isVisible());
+   if(tab==='overview'&&width>=740){
+    const pairs=await panel.locator('.opp-comparison').evaluateAll(sections=>sections.map(section=>
+     [...section.querySelectorAll('.card-title,.opp-line,.cw-profile-grid,.kpi-value,.atk-bar')].map(e=>Math.round(e.getBoundingClientRect().top))));
+    if(pairs.length===2&&pairs.every(row=>row.length===7)){
+     assert.deepEqual(pairs[0],pairs[1],'aligned opponent comparison '+width);
+    }
+   }
    if(tab==='progress'&&await panel.locator('summary').count())await panel.locator('summary').first().click();
    const overflow=await d.evaluate(el=>[el,...el.querySelectorAll('.cw-opponent-scroll,.seg,.seg button,.compact-kpi,.opp-line,.opponent-levels')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>[e.className,e.scrollWidth,e.clientWidth]));
    assert.deepEqual(overflow,[],[role,attr,width,tab].join(' ')+JSON.stringify(overflow));
