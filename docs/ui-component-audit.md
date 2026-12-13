@@ -358,3 +358,12 @@ Gezielter zusätzlicher Testlauf: Planer-Zielauswahl, Freigabe und tatsächliche
 - Geprüft wurden Kampfleistung, Angriffsquote, Statistiken, Prognosebilanz und Verstöße. Die Aktion erscheint nur bei zusätzlichen sichtbaren Kennzahlen. Einzelangriffe, Profilverlinkungen, reine KPI-Karten und bereits einspaltige Details behalten ihre Bedienung.
 - Lokal bestanden 652 Tests sowie die Browserprüfung cw-analysis mit Demo-Daten in DE/EN für Admin und Mitglied bei 1440, 768, 390 und 320 px. Geprüft wurden Zeilenposition, Rasterbreite, stabile Kartenmaße, Wechsel, Schließen und Größenänderungen. Die Demo konnte einzelne externe Clanwappen nicht laden.
 - Nächster Punkt 6.3.7 – Tabellen und Listen.
+
+#### 6.3.6.5 – Weitere Kartenraster (Testbranch)
+
+- Mitglieder → Kader und Leistungsmatrix nach Feldauswahl. Zusätzliche historische Leistungswerte hängen von der Ansicht und Datenlage ab. Das Profil bleibt separat verlinkt.
+- Spielerprofil → Historie → Clanhistorie → Clans mit erfassten Kriegsangriffen. Die Clankarten zeigen Kriege und Angriffe. Bei vorhandenen Angriffen ergänzen sie Sterne und Durchschnitt. Einsätze belegen keine Mitgliedschaftsdauer.
+- CWL → Kadervergleich & Angriffsquoten. TH-Verteilungen bleiben nebeneinander sichtbar. Die Details zeigen für Kader und Aufstellung separat die genutzten Angriffe und die Zahl der Spieler mit Daten. Übersicht → Clanbenchmark ergänzt Ø Zerstörung und Dreisternequote aus denselben gewerteten CWL-Angriffen.
+- Aktuelle Clanspiele zeigen Bonus und Maximum mit Kennzeichnung unbestätigter Grenzen. Bei unvollständigen Punkten entfällt die Restberechnung. Überfälle zeigen Gold je Angriff und bei vollständigem Protokoll die Angriffswerte. Bezirke öffnen unter der gewählten Clanreihe.
+- Mitgliederbewertung, operative Aufträge ohne Zusatzdaten, Tabellen und reine KPI-Kacheln behalten ihre Bedienung. Keine zweite Liste für Verstöße.
+- Regression mit UI_SCOPE=analysis-details, player-cards und cw-analysis in scripts/ui-regression.mjs. Für die neuen Raster werden Öffnen, Wechsel, Größenänderung, Schließen und Escape bei 1440, 768, 390 und 320 px geprüft.

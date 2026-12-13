@@ -917,6 +917,31 @@ async function checkClanCards(){
  assert.deepEqual(errors,[]);
 }
 
+async function checkDetailGrids(page,context,role){
+ const routes=[['members','.member-grid'],['games','.raid-participants'],['raids','.raid-participants']];
+ if(role==='admin'){
+  const season=(await (await context.request.get(base+'/api/cwl')).json())[0].season;
+  const raid=(await (await context.request.get(base+'/api/raids')).json()).find(r=>r.attackLog?.length);
+  const clan=await (await context.request.get(base+'/api/clan')).json();
+  routes.push(['members/'+clan.memberList[0].tag.slice(1),'.war-clan-grid'],['','.benchmark-combat'],['members/matrix','.matrix-detail-grid'],['raids/combat/'+encodeURIComponent(raid.startTime),'.raid-encounters'],['cwl/rounds/'+season+'/3','.cwl-round-summary']);
+ }
+ for(const [route,selector] of routes){
+  console.log('Detail grids',role,route);
+  await page.goto(base+'/?details='+role+'#/'+route);
+  if(route==='members/matrix')await page.locator('[data-matrix-zone="all"]').click();
+  if(selector==='.war-clan-grid')await page.locator('[data-profile-tab=history]').click();
+  const button=page.locator(selector+' .analysis-toggle').first();
+  await button.waitFor({state:'attached',timeout:8000});
+  await button.evaluate(b=>{for(let node=b;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;});
+  await button.waitFor({state:"visible"});
+  await page.evaluate(()=>document.fonts.ready);
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:900});
+   await checkAnalysisDetails(page,width,route,role,selector);
+  }
+ }
+}
+
 async function checkPlayerCards(){
  for(const role of ['admin','member','member-admin','guest']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
@@ -928,6 +953,11 @@ async function checkPlayerCards(){
   const res=await context.request.post(base+'/api/auth/'+(shared?'login':'member-login'),{headers,data:shared?{password:role==='guest'?'gast':'admin'}:{playerToken:'KOW-Preview-Member',village:{...demo.demoVillage,timestamp:Math.floor(Date.now()/1000)}}});
   assert.equal(res.status(),200,role);
   const page=await context.newPage();page.on('pageerror',e=>errors.push(role+': '+e.message));
+  if(process.env.UI_SCOPE==='analysis-details'){
+   await checkDetailGrids(page,context,role);
+   await context.close();
+   continue;
+  }
   const routes=[['members','.member-card .player-identity'],['raids','.raid-participant.player-card-stat'],['games','.cg-player.player-card-stat'],...(role==='admin'||role==='member-admin'?[['members/matrix','.matrix-selected-player'],['members/assessment','.assessment-player .player-identity'],['members/donations','.donation-rank-row .player-identity']]:[])];
   for(const width of [1440,320]){
    await page.setViewportSize({width,height:900});
@@ -1012,11 +1042,16 @@ async function checkPlayerCards(){
  assert.deepEqual(errors,[]);
  console.log('Shared player cards OK',uiLanguage);
 }
-async function checkAnalysisDetails(page, width, route, role) {
- const list=page.locator('.cw-report-card-list').filter({has:page.locator('.analysis-toggle')}).first();
+async function checkAnalysisDetails(page, width, route, role, selector='.cw-report-card-list') {
+ const list=page.locator(selector).filter({has:page.locator('.analysis-toggle')}).first();
  const buttons=list.locator('.analysis-toggle');
  const panel=list.locator('.analysis-details');
- const bounds=()=>list.locator('.player-card-stat').evaluateAll(cards=>cards.map(card=>[card.offsetLeft,card.offsetWidth,card.offsetHeight]));
+ const bounds=()=>list.locator(':scope > :not(.analysis-details)').evaluateAll(cards=>cards.map(card=>[card.offsetLeft,card.offsetWidth,card.offsetHeight]));
+ await buttons.first().waitFor({state:'visible'});
+ // Async roster hydration can briefly replace a visible grid with a hidden one.
+ await page.waitForFunction(selector=>[...document.querySelectorAll(selector)].some(grid=>
+   grid.querySelector('.analysis-toggle') && grid.clientWidth && grid.firstElementChild.offsetHeight
+ ),selector,{timeout:8000});
  const before=await bounds();
  await buttons.first().click();
  await panel.waitFor({timeout:3000});
@@ -1025,7 +1060,7 @@ async function checkAnalysisDetails(page, width, route, role) {
   assert.equal(await panel.count(),1);
   assert.ok(await panel.evaluate(el=>{
    const list=el.parentElement;
-   const selected=list.querySelector('[aria-expanded=true]').closest('.player-card-stat');
+   const selected=list.querySelector('.analysis-toggle[aria-expanded=true]').parentElement;
    const last=el.previousElementSibling;
    return last.offsetTop===selected.offsetTop && el.offsetTop>=last.offsetTop+last.offsetHeight &&
      Math.abs(el.offsetWidth-list.clientWidth)<=1 && el.scrollWidth<=el.clientWidth+1;
@@ -1239,7 +1274,7 @@ try{
   await checkCwAnalysis();
  }else if(process.env.UI_SCOPE==='cw-tasks'){
   await checkCwPersonalTasks();
- }else if(process.env.UI_SCOPE==='player-cards'){
+ }else if(['player-cards','analysis-details'].includes(process.env.UI_SCOPE)){
   await checkPlayerCards();
  }else if(process.env.UI_SCOPE==='planner-fix'){
   await checkCwlPlannerFollowup();

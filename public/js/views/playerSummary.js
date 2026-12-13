@@ -1,3 +1,6 @@
+import {analysisMetrics} from './analysisDetails.js';
+import {analyticalStatCardHtml} from './playerCard.js';
+import {clanIdentityHtml} from './clanCard.js';
 import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,leagueName,assetUrl,BLANK_IMG} from '../util.js';
@@ -128,6 +131,17 @@ export function clanIntervals(events=[],current,now=Date.now()){
     }
     return rows.sort((a,b)=>a.start-b.start);
 }
+function warClanCard(r){
+    const rows=[];
+    if(r.n>0&&Number.isFinite(r.stars))rows.push([tr('Stars'),num(r.stars)],[uiText('Ø Sterne'),num(r.stars/r.n,2)]);
+    return analyticalStatCardHtml({
+        identityHtml:clanIdentityHtml(r,{variant:'compact',href:clanHref(r.tag)}),
+        metrics:[{label:uiText('Kriege'),value:num(r.nWars)},{label:uiText('Angriffe'),value:num(r.n)}],
+        footerHtml:esc(date(r.first)+' – '+date(r.last)),
+        detailHtml:analysisMetrics(r.name||r.tag,rows)
+    });
+}
+
 export function renderClanSummary(root,context,current,warClans=[]){
     const now=Date.now(),from=now-365*DAY,rows=clanIntervals(context?.clans?.items,current,now),colors=[neutral,'var(--series-2)','var(--series-1)','var(--series-3)'];
     const color=(r,i)=>r.tag===current?.tag?good:colors[i%colors.length];
@@ -135,7 +149,7 @@ export function renderClanSummary(root,context,current,warClans=[]){
         ${rows.length?`<div class="ps-timeline">${rows.map((r,i)=>`<i style="left:${100*(r.start-from)/(365*DAY)}%;width:${100*(r.end-r.start)/(365*DAY)}%;background:${color(r,i)}" title="${esc(r.name+' · '+date(r.start)+' – '+date(r.end))}"></i>`).join('')}</div><div class="ps-meta"><span>${esc(date(from))}</span><span>${esc(date(now))}</span></div>${rows.map((r,i)=>({...r,color:color(r,i)})).reverse().slice(0,5).map(r=>`<div class="ps-clan"><i style="background:${r.color}"></i><div><a class="player-link" href="${clanHref(r.tag)}">${esc(r.name)}</a><small>${esc(date(r.start)+' – '+date(r.end))}</small></div><b>${tr('{0} days',Math.floor((r.end-r.start)/DAY))}</b></div>`).join('')}`:note(tr('No confirmed membership intervals.'))}
         ${rows.length>5?`<details class="ps-disclosure"><summary>${tr('All recorded clans')}</summary>${rows.slice(0,-5).reverse().map(r=>`<div class="ps-clan"><div><a class="player-link" href="${clanHref(r.tag)}">${esc(r.name)}</a><small>${esc(date(r.start)+' – '+date(r.end))}</small></div><b>${tr('{0} days',Math.floor((r.end-r.start)/DAY))}</b></div>`).join('')}</details>`:''}
         ${note(tr('Gaps are unknown; war appearances do not establish membership dates.'))}
-        ${warClans.length?`<details class="ps-disclosure"><summary>${tr('Clans in recorded wars')}</summary>${warClans.map(r=>`<div class="ps-clan"><div><a class="player-link" href="${clanHref(r.tag)}">${esc(r.name||r.tag)}</a><small>${esc(date(r.first)+' – '+date(r.last))}</small></div><b>${tr('{0} attacks',r.n)}</b></div>`).join('')}</details>`:''}
+        ${warClans.length?`<details class="ps-disclosure"><summary>${tr('Clans in recorded wars')}</summary><div class="war-clan-grid">${warClans.map(warClanCard).join('')}</div></details>`:''}
         ${context?.demo?note(tr('Demo: no external calls.')):''}${context?.clans?.truncated||context?.clans?.stale||context?.clans?.unavailable?note(tr('Archive only partially refreshed.')):''}`;
 }
 

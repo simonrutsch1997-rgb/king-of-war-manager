@@ -1,3 +1,4 @@
+import {analysisMetrics} from './analysisDetails.js';
 import {playerStatCardHtml} from './playerCard.js';
 import {eventPlayerChoices,eventPlayerSummary} from './event-player-summary.js';
 import {uiText,locale} from '../i18n.js';
@@ -58,7 +59,10 @@ function playerStatus(r,s){
 export function playerTile(r,s,href=playerLink(r.tag)){
     const c=gameRewardConfig(s),value=pointsText(r.points,r.partial),label=playerStatus(r,s),pct=r.points==null?0:Math.min(100,100*r.points/c.maxPoints);
     const progress=r.points==null?'—':(r.partial&&pct<100?'≥ ':'')+num(Math.floor(pct),0)+'%';
-    return playerStatCardHtml({name:r.name,tag:r.tag,th:r.townHall,href,className:'raid-participant cg-player',metaHtml:(r.townHall?'TH '+r.townHall:'')+(r.inClan?'':' <span class="player-card-status-loss">'+esc(uiText('Ausgetreten'))+'</span>'),metrics:[{value,label:uiText('Punkte')},{value:progress,label:uiText('Fortschritt')}],tone:r.inClan?null:'loss',
+    const hint=c.limitsConfirmed?'':' '+uiText('(Richtwert)');
+    const rows=[[uiText('Persönlicher Bonus')+hint,num(c.bonusPoints)],[uiText('Persönliches Maximum')+hint,num(c.maxPoints)]];
+    if(Number.isFinite(r.points)&&!r.partial)rows.push([uiText('Bis zum Bonus')+hint,num(Math.max(0,c.bonusPoints-r.points))]);
+    return playerStatCardHtml({detailHtml:analysisMetrics(r.name||r.tag,rows),name:r.name,tag:r.tag,th:r.townHall,href,className:'raid-participant cg-player',metaHtml:(r.townHall?'TH '+r.townHall:'')+(r.inClan?'':' <span class="player-card-status-loss">'+esc(uiText('Ausgetreten'))+'</span>'),metrics:[{value,label:uiText('Punkte')},{value:progress,label:uiText('Fortschritt')}],tone:r.inClan?null:'loss',
         footerHtml:'<span class="cg-player-progress"><span class="bar-track">'+(r.points==null?'':'<span class="bar-fill" style="width:'+pct+'%"></span>')+'</span><span class="note">'+esc(label)+(r.eligible===false?(" "+uiText("· Nicht im Startkader")):'')+'</span></span>'});
 }
 /** Same KPI tiles in the dashboard and the event detail. Only the border

@@ -3185,7 +3185,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 }
 
 .raid-participants { margin-top:12px; }
-:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
+:is(.matrix-detail-grid,.war-clan-grid,.raid-participants,.operational-list.player-stat-grid) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:stretch}
 
 .raid-week-layout { gap:16px; }
 .raid-week-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -3214,7 +3214,7 @@ main .cw-report-sort [data-report-direction]{align-self:flex-end;justify-content
 .raid-encounter-numbers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .raid-encounter-numbers > div { display:grid; gap:3px; font-variant-numeric:tabular-nums; }
 .raid-encounter-details,.raid-district { border-top:1px solid var(--line); padding-top:8px; }
-.raid-encounter summary { cursor:pointer; }
+.raid-encounter summary,.raid-district summary { cursor:pointer; }
 .raid-district { margin-top:8px; }
 .raid-district summary,.raid-hit-list li { display:grid; grid-template-columns:minmax(0,1fr) 5rem 4rem; align-items:center; gap:6px; font-size:13px; font-variant-numeric:tabular-nums; }
 .raid-district summary strong { overflow-wrap:anywhere; }
@@ -3616,8 +3616,8 @@ a.player-card-compact:hover,a.player-card-compact:focus-visible {border-color:va
 .player-stat-footer .note {font-size:inherit}
 @media(max-width:480px){.player-card-stat {padding:8px;gap:6px}.player-stat-values {gap:4px}.player-stat-values>span {font-size:10px}}
 
-@media(max-width:480px){:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:340px){:is(.matrix-detail-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){:is(.matrix-detail-grid,.war-clan-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:340px){:is(.matrix-detail-grid,.war-clan-grid,.raid-participants,.operational-list.player-stat-grid){grid-template-columns:minmax(0,1fr)}}
 
 /* Roster cards: shared TH distribution (dashboard, planner and scouting). */
 .th-summary-levels.roster-distribution {display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;padding:0;margin:12px 0 0;border:0;min-height:0}
@@ -3939,3 +3939,16 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 
 .rule-event-reason{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 .rule-event-main small{display:block;overflow-wrap:anywhere}
+
+/* Shared disclosures stay outside the profile link and occupy their own row. */
+.analysis-profile{display:grid;min-width:0;color:inherit;text-decoration:none}
+.analysis-profile:hover .player-identity-name{color:var(--accent)}
+.roster-analysis{position:relative;display:grid;min-width:0}
+.roster-analysis>.member-card{padding-bottom:60px}
+.roster-analysis>.analysis-toggle{position:absolute;inset:auto 12px 6px}
+.analysis-toggle{text-align:start;overflow-wrap:anywhere;line-height:1.3}
+.analysis-details{grid-column:1/-1}
+.cwl-round-summary-card:has(>.analysis-toggle){grid-template-rows:auto 1fr 1fr auto}
+.war-clan-grid{margin-top:12px}
+.benchmark-combat>.analysis-details,.benchmark-combat .analysis-toggle{margin-top:10px}
+.benchmark-combat .analysis-toggle{width:100%}

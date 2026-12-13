@@ -90,3 +90,17 @@ test('open war tasks use the matrix-style player card and verified attack allowa
  assert.match(html,/<b>1\/2<\/b><span>Angriffe genutzt/);
  assert.match(html,/Position #3/);
 });
+
+test('analysis cards keep the profile link separate and omit uncertain bonus gaps',()=>{
+    const tile=partial=>playerTile({...player,points:1200,inClan:true,partial},{season:'2026-11'},'#/members/ABC');
+    assert.match(tile(false),/<a class="analysis-profile" href="#\/members\/ABC">.*<\/a>.*<button/s);
+    assert.doesNotMatch(tile(false),/<name>/);
+    assert.match(tile(false),/Bis zum Bonus|Until bonus/);
+    assert.doesNotMatch(tile(true),/Bis zum Bonus|Until bonus/);
+});
+test('raid details distinguish zero results from missing hit data',()=>{
+    const tile=stats=>raidMemberCard({...player,...stats},{rosterTownHalls:{'#ABC':17}},'Erfasst');
+    assert.doesNotMatch(tile({attacks:0}),/analysis-toggle/);
+    assert.doesNotMatch(tile({avgStars:null}),/Ø Sterne|Avg stars/);
+    assert.match(tile({avgStars:0,stars:0,damage:0}),/0[.,]00/);
+});

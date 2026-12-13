@@ -1,3 +1,4 @@
+import {analysisMetrics} from './analysisDetails.js';
 import {playerIdentityHtml,playerStatCardHtml,playerProfileHref} from './playerCard.js';
 import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
@@ -102,6 +103,22 @@ const display=(n,d=0,suffix='')=>Number.isFinite(n)?num(n,d)+suffix:'—';
 const pct=n=>Number.isFinite(n)?display(n*100,0,'%'):'—';
 const kpiBar=(n,color='var(--good)')=>`<div class="member-kpi-bar" aria-hidden="true"><i style="width:${Number.isFinite(n)?Math.max(0,Math.min(100,n)):0}%;background:${color}"></i></div>`;
 const metric=(label,value,detail)=>`<div class="member-kpi" title="${esc(detail||label)}"><span>${esc(label)}</span><strong>${value}</strong></div>`;
+function combatDetails(m,p,mode,admin=false){
+    if(!p)return '';
+    const rows=[];
+    if(p.attacks>0&&mode!=='combat'){
+        if(mode!=='overall'||admin)rows.push([uiText("Angriffe"),display(p.attacks)]);
+        if(mode!=='overall')rows.push([uiText("Ø Sterne"),display(p.avgStars,2)]);
+        rows.push([uiText("Ø Zerstörung"),display(p.destruction,1,'%')]);
+        if(mode!=='overall'||!admin)rows.push([uiText("Dreisternequote"),pct(p.triples)]);
+    }
+    if(p.observedAvailable&&mode!=='matrix'&&mode!=='activity')rows.push([uiText("Angriffsquote"),pct(p.observedUsage)],[uiText("Kriege"),display(p.observedWars)]);
+    return analysisMetrics(m.name||m.tag,rows);
+}
+function rosterEntry(m,p,mode,admin,html){
+    const details=combatDetails(m,p,mode,admin);
+    return details?'<article class="roster-analysis">'+html+details+'</article>':html;
+}
 function performanceMetrics(mode,p,r,profile,admin,categories){
     const row=(items)=>`<div class="member-kpi-row">${items.map(a=>metric(...a)).join('')}</div>`;
     if(mode==='development')return `<div class="member-kpi-section"><span class="member-section-label">${uiText("Ausbau")}</span>${[['heroes',uiText("Helden")],['troops',uiText("Truppen")],['spells',uiText("Zauber")],['pets',uiText("Begleiter")],['equipment','Equipment']].map(([key,label])=>{const n=categories?.[key]?.score;return `<div class="member-progress"><span>${label}</span>${kpiBar(n,offenseScoreColor(n))}<strong>${scoreText(n)}</strong></div>`;}).join('')}</div>`;
@@ -158,7 +175,7 @@ function bindMatrix(grid,roster,profiles){
         selected.zone=active?null:id;
         if(active){detail.innerHTML=("<p class=\"note\">"+uiText("Wähle ein Bewertungsfeld.")+"</p>");return;}
         const list=roster.filter(m=>id==='all'||(id==='rated'?!['unknown','provisional'].includes(matrixZone(profiles.get(m.tag))):matrixZone(profiles.get(m.tag))===id)).sort(matrixSort(profiles));
-        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return playerStatCardHtml({href:playerProfileHref(m.tag),className:'matrix-selected-player',name:m.name,tag:m.tag,th:m.townHallLevel,metrics:[{value:display(p?.combat,2)+' ★',label:uiText('Prognose')},{value:pct(p?.observedUsage),label:uiText('Angriffsquote')}],footerHtml:esc((p?.matchupSamples??0)+' '+uiText('Vergleiche ·')+' '+(p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—')+' '+uiText('Angriffe ·')+' '+(p?.observedWars??0)+' '+uiText('Kriege'))});}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
+        detail.innerHTML=`<div class="matrix-detail-head"><h3 class="card-title">${matrixZones.find(z=>z.id===id)?.title||({all:uiText("Kader"),rated:uiText("Bewertet"),provisional:uiText("Vorläufig"),unknown:uiText("Keine Daten")}[id]||uiText("Keine Daten"))}</h3><span class="badge">${list.length} ${uiText("Spieler")}</span></div><div class="matrix-detail-grid">${list.map(m=>{const p=profiles.get(m.tag);return playerStatCardHtml({href:playerProfileHref(m.tag),detailHtml:combatDetails(m,p,'matrix'),className:'matrix-selected-player',name:m.name,tag:m.tag,th:m.townHallLevel,metrics:[{value:display(p?.combat,2)+' ★',label:uiText('Prognose')},{value:pct(p?.observedUsage),label:uiText('Angriffsquote')}],footerHtml:esc((p?.matchupSamples??0)+' '+uiText('Vergleiche ·')+' '+(p?.observedAvailable?p.observedUsed+'/'+p.observedAvailable:'—')+' '+uiText('Angriffe ·')+' '+(p?.observedWars??0)+' '+uiText('Kriege'))});}).join('')||("<p class=\"note\">"+uiText("Keine Spieler in diesem Feld.")+"</p>")}</div>`;
     }));
     buttons.find(b=>b.dataset.matrixZone===selected.zone)?.click();
 }
@@ -233,7 +250,7 @@ export function render(root,params={}) {
         const severity=recommendationPriority;
         const sorter=state.sort==='priority'?(a,b)=>(severity[assessments.get(b.tag)?.recommendation]??-1)-(severity[assessments.get(a.tag)?.recommendation]??-1)||sorters.name(a,b):state.sort==='value'?(a,b)=>(values.get(b.tag)?.score??-1)-(values.get(a.tag)?.score??-1)||sorters.name(a,b):state.sort==='new'?(a,b)=>compareJoinDates(a,b,store.history?.joinedAt)||sorters.name(a,b):sorters[state.sort]||sorters.league;
         const list = all.filter(m=>(role==='all'||m.role===role)&&(!current||!showValue||state.status==='all'||rosterStatusGroup(assessments.get(m.tag)?.status)===state.status)&&(!current||!showValue||state.recommendation==='all'||assessments.get(m.tag)?.recommendation===state.recommendation)).sort(sorter);
-        grid.innerHTML = params.matrix?(state.date===latest?matrixHtml(list,performance):'<p class="note">'+tr('Current roster only')+'</p>'):list.length ? `<div class="member-grid">${list.map(m => !showValue?sportingCard(m,current?performance.get(m.tag):null,state.mode):card(m, current&&showValue ? assessments.get(m.tag)?.status : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),current&&showValue?assessments.get(m.tag)?.inactivity:null,current&&showValue?assessments.get(m.tag):null,state.mode,current?performance.get(m.tag):null)).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
+        grid.innerHTML = params.matrix?(state.date===latest?matrixHtml(list,performance):'<p class="note">'+tr('Current roster only')+'</p>'):list.length ? `<div class="member-grid">${list.map(m => rosterEntry(m,current?performance.get(m.tag):null,state.mode,showValue,!showValue?sportingCard(m,current?performance.get(m.tag):null,state.mode):card(m, current&&showValue ? assessments.get(m.tag)?.status : undefined, profiles[m.tag], state.date === latest, values.get(m.tag), store.history?.joinedAt?.[m.tag], Date.now(), showValue, signedInTags?.has(m.tag) ?? null,canSeeSignins(),current&&showValue?assessments.get(m.tag)?.inactivity:null,current&&showValue?assessments.get(m.tag):null,state.mode,current?performance.get(m.tag):null))).join('')}</div>` : ("<p class=\"empty\">" + tr("No members match.") + "</p>");
         if(params.matrix&&state.date===latest)bindMatrix(grid,list,performance);
         root.querySelector('#memberCount').textContent = `${list.length === all.length ? tr("{0} members", all.length) : tr("{0} of {1} members", list.length, all.length)}${state.date !== latest ? tr(" on {0}", fmtDate(state.date)) : ''}`;
     };

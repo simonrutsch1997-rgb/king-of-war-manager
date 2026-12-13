@@ -34,7 +34,7 @@ export function playerCardHtml({href=null,className='',name,tag,th,meta,metaHtml
 export function analyticalStatCardHtml({href=null,className='',identityHtml='',metrics=[],footerHtml='',detailHtml='',tone=null}={}){
     const el=href&&!detailHtml?'a':'article',status=tone==='loss'?' player-card-loss':tone==='warn'?' player-card-warn':'';
     return '<'+el+' class="player-card-stat'+status+(className?' '+esc(className):'')+'"'+(el==='a'?' href="'+esc(href)+'"':'')+'>'+
-        identityHtml+
+        (href&&detailHtml?'<a class="analysis-profile" href="'+esc(href)+'">'+identityHtml+'</a>':identityHtml)+
         '<span class="player-stat-values">'+metrics.map(({value,valueHtml,label})=>'<span><b>'+(valueHtml??esc(value??'—'))+'</b><span>'+esc(label)+'</span></span>').join('')+'</span>'+
         '<span class="player-stat-footer">'+footerHtml+'</span>'+detailHtml+'</'+el+'>';
 }

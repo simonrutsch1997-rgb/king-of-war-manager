@@ -1458,6 +1458,7 @@ export default {
     "Wahrscheinlichkeit je Platzierung": "Placement probability",
     "Wartet auf vollständige eigene Aufstellung bzw. Spielbestätigung am Kampftag.": "Waiting for complete own lineup or in-game confirmation on battle day.",
     "Weiter einplanen": "Keep selecting",
+    "Spieler mit Daten": "Players with data",
     "Weitere Kennzahlen": "More metrics",
     "Wettbewerbsfähigkeit innerhalb der Kriegsliga": "Competitiveness within CWL",
     "Wie wird bewertet?": "How is it rated?",

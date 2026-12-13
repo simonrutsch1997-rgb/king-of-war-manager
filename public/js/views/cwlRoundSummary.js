@@ -1,6 +1,7 @@
+import {analysisMetrics} from './analysisDetails.js';
 import {clanIdentityHtml} from './clanCard.js';
 import {compactKpi} from '../ui.js';
-import {t as tr} from '../i18n.js';
+import {t as tr,uiText} from '../i18n.js';
 import {assetUrl,esc,num} from '../util.js';
 import {clanHref} from '../scouting.js';
 import {townHallStats,rosterDistributionHtml} from './townHallSummary.js';
@@ -47,12 +48,19 @@ function statsHtml(label,stats,limit){
     const metrics=`<div class="cwl-summary-metrics">${compactKpi(esc(label),stats?stats.total+(limit?'/'+limit:''):'—')}${compactKpi(tr('Avg Town Hall'),stats?.average==null?'—':num(stats.average,1))}${compactKpi(tr('Attack usage'),stats?.rate==null?'—':num(stats.rate*100,0)+'%')}</div>`;
     if(!stats)return `<div class="cwl-summary-block">${metrics}<p class="note">${tr('No roster available.')}</p></div>`;
     return `<div class="cwl-summary-block">${metrics}
-        ${rosterDistributionHtml(stats,{className:"cwl-summary-levels"})}${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}${stats.available?`<p class="note">${tr('{0}/{1} attacks used · {2}/{3} players with data',stats.used,stats.available,stats.usageKnown,stats.total)}</p>`:stats.total?`<p class="note">${tr('No completed CWL attack data.')}</p>`:''}</div>`;
+        ${rosterDistributionHtml(stats,{className:"cwl-summary-levels"})}${stats.unknown?`<p class="note">${tr('Town Hall unknown for {0} members',stats.unknown)}</p>`:''}${!stats.available&&stats.total?`<p class="note">${tr('No completed CWL attack data.')}</p>`:''}</div>`;
 }
 
 function card(clan,roster,lineup,usage,season,teamSize,rosterLabel,lineupLabel){
     const heading=clanIdentityHtml(clan,{href:clan?.tag?clanHref(clan.tag,season):null,fallback:tr('Opponent not yet known'),className:'scout-clan-link'});
-    return `<section class="card cwl-round-summary-card">${heading}${statsHtml(rosterLabel,roster?cwlRosterStats(roster,usage):null)}${statsHtml(lineupLabel,lineup?cwlRosterStats(lineup,usage):null,teamSize)}</section>`;
+    const squad=roster?cwlRosterStats(roster,usage):null,team=lineup?cwlRosterStats(lineup,usage):null;
+    const rows=[];
+    for(const [label,stats] of [[rosterLabel,squad],[lineupLabel,team]]){
+        if(!stats?.available)continue;
+        rows.push([label+' · '+uiText("Angriffe genutzt"),num(stats.used)+' / '+num(stats.available)],
+                  [label+' · '+uiText("Spieler mit Daten"),num(stats.usageKnown)+' / '+num(stats.total)]);
+    }
+    return `<section class="card cwl-round-summary-card">${heading}${statsHtml(rosterLabel,squad)}${statsHtml(lineupLabel,team,teamSize)}${analysisMetrics(clan?.name||clan?.tag,rows)}</section>`;
 }
 export function roundSummaryHtml({comparison,clans=[],ownClan,ownRoster=[],registered=false,usage,season,teamSize,round}){
     const enemyTag=comparison.opponent?.tag;
