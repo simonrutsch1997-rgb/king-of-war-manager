@@ -84,3 +84,26 @@ test('offense coverage shows a pending measurement, then real partial and comple
   for(const phase of ['future','inWar','ended'])assert.doesNotMatch(offenseComparisonHtml({...input,phase}),/Erfassung läuft/);
  }finally{store.matchupProfiles=prior;}
 });
+
+test('CWL uses one date basis per comparison and keeps newer scores out of history',async()=>{
+ const {offenseComparisonHtml}=await import('../public/js/views/warParts.js');
+ const {store}=await import('../public/js/store.js');
+ const prior=store.matchupProfiles,session=store.session,now=Date.now();
+ const input={kind:'cwl',id:'w',rosters:[[['#A',16]],[['#B',17]]],size:1,phase:'ended',start:new Date(now-86400000).toISOString().replace(/[-:]/g,'')};
+ const html=()=>offenseComparisonHtml(input);
+ try{
+  store.session={role:'leader'};
+  store.matchupProfiles=[{tag:'#A',th:16,score:90,at:new Date(now).toISOString()},{tag:'#B',th:18,score:99,at:new Date(now).toISOString()}];
+  assert.match(html(),/Aktueller Stand/);
+  assert.match(html(),/data-cwl-offense/);
+  assert.doesNotMatch(html(),/99,0 %/);
+  store.session={role:'guest'};
+  assert.doesNotMatch(html(),/data-cwl-offense/);
+  store.matchupProfiles.push({tag:'#B',th:17,score:80,at:new Date(now).toISOString()});
+  assert.match(html(),/90,0 %.*Aktueller Stand.*80,0 %/);
+  assert.doesNotMatch(offenseComparisonHtml({...input,kind:'regular'}),/90,0 %|80,0 %/);
+  store.matchupProfiles.push({tag:'#A',th:16,score:75,at:new Date(now-2*86400000).toISOString()});
+  assert.match(html(),/75,0 %/);
+  assert.doesNotMatch(html(),/Aktueller Stand|80,0 %|90,0 %/);
+ }finally{store.matchupProfiles=prior;store.session=session;}
+});
