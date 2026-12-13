@@ -368,4 +368,15 @@ Abgeschlossen auf dem Testbranch. Die Regeln gelten für zusätzliche Kennzahlen
 
 659 automatisierte Tests bestanden. Browserprüfungen mit Demodaten über cw-analysis und analysis-details in DE/EN bei 1440, 768, 390 und 320 px. profile-refresh simuliert fehlende, teilweise und vollständige Messungen. Einzelne externe Wappen waren lokal nicht verfügbar. Kein produktiver Spiel-API-Test.
 
+### 6.3.6.6 – Gegnerspielerprofile (13.12.2026)
+
+Umgesetzt im bestehenden Testbranch. Alle Einstiege nutzen liveOpponent.js mit playerIdentityHtml, seg und compactKpi. Die Navigation bleibt beim Scrollen sichtbar.
+
+- Übersicht zeigt im laufenden Krieg die Prognose für den ausgewählten Angreifer und bei Kriegsende zuerst das Ergebnis. Mögliche Angreifer bleiben auf berechtigte Rollen begrenzt. Defensivrisiko und Rush bleiben getrennte Größen.
+- Kampfleistung zeigt Angriffe und belegte TH-Vergleiche. Der lokale Kriegsvergleich berücksichtigt abgeschlossene CW/CWL im gegnerischen Clan ohne ausgewählten Krieg. Zusätzliche Daten aus der Clanansicht haben eine eigene Quellenangabe. Keine leeren TH-Balken.
+- Ausbau zeigt den Profilstand, die Referenz und die verfügbaren Kategorien. Im Krieg werden Einzelstufen auf Abruf geladen. Die Zuordnung der Begleiter kommt aus der bestehenden Referenz. Die Berechnung bleibt unverändert. Ohne Kriegskontext werden nur verfügbare Ausbaudaten verwendet.
+- Rush-Anzeige ab 85 % grün, ab 60 % gelb, darunter rot. Unbekannte Werte bleiben neutral. Der Defensivrisiko-Status folgt weiter der bestehenden Risikobewertung.
+- Gastzugriff ohne Live-Anfrage. Der technische CW-Selektor wird in Englisch nicht mehr übersetzt.
+- 662 Tests bestanden. UI_SCOPE=opponents prüft die Dialoge in der lokalen Demo auf Deutsch und Englisch, einschließlich 1440, 768, 390 und 320 px für Dashboard, CWL und Clan sowie zusätzlicher Einstiege und Rollen auf Mobilbreite. Kein produktiver API-Test.
+
 Nächster Punkt 6.3.7 – Tabellen und Listen. Modellempfehlung GPT-6.3 Astra · Mittel.

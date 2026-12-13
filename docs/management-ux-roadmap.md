@@ -13,6 +13,13 @@ Werte, die bereits über den Ansichtswechsel erreichbar sind, rechtfertigen kein
 Gemeinsame Grenzen stehen in der Eventübersicht. Für Vergleiche wichtige Werte bleiben direkt
 sichtbar. Ohne Detailaktion entfällt auch deren Platzreserve im gesamten Raster.
 
+## Gegnerspielerprofile (6.3.6.6)
+
+Alle Einstiege verwenden denselben Dialog mit Übersicht, Kampfleistung und Ausbau.
+Die Identität und Navigation bleiben sichtbar. Prognose, Ergebnis und aktueller Profilstand
+sind getrennt. Beim Rush-Score ist höher besser (grün ab 85 %, gelb ab 60 %, sonst rot).
+Defensivrisiko ist eine eigene Einschätzung mit umgekehrter Richtung.
+
 ## Admin
 - [x] 7 Reporting in Fachbereiche integrieren (siehe reporting-consolidation.md).
 - [ ] 8 Management-Cockpit (kompakter Header, bedingte Kriegskarten, Teilnahmehinweise und aufklappbarer Kontext umgesetzt; Statistik-UI neu gestaltet, Vergleich dauerhaft geöffnet; visuelle Preview-Abnahme offen): Handlungsbedarf vor laufenden Events, Entwicklung,

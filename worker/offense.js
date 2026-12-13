@@ -5,6 +5,8 @@ import reference from './offense-reference.json' with { type: 'json' };
 // Compare against the PREVIOUS town hall; a fresh upgrade is not a rush.
 export const EXCLUDED_PETS = new Set(['lassi', 'mightyyak', 'poisonlizard']);
 const key = name => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const pets = new Set(Object.keys(reference.categories.pets).map(key));
+export const isPet = name => pets.has(key(name));
 const weights = { heroes: 40, troops: 35, spells: 15, pets: 10 };
 export const REFERENCE_BUILD = reference.build;
 export const MAX_REFERENCE_TH = Object.values(reference.categories.heroes)[0].caps.length;

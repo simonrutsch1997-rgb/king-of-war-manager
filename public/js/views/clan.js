@@ -183,7 +183,7 @@ export function render(root,{tag,context,openProfile=openLiveOpponent}){
         const m=rowsNow().find(x=>x.tag===btn.dataset.player);if(!m)return;
         const contextWar=scope==='war'&&war?.opponent?.tag===tag?war:null;
         const player={...m,townhallLevel:m.townHallLevel};
-        openProfile(contextWar,m.tag,null,{player,clanName:clan.name,stats:statsFor(m.tag),source:external.get(m.tag)?.stats?(external.get(m.tag)?.stale||external.get(m.tag)?.unavailable?uiText("Archiv und lokale Angriffe · 90 Tage · teilweise verfügbar"):uiText("Archiv und lokale Angriffe · 90 Tage")):season?uiText("Lokal erfasste CWL-Saison"):uiText("Lokal erfasste CW/CWL"),profile:profiles[m.tag]});
+        openProfile(contextWar,m.tag,null,{player,defense:defenseFor(m),clanName:clan.name,stats:statsFor(m.tag),source:external.get(m.tag)?.stats?(external.get(m.tag)?.stale||external.get(m.tag)?.unavailable?uiText("Archiv und lokale Angriffe · 90 Tage · teilweise verfügbar"):uiText("Archiv und lokale Angriffe · 90 Tage")):season?uiText("Lokal erfasste CWL-Saison"):uiText("Lokal erfasste CW/CWL"),profile:profiles[m.tag]});
     });
     el('scoutDetails').addEventListener('click',e=>{if(e.target.closest('#scoutClose')){selected=null;el('scoutDetails').innerHTML='';}});
     draw();fetchRows();

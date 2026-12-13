@@ -1825,7 +1825,7 @@ main .table-scroll-hint[hidden] {display:none;}
 .member-plan-target{flex-wrap:wrap}
 .member-plan-target .li-main{flex:1;min-width:0;overflow-wrap:anywhere}
 @media(max-width:599px){.member-plan-row{grid-template-columns:minmax(0,1fr)}.member-plan-row>.stack{border-top:1px solid var(--line);padding-top:8px}}
-.live-opponent-dialog{width:min(720px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.live-opponent-dialog{width:min(800px,calc(100% - 24px));max-height:85dvh;overflow:auto;margin:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .live-opponent-dialog::backdrop{background:#0009}
 .opponent-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin-top:12px}
 .opponent-levels>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line);min-width:0}
@@ -1893,11 +1893,8 @@ main .table-scroll-hint[hidden] {display:none;}
 .cw-player-name:hover,.tf-chip-text.player-link:hover,.member-plan-target .opponent-link:hover {color:var(--accent);text-decoration:underline}
 .cw-player-name:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 .cw-profile-section{display:grid;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-width:0}
-.cw-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
-.cw-profile-metric{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
-.cw-profile-metric strong{font-size:16px;line-height:1.35}
+.cw-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cw-profile-attack{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.cw-profile-levels{padding:10px;min-width:0}
 .live-opponent-dialog .card-head>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:599px){.cw-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cw-profile-attack{flex-wrap:wrap}.cw-profile-section{gap:10px}}
 .scout-result-strip{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
@@ -1947,7 +1944,6 @@ main .table-scroll-hint[hidden] {display:none;}
     margin:0;padding:16px;align-items:flex-start;
     background:var(--surface);border-bottom:1px solid var(--line);min-width:0;
 }
-.cw-opponent-head > .row {flex:1;min-width:0;align-items:center}
 .cw-opponent-head .th-img {flex:none}
 .cw-opponent-head [data-close] {flex:none;white-space:nowrap;min-height:44px}
 .cw-opponent-scroll {overflow:auto;overscroll-behavior:contain;min-height:0;min-width:0;padding:12px 16px 16px}
@@ -1971,8 +1967,6 @@ main .table-scroll-hint[hidden] {display:none;}
     .cw-target-action-row .tf-chip {height:auto;max-width:100%;min-height:32px}
     .cw-target-change {min-height:44px}
 }
-.cw-opponent-head {flex-wrap:nowrap}
-.cw-opponent-head .card-title {overflow-wrap:anywhere;white-space:normal}
 
 /* Target names must not wrap or force the action buttons out of their row. */
 .cw-plan-target-group {width:100%;min-width:0}
@@ -3972,4 +3966,51 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
 @supports (grid-template-rows:subgrid){
   .war-clan-grid>.player-card-stat{grid-row:span 4;grid-template-rows:subgrid}
   .war-clan-grid>.player-card-stat>:first-child{align-self:stretch}
+}
+
+/* Opponent profile: a single fixed header, independent of the selected panel. */
+.live-opponent-dialog[open]{height:min(790px,calc(100dvh - 24px))}
+.cw-opponent-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.cw-opponent-head [data-close]{width:44px;font-size:22px}
+.cw-opponent-head .player-identity-name{font-size:17px;white-space:normal;overflow-wrap:anywhere}
+.cw-opponent-head .seg{display:grid;grid-template-columns:1fr 1.4fr 1fr;width:100%;min-width:0}
+.cw-opponent-head .seg button{padding:5px 2px;min-width:0;min-height:40px}
+.cw-opponent-head .note{min-height:22px}
+.opp-line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;overflow-wrap:anywhere}
+.cw-opponent-scroll{scrollbar-gutter:stable;overflow-wrap:anywhere}
+.cw-opponent-scroll .note,.cw-opponent-scroll .card-title{margin:0}
+.cw-opponent-scroll .cw-profile-section:first-child{border-top:none;padding-top:0}
+.cw-opponent-scroll .cw-profile-section{gap:9px}
+.cw-profile-grid .compact-kpi{background:var(--surface-2);border-radius:var(--radius-sm);padding:10px;display:grid;grid-template-rows:auto 1fr auto}
+.cw-profile-grid .compact-kpi:only-child{grid-column:1/-1}
+.cw-profile-grid .kpi-value{align-self:center}
+.cw-profile-grid .kpi-sub{display:grid;gap:6px;justify-items:start}
+.cw-opponent-scroll .atk-bar{display:block;width:100%;height:5px;margin:0}
+.cw-opponent-scroll .atk-bar>span{display:block;height:100%}
+.opp-more{padding:8px 0}
+.opp-more summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--text);min-height:28px;line-height:28px}
+.opp-more[open]>summary{margin-bottom:8px}
+.opp-more summary .opp-line{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
+.opp-more summary .atk-bar{margin-top:5px}
+.opp-more + .opp-more{border-top:1px solid var(--line)}
+.cw-opponent-scroll .cw-profile-attack>strong{flex:none}
+@media(max-width:480px){
+ .cw-opponent-head .seg button{font-size:12px;min-height:44px}
+ .cw-profile-grid .compact-kpi{padding:8px;--kpi-value-size:18px}
+ .cw-opponent-scroll .badge{white-space:normal}
+ .cw-opponent-scroll .opp-line .badge{flex-shrink:0;max-width:45%}
+}
+@media(max-width:360px){
+ .cw-opponent-head .seg{grid-template-columns:1fr 1.55fr .85fr}
+ .cw-opponent-head .seg button{font-size:11px}
+}
+@supports (grid-template-rows:subgrid){
+ .cw-profile-grid .compact-kpi{grid-row:span 3;grid-template-rows:subgrid;row-gap:4px}
+ .cw-profile-grid .kpi-sub{align-self:end}
+}
+@media(min-width:740px){
+ .opp-overview:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+ .opp-overview>.opp-more{grid-column:1/-1;border-top:1px solid var(--line)}
+ .opp-overview .compact-kpi{--kpi-value-size:19px}
+ .opp-overview>[data-rating]:first-child+.cw-profile-section{border-top:none;padding-top:0}
 }

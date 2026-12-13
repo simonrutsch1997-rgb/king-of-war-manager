@@ -1525,7 +1525,6 @@ export default {
     "Zweiter Angriff": "Second attack",
     "Zweiter Angriff:": "Second attack:",
     "Zweiter Pflichtangriff nicht ausgeführt.": "Second mandatory attack not used.",
-    "[data-war-enemy]": "· data outdated",
     "abgeschlossenen CWL-Kriegen im Vergleichsmonat. Archivdaten ohne bestätigte Kriegsgröße werden nicht zugerechnet.": "completed CWL wars in the reference month. Archive data without confirmed war size is excluded.",
     "andere offene Ziele": "other open targets",
     "anheben": "raise",
