@@ -1,8 +1,14 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Noch nicht fällig": "Not due yet",
+    "Keine Gelegenheit": "No opportunity",
+    "Entschuldigt": "Excused",
+    "Einsatz prüfen": "Review lineup",
+    "Für den nächsten CW prüfen": "Consider for the next CW",
+    "Bei der Kriegsteilnahme zählen volle Tage nach der Schonfrist ab Beitritt oder erster Sichtung. Abwesenheiten pausieren die Frist. Bei 3 Einsätzen je 30 Tage wird der erste nach 10 Tagen fällig. Zu wenige Einsätze geben einen gelben Planungshinweis. Pflichtangriffe werden separat gewertet.": "War participation uses full days after the grace period from joining or first observation. Absences pause the clock. With 3 appearances per 30 days, the first is due after 10 days. Too few appearances trigger a yellow lineup reminder. Required attacks are assessed separately.",
     "Aktuelle Profile": "Current profiles",
     "Aktuelle Profile der damaligen Aufstellung. Historische Messwerte sind unvollständig.": "Current profiles of the original lineup. Historical measurements are incomplete.",
-    "Gelb steht für einen einzelnen Verstoß, ausgeschöpfte Toleranz oder eine aktive Verwarnung. Rot steht für mehrere oder wiederholte Verstöße, überschrittene CWL-Toleranz, zwei aktive Verwarnungen oder einen neuen Vorfall nach Verwarnung.": "Yellow means a single breach, a reached limit or an active warning. Red means multiple or repeated breaches, exceeding the CWL limit, two active warnings or a new incident after a warning.",
+    "Gelb steht für einen Einsatzhinweis, einen einzelnen Verstoß, ausgeschöpfte Toleranz oder eine aktive Verwarnung. Rot steht für mehrere oder wiederholte Verstöße, überschrittene CWL-Toleranz, zwei aktive Verwarnungen oder einen neuen Vorfall nach Verwarnung.": "Yellow means a lineup reminder, a single breach, a reached limit or an active warning. Red means multiple or repeated breaches, exceeding the CWL limit, two active warnings or a new incident after a warning.",
     "Einzelfall oder Beobachtungsbedarf": "Single incident or monitoring needed",
     "Erhöhter Handlungsbedarf": "Priority review",
     "Wiederholter Verstoß": "Repeated breach",

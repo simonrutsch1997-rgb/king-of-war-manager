@@ -1,3 +1,4 @@
+import {participationTarget} from './war-participation.js';
 import {raidUsage} from './event-evidence.js';
 import {eventWindow,refreshFailed} from './assessment-window.js';
 import {parseCoc} from './util.js';
@@ -100,11 +101,11 @@ function memberMetrics(m,profile,c,basis){
     };
     const reliable=blendMetric(rate(appearances),rate(history),appearances.length);
     const opportunities=Number.isFinite(eligibleFrom)?complete.filter(w=>time(w.startTime)>=eligibleFrom&&time(w.endTime)<=now):[];
-    const days=Number.isFinite(eligibleFrom)?Math.max(0,Math.ceil((now-eligibleFrom)/DAY)):0;
+    const days=Number.isFinite(eligibleFrom)?Math.max(0,Math.floor((now-eligibleFrom)/DAY)):0;
     const seenDays=new Set((data.memberDates||[]).map(time).filter(t=>t>=eligibleFrom-DAY&&t<=now).map(t=>Math.floor(t/DAY)));
     const untrackedLog=(data.history?.warlog||[]).some(w=>w.result&&time(w.endTime)>=eligibleFrom&&time(w.endTime)<=now&&!complete.some(x=>Math.abs(time(x.endTime)-time(w.endTime))<3600000&&enemySide(x,clan)?.tag===w.opponent?.tag));
     const participated=opportunities.filter(w=>ownSide(w,clan)?.members?.some(p=>p.tag===m.tag)).length;
-    const need=Math.min(opportunities.length,Math.ceil(settings.cwTarget*days/30));
+    const need=Math.min(opportunities.length,participationTarget(settings.cwTarget,days));
     const ownParticipation=days>=7&&seenDays.size>=Math.ceil(days*.8)&&!untrackedLog&&need>0?
         {value:clamp(participated/need),used:participated,available:need}:null;
     // External archives contain appearances, not all opportunities. Use the
@@ -122,6 +123,7 @@ function memberMetrics(m,profile,c,basis){
     const metrics={combat:combat(m,profile,c,exact?joinedAt:-Infinity),reliability:reliable,participation,raids,games};
     // No blanket inactivity deduction. Coverage and inactivity are reported separately.
     const unavailable=new Set();
+    if(basis?.participationNA)unavailable.add('participation');
     if(has('raids')&&Number.isFinite(basis?basis.from:eligibleFrom)&&!window.missingRaid&&!refreshFailed(data.status,'raids')&&!raids)unavailable.add('raids');
     if(has('games')&&Number.isFinite(basis?basis.from:eligibleFrom)&&!window.games.length)unavailable.add('games');
     return {metrics,unavailable};

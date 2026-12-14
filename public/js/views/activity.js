@@ -21,7 +21,7 @@ const labels = {
     donations: () => uiText("Spendenverhältnis (%)")
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
-const reason = ({rule,status,value,limit}) => status === 'fail'
+const reason = ({rule,status,value,limit})  => status === 'review' ? uiText("Für den nächsten CW prüfen") : status === 'fail'
     ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : ['raids','donations'].includes(rule) ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
     : status === 'unknown' ? tr("{0}: insufficient data",labels[rule]()) : '';
 const statusText = r => tr(statuses[r.status][1]);
@@ -111,7 +111,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                 <div id="activityTable"></div>
             </section>
             <section class="card"><h2 class="card-title">${tr("How activity is evaluated")}</h2>
-                <p class="note">${uiText("Gelb steht für einen einzelnen Verstoß, ausgeschöpfte Toleranz oder eine aktive Verwarnung. Rot steht für mehrere oder wiederholte Verstöße, überschrittene CWL-Toleranz, zwei aktive Verwarnungen oder einen neuen Vorfall nach Verwarnung.")}</p>
+                <p class="note">${uiText("Gelb steht für einen Einsatzhinweis, einen einzelnen Verstoß, ausgeschöpfte Toleranz oder eine aktive Verwarnung. Rot steht für mehrere oder wiederholte Verstöße, überschrittene CWL-Toleranz, zwei aktive Verwarnungen oder einen neuen Vorfall nach Verwarnung.")}</p>
                 <p class="note">${tr("With no grace period, confirmed missed attacks in ended wars count even before roster tracking began, unless the war predates a known current membership.")}</p>
                 <p class="note">${tr("Each enabled rule is evaluated independently. Recorded eligible raid weekends and at least three eligible attacks are sufficient for their respective rules. A confirmed breach takes priority over missing data for other rules.")}</p>
                 <p class="note">${tr("Participation is evaluated only for weekends and wars after the member's grace period. The combined CW/CWL requirement is scaled to eligible days and capped at recorded regular wars plus CWL rounds the member was selected for. The displayed CW and CWL counts include all completed tracked wars in the period.")}</p>
@@ -141,6 +141,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             <div class="kpis matrix-kpis summary-frame-kpis">${kpi(uiText("Aktive Regeln"),enabled()+" / "+Object.keys(RULE_SPECS).length)}${kpi(uiText("Zeitraum"),settings.periodDays+(" "+uiText("Tage")))}${kpi(uiText("Schonfrist"),settings.graceDays+(" "+uiText("Tage")))}${kpi(uiText("Spendenregel"),settings.rules.donations.enabled?settings.rules.donations.value+"%":uiText("Inaktiv"))}</div>
             <div class="summary-frame-detail"><p class="note">${tr("Each rule can be enabled separately. Settings are saved centrally and apply to everyone who uses this dashboard.")}</p>
             <p class="note">${uiText("CWL-Nichtangriffe werden ausschließlich über die separate CWL-Regel gewertet. Die allgemeine Regel zählt CW-Nichtangriffe und bestätigte Planverstöße.")}</p>${canEdit?'':`<p class="note">${tr("Only authorized clan managers can change the shared rules. Access permission must be configured by the site owner.")}</p>`}
+            <p class="note">${uiText("Bei der Kriegsteilnahme zählen volle Tage nach der Schonfrist ab Beitritt oder erster Sichtung. Abwesenheiten pausieren die Frist. Bei 3 Einsätzen je 30 Tage wird der erste nach 10 Tagen fällig. Zu wenige Einsätze geben einen gelben Planungshinweis. Pflichtangriffe werden separat gewertet.")}</p>
             <form id="activityRuleForm" class="stack">
             <fieldset ${canEdit?'':'disabled'} class="activity-fieldset">
                 <div class="controls">
