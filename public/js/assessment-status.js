@@ -1,6 +1,6 @@
 // The persisted key "violation" remains the red tier for filter compatibility.
 // A factual breach is always assessment.status === "fail", independent of colour.
-export const STATUS_REVISION=2;
+export const STATUS_REVISION=3;
 export const statusGroup=key=>['unknown','unrated'].includes(key)?'unratedGroup':key;
 export const trackedRule=key=>key==='raidAttacks'?'raids':key;
 export function severeFailures(failures,repeated=false){
@@ -13,7 +13,7 @@ export function ruleTier(assessments,events,inGrace){
     const repeated=failures.some(a=>new Set(events.filter(e=>e.rule===a.rule&&!e.waived).map(e=>e.event_key)).size>1);
     const critical=severeFailures(failures,repeated);
     const status=critical?'violation':failures.length?'review':!assessments.length?'unrated':inGrace?'grace':
-        limitReached?'review':assessments.some(a=>a.status==='unknown')?'unknown':
+        limitReached||assessments.some(a=>a.status==='review')?'review':assessments.some(a=>a.status==='unknown')?'unknown':
         assessments.every(a=>a.status==='na')?'unrated':'active';
     return {status,limitReached,repeated};
 }

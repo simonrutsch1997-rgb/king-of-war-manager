@@ -125,7 +125,9 @@ export function render(root) {
             </div></section>
         </div>`;
 
-    root.addEventListener('click',event=>{const b=event.target.closest('[data-matchup-filter]');if(!b)return;const card=b.closest('.dashboard-war-details'),filter=b.dataset.matchupFilter;card.querySelectorAll('[data-matchup-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));card.querySelectorAll('[data-matchup-quality]').forEach(row=>row.hidden=!(filter==='all'||filter==='critical'&&row.dataset.matchupQuality==='critical'||filter==='open'&&row.dataset.matchupDone==='false'||filter==='done'&&row.dataset.matchupDone==='true'));});
+    // #main survives navigation. Keep delegated clicks on this visit's dashboard.
+    const dashboard=root.querySelector('.overview-dashboard');
+    dashboard.addEventListener('click',event=>{const b=event.target.closest('[data-matchup-filter]');if(!b)return;const card=b.closest('.dashboard-war-details'),filter=b.dataset.matchupFilter;card.querySelectorAll('[data-matchup-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));card.querySelectorAll('[data-matchup-quality]').forEach(row=>row.hidden=!(filter==='all'||filter==='critical'&&row.dataset.matchupQuality==='critical'||filter==='open'&&row.dataset.matchupDone==='false'||filter==='done'&&row.dataset.matchupDone==='true'));});
     if(personal)mountPersonalPerformance(root,personal,now);
     const rosterHistory=rosterHistoryData(store.history?.clanDaily||[],store.history?.events||[],90);
     const daily=rosterHistory.days.map((date,i)=>({date,member_count:rosterHistory.counts[i]}));
@@ -156,8 +158,18 @@ export function render(root) {
     if(personal){cleanups.push(mountMemberTargetChanges(root,personal),mountCwTaskDismissals(root,personal));root.querySelectorAll('[data-dashboard-enemy]').forEach(button=>button.addEventListener('click',()=>{const war=[...store.wars,...store.cwl.flatMap(s=>s.wars||[])].find(w=>w.id===button.dataset.dashboardEnemyWar);const enemy=war?.opponent?.members?.find(m=>m.tag===button.dataset.dashboardEnemy);const own=war?.clan?.members?.find(m=>m.tag===personal.tag);if(enemy){let odds=null;try{odds=memberOdds(war);}catch{}openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null);}}));root.querySelectorAll('[data-dashboard-task-war]').forEach(button=>button.addEventListener('click',()=>{const round=button.dataset.dashboardTaskRound;const nav=round&&root.querySelector('[data-dashboard-round="'+round+'"]');if(nav){nav.click();root.querySelector('[data-dashboard-round-body]')?.scrollIntoView({block:'start',behavior:'smooth'});}else{const target=[...root.querySelectorAll('[data-overview-war]')].find(e=>e.dataset.overviewWar===button.dataset.dashboardTaskWar);if(target)target.scrollIntoView({block:'start',behavior:'smooth'});else if(round&&button.dataset.dashboardTaskSeason)location.hash='#/cwl/'+encodeURIComponent(button.dataset.dashboardTaskSeason)+'/round-'+round;else if(!round)location.hash='#/wars/'+encodeURIComponent(button.dataset.dashboardTaskWar);}}));}
     if(liveSeason)cleanups.push(mountDashboardCwlRounds(root.querySelector('#dashboardCwlRounds'),liveSeason,c,personal,now));
     if(management){const season=store.cwl.find(s=>s.state!=='ended'&&s.group?.state!=='ended')?.season||new Date(now).toISOString().slice(0,7);let alive=true;fetch('api/cwl-plans/'+encodeURIComponent(season),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(doc=>{if(!alive||!doc?.plan)return;const target=root.querySelector('#overviewOwnTH');if(!target?.isConnected)return;cleanups[0]();cleanups[0]=mountTownHallSummary(target,{clan:c,roster:members(),href:'#/members/composition',dashboard:true,warOptions:dashboardRosterOptions(c,store.wars,store.cwl,store.warPlans.cwlPublished,doc.plan,season)});}).catch(()=>{});cleanups.push(()=>{alive=false;});}
-    bindCwlLineupFilters(root);
-    root.addEventListener('click',e=>{const b=e.target.closest("[data-war-enemy]");if(!b)return;const w=store.wars.find(w=>w.id===b.dataset.warId),own=w?.clan?.members?.find(m=>m.tag===b.dataset.warAttacker),enemy=w?.opponent?.members?.find(m=>m.tag===b.dataset.warEnemy);if(!own||!enemy)return;let odds=null;try{odds=memberOdds(w);}catch{}openLiveOpponent(w,enemy.tag,targetDifficulty(own,enemy,odds));});
+    bindCwlLineupFilters(dashboard.querySelector('.overview-war-grid'));
+    dashboard.addEventListener('click',event=>{
+        const button=event.target.closest('[data-war-enemy]');
+        if(!button)return;
+        const war=store.wars.find(w=>w.id===button.dataset.warId);
+        const own=war?.clan?.members?.find(m=>m.tag===button.dataset.warAttacker);
+        const enemy=war?.opponent?.members?.find(m=>m.tag===button.dataset.warEnemy);
+        if(!own||!enemy)return;
+        let odds=null;
+        try{odds=memberOdds(war);}catch{}
+        openLiveOpponent(war,enemy.tag,targetDifficulty(own,enemy,odds));
+    });
     fillPredictions(root);
     cleanups.push(startCountdowns(root));
     return ()=>cleanups.forEach(fn=>fn());

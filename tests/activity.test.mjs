@@ -128,7 +128,7 @@ test('missed attacks evaluation still excludes ongoing wars, prior memberships a
     assert.equal(rows.B.status,'grace');
     assert.equal(rows.B.failures,0);
 });
-test('new members after grace can breach raid participation even when stars and regular CW are unknown',()=>{
+test('a raid breach still counts with no CW opportunities and unknown stars',()=>{
     const data=fixture(), settings=defaultRules();
     data.history.joinedAt.C={date:date(10),beforeTracking:false};
     data.wars=[];
@@ -141,7 +141,7 @@ test('new members after grace can breach raid participation even when stars and 
     assert.equal(c.failures,1);
     assert.deepEqual(c.assessments.find(a=>a.rule==='raids'),{rule:'raids',status:'fail',value:0,limit:100});
     assert.equal(c.assessments.find(a=>a.rule==='stars').status,'unknown');
-    assert.equal(c.assessments.find(a=>a.rule==='cw').status,'unknown');
+    assert.equal(c.assessments.find(a=>a.rule==='cw').reason,'noWars');
     settings.rules.stars.enabled=false;
     settings.rules.cw.enabled=false;
     assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'review');
@@ -250,7 +250,7 @@ test('CW and CWL appearances share the minimum participation rule without penali
     data.wars=data.wars.filter(w=>w.kind==='cwl');
     rows=byTag(activityRows(data,settings,NOW));
     assert.deepEqual(rows.A.assessments[0],{rule:'cw',status:'pass',value:1,limit:1});
-    assert.equal(rows.B.assessments[0].status,'unknown');
+    assert.equal(rows.B.assessments[0].reason,'noWars');
     assert.equal(rows.B.failures,0);
 });
 
@@ -264,9 +264,9 @@ test('stored CWL participation before roster tracking is shown and can satisfy t
     const rows=byTag(activityRows(data,settings,NOW));
     assert.equal(rows.A.cwl,7);
     assert.deepEqual(rows.A.assessments[0],{rule:'cw',status:'pass',value:7,limit:4});
-    assert.equal(rows.B.assessments[0].status,'unknown');
+    assert.equal(rows.B.assessments[0].reason,'noWars');
     settings.rules.cw.value=8;
-    assert.deepEqual(byTag(activityRows(data,settings,NOW)).A.assessments[0],{rule:'cw',status:'unknown',value:7,limit:8});
+    assert.deepEqual(byTag(activityRows(data,settings,NOW)).A.assessments[0],{rule:'cw',status:'grace',value:7,limit:0});
 });
 
 test('archived own-clan CWL counts in current roster statistics and minimum participation without duplicating official wars',()=>{
@@ -388,7 +388,7 @@ test('donation rule and management metrics use the same valid days across season
  assert.equal(stale.status,'unknown');assert.equal(donationMetrics(f.donations,stale,date(30)).donated,null);
 });
 
-test('each of the eight rules independently passes at its threshold, fails beyond it and ignores disabled rules',()=>{
+test('each rule uses its configured threshold, participation is advisory and disabled rules are ignored',()=>{
  const f=fixture();
  f.wars.forEach(w=>{Object.assign(w.clan,{stars:1,destructionPercentage:50});w.opponent={...w.opponent,stars:2,destructionPercentage:75};});
  f.donations={players:{A:Array.from({length:31},(_,i)=>[date(30-i),5*i,10*i,'season'])}};
@@ -406,7 +406,7 @@ test('each of the eight rules independently passes at its threshold, fails beyon
     const assess=()=>byTag(activityRows(f,settings,NOW))[tag].assessments;
     assert.equal(assess()[0]?.status,'pass',rule+' pass');
     settings.rules[rule].value=fail;
-    assert.equal(assess()[0]?.status,'fail',rule+' fail');
+    assert.equal(assess()[0]?.status,rule==='cw'?'review':'fail',rule+' below target');
     settings.rules[rule].enabled=false;
     assert.equal(assess().length,0,rule+' disabled');
  }

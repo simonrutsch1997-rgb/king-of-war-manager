@@ -1489,6 +1489,16 @@ async function checkOpponentProfiles(){
   for(const [route,attr] of routes){
    console.log(role,route,attr);
    await page.goto(base+'/?opp='+attr+'#/'+route);
+   if(role==='admin'&&['data-war-enemy','data-enemy-profile'].includes(attr)){
+    // Revisit the same view without reloading the document. The router reuses #main.
+    const other=route?'':'wars/'+war.id;
+    for(let i=0;i<4;i++){
+     await page.locator(route?'.cw-layout':'.overview-dashboard').first().waitFor();
+     await page.evaluate(path=>{location.hash='#/'+path;},other);
+     await page.locator(route?'.overview-dashboard':'.cw-layout').first().waitFor();
+     await page.evaluate(path=>{location.hash='#/'+path;},route);
+    }
+   }
    if(attr==='data-enemy-profile')await page.locator('[data-seg=side] [data-value=matchup],[data-chips=side] [data-value=matchup]').first().click();
    await inspectOpponent(page,attr,role,route);
   }
@@ -1527,6 +1537,10 @@ async function inspectOpponent(page,attr,role,route){
  const trigger=page.locator('['+attr+']:visible').first();
  await trigger.click();
  const d=page.locator('dialog.live-opponent-dialog');
+ assert.equal(await d.count(),1,attr+' should open exactly one profile');
+ await d.locator('[data-close]').click();
+ await d.waitFor({state:'detached'});
+ await trigger.click();
  await d.waitFor();
  const progress=d.locator('[data-panel=progress]');
  if(role!=='guest'&&attr!=='data-player')await progress.locator('.cw-profile-section').waitFor({state:'attached'});

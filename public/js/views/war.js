@@ -182,8 +182,9 @@ export function render(root, { id, current=false }) {
     bindSelect(root, 'sort', v => { state.sort = v; draw(); });
     draw();
     if(hasPlan)mountPlanCard(root, war,{readOnly:true});
-    if(war.kind==='cwl')bindCwlOpponentProfiles(root,season||{wars:[war]});
-    root.addEventListener('click',event=>{
+    const layout=root.querySelector('.cw-layout');
+    if(war.kind==='cwl')bindCwlOpponentProfiles(layout,season||{wars:[war]});
+    layout.addEventListener('click',event=>{
         const button=event.target.closest('[data-enemy-profile]');if(!button)return;
         const enemy=theirMap.get(button.dataset.enemyProfile),own=ourMap.get(button.dataset.own);
         if(enemy)openLiveOpponent(war,enemy.tag,own?targetDifficulty(own,enemy,odds):null,{matchupContext:state.side==='matchup'?uiText("Basisvergleich"):state.side==='plan'?uiText("Angriffsplan"):uiText("Tatsächlicher Angriff")});
