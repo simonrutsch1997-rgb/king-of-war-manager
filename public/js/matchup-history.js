@@ -1,3 +1,5 @@
+import {requiredAllowance} from './warPlan.js';
+import {absenceAt} from './assessment-window.js';
 import {thShift,matchupSkill} from './matchup-prior.js';
 import {buildRushModel,rushAdjustment} from './rush-matchup.js';
 import {store} from './store.js';
@@ -24,7 +26,7 @@ export function completeWar(w) {
         validSide(w.clan,w.opponent) && validSide(w.opponent,w.clan));
 }
 
-export function completedAttackHistory(wars, before, {includeLive=false,includeLiveRegular=false,includePartial=false,archiveWars=[],warPlans=store.warPlans}={}) {
+export function completedAttackHistory(wars, before, {includeLive=false,includeLiveRegular=false,includePartial=false,archiveWars=[],warPlans=store.warPlans,absences=warPlans?.availability?.absences}={}) {
     const cutoff=Date.parse(normalizedDate(before)), seen=new Set(), local=[], liveRows=[], attacks=[], appearances=[];
     if(!Number.isFinite(cutoff))return {attacks,appearances,byGap:new Map()};
     for(const w of wars){
@@ -42,7 +44,13 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeL
                 if(!m.tag||!validTh(th(m)))continue;
                 const observed=(m.attacks||[]).filter(valid).map(a=>({th:th(m),target:th(targets.get(a.defenderTag)),stars:a.stars,destruction:a.destructionPercentage,order:a.order,defender:a.defenderTag,external:false}));
                 const row={tag:m.tag,clan:side.tag,enemy:other.tag,kind:kind(w)==='cwl'?'CWL':'CW',date:live?normalizedDate(before):end,attacks:observed,external:false,live};
-                if(finished){row.used=observed.length;row.available=side.stars===w.teamSize*3?Math.max(observed.length,1):apm;row.usageAvailable=row.available;}
+                if(finished){
+                    row.used=observed.length;
+                    row.available=apm;
+                    row.start=w.startTime;
+                    row.usageAvailable=requiredAllowance(w,m,warPlans?.plans?.[w.id],side);
+                    row.uncertainAllowance=row.usageAvailable===null;
+                }
                 (live?liveRows:local).push(row);
             }
         }
@@ -55,7 +63,7 @@ export function completedAttackHistory(wars, before, {includeLive=false,includeL
             if(!validTh(a.th)||!validTh(a.target)||!validCombatAttack(a))continue;
             attacks.push({tag:w.tag,clan:w.clan,kind:k,end,th:a.th,targetTh:a.target,gap:a.th-a.target,stars:a.stars,dest:a.destruction,defender:a.defender,enemy:w.enemy,live:!!w.live,...(a.external?{external:true}:{})});
         }
-        if(knownParticipation(w))appearances.push({tag:w.tag,clan:w.clan,kind:k,end,used:w.used,available:w.usageAvailable??w.available,...(w.external?{external:true}:{})});
+        if(!w.uncertainAllowance&&!absenceAt(absences,w.tag,w.start||new Date(Date.parse(w.date)-86400000).toISOString())&&knownParticipation(w))appearances.push({tag:w.tag,clan:w.clan,kind:k,end,used:w.used,available:w.usageAvailable??w.available,...(w.external?{external:true}:{})});
     }
     const byGap=new Map();
     for(const a of attacks){if(!byGap.has(a.gap))byGap.set(a.gap,[]);byGap.get(a.gap).push(a);}

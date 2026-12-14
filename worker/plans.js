@@ -243,3 +243,21 @@ export function memberWarPlans(data){
     if(Object.hasOwn(data,'plan'))return {...data,plan:safe(data.plan),defaults:safe(data.defaults)};
     return safe(data);
 }
+
+// Shared-admin only. No note bodies, author details or warning history.
+export async function planningAvailability(db){
+    const [notes,doc,changes,plans]=await Promise.all([
+        db.prepare("SELECT tag,kind,start_date,end_date FROM activity_monitor_notes WHERE kind='absence'").all(),
+        db.prepare("SELECT data FROM clan_rules WHERE id=1").first(),
+        db.prepare("SELECT event_key,action FROM rule_violation_overrides WHERE rule='missedCwl' ORDER BY id").all(),
+        db.prepare("SELECT season,data FROM cwl_plans ORDER BY season DESC LIMIT 2").all()
+    ]);
+    const rule=doc&&JSON.parse(doc.data).rules?.missedCwl;
+    const latest=new Map(changes.results.map(r=>[r.event_key,r.action]));
+    const seasons=Object.fromEntries(plans.results.map(({season,data})=>{
+        const {excludeMissed,reinstatedMisses,unavailable}=JSON.parse(data);
+        return [season.slice(0,7),{excludeMissed,reinstatedMisses,unavailable}];
+    }));
+    return {absences:notes.results,seasons,limit:rule?.enabled===false?null:rule?.value??0,
+        waived:[...latest].filter(([,action])=>action==='waive').map(([key])=>key)};
+}

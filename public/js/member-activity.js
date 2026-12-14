@@ -1,6 +1,6 @@
 import {t as tr} from './i18n.js';
 import {esc,fmtDate} from './util.js';
-import {gameObservation, raidPlayerEvidence} from './event-evidence.js';
+import {gameObservation, raidPlayerEvidence,confirmedRaidMembers} from './event-evidence.js';
 import {dateMs} from './player-dashboard.js';
 const DAY=86400000;
 export async function readMemberActivity(){
@@ -29,7 +29,8 @@ export function activityAssessment(tag,snapshot,data={},now=Date.now()){
     const lastEvidence=Number.isFinite(evidence)?new Date(evidence).toISOString():null;
     const observed=Number.isFinite(evidence)&&evidence>from;
     const since=dateMs(snapshot?.since),through=dateMs(snapshot?.through);
-    const sourceError=Object.entries(status?.lastCollect?.steps||{}).some(([k,v])=>['clan','currentWar','cwl','raids','games'].includes(k)&&typeof v==='string'&&v.startsWith('error'));
+    const recentRaid=raids.some(r=>r.state==='ended'&&dateMs(r.endTime)>from&&dateMs(r.endTime)<=now&&confirmedRaidMembers(r.members,r.totalAttacks));
+    const sourceError=Object.entries(status?.lastCollect?.steps||{}).some(([k,v])=>['clan','currentWar','cwl','raids','games'].includes(k)&&!(k==='raids'&&recentRaid)&&typeof v==='string'&&v.startsWith('error'));
     const detailSince=dateMs(snapshot?.detail?.since),detailThrough=dateMs(snapshot?.detail?.through);
     const covered=!!snapshot&&Number.isFinite(since)&&Number.isFinite(through)&&since<=through&&through<=now&&now-through<=26*3600000&&Number.isInteger(snapshot.days)&&snapshot.days>=2&&!sourceError&&['wars','raids','games'].every(k=>available[k]===true)&&Number.isFinite(detailSince)&&Number.isFinite(detailThrough)&&detailSince<=detailThrough&&detailThrough<=now&&now-detailThrough<=12*3600000&&Math.max(since,detailSince)<=Math.min(through,detailThrough);
     const start=Math.max(since,detailSince,Number.isFinite(evidence)?evidence:-Infinity),endOfCoverage=Math.min(through,detailThrough);

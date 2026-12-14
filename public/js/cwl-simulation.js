@@ -1,3 +1,4 @@
+import {absenceAt} from './assessment-window.js';
 /** Monte Carlo CWL forecast: known wars are immutable, unknown pairings are
  * sampled without repeat opponents or double-booking a clan. Each match is
  * simulated once per league run and contributes its stars and win bonus to
@@ -82,7 +83,7 @@ function sampler(side,other,history,context,form,now,war,targets={}){
     const start=war&&parseCoc(war.startTime)?.getTime(),end=war&&parseCoc(war.endTime)?.getTime();
     const tau=war?.state==='inWar'&&end>start?clamp((now-start)/(end-start),0,.995):0;
     const pace=tau>0?paceScenarios(members,m=>usage.get(m.tag),1,1-(1-tau)**1.4,tau**3,.25):null;
-    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:Math.max(0,1-m.attacks.length),usage:pace?pace.slot(i):usage.get(m.tag),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases,true));
+    const draws=[form.skill-form.spread,form.skill,form.skill+form.spread].map(skill=>makeSide(members.map((m,i)=>({skill:clamp(skill,.3,3),th:m.townhallLevel,remaining:absenceAt(context.absences,m.tag,war?.startTime)?0:Math.max(0,1-m.attacks.length),usage:pace?pace.slot(i):usage.get(m.tag),pos:m.mapPosition,targetTag:targets[m.tag],evidence:evidence[i].ev,destruction:evidence[i].dest})),bases,true));
     const attacks=members.flatMap(m=>m.attacks);
     const stars=sum(attacks.map(a=>a.stars)),triples=attacks.filter(a=>a.stars===3).length;
     return r=>{const u=r();const [s,d,n,g,t]=draws[u<.25?0:u<.75?1:2](r,pace?pace.draw(r()):null);return [s,d,n+attacks.length,g+stars,t+triples];};
@@ -101,13 +102,13 @@ function result(acc){const metrics=([n,s,t])=>({avgStars:n?s/n:null,tripleRate:n
 
 /** Real final wars are always exact; future rounds need real registered
  * player rosters and a complete own planned lineup. No fabricated league. */
-export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],matchupProfiles=[],now=Date.now(),sims=1200,detailPairs=[],tactics={}}){
+export function simulateCwl({season,ownTag,roster,lineups,teamSize,historyWars=[],archiveWars=[],warPlans,matchupProfiles=[],now=Date.now(),sims=1200,detailPairs=[],tactics={}}){
     const clans=season?.group?.clans||[];
     if(!clans.some(c=>c.tag===ownTag)||clans.length<2)return {reason:'No opponent group known yet.'};
     const roundCount=season.group.rounds?.length||clans.length-1,tags=clans.map(c=>c.tag);
     const known=dedup(season.wars||[]).filter(w=>w.state!=='notInWar');
-    const cutoff=timeString(now),history=forecastAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars,matchupProfiles});
-    const context={kind:'cwl',startTime:cutoff};
+    const cutoff=timeString(now),history=forecastAttackHistory(dedup([...known,...historyWars]),cutoff,{includeLive:true,archiveWars,matchupProfiles,warPlans});
+    const context={kind:'cwl',startTime:cutoff,absences:warPlans?.availability?.absences};
     const forms=new Map(tags.map(t=>[t,observedForm(history,t,dedup([...known,...historyWars]),cutoff)]));
     const r=rng(hash(season.season+'|'+sims+'|'+known.map(w=>w.id+':'+w.clan.stars+':'+w.opponent.stars).join('|')));
     const schedules=[];

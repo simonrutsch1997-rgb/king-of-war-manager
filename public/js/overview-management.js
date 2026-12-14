@@ -1,3 +1,4 @@
+import {absenceAt} from './assessment-window.js';
 import {activeOverviewWars} from './overview-events.js';
 import {effectivePlan,planApplies} from './warPlan.js';
 import {managementNotification,notificationIdentity} from './notification-policy.js';
@@ -85,9 +86,14 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
     }
     const management=managementAlerts(sources.clan===false?[]:activity,{joinedAt,records:notificationRecords,history:monitorHistory});
     alerts.push(...management);
+    const eligible=(m,start)=>{
+        const joined=joinedAt[m.tag];
+        if(absenceAt(warPlans?.availability?.absences,m.tag,start))return false;
+        return !joined||joined.beforeTracking||time(start)>=time(joined.date)+(rules?.graceDays||0)*DAY;
+    };
     const raid=raids.find(r=>r.state==='ongoing'&&time(r.startTime)<=now&&time(r.endTime)>now);
     if(sources.clan!==false&&sources.raids!==false&&raid&&time(raid.endTime)-now<=DAY&&confirmedRaidMembers(raid.members,raid.totalAttacks)){
-        const missing=(liveRaidMetrics(raid,members)?.players||[]).filter(m=>m.remaining>0);
+        const missing=(liveRaidMetrics(raid,members)?.players||[]).filter(m=>m.remaining>0&&eligible(m,raid.startTime));
         if(missing.length)alerts.push({type:'raid',count:missing.length,names:missing.map(m=>m.name),end:time(raid.endTime),href:'#/raids/'+encodeURIComponent(raid.startTime),tone:time(raid.endTime)-now<6*3600000?'danger':'warning'});
     }
     // Clan Games are inferred from achievement changes. No confirmed end
@@ -99,7 +105,7 @@ export function currentAlerts({wars=[],raids=[],members=[],joinedAt={},activity=
         const byTag=new Map(game.players.map(p=>[p.tag,p]));
         // Conservative, non-urgent reminder only for observed zero progress
         // with a pre-event baseline and a recent (within 24h) valid reading.
-        const missing=members.filter(m=>{const p=byTag.get(m.tag);return p&&gameObservation(p,game).points===0&&gameBaselineKnown(p,game)&&time(p.valueAt)>=Math.max(time(game.start),now-DAY)&&time(p.valueAt)<=now;});
+        const missing=members.filter(m=>{const p=byTag.get(m.tag);return eligible(m,game.start)&&p&&gameObservation(p,game).points===0&&gameBaselineKnown(p,game)&&time(p.valueAt)>=Math.max(time(game.start),now-DAY)&&time(p.valueAt)<=now;});
         if(missing.length)alerts.push({type:'games',count:missing.length,names:missing.map(m=>m.name),href:'#/games',tone:'info'});
     }
     const handled=new Set((activity||[]).filter(r=>r.requiresAction||r.activeWarningCount>0).map(r=>r.tag));

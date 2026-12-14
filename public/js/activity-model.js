@@ -1,3 +1,4 @@
+import {eventWindow,absenceAt,refreshFailed} from './assessment-window.js';
 import {donationRange,donationAssessable} from './donations.js';
 import {confirmedCwlAttendance} from './cwl-planner.js';
 import {cwlPublishedDecision} from './cwl-tactics.js';
@@ -8,7 +9,7 @@ import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
 import {lossPlanPenalties,auditWarPlan,planApplies,cwMissedAttackDecision} from './warPlan.js';
-import {historicalRaidEvidence, raidUsage, completedGameObservation, gameObservation, gameBaselineKnown, gameRuleTarget} from './event-evidence.js';
+import {raidUsage, gameObservation, gameBaselineKnown, gameRuleTarget} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
 
@@ -65,8 +66,6 @@ export function activityRows(data, settings, now = Date.now()) {
             if(verdict==='violation'&&(mode==='always'||mode==='loss'&&warResult(w)==='loss'))penalties.get(w.id)?.set(m.tag,1);
         }
     }
-    const raidCandidates = has('raids') ? (data.raids ?? []).filter(r => r.state === 'ended' &&
-        between(eventTime(r.endTime), from, now)) : [];
     const seasons = has('games') ? (data.games?.seasons ?? []) : [];
     const latestSeason = seasons[0] ?? null;
     const lifetime = has('games') ? data.games?.lifetime ?? {} : {};
@@ -83,14 +82,12 @@ export function activityRows(data, settings, now = Date.now()) {
         const inGrace = exact && now < graceUntil;
         const knownFrom = observed && finite(joinedTime) ? Math.max(tracking, joinedTime, exact ? graceUntil : -Infinity) : NaN;
         const eligibleFrom = Math.max(from, knownFrom);
+        const excused=start=>absenceAt(data.absences,tag,start);
         const donationSourceFresh=has('status')&&(!data.status||(finite(timestamp(data.status.lastSuccess))&&timestamp(data.status.lastSuccess)<=now&&now-timestamp(data.status.lastSuccess)<DAY&&!String(data.status.lastCollect?.steps?.clan||'').startsWith('error')));
         const donationWindow=has('donations')&&donationSourceFresh&&observed&&now-latestRoster<2*DAY&&finite(eligibleFrom)?{from:new Date(Math.ceil(eligibleFrom/DAY)*DAY).toISOString().slice(0,10),to:new Date(latestRoster).toISOString().slice(0,10)}:null;
         const eligibleDays = finite(eligibleFrom) ? Math.max(0, Math.ceil((now - eligibleFrom) / DAY)) : 0;
         const daysCovered = eligibleDays ? [...snapshots].filter(d => d >= day(eligibleFrom) && d <= day(now)).length : 0;
-        // A whole observation window or a known shorter membership interval is required
-        // before absence can be treated as evidence. Snapshot gaps cannot be zero-filled.
         const sufficient = observed && finite(eligibleFrom) && eligibleDays >= 7 &&
-            (tracking <= from || (exact && joinedTime >= tracking && joinedTime >= from)) &&
             daysCovered >= Math.ceil(eligibleDays * 0.8);
         const ownWars = wars.flatMap(w => {
             const m = w.clan.members.find(p => p.tag === tag);
@@ -114,7 +111,8 @@ export function activityRows(data, settings, now = Date.now()) {
         const archived=merged.filter(a=>!localKeys.has(warKey(a)));
         const archiveEligible=archived.filter(a=>!exact||eventTime(a.date)-DAY>=graceUntil);
         const eligible=a=>localKeys.has(warKey(a))?(rules.graceDays===0?(!exact||eventTime(a.start)>=joinedTime):finite(eligibleFrom)&&eventTime(a.start)>=eligibleFrom):archiveEligible.includes(a);
-        const eligibleAttackWars=merged.filter(eligible);
+        const exempt=a=>excused(a.start||new Date(eventTime(a.date)-DAY).toISOString());
+        const eligibleAttackWars=merged.filter(a=>eligible(a)&&!exempt(a));
         const cwCount=merged.filter(a=>a.kind==='CW').length;
         const cwlCount=merged.filter(a=>a.kind==='CWL').length;
         const validAttacks=merged.flatMap(a=>a.attacks.filter(validCombatAttack));
@@ -125,20 +123,19 @@ export function activityRows(data, settings, now = Date.now()) {
         const generalMisses=a=>{if(a.planPenalty>0)return 1;if(a.kind==='CWL')return 0;if(!knownParticipation({...a,usageAvailable:a.available}))return null;if(a.ruleMissesKnown)return a.ruleMisses;if(a.used===0)return 1;if(a.used===a.available)return 0;return null;};
         const activeMissed=generalWars.filter(a=>generalMisses(a)>0&&activeEvent('missed','war:'+warKey(a),a.opponent??a.enemy));
         const missed=activeMissed.length;
-        const cwlCommitments=merged.filter(a=>a.kind==='CWL'&&(!exact||eventTime(localKeys.has(warKey(a))?a.start:a.date)>=joinedTime));
+        const cwlCommitments=merged.filter(a=>a.kind==='CWL'&&!exempt(a)&&(!exact||eventTime(localKeys.has(warKey(a))?a.start:a.date)>=joinedTime));
         const activeCwlMissed=cwlCommitments.filter(a=>knownParticipation({...a,usageAvailable:a.available})&&a.used<a.available&&activeEvent('missedCwl','war:'+warKey(a),a.opponent??a.enemy));
         const cwlMissed=activeCwlMissed.length;
         const physicalMisses=a=>knownParticipation({...a,usageAvailable:a.available})?a.available-a.used:null;
         const missedEvents=merged.filter(a=>physicalMisses(a)>0).length;
         const allMissed=merged.reduce((n,a)=>n+(physicalMisses(a)??0),0);
-        const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
+        const eligibleRegular = wars.filter(w => w.kind !== 'cwl' && !excused(w.startTime) && finite(eligibleFrom) && eventTime(w.startTime) >= eligibleFrom);
         // Recorded lineups prove participation even before daily roster tracking.
         // A known join/grace date still excludes earlier commitments.
-        const participationWars = local.filter(a => !exact || eventTime(a.start) >= graceUntil);
-        const enteredCwl = participationWars.filter(a => a.kind === 'CWL').length+archiveEligible.filter(a=>a.kind==='CWL').length;
-        const enteredWars = participationWars.length+archiveEligible.length;
-        // Only selected CWL rounds are opportunities: benching must not raise the quota.
-        const eligibleWarCount = eligibleRegular.length + enteredCwl+archiveEligible.filter(a=>a.kind==='CW'&&!eligibleRegular.some(w=>w.opponent?.tag===a.enemy&&Math.abs(eventTime(w.endTime)-eventTime(a.date))<1000)).length;
+        const participationWars=merged.filter(a=>!exempt(a)&&(!exact||eligible(a)));
+        const enteredCwl=participationWars.filter(a=>a.kind==='CWL').length;
+        const enteredWars=participationWars.length;
+        const eligibleWarCount=eligibleRegular.length+enteredCwl+participationWars.filter(a=>a.kind==='CW'&&!localKeys.has(warKey(a))&&!eligibleRegular.some(w=>w.opponent?.tag===a.enemy&&Math.abs(eventTime(w.endTime)-eventTime(a.date))<1000)).length;
         // War log entries without detailed snapshots are not usable for participation.
         const missingWarDetails = eligibleRegular.some(w=>w.finalizedFromWarLog||!Number.isInteger(w.teamSize)||w.clan.members.length!==w.teamSize||new Set(w.clan.members.map(m=>m.tag)).size!==w.teamSize) || (data.history?.warlog ?? []).some(log => {
             const end = eventTime(log.endTime);
@@ -146,16 +143,11 @@ export function activityRows(data, settings, now = Date.now()) {
                 !wars.some(w => Math.abs(eventTime(w.endTime) - end) < 3600000 &&
                     (!log.opponent?.tag || w.opponent?.tag === log.opponent.tag));
         });
-        // An unknown roster, incomplete attack log or missing allowance only affects that weekend.
-        const raidEvidence=[];
-        for(const r of raidCandidates){
-            if(!finite(eligibleFrom)||!(eventTime(r.startTime)>=eligibleFrom))continue;
-            const e=historicalRaidEvidence(r,tag);
-            if(e?.rate==null)continue;
-            const event_key='raid:'+r.startTime;
-            const override=overrides.get('raids|'+event_key);
-            raidEvidence.push({...e,r,event_key,override,waived:override?.action==='waive'});
-        }
+        const window=eventWindow(data,tag,eligibleFrom,now,data.scoreSettings?.cgTarget??rules.rules.games.value);
+        const raidEvidence=window.raids.map(e=>{
+            const override=overrides.get('raids|'+e.event_key);
+            return {...e,override,waived:override?.action==='waive'};
+        });
         const rawUsage=raidUsage(raidEvidence);
         const assessedUsage=raidUsage(raidEvidence.filter(e=>!e.waived));
         const assessedRaidRate=assessedUsage.percent;
@@ -166,11 +158,14 @@ export function activityRows(data, settings, now = Date.now()) {
         const gamesPartial = !!latestPlayer && (!gameBaselineKnown(latestPlayer,latestSeason)||!!latestSeason?.end&&!game.complete);
         // Evaluate each eligible completed event in the selected window,
         // not just the newest one. Unknown observations never become zero.
-        const completedGames=seasons.filter(s=>s.end&&finite(eligibleFrom)&&timestamp(s.start)>=eligibleFrom&&between(timestamp(s.end),from,now)&&
-            (!Array.isArray(s.rosterTags)||s.rosterTags.includes(tag)));
-        const evaluatedGames=completedGames.map(s=>({season:s,evidence:completedGameObservation(s,tag),limit:gameRuleTarget(s,rules.rules.games.value)}));
+        const evaluatedGames=window.games;
         const failedGames=evaluatedGames.filter(g=>g.evidence&&g.evidence.points<g.limit&&activeEvent('games','games:'+g.season.start,g.season.start));
         const representative=(failedGames.length?failedGames:evaluatedGames.filter(g=>g.evidence)).sort((a,b)=>a.evidence.points-a.limit-(b.evidence.points-b.limit))[0];
+        const cwComplete=sufficient&&!missingWarDetails&&eligibleWarCount>0;
+        const needFor=target=>{
+            const required=Math.ceil(target*(sufficient&&finite(eligibleFrom)?Math.min(eligibleDays,rules.periodDays):rules.periodDays)/30);
+            return cwComplete?Math.min(eligibleWarCount,required):required;
+        };
         const assessments = [];
         for (const [key, rule] of Object.entries(rules.rules)) {
             if (!rule.enabled || key==='missedCwl'&&!cwlCommitments.length&&has('wars')) continue;
@@ -179,6 +174,13 @@ export function activityRows(data, settings, now = Date.now()) {
             if (key === 'missedCwl' && has('wars')) assessment = result(key,cwlMissed>target?'fail':cwlCommitments.length&&cwlCommitments.every(a=>knownParticipation({...a,usageAvailable:a.available}))?'pass':'unknown',cwlCommitments.length?cwlMissed:null,target);
             else if (inGrace) assessment = result(key,'grace');
             else if (key === 'donations'&&donationWindow) assessment=donationRuleAssessment(data.donations?.players?.[tag],timestamp(donationWindow.from),timestamp(donationWindow.to),target);
+            else if(key==='games'&&has('games')&&finite(eligibleFrom)&&!evaluatedGames.length&&!seasons.some(s=>!s.end))
+                assessment=result(key,'na',null,target);
+            else if(key==='raids'&&has('raids')&&finite(eligibleFrom)&&!assessedUsage.available&&
+                (raidEvidence.length||(!window.missingRaid&&!refreshFailed(data.status,'raids'))))
+                assessment=result(key,'na',null,target);
+            else if(key==='missed'&&has('wars')&&sufficient&&!missingWarDetails&&!generalWars.length)
+                assessment=result(key,'na',null,target);
             else if (key === 'games' && representative)
                 assessment = result(key,failedGames.length?'fail':evaluatedGames.every(g=>g.evidence)?'pass':'unknown',representative.evidence.points,representative.limit);
             // Completed weekends after known membership/grace are direct
@@ -187,9 +189,7 @@ export function activityRows(data, settings, now = Date.now()) {
             else if (key === 'raids' && has('raids') && assessedRaidRate!==null)
                 assessment = result(key,assessedRaidRate >= target ? 'pass' : 'fail',assessedRaidRate,target);
             else if (key === 'cw' && has('wars')) {
-                const fullNeed = Math.ceil(target * (exact ? Math.min(rules.periodDays, Math.max(0, Math.ceil((now-graceUntil)/DAY))) : rules.periodDays) / 30);
-                const complete = sufficient && !missingWarDetails && eligibleWarCount > 0;
-                const need = complete ? Math.min(eligibleWarCount, fullNeed) : fullNeed;
+                const complete=cwComplete,need=needFor(target);
                 // Positive evidence is valid independently of roster coverage.
                 // Incomplete coverage must never turn a lower count into a breach.
                 const value = enteredWars || complete ? enteredWars : null;
@@ -197,7 +197,7 @@ export function activityRows(data, settings, now = Date.now()) {
             } else if (key === 'missed' && has('wars') && generalWars.length) {
                 // A proven breach remains a breach even with gaps; a pass needs
                 // complete coverage, otherwise additional missed attacks are unknown.
-                assessment = result(key,missed > target ? 'fail' : sufficient && !missingWarDetails && generalWars.every(a=>generalMisses(a)!==null) ? 'pass' : 'unknown',missed,target);
+                assessment = result(key,missed > target ? 'fail' : generalWars.every(a=>generalMisses(a)!==null) ? 'pass' : 'unknown',missed,target);
             } else if (key === 'stars' && has('wars') && relevantAttacks.length >= 3) {
                 // Three recorded attacks provide an observed average, even if
                 // other criteria or earlier war history are not yet available.
@@ -221,12 +221,9 @@ export function activityRows(data, settings, now = Date.now()) {
         if(failedRules.has('games'))for(const g of failedGames)managementEvents.push({key:'games:'+g.season.start,at:g.season.end});
         const failures = assessments.filter(a => a.status === 'fail').length;
         const unknown = assessments.filter(a => a.status === 'unknown').length;
-        // Severity depends on enabled rules, not on how many rules exist.
-        // Failing the only enabled rule is a full rule violation.
-        const strictCwl=assessments.some(a=>a.rule==='missedCwl'&&a.status==='fail');
-        const violation = strictCwl || failures >= 2 || (assessments.length === 1 && failures === 1);
-        const status = !assessments.length ? 'unrated' : strictCwl ? 'violation' : inGrace ? 'grace' : violation ? 'violation' :
-            failures === 1 ? 'review' : unknown ? 'unknown' : 'active';
+        const nearLimit=assessments.some(a=>a.status==='pass'&&['missed','missedCwl'].includes(a.rule)&&a.value>0&&a.value===a.limit);
+        const status=!assessments.length?'unrated':failures?'violation':inGrace?'grace':nearLimit?'review':
+            unknown?'unknown':assessments.every(a=>a.status==='na')?'unrated':'active';
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
             planFidelity:fidelity.get(tag)||null,
@@ -245,7 +242,9 @@ export function activityRows(data, settings, now = Date.now()) {
             missedCw: has('wars')&&merged.some(a=>a.kind==='CW'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CW').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedCwl: has('wars')&&merged.some(a=>a.kind==='CWL'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CWL').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedEvents: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
-            avgStars, assessments, failures, unknown, status, managementEvents, donationWindow,ruleEvents
+            scoreBasis:{from:eligibleFrom,enteredWars,cwComplete,eligibleWarCount,eligibleDays,missingWarDetails,need:needFor(data.scoreSettings?.cwTarget??rules.rules.cw.value),window},
+            avgStars, assessments, failures, unknown, status, managementEvents, donationWindow,
+            ruleEvents:ruleEvents.filter(e=>e.waived||failedRules.has(e.rule))
         };
     });
 }

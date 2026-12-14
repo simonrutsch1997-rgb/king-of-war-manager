@@ -1,3 +1,5 @@
+import {warKey} from './combat-evidence.js';
+import {absenceAt} from './assessment-window.js';
 import {attackStatistics,confirmedWarSide} from './combat-statistics.js';
 /** A CWL lineup plans opportunities, not performed attacks. All fixed rounds
  * are immutable; the optimizer protects competitive team strength before allocating reward opportunities. */
@@ -93,17 +95,22 @@ export function seasonProgress(season,clanTag){
 export function confirmedCwlAttendance(w){
     return !!(w?.clan&&confirmedWarSide({...w,kind:'cwl',attacksPerMember:1},w.clan));
 }
-export function missedCwlRounds(season,clanTag){
+export function missedCwlRounds(season,clanTag,availability={}){
     const missed={};
     for(const w of season?.wars||[]){
         if(!w.ours||w.clan?.tag!==clanTag||!Number.isInteger(w.round)||w.round<1||w.round>ROUND_COUNT||!confirmedCwlAttendance(w))continue;
         const members=w.clan.members;
         for(const m of members)if(!m.attacks?.length){
+            const key='war:'+warKey({tag:m.tag,date:w.endTime,clan:clanTag,enemy:w.opponent?.tag??w.id,kind:'CWL'});
+            if(absenceAt(availability?.absences,m.tag,w.startTime)||availability?.waived?.includes(key))continue;
             const r=missed[m.tag]??=[];
             if(!r.includes(w.round))r.push(w.round);
         }
     }
     for(const r of Object.values(missed))r.sort((a,b)=>a-b);
+    for(const [tag,list] of Object.entries(missed)){
+        if(availability?.limit===null||list.length<=(availability?.limit??0))delete missed[tag];
+    }
     return missed;
 }
 export const isAutoBlocked=(tag,missedRounds={},reinstatedMisses={})=>
@@ -166,10 +173,8 @@ const targetScore=(rating,m,t)=>{
 export function makeCwlRating(wars,clanTag,cutoff,roster,archiveWars=[],options={}){
     const context={kind:'cwl',startTime:cutoff};
     const history=options.history??forecastAttackHistory(wars,cutoff,{includeLive:true,archiveWars,...options});
-    const own=history.appearances.filter(a=>!a.external&&a.clan===clanTag);
-    const usage=(sum(own.map(a=>a.used))+8*.9)/(sum(own.map(a=>a.available))+8);
     const memo=new Map(), profile=new Map();
-    const form=observedForm(history,clanTag,wars,cutoff);
+    const form=observedForm(history,clanTag,wars,cutoff),usage=form.usage;
     for(const m of roster){
         const appearances=history.appearances.filter(a=>a.tag===m.tag);
         const verifiedAppearances=appearances;

@@ -1,3 +1,4 @@
+import {absenceAt} from '../assessment-window.js';
 import {setDropdownOptionsProvider} from '../dropdown.js';
 import {choiceRowContent,choiceGradeTone,targetChoiceLabel,targetChoiceMetrics} from '../select-options.js';
 import {cwlRoundNavHtml} from './cwlRoundNav.js';
@@ -134,7 +135,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
             const job=simWorker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});
             job.onmessage=({data})=>{if(!alive||simWorker!==job)return;simResult=data.result||{reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
             job.onerror=()=>{if(!alive||simWorker!==job)return;simResult={reason:'CWL simulation unavailable.'};job.terminate();simWorker=null;preservePlannerViewport(content,drawSimulation);};
-            job.postMessage({season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,tactics:effectiveTactics,historyWars:simulationHistory,archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles,now:Date.now(),sims:1200});
+            job.postMessage({warPlans:store.warPlans,season:league,ownTag:identity,roster,lineups,teamSize:draft.teamSize,tactics:effectiveTactics,historyWars:simulationHistory,archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles,now:Date.now(),sims:1200});
         }catch(e){simResult={reason:'CWL simulation unavailable.'};drawSimulation();}
     }
     root.innerHTML=`<div class="page-head"><div><h1 class="page-title">${tr('Clan War League')}</h1><p class="page-sub">${tr('CWL lineup planner')} · ${fmtSeason(season)}</p>${store.clan.warLeague?`<p class="page-sub league-context">${tr("Current CWL league")}: ${leagueDisplay(store.clan.warLeague,"cwl",32)}</p>`:''}</div><div class="controls">${select('planner-season',tr('Season'),seasons.map(s=>({value:s,label:fmtSeason(s)})),season,{hideLabel:true})}</div></div>
@@ -145,19 +146,23 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
     root.querySelector('nav[aria-label="CWL"]')?.addEventListener('click',e=>{const a=e.target.closest('a');const tab=a?.getAttribute('href')?.match(/^#\/cwl\/(planner|rounds|forecast)\//)?.[1];if(tab&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();switchPlannerTab(tab==='planner'?'roster':tab);}});
     let eligible=new Set(roster.map(m=>m.tag));
     const fixedRounds=()=>seasonRounds(league,identity,draft.teamSize,roster);
-    const missed=()=>missedCwlRounds(league,identity);
+    const availability=store.warPlans?.availability;
+    const missed=()=>missedCwlRounds(league,identity,availability);
+    const absent=(tag,r)=>absenceAt(availability?.absences,tag,league?.wars?.find(w=>w.ours&&w.round===r)?.startTime);
+    const offDay=(tag,r)=>absent(tag,r)||(draft.unavailable[tag]||[]).includes(r);
+    const planningInput=()=>({...draft,unavailable:Object.fromEntries(draft.selected.map(t=>[t,rounds.filter(r=>offDay(t,r))]))});
     const blocked=(tag,misses=missed())=>draft.excludeMissed!==false&&isAutoBlocked(tag,misses,draft.reinstatedMisses);
-    const currentLineups=()=>{const misses=missed();return Object.fromEntries(fixedRounds().map(r=>[r.round,r.fixed?r.actual:sortLineup((draft.lineups[r.round]??(r.war?.state==='preparation'?r.actual:[])).filter(t=>draft.selected.includes(t)&&!blocked(t,misses)&&!(draft.unavailable[t]||[]).includes(r.round)),roster)]));};
+    const currentLineups=()=>{const misses=missed();return Object.fromEntries(fixedRounds().map(r=>[r.round,r.fixed?r.actual:sortLineup((draft.lineups[r.round]??(r.war?.state==='preparation'?r.actual:[])).filter(t=>draft.selected.includes(t)&&!blocked(t,misses)&&!offDay(t,r.round)),roster)]));};
     const reinstate=t=>{draft.reinstatedMisses={...draft.reinstatedMisses,[t]:missed()[t]||[]};};
     const editable=()=>edit&&doc?.canEdit===true&&!saving&&league?.state!=='ended';
     const progress=()=>seasonProgress(league,identity);
     const syncOfficialRoster=()=>{const registered=registeredCwlRoster(identity,league?.group),roundWars=Object.fromEntries((league?.wars||[]).filter(w=>w.ours).map(w=>[w.round,w]));if(doc?.plan?.published)doc.plan.published=reconcilePublishedRoster(doc.plan.published,registered,draft.teamSize,roundWars);const next=reconcileRegisteredRoster(draft,identity,league?.group,roundWars);if(next===draft)return false;draft=next;rosterSynced=true;dirty=edit;solution=null;generated=Object.values(draft.lineups).some(a=>a.length);return true;};
     const planningGate=()=>cwlPlanningGate({clanTag:identity,group:league?.group,...draft});
-    const recalculate=()=>{if(!planningGate().open)return;solution=optimizeCwl({...draft,roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed()});draft.lineups=solution.lineups;generated=true;};
+    const recalculate=()=>{if(!planningGate().open)return;solution=optimizeCwl({...planningInput(),roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed()});draft.lineups=solution.lineups;generated=true;};
     const completeMissingRounds=()=>{
         if(!editable()||!planningGate().open||draft.selected.length<draft.teamSize)return;
         const existing=currentLineups();
-        const next=completeCwlLineups({...draft,roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed()},existing);
+        const next=completeCwlLineups({...planningInput(),roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed()},existing);
         if(next===existing)return;
         if(JSON.stringify(next)!==JSON.stringify(existing)){draft.lineups=next;generated=Object.values(next).some(a=>a.length);dirty=true;solution=null;}
     };
@@ -165,7 +170,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         if(!planningGate().open)return;
         for(const rd of fixedRounds().filter(r=>!r.fixed&&affected.includes(r.round))){
             const existing=currentLineups();
-            const next=optimizeCwl({...draft,roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed(),onlyRound:rd.round,existingLineups:existing});
+            const next=optimizeCwl({...planningInput(),roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed(),onlyRound:rd.round,existingLineups:existing});
             draft.lineups={...existing,[rd.round]:next.lineups[rd.round]||[]};
         }
         generated=Object.values(draft.lineups).some(a=>a.length);solution=null;
@@ -193,13 +198,13 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         const deficits=solution?.deficits||[];
         const needsReward=m=>(earned[m.tag]?.stars||0)<REWARD_STARS;
         const need=automatic.filter(needsReward).reduce((n,m)=>n+Math.max(0,draft.minRounds-rr.filter(r=>r.fixed&&r.actual.includes(m.tag)).length),0);
-        const unavailable=automatic.filter(needsReward).some(m=>rr.filter(r=>r.fixed?r.actual.includes(m.tag):!(draft.unavailable[m.tag]||[]).includes(r.round)).length<draft.minRounds);
+        const unavailable=automatic.filter(needsReward).some(m=>rr.filter(r=>r.fixed?r.actual.includes(m.tag):!offDay(m.tag,r.round)).length<draft.minRounds);
         const planned=filled>0||generated;
         const active=rr.find(r=>r.round===focusedRound)||rr[0];
         const playerByTag=new Map(roster.map(m=>[m.tag,m]));
         const rm=lineups[active.round].map(t=>playerByTag.get(t)||{tag:t,name:active.war?.clan?.members?.find(m=>m.tag===t)?.name||t,th:active.war?.clan?.members?.find(m=>m.tag===t)?.townhallLevel});
         const expected=bestTargets(rm.filter(m=>m.th),active.targets,rating);
-        const protection=!active.fixed&&rm.length?competitiveBaseline(automatic.filter(m=>!(draft.unavailable[m.tag]||[]).includes(active.round)),active,draft.teamSize,rating):null;
+        const protection=!active.fixed&&rm.length?competitiveBaseline(automatic.filter(m=>!offDay(m.tag,active.round)),active,draft.teamSize,rating):null;
         const core=new Set(protection?.core||[]);
         const hints=[];
         if(protection&&rm.length&&(protection.core.some(t=>!lineups[active.round].includes(t))||expected.stars<protection.benchmark.stars-protection.limits.stars-1e-8||protection.benchmark.margin!=null&&protection.score(rm).margin<protection.benchmark.margin-protection.limits.stars-1e-8||rm.reduce((n,m)=>n+(m.th||0),0)<protection.benchmark.th-protection.limits.th-1e-8))hints.push(tr('The manual lineup is weaker than the protected competitive recommendation.'));
@@ -224,7 +229,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
                 num(rating(m.tag,m.th,m.th).stars,2)+(rating(m.tag,m.th,m.th).n?'':' ~'),
                 c,
                 !m.eligible?`<span class="badge draw">${tr('Not registered for CWL')}</span>`:excluded?`<span class="badge loss">${tr('Excluded · missed attack')}</span> <span class="note">${(misses[m.tag]||[]).map(r=>'R'+r).join(', ')}</span>${sel&&editable()&&rr.some(r=>!r.fixed)?` <button type="button" class="btn" data-reinstate="${esc(m.tag)}">${tr('Reinstate player')}</button>`:''}`:misses[m.tag]?.length?`<span class="badge prep">${tr('Manually reinstated')}</span>`:(league?.group?.clans?.find(c=>c.tag===identity)?.members?.length?tr('Registered for CWL'):'—'),
-                `<div class="cwl-availability-days" aria-label="Verfügbarkeit ${esc(m.name)}">${rr.map(r=>{const off=(draft.unavailable[m.tag]||[]).includes(r.round),available=r.fixed?r.actual.includes(m.tag):sel&&!off;return `<label class="cwl-availability-day ${r.fixed?'is-fixed':''}" title="Runde ${r.round}${r.fixed?(" "+uiText("· bestätigt")):''}"><span>R${r.round}</span><input type="checkbox" data-availability="${esc(m.tag)}" data-round="${r.round}" aria-label="${esc(m.name)} ${uiText("· Runde")} ${r.round}" ${available?'checked':''} ${editable()&&sel&&m.eligible&&!r.fixed?'':'disabled'}></label>`;}).join('')}</div>`
+                `<div class="cwl-availability-days" aria-label="Verfügbarkeit ${esc(m.name)}">${rr.map(r=>{const off=offDay(m.tag,r.round),available=r.fixed?r.actual.includes(m.tag):sel&&!off;return `<label class="cwl-availability-day ${r.fixed?'is-fixed':''}" title="Runde ${r.round}${r.fixed?(" "+uiText("· bestätigt")):''}"><span>R${r.round}</span><input type="checkbox" data-availability="${esc(m.tag)}" data-round="${r.round}" aria-label="${esc(m.name)} ${uiText("· Runde")} ${r.round}" ${available?'checked':''} ${editable()&&sel&&m.eligible&&!r.fixed&&!absent(m.tag,r.round)?'':'disabled'}></label>`;}).join('')}</div>`
             ]};
         });
         const comparison=roundComparison(active,rm,draft.teamSize,opponentChoice[active.round]||draft.tactics?.[active.round]?.opponentTag);
@@ -265,7 +270,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         const mirror=cwlTacticPlan({players,bases,odds,settings:{strategy:'mirror'},opponentTag:tactic.opponentTag,departed:tacticalContext.departed});
         const recommendation=tactic.strategy==='free'?cwlTacticPlan({players,bases,odds,settings:{strategy:'max'},opponentTag:tactic.opponentTag,departed:tacticalContext.departed}):null;
         const projected=cwlProjectedStars(players,bases,tactic.targets,odds),mirrorStars=cwlProjectedStars(players,bases,mirror.targets,odds);
-        const offOptions=chosen.filter(m=>!rm.some(x=>x.tag===m.tag)&&!(draft.unavailable[m.tag]||[]).includes(active.round));
+        const offOptions=chosen.filter(m=>!rm.some(x=>x.tag===m.tag)&&!offDay(m.tag,active.round));
         const swapControl=m=>{
             if(ended||active.fixed||!editable()||!offOptions.length||(draft.lineupLocks?.[active.round]||[]).includes(m?.tag))return '';
             const key=m?.tag||'',out=rm.find(x=>x.tag===key);
@@ -323,7 +328,7 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
 <section class="card"><div class="card-head"><div><h2 class="card-title">${tr('CWL planning settings')}</h2><p class="card-sub">${tr('Competitive lineup first; rotate for eight stars where team strength permits.')}</p></div><span class="badge ${editable()?'win':'draw'}">${tr(edit?'Editable':'Read only')}</span></div>
             <div class="cwl-planner-settings"><label class="field"><span>${tr('Team size')}</span><select id="cwlTeamSize" class="select" ${!editable()||actualSize?'disabled':''}><option value="15" ${draft.teamSize===15?'selected':''}>15 vs 15</option><option value="30" ${draft.teamSize===30?'selected':''}>30 vs 30</option></select></label>
             <label class="field"><span>${tr('Minimum opportunities until eight stars')}</span><input id="cwlMinRounds" class="input" type="number" min="0" max="7" value="${draft.minRounds}" ${editable()?'':'disabled'}></label>
-            <label class="field"><span>${uiText("Rotation nach Nichtangriff")}</span><select id="cwlExcludeMissed" class="select" ${editable()?'':'disabled'}><option value="true" ${draft.excludeMissed!==false?'selected':''}>${uiText("Automatisch ausschließen")}</option><option value="false" ${draft.excludeMissed===false?'selected':''}>${uiText("Weiter einplanen")}</option></select></label><button type="button" class="btn" id="cwlConfirmRoster" ${editable()&&chosen.length>=draft.teamSize&&gate.source!=='api'?'':'disabled'}>${gate.source==='manual'?uiText("Kader erneut bestätigen"):uiText("Manuellen Kader bestätigen")}</button><button type="button" class="btn btn-primary" id="cwlGenerate" ${editable()&&gate.open&&chosen.length?'':'disabled'}>${uiText("Vorläufige Aufstellung berechnen")}</button><p class="note">${uiText("Erstellt einen Entwurf für alle noch offenen Kriegstage anhand der aktuell verfügbaren Daten. Manuell fixierte Spieler bleiben erhalten.")}</p>
+            <label class="field"><span>${uiText("Rotation nach Nichtangriff")}</span><select id="cwlExcludeMissed" class="select" ${editable()?'':'disabled'}><option value="true" ${draft.excludeMissed!==false?'selected':''}>${uiText("Über CWL-Grenze ausschließen")+" ("+(availability?.limit===null?uiText("Deaktiviert"):"> "+(availability?.limit??0))+")"}</option><option value="false" ${draft.excludeMissed===false?'selected':''}>${uiText("Weiter einplanen")}</option></select></label><button type="button" class="btn" id="cwlConfirmRoster" ${editable()&&chosen.length>=draft.teamSize&&gate.source!=='api'?'':'disabled'}>${gate.source==='manual'?uiText("Kader erneut bestätigen"):uiText("Manuellen Kader bestätigen")}</button><button type="button" class="btn btn-primary" id="cwlGenerate" ${editable()&&gate.open&&chosen.length?'':'disabled'}>${uiText("Vorläufige Aufstellung berechnen")}</button><p class="note">${uiText("Erstellt einen Entwurf für alle noch offenen Kriegstage anhand der aktuell verfügbaren Daten. Manuell fixierte Spieler bleiben erhalten.")}</p>
 </div>
             <p class="note">${gate.source==='api'?(uiText("Offizieller CWL-Kader per API erkannt ·")+" ")+gate.registered.length+(" "+uiText("Spieler")):gate.source==='manual'?uiText("Manueller Kader bestätigt · Kriegstagsplanung vorläufig verfügbar"):uiText("Kriegstagsplanung gesperrt: Kader auswählen und bestätigen oder auf die API-Anmeldung warten.")}</p>${gate.source==='api'&&rosterSynced?("<p class=\"note down\">"+uiText("Manueller Kader wurde automatisch durch den offiziellen API-Kader ersetzt. Bitte betroffene Kriegstage erneut prüfen.")+"</p>"):''}${hints.map(h=>`<p class="note down">${esc(h)}</p>`).join('')}</section>
 
@@ -438,15 +443,15 @@ export function renderPlanner(root,seasonParam,initialTab='roster',initialRound=
         }
         if(target.dataset.swapChoice){
             const r=focusedRound,t=target.dataset.swapChoice,old=target.dataset.swap,existing=currentLineups()[r];
-            if(fixedRounds().find(x=>x.round===r)?.fixed||!draft.selected.includes(t)||existing.includes(t)||(draft.unavailable[t]||[]).includes(r)||(old&&!existing.includes(old))||(draft.lineupLocks?.[r]||[]).includes(old))return;
+            if(fixedRounds().find(x=>x.round===r)?.fixed||!draft.selected.includes(t)||existing.includes(t)||offDay(t,r)||(old&&!existing.includes(old))||(draft.lineupLocks?.[r]||[]).includes(old))return;
             if(blocked(t))reinstate(t);
             draft.tactics={...draft.tactics,[r]:cwlTacticAfterSwap(tacticalContext.plan,old,t)};
             draft.lineups[r]=sortLineup(old?existing.map(x=>x===old?t:x):[...existing,t].slice(0,draft.teamSize),roster);generated=true;dirty=true;solution=null;target.closest('dialog')?.close();draw();return;
         }
-        if(target.id==='cwlAdoptActual'){const rd=fixedRounds().find(r=>r.round===focusedRound);if(rd?.war?.state!=='preparation'||rd.actual.length!==draft.teamSize||rd.actual.some(t=>!eligible.has(t)))return;for(const t of rd.actual){if(!draft.selected.includes(t))draft.selected.push(t);if(blocked(t))reinstate(t);draft.unavailable[t]=(draft.unavailable[t]||[]).filter(r=>r!==focusedRound);}draft.lineups[focusedRound]=rd.actual.slice();draft.lineupLocks={...draft.lineupLocks,[focusedRound]:(draft.lineupLocks?.[focusedRound]||[]).filter(t=>rd.actual.includes(t))};dirty=true;generated=true;solution=null;draw();return;}
+        if(target.id==='cwlAdoptActual'){const rd=fixedRounds().find(r=>r.round===focusedRound);if(rd?.war?.state!=='preparation'||rd.actual.length!==draft.teamSize||rd.actual.some(t=>!eligible.has(t)||absent(t,rd.round)))return;for(const t of rd.actual){if(!draft.selected.includes(t))draft.selected.push(t);if(blocked(t))reinstate(t);draft.unavailable[t]=(draft.unavailable[t]||[]).filter(r=>r!==focusedRound);}draft.lineups[focusedRound]=rd.actual.slice();draft.lineupLocks={...draft.lineupLocks,[focusedRound]:(draft.lineupLocks?.[focusedRound]||[]).filter(t=>rd.actual.includes(t))};dirty=true;generated=true;solution=null;draw();return;}
         if(target.id==='cwlRefreshRound'){
             const rd=fixedRounds().find(r=>r.round===focusedRound);if(!rd||rd.fixed)return;
-            const existing=currentLineups(),next=optimizeCwl({...draft,roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed(),onlyRound:focusedRound,existingLineups:existing});
+            const existing=currentLineups(),next=optimizeCwl({...planningInput(),roster,rounds:fixedRounds(),rating,progress:progress(),missedRounds:missed(),onlyRound:focusedRound,existingLineups:existing});
             draft.lineups={...existing,[focusedRound]:next.lineups[focusedRound]||[]};generated=true;dirty=true;solution=null;draw();message(root,uiText("Kriegstag optimiert · andere Runden unverändert."));return;
         }
         if(target.id==='cwlOptimizeLive'){

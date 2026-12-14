@@ -19,6 +19,7 @@ export function addWarningMonths(at){
 export function managementObservation(row,now=Date.now(),revision=null){
     const groups={};
     for(const a of row.assessments||[]){
+        if(a.status==='na')continue;
         const k=groupFor(a.rule||'rule');
         const old=groups[k];
         groups[k]=old==='fail'||a.status==='fail'?'fail':old==='unknown'||!['pass','fail'].includes(a.status)?'unknown':'pass';
@@ -82,7 +83,7 @@ export function managementDecision(row,now=Date.now(),notesKnown=true,observatio
     const direct=row.recruitment?.status==='reject'||row.rush?.recruitReject;
     const severe=row.rush?.enabled&&row.rush.defense?.status==='severe';
     const inactive=row.inactivity?.state==='flagged';
-    const reasons=[...(newIncident?['newIncident']:[]),...(active.length>=2?['twoWarnings']:[]),...(row.recruitment?.status==='reject'?['recruitment']:[]),...(row.rush?.recruitReject?['recruitRush']:[]),...(severe?['defense']:[]),...(inactive?['inactivity']:[]),...failed.map(a=>'rule:'+a.rule)];
+    const reasons=[...(row.status==='review'?['limitReached']:[]),...(newIncident?['newIncident']:[]),...(active.length>=2?['twoWarnings']:[]),...(row.recruitment?.status==='reject'?['recruitment']:[]),...(row.rush?.recruitReject?['recruitRush']:[]),...(severe?['defense']:[]),...(inactive?['inactivity']:[]),...failed.map(a=>'rule:'+a.rule)];
     let recommendation='none';
     if(!notesKnown)recommendation='unknown';
     else if(active.length>=2)recommendation='recruitKick';

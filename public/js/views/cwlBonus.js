@@ -1,3 +1,5 @@
+import {store} from '../store.js';
+import {missedCwlRounds} from '../cwl-planner.js';
 import {uiText} from '../i18n.js';
 import {bonusBudget,bonusDefaults,rankBonuses} from '../cwl-bonus.js';
 import {esc,prefs,thImg,num} from '../util.js';
@@ -12,7 +14,8 @@ export function mountBonusDashboard(root,season,tag,admin){
     const budget=bonusBudget(season,tag);
     const standings=cwlStandings(season),placement=standings.findIndex(c=>c.tag===tag)+1;
     const render=()=>{
-        const ranked=rankBonuses(summary,budget.total,config);
+        const misses=missedCwlRounds(season,tag,{...store.warPlans?.availability,limit:0});
+        const ranked=rankBonuses(summary.map(p=>({...p,missed:misses[p.tag]?.length||0})),budget.total,config);
         const limit=budget.secured??0;
         const recommended=ranked.filter(p=>p.eligible).slice(0,limit).map(p=>p.tag);
         const attacks=summary.reduce((s,p)=>s+p.attacks,0),stars=summary.reduce((s,p)=>s+p.stars,0),missed=summary.reduce((s,p)=>s+p.missed,0),slots=summary.reduce((s,p)=>s+p.wars,0);
@@ -23,7 +26,7 @@ export function mountBonusDashboard(root,season,tag,admin){
         <p class="note">${uiText("Die Anzahl der Zusatzboni ergibt sich aus der Saisonliga, CWL-Größe und gewonnenen Kriegen. Die Tabellenplatzierung beeinflusst die regulären Ligamedaillen, nicht die Anzahl der Bonuspakete.")}</p>
         ${admin?`<details class="disclosure"><summary>${uiText("Bonusregeln konfigurieren")}</summary><div class="weights">${[['quality',uiText("Angriffsqualität")],['appearances',uiText("Aufstellungen")],['stars',uiText("Gesamtsterne")],['reliability',uiText("Zuverlässigkeit")],['minAttacks',uiText("Mindestangriffe")]].map(([k,l])=>`<label>${l}<input class="input input-num" type="number" min="0" max="${k==='minAttacks'?7:100}" step="1" data-bonus-rule="${k}" value="${esc(config[k])}"></label>`).join('')}<label><input type="checkbox" data-bonus-missed ${config.excludeMissed?'checked':''}> ${uiText("Nichtangriff schließt von Empfehlung aus")}</label></div><p class="note">${uiText("Qualität: 65 % Sterne pro Angriff, 20 % Zerstörung, 15 % Leistung relativ zum TH-Matchup. Gewichte werden auf 100 % normiert. Stammspieler haben keinen Sonderstatus.")}</p><button class="btn" data-bonus-reset>${uiText("Standardregeln")}</button></details>`:''}
         <div class="table-wrap"><table class="table"><thead><tr><th class="num">#</th><th>${uiText("Spieler")}</th><th class="num">${uiText("Bonus-Score")}</th><th class="num">${uiText("Einsätze")}</th><th class="num">${uiText("Sterne")}</th><th class="num">${uiText("Ø Sterne")}</th><th class="num">${uiText("Nichtangriffe")}</th><th>Status</th></tr></thead><tbody>${ranked.map(row).join('')}</tbody></table></div>${!ranked.length?("<p class=\"note\">"+uiText("Noch keine tatsächlichen Aufstellungen vorhanden.")+"</p>"):''}
-        <p class="note">${uiText("Reine Entscheidungshilfe für die Clanleitung. Die tatsächliche Bonusvergabe erfolgt ausschließlich im Spiel.")}</p></section>`:''}`;
+        <p class="note">${uiText("Bonusregeln gelten lokal für diese Saison. Entschuldigte Angriffe bleiben in der Statistik, zählen aber nicht zum Bonusausschluss. Die Vergabe erfolgt im Spiel.")}</p></section>`:''}`;
         root.querySelectorAll('[data-bonus-rule]').forEach(i=>i.addEventListener('change',()=>{config[i.dataset.bonusRule]=Math.max(0,Math.min(Number(i.max),Math.round(Number(i.value)||0)));saveRules();}));
         root.querySelector('[data-bonus-missed]')?.addEventListener('change',e=>{config.excludeMissed=e.target.checked;saveRules();});
         root.querySelector('[data-bonus-reset]')?.addEventListener('click',()=>{config={...bonusDefaults};saveRules();});

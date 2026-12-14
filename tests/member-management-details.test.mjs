@@ -61,7 +61,7 @@ test('partial raid usage appears once in the profile and can be waived without r
  const raid={state:'ended',startTime:'20261211T070000.000Z',endTime:'20261214T070000.000Z',rosterTags:[tag],members:[{tag,attacks:4,attackLimit:5,bonusAttackLimit:1}],totalAttacks:4};
  const data={members:[{tag}],memberDates:['2026-12-14'],raids:[raid],history:{trackingSince:'2026-12-08',joinedAt:{[tag]:{date:'2026-12-08',beforeTracking:true}}}};
  const [row]=activityRows(data,rules,now);
- assert.equal(row.status,'review');
+ assert.equal(row.status,'violation');
  assert.match(ruleDetailsHtml(row,rules),/66[.,]7% · 4\/6/);
  const html=ruleViolationEditorHtml(row,rules);
  assert.equal(html.match(/data-rule="raids"/g)?.length,1);

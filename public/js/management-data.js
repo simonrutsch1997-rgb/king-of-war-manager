@@ -1,3 +1,4 @@
+import {assessmentAvailability} from './assessment-window.js';
 import {store,members,canViewMemberValue,fetchDonations,fetchOverviewEvidence} from './store.js';
 import {readRules} from './activity-data.js';
 import {readMemberActivity} from './member-activity.js';
@@ -13,9 +14,7 @@ export async function readMonitor(){
 }
 export function managementData(villageScores={}){
     const wars=new Map();
-    const available={...store.dataAvailability};
-    const steps=store.status?.lastCollect?.steps||{};
-    for(const [key,step] of [['clan','clan'],['wars','currentWar'],['wars','cwl'],['raids','raids'],['games','games']])if(String(steps[step]||'').startsWith('error'))available[key]=false;
+    const available=assessmentAvailability(store.dataAvailability,store.status);
     for(const w of [...store.cwl.flatMap(s=>s.wars||[]),...store.wars])if(w.id)wars.set(w.id,w);
     return {clan:store.clan,members:members(),wars:store.wars,activityWars:[...wars.values()],foreignWars:store.cwl.flatMap(s=>s.wars||[]),archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles,warPlans:store.warPlans,villageScores,
         history:store.history,memberDates:store.memberDates,raids:store.raids,games:store.games,available,status:store.status};

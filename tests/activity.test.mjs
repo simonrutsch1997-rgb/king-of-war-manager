@@ -99,18 +99,18 @@ test('CWL nonattacks are independent of the general rule, even with incomplete h
     data.available={wars:false};
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'unknown');
 });
-test('sole enabled rule breaches are red; multiple enabled rules keep yellow and red tiers',()=>{
+test('all breaches are red and reaching a nonzero tolerance is yellow',()=>{
     const data=fixture(), settings=defaultRules();
     settings.graceDays=0;
     settings.rules.games={enabled:true,value:4000};
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
     settings.rules.missed={enabled:true,value:4};
-    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'review');
+    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
     settings.rules.missed.value=3;
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
     settings.rules.games.enabled=false;
     settings.rules.missed.value=4;
-    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'active');
+    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'review');
 });
 test('missed attacks evaluation still excludes ongoing wars, prior memberships and grace',()=>{
     const data=fixture(), settings=defaultRules();
@@ -137,7 +137,7 @@ test('new members after grace can breach raid participation even when stars and 
     settings.rules.cw.enabled=true;
     settings.rules.stars.enabled=true;
     let c=byTag(activityRows(data,settings,NOW)).C;
-    assert.equal(c.status,'review');
+    assert.equal(c.status,'violation');
     assert.equal(c.failures,1);
     assert.deepEqual(c.assessments.find(a=>a.rule==='raids'),{rule:'raids',status:'fail',value:0,limit:100});
     assert.equal(c.assessments.find(a=>a.rule==='stars').status,'unknown');
@@ -149,7 +149,7 @@ test('new members after grace can breach raid participation even when stars and 
     assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'unknown');
     data.available={};
     data.raids[0].startTime=at(5); // weekend started during grace
-    assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'unknown');
+    assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'unrated');
 });
 test('three eligible observed attacks permit an average without complete CW history',()=>{
     const data=fixture(), settings=defaultRules();
@@ -159,7 +159,7 @@ test('three eligible observed attacks permit an average without complete CW hist
     settings.rules.stars={enabled:true,value:2};
     settings.rules.cw.enabled=true;
     let c=byTag(activityRows(data,settings,NOW)).C;
-    assert.equal(c.status,'review');
+    assert.equal(c.status,'violation');
     assert.equal(c.assessments.find(a=>a.rule==='stars').value,1);
     assert.equal(c.assessments.find(a=>a.rule==='stars').status,'fail');
     data.wars.pop();
@@ -503,7 +503,7 @@ test('Raid rule with 43 current players, 142 attacks, one grace exemption and tw
  const members=rosterTags.slice(0,25).map((tag,i)=>({tag,attacks:i<21?6:i<23?5:i===23?2:4,attackLimit:5,bonusAttackLimit:i===21||i===22?0:1}));
  data.raids=[...data.raids.slice(0,2).map(r=>({...r,rosterTags:null,members:null})),{state:'ended',startTime:at(3.2),endTime:at(.2),rosterTags,members,totalAttacks:142}];
  const rows=activityRows(data,settings,NOW);
- assert.deepEqual(['pass','fail','unknown'].map(s=>rows.filter(r=>r.assessments[0].status===s).length),[22,20,1]);
+ assert.deepEqual(['pass','fail','na'].map(s=>rows.filter(r=>r.assessments[0].status===s).length),[22,20,1]);
  assert.equal(rows[24].raidRate,400/6);
  assert.equal(rows[25].raidAvailable,5);
  assert.equal(rows[25].raidRate,0);

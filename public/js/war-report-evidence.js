@@ -10,14 +10,14 @@ export function reportManagementEvidence(results,members,assessment,now=Date.now
         const r=current.get(m.tag);
         const applicable=results.filter(x=>x.members.some(p=>p.tag===m.tag)&&x.confirmed&&
             Date.parse(normalizedDate(x.war.endTime))>=cutoff&&Date.parse(normalizedDate(x.war.endTime))<=now);
-        const actual=new Map((r?.ruleEvents||[]).filter(e=>e.rule==='missed').map(e=>[e.event_key,e]));
+        const actual=new Map((r?.ruleEvents??[]).filter(e=>e.rule==='missed').map(e=>[e.event_key,e]));
         const matched=applicable.map(({war})=>actual.get('war:'+warKey({
             tag:m.tag, date:war.endTime, clan:war.clan?.tag??null,
             enemy:war.opponent?.tag??war.id, kind:'CW'
         }))).filter(Boolean);
         const events=matched.filter(e=>!e.waived).length;
         const rule=r?.assessments?.find(a=>a.rule==='missed');
-        const known=!!r&&!!settings&&applicable.length>0&&(matched.length>0||!settings.rules?.missed?.enabled||['pass','fail','grace'].includes(rule?.status));
+        const known=!!r&&!!settings&&applicable.length>0&&(matched.length>0||!settings.rules?.missed?.enabled||['pass','fail','grace','na'].includes(rule?.status));
         return {...m,managementEvents:known?events:null,managementRecommendation:r?.recommendation??null,managementKnownWars:applicable.length};
     });
 }

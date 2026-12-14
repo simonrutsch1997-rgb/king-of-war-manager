@@ -221,7 +221,7 @@ export function render(root, { id, current=false }) {
         };
         const documentLabel=root.querySelector('.dashboard-unified-war')?.getAttribute('aria-label');
         job.onmessage=({data})=>update(data.result);job.onerror=()=>update(null);
-        job.postMessage({overview:true,season,clan:store.clan,published,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
+        job.postMessage({warPlans:store.warPlans,overview:true,season,clan:store.clan,published,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});
     }catch{}
     document.title = tr("{0} · Clan Stats", title);
     mountMemberTargets(root);

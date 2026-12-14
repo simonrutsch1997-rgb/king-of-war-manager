@@ -11,7 +11,7 @@ import { t as tr } from "../i18n.js";
 /**
  * Player profile: tenure, war record, raids, donations over time and every attack.
  */
-import { store, members, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
+import { store, members, loadWarPlans, fetchPlayer, canViewMemberValue, canViewMemberSettings, isPrimaryAdmin } from '../store.js';
 import {activityBadge} from '../member-activity.js';
 import {readManagementAssessment} from '../management-data.js';
 import {ruleDetailsHtml,noteMeta,ruleViolationEditorHtml,bindRuleViolationEditor} from './managementDetails.js';
@@ -162,7 +162,7 @@ export function render(root, { tag }) {
             let kind='note',sourceButton=entryButtons[0];
             const setEditor=open=>{noteForm.hidden=!open;for(const b of entryButtons)b.setAttribute('aria-expanded',String(open&&b===sourceButton));dates.hidden=kind!=='absence';};
             const status=text=>{msg.textContent=text;msg.hidden=!text;};
-            const send=async payload=>{const r=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify(payload)});if(!r.ok)throw Error();};
+            const send=async payload=>{const r=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify(payload)});if(!r.ok)throw Error();if(payload.kind==='absence'||payload.action==='delete')await loadWarPlans();};
             renderNotes=()=>{
                 if(!profileNotes)return;
                 const states=new Map((managementRow?.warningDetails||[]).map(w=>[w.id,w]));
@@ -200,7 +200,7 @@ export function render(root, { tag }) {
             root.querySelector('#playerManagementAssessment').innerHTML=`<div class="card-head"><div><h2 class="card-title">${tr('Management assessment')}</h2><p class="card-sub">${tr('Evaluation period: last {0} days',result.doc.settings.periodDays)}</p></div><a class="btn" href="#/members/assessment">${tr('Activity monitoring')}</a></div><div class="kpis">${kpi(uiText("Score"),row.value?.score==null?'—':num(row.value.score,1)+'/100',row.value?tr('Data coverage: {0}%',num(row.value.coverage,0)):'—')}<div><span class="badge ${recommendationTones[row.recommendation]}">${tr(recommendationLabels[row.recommendation])}</span></div></div><div class="profile-summary-rows"><div><span>${uiText("Spendenverhältnis")}</span><b>${row.donated==null||row.received==null?'—':row.received===0?(row.donated>0?num(row.donated)+' : 0':'—'):num(row.donated/row.received,1)+' : 1'}</b></div></div>${rushRiskHtml(row.rush)}${row.recruitment?`<section class="profile-management-rules"><h3 class="card-title">${tr('Recruitment assessment')}</h3><div class="kpis">${kpi(uiText("Eigene Prognose"),num(row.recruitment.expected,2))}${kpi('Clan-Ø',num(row.recruitment.baseline,2))}${kpi(uiText("Wachstumsziel"),num(row.recruitment.goal,2))}${kpi('Aufstiegsprognose / Clan',num(row.recruitment.promotionExpected,2)+(row.recruitment.promotionEstimated?' ~':'')+' / '+num(row.recruitment.promotionBaseline,2))}</div><p class="note">${esc(row.recruitment.nextLeague||'—')} · ${row.recruitment.samples} ${uiText("Vergleichsangriffe ·")} ${row.recruitment.peerCount} ${uiText("Vergleichsspieler")}${row.recruitment.promotionEstimated?(" "+uiText("· ~ Aufstiegsszenario aus belegtem Leistungsrückstand geschätzt")):''}</p></section>`:''}<div class="profile-management-rules"><h3 class="card-title">${tr('Rule details')} · ${row.failures}</h3>${ruleDetailsHtml(row,result.doc.settings)}${ruleViolationEditorHtml(row,result.doc.settings)}</div><p class="note">${tr('Recommendations are advisory. No automatic removal.')}</p>`;
             bindRuleViolationEditor(root.querySelector('#playerManagementAssessment'),refreshManagement);
 
-            const snapshots=result.monitor?.history||[];
+            const snapshots=(result.monitor?.history||[]).filter(h=>h.modelRevision===4&&h.scoreComparable&&h.rulesRevision===result.doc.revision&&h.valueRevision===result.valueDoc?.revision);
             if(snapshots.length){
                 const first=snapshots[0].date,last=snapshots.at(-1).date;
                 const days=Array.from({length:Math.min(90,daysBetween(first,last)+1)},(_,i)=>addDays(last,i-Math.min(90,daysBetween(first,last)+1)+1));

@@ -43,3 +43,12 @@ export function absentCwlPlayers(season,clan,published=null){
     const absent=absentWarMembers({clan:{tag:clan?.tag,members:[...participants.values()]}},clan);
     return [...participants.values()].filter(m=>absent.has(m.tag));
 }
+
+import {absenceAt} from './assessment-window.js';
+export function unavailableForPlan(war,clan,availability,now=Date.now()){
+    const unavailable=departedWarMembers(war,clan,now);
+    if(['preparation','inWar'].includes(warPhase(war,now)))for(const m of war.clan?.members||[]){
+        if(absenceAt(availability?.absences,m.tag,war.startTime))unavailable.add(m.tag);
+    }
+    return unavailable;
+}

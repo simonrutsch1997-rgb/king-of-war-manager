@@ -1,4 +1,5 @@
-import {historicalRaidEvidence,completedGameObservation,gameRuleTarget} from './event-evidence.js';
+import {raidUsage} from './event-evidence.js';
+import {eventWindow,refreshFailed} from './assessment-window.js';
 import {parseCoc} from './util.js';
 import {forecastAttackHistory,completeWar,matchupEvidence,defenseRisk} from './matchup-history.js';
 import {attackDistribution,expectedFromDistribution} from './matchup-model.js';
@@ -77,7 +78,7 @@ function combat(m,profile,c,activeFrom){
     // self-reported village is neutral and explicitly provisional.
     return {...metric,value:clamp(.85*metric.value+.15*(defense??.5)),defense,defenseSource:actual!==null?"village":observed!==null?"observed":null,estimated:!!metric.estimated||actual===null};
 }
-function memberMetrics(m,profile,c){
+function memberMetrics(m,profile,c,basis){
     const {data,settings,now,from,clan,has,complete,evidence}=c;
     const joined=has('history')?data.history?.joinedAt?.[m.tag]:null;
     const joinedAt=time(joined?.date), exact=joined&&!joined.beforeTracking&&Number.isFinite(joinedAt);
@@ -110,47 +111,35 @@ function memberMetrics(m,profile,c){
     // observed count against the configured period target, not a fictional roster.
     const historicalNeed=Math.ceil(settings.cwTarget*settings.periodDays/30);
     const historicalParticipation=history.length?{value:clamp(history.length/historicalNeed),used:history.length,available:historicalNeed}:null;
-    const participation=blendMetric(ownParticipation,historicalParticipation,ownParticipation?opportunities.length:0);
-    const raidRows=has('raids')&&Number.isFinite(eligibleFrom)?(data.raids||[]).filter(r=>r.state==='ended'&&time(r.startTime)>=eligibleFrom&&time(r.endTime)<=now):[];
-    const raidEvidence=raidRows.map(r=>({raid:r,e:historicalRaidEvidence(r,m.tag)}));
-    const raidRates=raidEvidence.flatMap(({e})=>e?.rate!=null?[e]:[]);
-    const raids=raidRates.length?{value:raidRates.reduce((n,e)=>n+e.used,0)/raidRates.reduce((n,e)=>n+e.available,0),n:raidRates.length}:null;
-    const gameRows=has('games')&&Number.isFinite(eligibleFrom)?(data.games?.seasons||[]).flatMap(s=>{
-        if(!s.end||time(s.start)<eligibleFrom||time(s.end)>now||!Number.isFinite(time(s.end)))return [];
-        const observation=completedGameObservation(s,m.tag);
-        return observation?[clamp(observation.points/gameRuleTarget(s,settings.cgTarget))]:[];
-    }):[];
+    const fallbackParticipation=blendMetric(ownParticipation,historicalParticipation,ownParticipation?opportunities.length:0);
+    const participation=basis?(basis.cwComplete&&basis.need>0?
+        {value:clamp(basis.enteredWars/basis.need),used:basis.enteredWars,available:basis.need}:null):fallbackParticipation;
+    const window=basis?.window??eventWindow(data,m.tag,eligibleFrom,now,settings.cgTarget);
+    const usage=raidUsage(window.raids);
+    const raids=usage.available?{value:usage.percent/100,used:usage.used,available:usage.available,n:window.raids.length}:null;
+    const gameRows=window.games.filter(g=>g.evidence&&g.limit>0).map(g=>clamp(g.evidence.points/g.limit));
     const games=gameRows.length?{value:mean(gameRows),n:gameRows.length}:null;
     const metrics={combat:combat(m,profile,c,exact?joinedAt:-Infinity),reliability:reliable,participation,raids,games};
-    const zero=reason=>({value:0,reason,estimated:false});
-    const since=Number.isFinite(joinedAt)?joinedAt:NaN;
-    const lastWar=Math.max(since,...allAppearances.filter(a=>a.clan===clan&&time(a.end)>=since).map(a=>time(a.end)));
-    // Do not punish a collection outage as inactivity. Require an observed
-    // roster and a completed war during the inactivity interval.
-    if(observed&&has('wars')&&now-lastWar>=21*DAY&&complete.some(w=>time(w.endTime)>lastWar)){
-        for(const key of ['combat','reliability','participation'])metrics[key]=zero('war-inactivity');
-    }
-    // Two consecutive, confirmed eligible missed weekends after 14 days of membership.
-    // Unknown snapshots never count as absences and a more recent participation resets inactivity.
-    const recentRaids=raidEvidence.filter(({raid})=>time(raid.endTime)>=now-14*DAY).sort((a,b)=>time(b.raid.endTime)-time(a.raid.endTime));
-    const latest=recentRaids.slice(0,2);
-    if(observed&&has('raids')&&now-since>=14*DAY&&!recentRaids.some(({e})=>e?.participated)&&latest.length===2&&latest.every(({e})=>e?.participated===false)&&Math.abs(time(latest[0].raid.endTime)-time(latest[1].raid.endTime))>=6*DAY)metrics.raids=zero('raid-inactivity');
-    if(observed&&now-since>=30*DAY)for(const key of VALUE_KEYS){
-        const source=key==='raids'?'raids':key==='games'?'games':'wars';
-        if(!['raids','games'].includes(key)&&has(source)&&(!metrics[key]||(key==='combat'&&metrics[key].source==='model')))metrics[key]=zero('missing-after-grace');
-    }
-    return metrics;
+    // No blanket inactivity deduction. Coverage and inactivity are reported separately.
+    const unavailable=new Set();
+    if(has('raids')&&Number.isFinite(basis?basis.from:eligibleFrom)&&!window.missingRaid&&!refreshFailed(data.status,'raids')&&!raids)unavailable.add('raids');
+    if(has('games')&&Number.isFinite(basis?basis.from:eligibleFrom)&&!window.games.length)unavailable.add('games');
+    return {metrics,unavailable};
 }
-export function memberValue(m,profile,c){
-    const metrics=memberMetrics(m,profile,c);
+export function memberValue(m,profile,c,basis){
+    const {metrics,unavailable}=memberMetrics(m,profile,c,basis);
     let points=0,coverage=0,knownWeight=0;
     const details=VALUE_KEYS.map(key=>{
         const metric=metrics[key],weight=c.settings.weights[key];
-        // Missing observations are neutral only during the applicable grace period.
-        const score=(metric?.value??.5)*weight;
+        const score=metric?metric.value*weight:0;
         points+=score;
         if(metric){knownWeight+=weight;coverage+=weight*(metric.estimated ? .5 : 1);}
-        return {key,weight,points:score,metric};
+        return {key,weight,points:metric?score:null,metric,notApplicable:unavailable.has(key)};
     });
-    return {tag:m.tag,score:knownWeight?points:null,coverage,provisional:coverage<100,details};
+    for(const d of details){
+        d.effectiveWeight=d.metric&&knownWeight?100*d.weight/knownWeight:0;
+        if(d.metric)d.points=d.metric.value*d.effectiveWeight;
+    }
+    const possible=details.reduce((n,d)=>n+(d.notApplicable?0:d.weight),0);
+    return {tag:m.tag,score:knownWeight?100*points/knownWeight:null,coverage,provisional:!knownWeight||coverage<possible,details};
 }

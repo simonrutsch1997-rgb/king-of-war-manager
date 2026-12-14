@@ -1,3 +1,4 @@
+import {scoreSettings} from '../member-value-settings.js';
 import {uiText} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,num} from '../util.js';
@@ -14,8 +15,13 @@ export const scoreText=v=>v?.score==null?'—':num(v.score,0)+'/100';
 export function valueDetailsHtml(v){
     if(!v)return '<p class="note">'+tr('No data')+'</p>';
     return `<div class="row-wrap"><strong>${scoreText(v)}</strong><span class="badge">${tr('Data coverage: {0}%',num(v.coverage,0))}</span>${v.provisional?`<span class="badge warn">${tr('Provisional rating')}</span>`:''}</div>
-        <div class="activity-rule-list">${v.details.filter(d=>d.weight>0).map(d=>`<div class="activity-rule-row"><span>${tr(valueLabels[d.key])} ${metricNote(d.metric)?`<span class="note">(${tr(metricNote(d.metric))})</span>`:''}</span><div class="atk-bar"><span style="width:${100*d.points/d.weight}%;background:var(--accent-solid)"></span></div><b>${num(d.points,1)} / ${d.weight}</b></div>`).join('')}</div>
-        <p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p>`;
+        <div class="activity-rule-list">${v.details.filter(d=>d.weight>0).map(d=>{
+            const note=d.notApplicable?uiText("Noch nicht relevant"):metricNote(d.metric);
+            const usage=d.metric?.available!=null?' · '+d.metric.used+'/'+d.metric.available:'';
+            const share=d.effectiveWeight??d.weight;
+            return `<div class="activity-rule-row"><span>${tr(valueLabels[d.key])} · ${d.weight}%${usage}${note?` <span class="note">(${tr(note)})</span>`:''}</span><div class="atk-bar"><span style="width:${share?100*d.points/share:0}%;background:var(--accent-solid)"></span></div><b class="score-contribution">${d.metric?num(d.points,1)+' / '+num(share,1):'—'}</b></div>`;
+        }).join('')}</div>
+        <p class="note">${uiText("Nur bewertbare Kriterien teilen sich die 100 Punkte. Eine bestätigte Nichtteilnahme zählt mit 0. Die Abdeckung bezieht sich auf die ursprünglichen Gewichte.")}</p>`;
 }
 
 export function render(root){
@@ -30,21 +36,22 @@ export function render(root){
     };
     function show(){
         if(!alive)return;
-        const {settings,canEdit}=doc;
+        const {canEdit}=doc, policy=assessment.doc.settings,settings=scoreSettings(doc.settings,policy);
+        const linked=key=>policy.rules[key]?.enabled&&policy.rules[key].value>0;
         const showSettings=canViewMemberSettings();
         content.innerHTML=`<section class="card summary-frame"><div class="card-head"><div><h2 class="card-title">${tr('Clan value weighting')}</h2><p class="card-sub">${tr('Shared settings for the clan')}</p></div>${showSettings?`<span class="badge ${canEdit?'win':'draw'}">${tr(canEdit?'Editable':'Read only')}</span>`:''}</div>
 <div class="kpis matrix-kpis summary-frame-kpis">${kpi(uiText("Gesamtgewicht"),'<span id="scoreWeightTotal">100%</span>')}${kpi(uiText("Zeitraum"),'<span id="scoreWeightPeriod">'+settings.periodDays+(" "+uiText("Tage")+"</span>"))}${kpi(uiText("Aktive Kriterien"),'<span id="scoreWeightActive">'+VALUE_KEYS.filter(k=>settings.weights[k]>0).length+' / '+VALUE_KEYS.length+'</span>')}${kpi(uiText("Score-Skala"),"0–100")}</div>
         ${showSettings?`<div class="summary-frame-detail">        <form class="stack" id="valueForm"><fieldset class="activity-fieldset" ${canEdit?'':'disabled'}>
-            <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
-            <label class="field"><span>${tr('CW/CWL participation target per 30 days')}</span><input name="cw" class="input input-num" type="number" min="1" max="30" value="${settings.cwTarget}" required></label>
-            <label class="field"><span>${tr('CG points target')}</span><input name="cg" class="input input-num" type="number" min="1" max="10000" value="${settings.cgTarget}" required></label></div>
+            <div class="controls"><label class="field"><span>${tr('Evaluation period')}</span><select disabled name="period" class="select">${VALUE_PERIODS.map(p=>`<option value="${p}" ${settings.periodDays===p?'selected':''}>${tr('{0} days',p)}</option>`).join('')}</select></label>
+            <label class="field"><span>${tr('CW/CWL participation target per 30 days')}</span><input ${linked('cw')?'readonly':''} name="cw"  class="input input-num" type="number" min="1" max="30" value="${settings.cwTarget}" required></label>
+            <label class="field"><span>${tr('CG points target')}</span><input ${linked('games')?'readonly':''} name="cg"  class="input input-num" type="number" min="1" max="10000" value="${settings.cgTarget}" required></label></div>
             <div class="score-weight-bar" id="scoreWeightBar" aria-label="${uiText("Gewichtsverteilung")}"></div><div class="activity-rule-list score-weight-list">${VALUE_KEYS.map(k=>`<div class="activity-rule-row"><label for="weight-${k}">${tr(valueLabels[k])}</label><div class="atk-bar"><span id="bar-${k}" style="width:${settings.weights[k]}%;background:var(--accent-solid)"></span></div><label class="row"><input id="weight-${k}" name="${k}" type="number" class="input input-num" min="0" max="100" step="1" required value="${settings.weights[k]}"> %</label></div>`).join('')}</div>
             <p class="note" id="valueTotal" role="status">${tr('Total weight: {0} / 100%',100)}</p>
-            <p class="note">${tr('A weight of 0 excludes that criterion. Weights must add up to 100%. Settings do not change clan rules.')}</p>
+            <p class="note">${uiText("Zeitraum und aktive Ziele kommen aus den Clanregeln. Die Gewichte müssen zusammen 100 % ergeben. Bei 0 % entfällt das Kriterium.")}</p>
             <div class="row activity-rule-actions"><button type="submit" class="btn btn-primary" ${canEdit?'':'disabled'}>${tr('Save changes')}</button><button type="button" class="btn" id="valueReset" ${canEdit?'':'disabled'}>${tr('Restore defaults')}</button></div>
         </fieldset><p id="valueMessage" class="note" role="status"></p></form></div>`:''}</section>
         <details class="card"><summary class="card-title">${uiText("Score-Rangliste")}</summary><p class="card-sub">${uiText("Gespeicherte Gewichtung · aktuelle Daten")}</p><div id="valueTable"></div></details>
-        <details class="card"><summary class="card-title">${tr('How clan value is calculated')}</summary><p class="note">${tr('Combat strength uses 85% offensive expectation (stars, destruction, TH matchups) and 15% defensive development. CW and CWL have equal weight. Missing village data is replaced by reliable observed defense; otherwise neutral and provisional.')}</p><p class="note">${tr('War metrics use historical records until five own observations replace them, with a gradual transition. Three weeks without war participation, two weeks without raid data and one month without CG participation can reduce the respective metrics to zero.')}</p><p class="note">${tr('Missing observations use a neutral 50% of their weight during the grace period; after 30 days of observed membership missing criteria count as zero. The coverage indicator identifies preliminary scores.')}</p></details>`;
+        <details class="card"><summary class="card-title">${tr('How clan value is calculated')}</summary><p class="note">${tr('Combat strength uses 85% offensive expectation (stars, destruction, TH matchups) and 15% defensive development. CW and CWL have equal weight. Missing village data is replaced by reliable observed defense; otherwise neutral and provisional.')}</p><p class="note">${uiText("Eigene Kampfdaten ersetzen die Historie schrittweise. Eine Kriegspause setzt die Kampfstärke nicht auf null.")}</p><p class="note">${uiText("Nur bewertbare Kriterien teilen sich die 100 Punkte. Eine bestätigte Nichtteilnahme zählt mit 0. Die Abdeckung bezieht sich auf die ursprünglichen Gewichte.")}</p></details>`;
         if(showSettings){
         const form=content.querySelector('#valueForm'), message=content.querySelector('#valueMessage'), submit=form.querySelector('[type=submit]');
         const getSettings=()=>({periodDays:+form.querySelector('[name=period]').value,cwTarget:+form.querySelector('[name=cw]').value,cgTarget:+form.querySelector('[name=cg]').value,
@@ -63,7 +70,7 @@ export function render(root){
         form.addEventListener('input',update);update();
         content.querySelector('#valueReset').addEventListener('click',()=>{
             if(!doc.canEdit)return;
-            const d=defaultValueSettings();
+            const d=scoreSettings(defaultValueSettings(),policy);
             for(const k of VALUE_KEYS)form.querySelector('[name='+k+']').value=d.weights[k];
             form.querySelector('[name=period]').value=d.periodDays;form.querySelector('[name=cw]').value=d.cwTarget;form.querySelector('[name=cg]').value=d.cgTarget;
             update();
@@ -86,7 +93,7 @@ export function render(root){
             {key:'name',label:tr('Player'),sticky:true,value:r=>r.name,render:r=>`<a class="player-link" href="#/members/${encodeURIComponent(r.tag.slice(1))}">${esc(r.name)}</a>`},
             {key:'score',label:tr('Clan value'),num:true,value:r=>r.score,render:r=>scoreText(r)+(r.provisional?' <span class="badge warn">~</span>':'')},
             {key:'coverage',label:tr('Data coverage'),num:true,value:r=>r.coverage,render:r=>num(r.coverage,0)+'%'},
-            ...VALUE_KEYS.map(k=>({key:k,label:tr(valueLabels[k]),num:true,value:r=>r.details.find(d=>d.key===k)?.metric?.value,render:r=>{const d=r.details.find(d=>d.key===k);return d.weight===0||!d.metric?'—':num(d.points,1)+' / '+d.weight;}}))
+            ...VALUE_KEYS.map(k=>({key:k,label:tr(valueLabels[k]),num:true,value:r=>r.details.find(d=>d.key===k)?.points,render:r=>{const d=r.details.find(d=>d.key===k);return d.weight===0||!d.metric?'—':num(d.points,1)+' / '+num(d.effectiveWeight,1);}}))
         ],rows:[],sort:{key:'score',dir:'desc'},caption:tr('Clan value ranking'),limit:15,noun:'members'});
         drawRanking();
     }

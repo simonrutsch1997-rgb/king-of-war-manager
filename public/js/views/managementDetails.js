@@ -1,8 +1,9 @@
+import {loadWarPlans} from '../store.js';
 import {uiText,locale} from '../i18n.js';
 import {t as tr} from '../i18n.js';
 import {esc,num,fmtDate,parseCoc} from '../util.js';
 const labels={games:'Clan Games',raids:uiText("Raid-Teilnahme"),cw:'CW + CWL participation',missed:'Wars with missed attacks',missedCwl:uiText("Verpasste CWL-Angriffe"),stars:'Avg stars',donations:uiText("Spendenverhältnis")};
-const status={pass:['win','Rule met'],fail:['loss','Rule not met'],unknown:['draw','Insufficient data'],grace:['prep','Grace period']};
+const status={na:['draw',uiText("Noch nicht relevant")],pass:['win','Rule met'],fail:['loss','Rule not met'],unknown:['draw','Insufficient data'],grace:['prep','Grace period']};
 function value(rule,n){return Number.isFinite(n)?num(n,rule==='stars'?2:['raids','donations'].includes(rule)?1:0)+(['raids','donations'].includes(rule)?'%':''):'—';}
 export function ruleDetailsHtml(row,settings){
     const rules=[...(row.assessments||[])].sort((a,b)=>Number(b.status==='fail')-Number(a.status==='fail'));
@@ -10,7 +11,7 @@ export function ruleDetailsHtml(row,settings){
         const [tone,label]=status[a.status]||status.unknown;
         const goal=a.limit??settings.rules[a.rule]?.value;
         const comparator=['missed','missedCwl'].includes(a.rule)?'≤':'≥';
-        return `<div class="management-rule-row ${a.status==='fail'?'management-rule-failed':''}"><strong>${esc(tr(labels[a.rule]||a.rule))}</strong><span>${a.rule==='donations'&&a.status==='pass'&&a.received===0?uiText("Keine erhalten"):value(a.rule,a.value)}${a.rule==='raids'&&row.assessedRaidUsage?.available?' · '+row.assessedRaidUsage.used+'/'+row.assessedRaidUsage.available:''}</span><span>${goal==null?'—':comparator+' '+value(a.rule,goal)}</span><span class="badge ${tone}">${tr(label)}</span></div>`;
+        return `<div class="management-rule-row ${a.status==='fail'?'management-rule-failed':''}"><strong>${esc(tr(labels[a.rule]||a.rule))}</strong><span>${a.rule==='donations'&&a.status==='pass'&&a.received===0?uiText("Keine erhalten"):value(a.rule,a.value)}${a.rule==='raids'&&row.assessedRaidUsage?.available?' · '+row.assessedRaidUsage.used+'/'+row.assessedRaidUsage.available:''}</span><span>${goal==null?'—':comparator+' '+value(a.rule,goal)}</span><span class="badge ${tone}">${a.waived?uiText("Aufgehoben"):tr(label)}</span></div>`;
     }).join('')||'<p class="note">'+tr('Rules not enabled')+'</p>'}</div>${row.planFidelity?`<div class="cw-rules-field"><strong>Plantreue · ${num(row.planFidelity.correct/row.planFidelity.total*100,1)}%</strong><p class="note">${row.planFidelity.correct} / ${row.planFidelity.total} ${uiText("bestätigte verpflichtende Angriffe regelkonform ·")} ${row.planFidelity.violations} ${uiText("Verstöße. Freie Angriffe zählen nicht. Kein zusätzlicher Bewertungsscore.")}</p></div>`:''}${rules.filter(a=>a.rule==='donations'&&Number.isInteger(a.expectedDays)).map(a=>`<p class="note">Spendenregel: ${a.days} / ${a.expectedDays} gemessene Tage${a.resetDays?' · '+a.resetDays+(" "+uiText("Saisonreset-Intervalle ausgelassen")):''}${a.missingDays?' · '+a.missingDays+(" "+uiText("Datenlücken")):''}</p>`).join('')}${rules.some(a=>['missed','missedCwl'].includes(a.rule)&&a.status==='fail')&&(row.missedWars||[]).length?`<div class="management-missed"><h4>${tr('Missed war attacks')}</h4>${row.missedWars.map(w=>`<div class="management-missed-row"><span>${esc(fmtDate(/^\d{8}T/.test(w.endTime)?parseCoc(w.endTime):new Date(w.endTime)))} · ${w.kind==='cwl'?'CWL':'CW'}</span>${w.id?`<a href="#/wars/${encodeURIComponent(w.id)}">${esc(w.opponent||'—')}</a>`:esc(w.opponent||'—')}<b class="down">${(w.missing?tr('{0} missed',w.missing):'')}${w.planPenalty?(" "+uiText("· Bewerteter Planverstoß")):''}</b></div>`).join('')}</div>`:''}`;
 }
 export function noteMeta(n){
@@ -33,7 +34,7 @@ export function bindRuleViolationEditor(root,refresh){
  if(!root)return;
  root.querySelectorAll('[data-rule-event]').forEach(b=>{b.onclick=async()=>{
   b.disabled=true;const status=b.closest('[data-violation-management]')?.querySelector('[data-rule-action-status]');
-  try{const response=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({action:b.dataset.waived==='true'?'restore-violation':'waive-violation',tag:b.dataset.ruleTag,rule:b.dataset.rule,event_key:b.dataset.ruleEvent,reason:b.closest('.rule-event-row')?.querySelector('[data-rule-reason]')?.value?.trim()||''})});if(!response.ok)throw Error();await refresh();}
+  try{const response=await fetch('api/activity-monitor',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({action:b.dataset.waived==='true'?'restore-violation':'waive-violation',tag:b.dataset.ruleTag,rule:b.dataset.rule,event_key:b.dataset.ruleEvent,reason:b.closest('.rule-event-row')?.querySelector('[data-rule-reason]')?.value?.trim()||''})});if(!response.ok)throw Error();if(b.dataset.rule==='missedCwl')await loadWarPlans();await refresh();}
   catch{if(status)status.textContent=uiText("Änderung konnte nicht gespeichert werden.");b.disabled=false;}
  };});
 }
