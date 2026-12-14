@@ -31,9 +31,17 @@ Die sportliche Prognose verwendet Kampfdaten. Score, Verwarnungen und Raid-Punkt
 16. Kader, Bewertung und Profil verwenden gemeinsame Bewertungen. Die Leistungsmatrix bleibt eine sportliche Ansicht.
 17. Der Anteil aktiver Clanmitglieder ist von der persönlichen Angriffsquote zu unterscheiden. Ein Mitglied mit 4/6 Angriffen hat 66,7 Prozent genutzt.
 18. Berichte und Exporte unterscheiden rohe Fehlangriffe und bewertete Ereignisse. Tageswerte verwenden Modellversion 4. Alte Momentaufnahmen werden nicht überschrieben.
-19. Rot kennzeichnet einen bestätigten Regelverstoß, Gelb die erreichte positive Toleranz, Blau die Schonfrist. Ohne relevantes Ereignis gilt „Noch nicht relevant“. Fehlende Nachweise reichen nicht für „Erfüllt“. Empfehlung und Regelstatus sind getrennt.
-20. Regression mit Node 24 über `node --test tests/*.test.mjs`. Für die isolierte Demo je einen Browserlauf über `UI_SCOPE=summary-frame UI_QUICK=1 node scripts/ui-regression.mjs` sowie die Bereiche `rewards`, `analysis-details`, `cwl-roster` und `planner-fix` ausführen. Echte Mitgliederdaten ausschließlich im privaten Leseworkflow prüfen. Keine personenbezogenen Testdaten im Repository speichern.
+19. Die Einstufung wird gemeinsam für Profil, Mitglieder, Dashboard, Filter, Exporte und tägliche Auswertung berechnet. Gelb gilt bei einem einzelnen Verstoß, ausgeschöpfter positiver Toleranz oder einer aktiven Verwarnung. Rot gilt bei mehreren verletzten Regeln, wiederholten gewerteten Ereignissen derselben Regel, Überschreiten der CWL-Toleranz, einem neuen Vorfall nach Verwarnung oder zwei aktiven Verwarnungen. Schonfrist und fehlende Daten bleiben getrennt. Das Archiv unterscheidet die Statusversion 2 vom bisherigen Schema. Die Score-Version bleibt unverändert.
+20. Regression mit Node 24 über `node --test tests/*.test.mjs`. Für die isolierte Demo je einen Browserlauf über `UI_SCOPE=summary-frame UI_QUICK=1 node scripts/ui-regression.mjs` sowie die Bereiche `rewards`, `analysis-details`, `cwl-roster`, `planner-fix`, `cwl-offense`, `profile-refresh` und `warcards` ausführen. Echte Mitgliederdaten ausschließlich im privaten Leseworkflow prüfen. Keine personenbezogenen Testdaten im Repository speichern.
 
 ### Grenzen
 
 Die Prognose kennt ein Abwesenheitsdatum erst bei bekanntem Rundenstart. Eine Freigabe im Saisonplan ist keine rückwirkende Aufhebung eines Verstoßes. Eine Aufhebung im Management ist keine nachträgliche Änderung einer gespielten Runde. Bei neuem Modell oder geänderter Konfiguration muss sich erst wieder vergleichbare Historie aufbauen.
+
+### Kadervergleich in CW und CWL
+
+Die gemeinsame Kriegskarte vergleicht die beiden konkret angezeigten Aufstellungen, auch in geplanten Runden. Sie verwendet vorhandene Messwerte mit passender Rathausstufe und höchstens sechs Tagen Abstand zum jeweiligen Stichtag. Fehlende Profile werden beim Anzeigen automatisch in Gruppen von bis zu fünf angefragt. Ein Rundenwechsel beendet die restlichen Anfragen der alten Karte. Während der Erfassung bleiben Planer und Auswahl erhalten.
+
+Bei beendeten Kriegen hat ein vollständiger Stand zum Kampfbeginn Vorrang. Bei Lücken wird für beide Seiten geprüft, ob die jeweils neuesten Profile mehr Spieler oder beide Seiten abdecken. Der Wechsel gilt für die komplette Vergleichszeile und wird mit „Aktuelle Profile“ gekennzeichnet. Bei Gleichstand bleibt die historische Ansicht. Eine Teilabdeckung zeigt die Anzahl erfasster Spieler. Ein fehlender Wert zählt niemals als null Prozent.
+
+Der Abruf mit `comparison=1` liefert nur Messwerte, ohne neue Einträge in der Spielerdatenbank oder den historischen Trainingsdaten anzulegen. Anders als bei der planmäßigen Erfassung bleiben Ergebnisse des Nachladens zeitlich begrenzt im Browser. Die Offensivanzeige ändert weder Prognosen noch Platzierungen oder Regelbewertungen.

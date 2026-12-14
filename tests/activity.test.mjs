@@ -99,13 +99,13 @@ test('CWL nonattacks are independent of the general rule, even with incomplete h
     data.available={wars:false};
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'unknown');
 });
-test('all breaches are red and reaching a nonzero tolerance is yellow',()=>{
+test('one failed rule or a reached tolerance is yellow, combined failures are critical',()=>{
     const data=fixture(), settings=defaultRules();
     settings.graceDays=0;
     settings.rules.games={enabled:true,value:4000};
-    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
+    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'review');
     settings.rules.missed={enabled:true,value:4};
-    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
+    assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'review');
     settings.rules.missed.value=3;
     assert.equal(byTag(activityRows(data,settings,NOW)).B.status,'violation');
     settings.rules.games.enabled=false;
@@ -122,7 +122,7 @@ test('missed attacks evaluation still excludes ongoing wars, prior memberships a
     assert.equal(rows.B.failures,0); // previous membership not penalized
     data.wars.push({kind:'regular',state:'warEnded',startTime:at(1),endTime:at(0.5),clan:{members:[{tag:'B'}]}});
     rows=byTag(activityRows(data,settings,NOW));
-    assert.equal(rows.B.status,'violation');
+    assert.equal(rows.B.status,'review');
     settings.graceDays=7;
     rows=byTag(activityRows(data,settings,NOW));
     assert.equal(rows.B.status,'grace');
@@ -137,14 +137,14 @@ test('new members after grace can breach raid participation even when stars and 
     settings.rules.cw.enabled=true;
     settings.rules.stars.enabled=true;
     let c=byTag(activityRows(data,settings,NOW)).C;
-    assert.equal(c.status,'violation');
+    assert.equal(c.status,'review');
     assert.equal(c.failures,1);
     assert.deepEqual(c.assessments.find(a=>a.rule==='raids'),{rule:'raids',status:'fail',value:0,limit:100});
     assert.equal(c.assessments.find(a=>a.rule==='stars').status,'unknown');
     assert.equal(c.assessments.find(a=>a.rule==='cw').status,'unknown');
     settings.rules.stars.enabled=false;
     settings.rules.cw.enabled=false;
-    assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'violation');
+    assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'review');
     data.available={raids:false};
     assert.equal(byTag(activityRows(data,settings,NOW)).C.status,'unknown');
     data.available={};
@@ -159,7 +159,7 @@ test('three eligible observed attacks permit an average without complete CW hist
     settings.rules.stars={enabled:true,value:2};
     settings.rules.cw.enabled=true;
     let c=byTag(activityRows(data,settings,NOW)).C;
-    assert.equal(c.status,'violation');
+    assert.equal(c.status,'review');
     assert.equal(c.assessments.find(a=>a.rule==='stars').value,1);
     assert.equal(c.assessments.find(a=>a.rule==='stars').status,'fail');
     data.wars.pop();
@@ -361,7 +361,7 @@ test('donation rule uses observed eligible periods, honors grace, and does not p
  f.donations={players:{A:series(5,10),B:series(1,10),C:series(0,10),D:series(0,0)}};
  let rows=byTag(activityRows(f,settings,NOW));
  assert.equal(rows.A.assessments[0].status,'pass');assert.equal(rows.A.assessments[0].value,50);
- assert.equal(rows.B.status,'violation');assert.equal(rows.B.assessments[0].value,10);
+ assert.equal(rows.B.status,'review');assert.equal(rows.B.assessments[0].value,10);
  assert.equal(rows.C.status,'grace');assert.equal(rows.D.assessments[0].status,'pass');
  assert.equal(rows.D.assessments[0].value,null);
  f.donations.players.B.splice(15,1);rows=byTag(activityRows(f,settings,NOW));

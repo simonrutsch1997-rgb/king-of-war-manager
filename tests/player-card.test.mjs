@@ -67,11 +67,11 @@ test('all individual-card renderers use the shared identity or compact tile rath
     assert.doesNotMatch(css,/\.operational-person\s*\{/);
 });
 
-test('five roster filters group all three non-evaluable statuses without changing player status',()=>{
+test('roster separates grace from missing data without changing player status',()=>{
  const statuses=['active','review','violation','unknown','grace','unrated'];
  const roster=statuses.map(tag=>({tag}));const rows=new Map(statuses.map(status=>[status,{status}]));
- assert.deepEqual(rosterStatusTiles(roster,rows).map(x=>[x.key,x.count]),[['all',6],['active',1],['review',1],['violation',1],['unratedGroup',3]]);
- assert.deepEqual(statuses.slice(3).map(rosterStatusGroup),['unratedGroup','unratedGroup','unratedGroup']);
+ assert.deepEqual(rosterStatusTiles(roster,rows).map(x=>[x.key,x.count]),[['all',6],['active',1],['review',1],['violation',1],['grace',1],['unratedGroup',2]]);
+ assert.deepEqual(statuses.slice(3).map(rosterStatusGroup),['unratedGroup','grace','unratedGroup']);
  assert.equal(rows.get('grace').status,'grace');assert.equal(rosterStatusTiles(roster,new Map())[4].count,'—');
 });
 test('matrix-style cards have two labeled slots with unknown and partial data preserved',()=>{

@@ -1,4 +1,4 @@
-import {offenseComparisonHtml} from './views/warParts.js';
+import {refreshWarOffense} from './views/warParts.js';
 import {clanBadgeUrl} from './views/clanCard.js';
 import {frameSectionHeader} from './section-header.js';
 import {installDropdowns,closeDropdown} from './dropdown.js';
@@ -169,13 +169,12 @@ async function refreshOpenComparisons(hash,version){
     store.matchupProfiles=profiles;
     store.dataAvailability.matchupProfiles=true;
     profileVersion=version;
-    for(const row of document.querySelectorAll('[data-pending-offense]')){
-        row.outerHTML=offenseComparisonHtml(JSON.parse(row.dataset.pendingOffense));
-    }
+    refreshWarOffense(document,true);
 }
 let autoRefreshing = false;
 async function refreshDashboard() {
     if (!store.session || document.hidden || (!autoRefreshRoute()&&!document.querySelector('[data-pending-offense]')) || autoRefreshing || document.getElementById('reloadBtn').disabled) return;
+    refreshWarOffense(document);
     autoRefreshing = true;
     const hash = location.hash;
     try {

@@ -227,7 +227,14 @@ async function handleApi(req, env, url, ctx, meta, user) {
         const tags = (url.searchParams.get('tags') || '').split(',').map(normalizeTag);
         const ths = (url.searchParams.get('ths') || '').split(',').map(Number);
         if (tags.length > 5 || tags.some(t=>!t) || new Set(tags).size !== tags.length) throw new BadRequest('Provide 1–5 unique player tags.');
-        return privateJson(await scoutPlayers(env,tags.map((tag,i)=>({tag,th:Number.isInteger(ths[i])&&ths[i]>=2&&ths[i]<=MAX_REFERENCE_TH?ths[i]:null}))));
+        const comparison=url.searchParams.get('comparison')==='1';
+        const entries=tags.map((tag,i)=>({tag,th:Number.isInteger(ths[i])&&ths[i]>=2&&ths[i]<=MAX_REFERENCE_TH?ths[i]:null}));
+        const scores=await scoutPlayers(env,entries,{comparison});
+        if(!comparison)return privateJson(scores);
+        return privateJson(Object.fromEntries(tags.map(tag=>{
+            const p=scores[tag];
+            return [tag,p?{score:p.score,th:p.th,fetchedAt:p.fetchedAt,stale:!!p.stale}:null];
+        })));
     }
     if (path === 'status') return json(await api.getStatus(db));
     if (path === 'clan-badge') return clanBadge(db);

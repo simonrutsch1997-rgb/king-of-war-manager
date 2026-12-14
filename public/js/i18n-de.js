@@ -208,6 +208,8 @@ export default {
     "No data after 30 days": "Keine Daten nach 30 Tagen",
     "Administrator role": "Administratorrolle",
     "Squad": "Kader",
+    "Compliant": "Regelkonform",
+    "Critical": "Kritisch",
     "Rules met": "Regeln erfüllt",
     "Table view": "Tabellenansicht",
     "Activity and assessment": "Aktivität & Bewertung",

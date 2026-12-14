@@ -5,12 +5,12 @@ import { validateRules } from './activity-rules.js';
 import { activityRows } from './activity-model.js';
 
 export const statuses = {
-    active: ['win', "Active"],
+    active: ['win', "Compliant"],
     review: ['warn', "Needs review"],
-    violation: ['loss', "Rule violations"],
+    violation: ['loss', "Critical"],
     unknown: ['draw', "Insufficient data"],
     grace: ['prep', "Grace period"],
-    unrated: ['draw', "Rules not enabled"]
+    unrated: ['draw', "Not yet rated"]
 };
 
 export async function readRules() {

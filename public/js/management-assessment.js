@@ -1,3 +1,4 @@
+import {memberTier} from './assessment-status.js';
 import {scoreSettings} from './member-value-settings.js';
 /** Shared assessment for management surfaces and the daily archive.
  * Recommendations are advisory; approved absences exempt obligations, warnings do not rewrite performance. */
@@ -43,6 +44,7 @@ export function assessmentRows(data,rules,{settings,profiles={},evidence,donatio
             value:context?memberValue(roster.get(r.tag),profiles[r.tag],context,r.scoreBasis):null,
             notes:monitor?.notes?.filter(n=>n.tag===r.tag)||[]};
         const observation=managementObservation(row,now,rulesRevision);
-        return {...row,observation,...managementDecision(row,now,!!monitor,observation)};
+        const decision=managementDecision(row,now,!!monitor,observation);
+        return {...row,observation,...decision,status:memberTier(row,decision)};
     });
 }

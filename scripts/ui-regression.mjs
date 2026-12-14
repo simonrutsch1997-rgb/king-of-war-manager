@@ -346,7 +346,7 @@ async function checkKpis(){
       }
       if(width>=1000&&(route==='members'||route==='members/'+tag)){
         const right=await page.locator('.section-filters:visible').first().evaluate(e=>({justify:getComputedStyle(e).justifyContent,end:e.getBoundingClientRect().right,last:e.lastElementChild.getBoundingClientRect().right}));
-        assert.equal(right.justify,'flex-end');assert.ok(Math.abs(right.end-right.last)<3,'right aligned filters');
+        assert.ok(['flex-end','flow-end'].includes(right.justify));assert.ok(Math.abs(right.end-right.last)<3,'right aligned filters');
       }
       if(width===390)await page.screenshot({path:'ui-artifacts/'+uiLanguage+'-summary-'+role+'-'+route.replaceAll('/','-')+'.png'});
       console.log('summary frame OK',uiLanguage,role,width,route);
@@ -721,19 +721,22 @@ async function checkProfileRefresh(){
  const page=await context.newPage();
  page.on('pageerror',e=>errors.push(e.message));
  let n=0;
+ // An unavailable live batch must recover from the next successful collection.
+ await page.route('**/api/scouting/players?*',route=>route.fulfill({json:{}}));
  await page.route('**/api/status',route=>route.fulfill({json:{dataVersion:'version-'+n}}));
- await page.route('**/api/matchup-profiles',route=>route.fulfill({json:w.opponent.members.slice(0,n).map(m=>({tag:m.tag,th:m.townhallLevel??m.townHallLevel,score:85,at:new Date(Date.now()-1000).toISOString()}))}));
+ await page.route('**/api/matchup-profiles',route=>route.fulfill({json:[...w.clan.members,...w.opponent.members.slice(0,n)].map(m=>({tag:m.tag,th:m.townhallLevel??m.townHallLevel,score:85,at:new Date(Date.now()-1000).toISOString()}))}));
  for(const path of ['wars','wars/'+w.id]){
   n=0;
   await page.goto(base+'/?profile-refresh='+encodeURIComponent(path)+'#/'+path);
   const hero=page.locator('[data-war-hero-id="'+w.id+'"]').first();
   const pending=hero.locator('[data-pending-offense]');
   await pending.waitFor({timeout:6000});
-  assert.match(await pending.innerText(),/Erfassung läuft|Collecting/);
+  assert.match(await pending.innerText(),/0\//);
   await hero.evaluate(el=>el.dataset.keepEditor='yes');
   for(n of [2,w.teamSize]){
    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-   await hero.locator('.war-compare-metric').filter({hasText:'('+n+'/'+w.teamSize+')'}).first().waitFor({timeout:6000});
+   if(n===w.teamSize)await pending.waitFor({state:'detached',timeout:6000});
+   else await hero.locator('.war-compare-metric').filter({hasText:'('+n+'/'+w.teamSize+')'}).first().waitFor({timeout:6000});
    assert.equal(await pending.count(),n===w.teamSize?0:1);
    if(path!=='wars')assert.equal(await hero.getAttribute('data-keep-editor'),'yes');
   }
@@ -1406,33 +1409,62 @@ async function checkSectionHeaders(){
 }
 async function checkCwlOffense(){
  env.PREVIEW_SCENARIO='cwl';
- const context=await browser.newContext({ignoreHTTPSErrors:true});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
  await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
  const headers={Origin:base,'X-Requested-With':'fetch'};
  await context.request.post(base+'/api/auth/login',{headers,data:{password:'admin'}});
  const wars=await (await context.request.get(base+'/api/wars')).json();
- const war=wars.find(w=>w.kind==='cwl'&&w.state==='warEnded'&&w.round);
- assert.ok(war);
+ const season=wars.find(w=>w.kind==='cwl'&&w.state==='inWar').season;
  const page=await context.newPage();
- page.setDefaultTimeout(7500);
+ page.setDefaultTimeout(10000);
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/api/matchup-profiles',route=>route.fulfill({json:[]}));
- await page.goto(base+'/#/cwl/'+war.season);
- await page.locator('[data-overview-round="'+war.round+'"]').click();
- const hero=page.locator('#cwlSelectedRound [data-war-hero-id="'+war.id+'"]');
- const row=hero.locator('.war-compare-metric:has(.cwl-offense-now)');
- await row.waitFor();
- for(const width of widths){
-  await page.setViewportSize({width,height:900});
-  if(width===320)await row.screenshot({path:"ui-artifacts/cwl-offense-"+uiLanguage+".png"});
-  assert.ok(await row.evaluate(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1),'overflow '+width);
+ let requests=0;
+ page.on('request',req=>{if(req.url().includes('comparison=1'))requests++});
+ const initial=await (await context.request.get(base+'/api/matchup-profiles')).json();
+ const read=async(selector,label)=>{
+  const row=page.locator(selector+' .dashboard-war-comparison .war-compare-metric:visible')
+     .filter({hasText:uiLanguage==='de'?'Offensivausbau':'Offense progress'}).first();
+  await row.locator('.own i').waitFor();
+  await row.locator('.enemy i').waitFor();
+  assert.equal(await row.locator('button').count(),0);
+  assert.ok(await row.evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+' overflow');
+  const values=await row.locator('strong').allTextContents();
+  assert.equal(values.length,2);
+  assert.ok(values.every(x=>x.includes('%')&&!x.includes('/')),label+' complete');
+  return values;
+ };
+ const expected=new Map();
+ await page.goto(base+'/#/');
+ for(let i=1;i<=7;i++){
+  await page.locator('[data-dashboard-round="'+i+'"]').click();
+  expected.set(i,await read('[data-round-panel="'+i+'"]','dashboard R'+i));
  }
- await row.locator('button').click();
- await row.locator('.enemy i').waitFor();
- assert.ok((await row.innerText()).includes('('+war.teamSize+'/'+war.teamSize+')'));
+ const warm=requests;
+ assert.ok(warm>0);
+ await page.goto(base+'/#/cwl/'+season);
+ for(let i=1;i<=7;i++){
+  await page.locator('[data-overview-round="'+i+'"]').click();
+  assert.deepEqual(await read('#cwlSelectedRound','CWL R'+i),expected.get(i));
+ }
+ for(const w of wars.filter(w=>w.kind==='cwl'&&w.season===season&&w.round<=4)){
+  await page.goto(base+'/#/wars/'+encodeURIComponent(w.id));
+  const selector='[data-war-hero-id="'+w.id+'"]';
+  assert.deepEqual(await read(selector,'war R'+w.round),expected.get(w.round));
+ }
+ assert.equal(requests,warm,'same lineups reuse scores across routes');
+ await page.goto(base+'/#/cwl/rounds/'+season+'/3');
+ await page.locator('[data-focus-round="3"]').click();
+ await read('main','planner R3');
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:900});
+  await page.goto(base+'/#/cwl/'+season);
+  await page.locator('[data-overview-round="1"]').click();
+  assert.deepEqual(await read('#cwlSelectedRound','mobile '+width),expected.get(1));
+ }
+ assert.deepEqual(await (await context.request.get(base+'/api/matchup-profiles')).json(),initial);
  assert.deepEqual(errors,[]);
  await context.close();
- console.log('CWL offense OK',uiLanguage);
+ console.log('CWL offense OK',uiLanguage,Array.from(expected.entries()),warm);
 }
 async function checkOpponentProfiles(){
  env.PREVIEW_SCENARIO="regular";

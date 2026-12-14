@@ -1,3 +1,4 @@
+import {STATUS_REVISION} from '../public/js/assessment-status.js';
 import {assessmentAvailability} from '../public/js/assessment-window.js';
 import {recordNotificationRecoveries} from './notifications.js';
 import {managementNotificationEvidence} from '../public/js/notification-policy.js';
@@ -41,25 +42,25 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const settings=valueDoc?validateValueSettings(JSON.parse(valueDoc.data)):defaultValueSettings();
     if(!rules||!settings)return;
     const absences=(await db.prepare("SELECT tag,kind,start_date,end_date FROM activity_monitor_notes WHERE kind='absence'").all()).results;
+    const active=await db.prepare("SELECT * FROM activity_monitor_notes WHERE kind='warning' AND revoked_at IS NULL AND expired_at IS NULL").all();
     const data={ruleOverrides:await ruleOverrides(db),clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,matchupProfiles:datedProfiles,villageScores:villages,absences,available:assessmentAvailability({wars:true,raids:true,games:true,clan:true},status)};
     if(!data.available.clan)return;
     const profileMap=profiles;
     const donations=rules.rules.donations.enabled?await api.getDonations(db,new Date(now-(rules.periodDays+1)*86400000).toISOString().slice(0,10),date):null;
     const allWars=new Map([...data.foreignWars,...data.wars].filter(w=>w.id).map(w=>[w.id,w]));
-    const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,profiles:profileMap,evidence:evidence.members,donations,rulesRevision:rulesDoc?.revision||0},now).map(r=>({
+    const rows=assessmentRows({...data,activityWars:[...allWars.values()]},rules,{settings,monitor:{notes:[...absences,...active.results]},profiles:profileMap,evidence:evidence.members,donations,rulesRevision:rulesDoc?.revision||0},now).map(r=>({
         tag:r.tag,status:r.status,inactivity:r.inactivity.state,days:r.days,score:r.value.score,coverage:r.value.coverage,provisional:r.value.provisional,rush:r.rush,observation:r.observation,notificationGroups:managementNotificationEvidence(r).groups
     }));
     await recordNotificationRecoveries(db,rows);
     // Advance durable warning state before retaining the daily observation.
     const observations=new Map(rows.map(r=>[r.tag,r.observation]));
-    const active=await db.prepare("SELECT * FROM activity_monitor_notes WHERE kind='warning' AND revoked_at IS NULL AND expired_at IS NULL").all();
     for(const note of active.results){
         const observation=observations.get(note.tag);
         if(!observation)continue;
         const state=advanceWarning(note,observation);
         await db.prepare("UPDATE activity_monitor_notes SET warning_state=?,expired_at=? WHERE id=? AND revoked_at IS NULL AND expired_at IS NULL").bind(JSON.stringify(state),state.expiredAt||null,note.id).run();
     }
-    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0,modelRevision:4})).run();
+    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0,modelRevision:4,statusRevision:STATUS_REVISION})).run();
     // Retain the existing one-year archive; the longest comparison needs 360 days.
     await db.prepare("DELETE FROM activity_monitor_daily WHERE date<date(?,'-365 days')").bind(date).run();
 }

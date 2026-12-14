@@ -15,7 +15,7 @@ import { t as tr, locale } from "../i18n.js";
 import { store } from '../store.js';
 import { esc, starsHtml, icons, warPhase, num, parseCoc, fmtDate } from '../util.js';
 import { seg, chips, bindToggle, select, bindSelect, kpi, exportButtons, mountPagedList } from '../ui.js';
-import { warHero, fillPredictions, startCountdowns, drawTimeline } from './warParts.js';
+import { warHero, refreshWarOffense, fillPredictions, startCountdowns, drawTimeline } from './warParts.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { planApplies, auditWarPlan } from '../warPlan.js';
 import {memberOdds} from '../predict.js';
@@ -218,6 +218,7 @@ export function render(root, { id, current=false }) {
             const hero=root.querySelector('.dashboard-unified-war');if(!hero?.isConnected||hero.getAttribute('aria-label')!==documentLabel)return;
             const data=resolveCwlRound({season,clan:store.clan,round:war.round,published,forecast:result});
             hero.outerHTML=warHero(war,{link:false,review:true,overview:true,roundDashboard:true,roundData:data,forecast:result?.rounds?.find(r=>r.round===war.round)??null});
+            refreshWarOffense(root);
         };
         const documentLabel=root.querySelector('.dashboard-unified-war')?.getAttribute('aria-label');
         job.onmessage=({data})=>update(data.result);job.onerror=()=>update(null);

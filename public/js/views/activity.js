@@ -1,12 +1,13 @@
+import {readManagementAssessment} from '../management-data.js';
 import {uiText} from '../i18n.js';
 import {viewState} from '../navigation-state.js';
 import { t as tr } from '../i18n.js';
-import { store, canViewMemberSettings, fetchDonations, loadWarPlans } from '../store.js';
+import { store, canViewMemberSettings, loadWarPlans } from '../store.js';
 import { esc, num, fmtDate, thImg, roleNames } from '../util.js';
 import { select, bindSelect, kpi, mountTable, tableData, exportButtons, noDataMessage } from '../ui.js';
 import { exportExcel, exportPdf, bindExports } from '../export.js';
 import { RULE_SPECS, PERIODS, validateRules } from '../activity-rules.js';
-import { readRules, currentActivityRows, statuses } from '../activity-data.js';
+import { readRules, statuses } from '../activity-data.js';
 import { memberNav,memberSettingsNav } from './member-nav.js';
 import {recruitmentDashboardHtml} from './recruitmentPolicy.js';
 
@@ -73,16 +74,14 @@ export function render(root, { tab = 'activity', status } = {}) {
     let alive = true;
     const content = root.querySelector('#activityContent');
     let documentData = null;
-    let rows = [], donationHistory=null,ruleOverrides=[],absences=[];
+    let rows = [];
     let columns = [];
     let loading = false;
     let saving = false;
     const enabled = () => Object.values(documentData?.settings?.rules || {}).filter(r=>r.enabled).length;
-    const buildRows = () => currentActivityRows(documentData.settings,donationHistory,ruleOverrides,absences);
     const latestSeason = () => store.dataAvailability.games !== false ? store.games?.seasons?.[0] : null;
     const show = () => {
         if (!alive || !documentData) return;
-        rows = buildRows();
         if (selectedTab === 'rules') showRules();
         else showOverview();
     };
@@ -92,12 +91,13 @@ export function render(root, { tab = 'activity', status } = {}) {
         const count = status => rows.filter(r=>r.status===status).length;
         const period = documentData.settings.periodDays;
         content.innerHTML = `
-            <div class="kpis five">
+            <div class="kpis member-status-summary">
                 ${kpi(tr("Members"),num(rows.length),tr("Current members"))}
-                ${kpi(tr("Active"),num(count('active')),tr("All enabled rules met"),'up')}
-                ${kpi(tr("Needs review"),num(count('review')),uiText("Toleranz ausgeschöpft"))}
-                ${kpi(tr("Rule violations"),num(count('violation')),uiText("Mindestens eine Regel verletzt"),'down')}
-                ${kpi(tr("Not yet rated"),num(count('unknown')+count('grace')+count('unrated')),tr("Missing data, grace period or rules disabled"))}
+                ${kpi(tr("Compliant"),num(count('active')),tr("All enabled rules met"),'up')}
+                ${kpi(tr("Needs review"),num(count('review')),uiText("Einzelfall oder Beobachtungsbedarf"))}
+                ${kpi(tr("Critical"),num(count('violation')),uiText("Erhöhter Handlungsbedarf"),'down')}
+                ${kpi(tr("Grace period"),num(count('grace')))}
+                ${kpi(tr("Not yet rated"),num(count('unknown')+count('unrated')))}
             </div>
             <section class="card">
                 <div class="card-head"><div><h2 class="card-title">${tr("Member activity")}</h2><p class="card-sub">${tr("Evaluation period: last {0} days",period)} · ${season ? tr("Clan Games: {0}",fmtDate(new Date(season.start))) : tr("No Clan Games tracked yet")}</p></div>
@@ -111,7 +111,7 @@ export function render(root, { tab = 'activity', status } = {}) {
                 <div id="activityTable"></div>
             </section>
             <section class="card"><h2 class="card-title">${tr("How activity is evaluated")}</h2>
-                <p class="note">${uiText("Rot bedeutet mindestens einen bestätigten Verstoß. Gelb bedeutet, dass die erlaubten Nichtangriffe ausgeschöpft sind. Ohne passendes Event bleibt die Regel neutral.")}</p>
+                <p class="note">${uiText("Gelb steht für einen einzelnen Verstoß, ausgeschöpfte Toleranz oder eine aktive Verwarnung. Rot steht für mehrere oder wiederholte Verstöße, überschrittene CWL-Toleranz, zwei aktive Verwarnungen oder einen neuen Vorfall nach Verwarnung.")}</p>
                 <p class="note">${tr("With no grace period, confirmed missed attacks in ended wars count even before roster tracking began, unless the war predates a known current membership.")}</p>
                 <p class="note">${tr("Each enabled rule is evaluated independently. Recorded eligible raid weekends and at least three eligible attacks are sufficient for their respective rules. A confirmed breach takes priority over missing data for other rules.")}</p>
                 <p class="note">${tr("Participation is evaluated only for weekends and wars after the member's grace period. The combined CW/CWL requirement is scaled to eligible days and capped at recorded regular wars plus CWL rounds the member was selected for. The displayed CW and CWL counts include all completed tracked wars in the period.")}</p>
@@ -192,7 +192,6 @@ export function render(root, { tab = 'activity', status } = {}) {
                 documentData=data;
                 await loadWarPlans();
                 if(!alive)return;
-                rows=buildRows();
                 showRules();content.querySelector("#activityRuleMessage").textContent=tr("Clan rules saved for everyone.");
             } catch {if(alive)message.textContent=tr("Could not save clan rules.");}
             finally {saving=false;if(alive)button.disabled=false;}
@@ -202,7 +201,15 @@ export function render(root, { tab = 'activity', status } = {}) {
         if (loading || saving) return;
         loading=true;
         content.innerHTML=`<p class="note">${tr("Loading clan rules…")}</p>`;
-        try { const data=await readRules();if(store.session?.shared===true&&selectedTab!=='rules'){const response=await fetch('api/activity-monitor',{cache:'no-store'});if(response.ok){const monitor=await response.json();ruleOverrides=monitor.ruleOverrides||[];absences=monitor.notes||[];}}if(selectedTab!=='rules'&&data.settings.rules.donations.enabled)donationHistory=await fetchDonations(new Date(Date.now()-(data.settings.periodDays+1)*86400000).toISOString().slice(0,10)).catch(()=>null);if(alive){documentData=data;show();} }
+        try {
+            if(selectedTab==='rules')documentData=await readRules();
+            else{
+                const assessment=await readManagementAssessment();
+                documentData=assessment.doc;
+                rows=assessment.rows;
+            }
+            if(alive)show();
+        }
         catch {if(alive){content.innerHTML=`<section class="card"><p class="note">${tr("Could not load clan rules.")}</p><button class="btn" id="activityRetry">${tr("Retry")}</button></section>`;content.querySelector('#activityRetry').addEventListener('click',load);}}
         finally {loading=false;}
     }

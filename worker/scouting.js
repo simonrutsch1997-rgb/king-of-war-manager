@@ -43,7 +43,7 @@ export async function scoutClan(env, tag) {
     }
 }
 
-export async function scoutPlayers(env, entries) {
+export async function scoutPlayers(env, entries, {comparison=false}={}) {
     const db=env.DB;
     if(isSnapshotPreview(env)){
         const result={};for(const {tag} of entries){const row=await db.prepare("SELECT data,fetched_at FROM offense_profiles WHERE tag=?").bind(tag).first();if(row){const p=JSON.parse(row.data);result[tag]={...offenseScore(p),name:p.name,clan:p.clan,fetchedAt:row.fetched_at};}}return result;
@@ -58,6 +58,7 @@ export async function scoutPlayers(env, entries) {
         if (!row) return true;
         const p=JSON.parse(row.data);
         if (Date.now()-Date.parse(row.fetched_at)>=PROFILE_TTL) return true;
+        if(comparison&&(p.townHallLevel!==th||!Number.isFinite(offenseScore(p)?.score)))return true;
         result[tag]={...offenseScore(p),name:p.name,clan:p.clan,fetchedAt:row.fetched_at};
         return false;
     });
@@ -72,7 +73,7 @@ export async function scoutPlayers(env, entries) {
                 const p=r.value;
                 // Filter builder-base units before scoring as well as storage.
                 result[tag]={...offenseScore(compactPlayer(p)),name:p.name,clan:p.clan,fetchedAt:at};
-                writes.push(profileStatement(db,p,at),historyStatement(db,p,at));
+                if(!comparison)writes.push(profileStatement(db,p,at),historyStatement(db,p,at));
             } else {
                 const row=byTag.get(tag);
                 result[tag]=row ? {...offenseScore(JSON.parse(row.data)),fetchedAt:row.fetched_at,stale:true} : null;
