@@ -15,3 +15,9 @@ export function validateValueSettings(input){
     if(Object.values(weights).reduce((a,b)=>a+b,0)!==100)return null;
     return {periodDays:input.periodDays,cwTarget:input.cwTarget,cgTarget:input.cgTarget,weights};
 }
+
+export function scoreSettings(settings,policy){
+    if(!policy)return settings;
+    const target=(key,fallback)=>policy.rules[key]?.enabled&&policy.rules[key].value>0?policy.rules[key].value:fallback;
+    return {...settings,periodDays:policy.periodDays,cwTarget:target('cw',settings.cwTarget),cgTarget:target('games',settings.cgTarget)};
+}

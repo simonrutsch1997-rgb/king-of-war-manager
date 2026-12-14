@@ -327,3 +327,15 @@ export function cwOpenAttackCount(w,m,stored,remaining){
  if(!planApplies(w)||!Number.isInteger(remaining)||remaining<=0||!Number.isInteger(w.teamSize)||w.teamSize<=0||w.clan?.stars!==w.teamSize*3||w.clan?.destructionPercentage!==100)return remaining;
  return cwMissedAttackDecision(w,m,stored,2)==='excused'?Math.max(0,remaining-1):remaining;
 }
+
+// Keep the nominal allowance in statistics. Only the reliability denominator
+// uses the commitment at battle time. Never infer the enemy's private plan.
+export function requiredAllowance(w,m,stored,side=w.clan){
+    const limit=w.attacksPerMember??(w.kind==='cwl'?1:2);
+    const used=m.attacks?.length||0;
+    if(limit!==2||used>=2||w.state!=='warEnded')return limit;
+    if(side!==w.clan)return side.stars===w.teamSize*3?Math.max(1,used):limit;
+    const decision=cwMissedAttackDecision(w,m,stored,2);
+    if(decision==='unclear')return side.stars===w.teamSize*3&&!stored?1:null;
+    return decision==='excused'?1:2;
+}

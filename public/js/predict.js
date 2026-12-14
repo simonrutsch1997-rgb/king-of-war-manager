@@ -1,3 +1,5 @@
+import {requiredAllowance} from './warPlan.js';
+import {absenceAt} from './assessment-window.js';
 import {cwlTacticalOdds} from './cwl-matchup.js';
 import {effectivePlan,attackEligibility,validAttackOrder,preBattlePlan} from './warPlan.js';
 import {slotOwn,slotBinding} from './war-slots.js';
@@ -396,10 +398,12 @@ function ourMemberModel(wars, log) {
                 rec.attacks.push(x); all.push(x);
             }
             if (phase === 'ended') {
-                // In a war the clan cleared, attacks left over weren't needed: count only the
-                // first attack (and any made) as expected, so cleared wars don't read as no-shows.
-                const apm = w.attacksPerMember || (w.kind==='cwl'?1:2), made = (m.attacks || []).length;
-                const expected = cleared(w) ? Math.min(apm, Math.max(made, 1)) : apm;
+                const made=m.attacks?.length||0;
+                const expected=requiredAllowance(w,m,store.warPlans?.plans?.[w.id]);
+                if(expected==null||absenceAt(store.warPlans?.availability?.absences,m.tag,w.startTime)){
+                    perMember.set(m.tag,rec);
+                    continue;
+                }
                 rec.used += made; rec.available += expected;
                 used += made; available += expected;
             }
@@ -540,7 +544,7 @@ const EMPTY_LOG=[];
 const remember = (key, fn) => { if (!memo.has(key)) { if(memo.size>=4000)memo.delete(memo.keys().next().value);memo.set(key, fn()); } return memo.get(key); };
 const identities = new WeakMap();let nextIdentity=0;
 const identity = x => {if(!identities.has(x))identities.set(x,++nextIdentity);return identities.get(x);};
-const dataKey = (allWars, warlog) => `${identity(store.clan||EMPTY_LOG)}:${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}:${Object.entries(store.warPlans?.plans||{}).map(([id,p])=>id+":"+p.updatedAt).join(",")}`;
+const dataKey = (allWars, warlog) => `${identity(store.clan||EMPTY_LOG)}:${identity(store.warPlans?.availability||EMPTY_LOG)}:${identity(allWars)}:${identity(warlog)}:${identity(store.cwl)}:${identity(store.archiveWars)}:${identity(store.matchupProfiles)}:${Object.entries(store.warPlans?.plans||{}).map(([id,p])=>id+":"+p.updatedAt).join(",")}`;
 
 /** Uncalibrated pre-war prediction for a past war (what calibration is learned from). */
 function basePrewar(war, allWars, warlog, model, foreignWars) {
@@ -671,7 +675,7 @@ export function predictWar(war, allWars, { sims = 2000, now = Date.now(), warlog
         targetTag:targets?.[m.tag],
         skill: refine(clampSkill(L + ours.relative(m.tag)), m.tag), th: m.townhallLevel,
         evidence:evidence.get(m.tag), destruction:destruction.get(m.tag),
-        usage: ourUse.slot(i), remaining: apm - (m.attacks || []).length, pos: m.mapPosition
+        usage: ourUse.slot(i), remaining: !asOfHistory&&absenceAt(store.warPlans?.availability?.absences,m.tag,war.startTime)?0:apm - (m.attacks || []).length, pos: m.mapPosition
     }));
     const theirAttackersFor = (L) => theirMembers.map((m, i) => ({
         attackedTargets:(m.attacks||[]).map(a=>a.defenderTag),

@@ -105,7 +105,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
     bindCwlOpponentProfiles(body,season);
     nav.addEventListener('click',e=>{const b=e.target.closest('[data-dashboard-round]');if(!b)return;selected=Number(b.dataset.dashboardRound);remembered.round=selected;nav.querySelectorAll('[data-dashboard-round]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));selectPanel();b.focus({preventScroll:true});});
     drawNav();draw();
-    if(season.state!=='ended')try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{if(alive){forecast=data.result||{};drawNav();draw();}worker.terminate();};worker.onerror=()=>{if(alive){forecast={};draw();}worker.terminate();};worker.postMessage({overview:true,published,season,clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{forecast={};draw();}
+    if(season.state!=='ended')try{worker=new Worker(new URL('../cwl-simulation-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{if(alive){forecast=data.result||{};drawNav();draw();}worker.terminate();};worker.onerror=()=>{if(alive){forecast={};draw();}worker.terminate();};worker.postMessage({warPlans:store.warPlans,overview:true,published,season,clan,historyWars:[...store.wars,...store.cwl.flatMap(s=>s.wars||[])],archiveWars:store.archiveWars,matchupProfiles:store.matchupProfiles});}catch{forecast={};draw();}
     else if(!rounds.find(r=>r.round===selected)?.war){forecast={};draw();}
     return ()=>{alive=false;cleanups.forEach(fn=>fn());worker?.terminate();};
 }

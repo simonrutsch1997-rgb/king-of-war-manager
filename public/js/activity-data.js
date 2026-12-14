@@ -1,3 +1,4 @@
+import {assessmentAvailability} from './assessment-window.js';
 /** Shared activity evaluation and status metadata for the management and roster views. */
 import { store, members } from './store.js';
 import { validateRules } from './activity-rules.js';
@@ -21,9 +22,9 @@ export async function readRules() {
     return {...data,settings};
 }
 
-export function currentActivityRows(settings,donations,ruleOverrides=[]) {
+export function currentActivityRows(settings,donations,ruleOverrides=[],absences=[]) {
     return activityRows({
         donations,ruleOverrides,clan:store.clan, archiveWars:store.archiveWars,warPlans:store.warPlans, members: members(), wars: store.wars, raids: store.raids, games: store.games,
-        history: store.history, memberDates: store.memberDates, status:store.status, available: store.dataAvailability
+        history: store.history, memberDates: store.memberDates, status:store.status, absences,available: assessmentAvailability(store.dataAvailability,store.status)
     }, settings);
 }

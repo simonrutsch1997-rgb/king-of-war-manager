@@ -291,6 +291,7 @@ async function handlePlans(req, env, path) {
             const user=await requireRole(req, env, MEMBER_ROLES);
             if(!user.shared&&(!user.tag?.startsWith('#')||user.role==='guest'))return privateJson({error:'Forbidden'},403);
             const result=id ? await plans.getWarPlan(db, id) : await plans.getWarPlans(db);
+            if(!id&&user.shared)result.availability=await plans.planningAvailability(db);
             return privateJson(user.shared?result:plans.memberWarPlans(result));
         }
         const user = await requireRole(req, env, EDITOR_ROLES);

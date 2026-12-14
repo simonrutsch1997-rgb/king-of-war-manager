@@ -1,7 +1,7 @@
 import {warAttackSlots} from './combat-statistics.js';
 import {attackEligibility,validAttackOrder,effectivePlan,planApplies} from './warPlan.js';
 import {attackSlots,slotOwn,slotBinding,cwTargetProblem} from './war-slots.js';
-import {departedWarMembers} from './war-availability.js';
+import {unavailableForPlan} from './war-availability.js';
 import {bestTargets} from './cwl-planner.js';
 import {store} from './store.js';
 import {warPhase} from './util.js';
@@ -36,7 +36,7 @@ export function liveTargetContext(war,plan,odds,now=Date.now()){
     if(!validAttackOrder(prior)||prior.some(a=>!Number.isInteger(a.stars)||a.stars<0||a.stars>3))return null;
     const bases=war.opponent.members.map(e=>({tag:e.tag,th:e.townhallLevel,position:e.mapPosition,hit:prior.some(a=>a.defenderTag===e.tag),best:Math.max(0,...prior.filter(a=>a.defenderTag===e.tag).map(a=>a.stars))}));
     const planned=attackSlots(war,plan),members=new Map(war.clan.members.map(m=>[m.tag,m]));
-    const departed=departedWarMembers(war,store.clan,now);
+    const departed=unavailableForPlan(war,store.clan,store.warPlans?.availability,now);
     const players=slots.players.filter(m=>m.remaining>0&&!departed.has(m.tag)).map(m=>({tag:m.tag,th:m.townhallLevel,
         allowed:liveSlotEligibility(war,plan,planned,members.get(m.tag),slots.limit-m.remaining,prior)}));
     return {slots,players,bases,prior,planned,members,phase};
@@ -104,7 +104,7 @@ export function resolveCwSlot(war,m,plan,slots,recommendations,i,now=Date.now())
     const all=war.clan.members.flatMap(p=>(p.attacks||[]).map(a=>({...a,attackerTag:p.tag})));
     const known=warAttackSlots(war,war.clan,{preparation:phase==='preparation'}).players!==null;
     const slot=slots[m.tag]?.[i]||{},a=actual[i],next=i===actual.length,rule=i===0?plan.rules.firstAttack:plan.rules.secondAttack;
-    const departed=departedWarMembers(war,store.clan,now).has(m.tag);
+    const departed=unavailableForPlan(war,store.clan,store.warPlans?.availability,now).has(m.tag);
     const allowed=liveSlotEligibility(war,plan,slots,m,i,all,known&&validAttackOrder(all));
     const invalidReason=!a?cwTargetProblem(war,m,i,slot.target,slots[m.tag],plan.rules,{phase,known:known&&validAttackOrder(all),checkPair:i===1}):null;
     const invalidTarget=!!invalidReason;

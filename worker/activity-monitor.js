@@ -1,3 +1,4 @@
+import {assessmentAvailability} from '../public/js/assessment-window.js';
 import {recordNotificationRecoveries} from './notifications.js';
 import {managementNotificationEvidence} from '../public/js/notification-policy.js';
 import * as api from './api.js';
@@ -39,8 +40,8 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
     const rules=rulesDoc?validateRules(JSON.parse(rulesDoc.data)):defaultRules({strictCwl:true});
     const settings=valueDoc?validateValueSettings(JSON.parse(valueDoc.data)):defaultValueSettings();
     if(!rules||!settings)return;
-    const steps=status.lastCollect?.steps||{}, healthy=k=>!String(steps[k]||'').startsWith('error');
-    const data={ruleOverrides:await ruleOverrides(db),clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,matchupProfiles:datedProfiles,villageScores:villages,available:{wars:healthy('currentWar')&&healthy('cwl'),raids:healthy('raids'),games:healthy('games'),clan:healthy('clan')}};
+    const absences=(await db.prepare("SELECT tag,kind,start_date,end_date FROM activity_monitor_notes WHERE kind='absence'").all()).results;
+    const data={ruleOverrides:await ruleOverrides(db),clan,members:clan.memberList,wars:decode(wars),raids:decode(raids),games:decode(games),history:decode(history),memberDates,status,foreignWars:decode(cwl).flatMap(s=>s.wars||[]),archiveWars,warPlans,matchupProfiles:datedProfiles,villageScores:villages,absences,available:assessmentAvailability({wars:true,raids:true,games:true,clan:true},status)};
     if(!data.available.clan)return;
     const profileMap=profiles;
     const donations=rules.rules.donations.enabled?await api.getDonations(db,new Date(now-(rules.periodDays+1)*86400000).toISOString().slice(0,10),date):null;
@@ -58,7 +59,7 @@ export async function saveMonitorSnapshot(env,now=Date.now()){
         const state=advanceWarning(note,observation);
         await db.prepare("UPDATE activity_monitor_notes SET warning_state=?,expired_at=? WHERE id=? AND revoked_at IS NULL AND expired_at IS NULL").bind(JSON.stringify(state),state.expiredAt||null,note.id).run();
     }
-    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0,modelRevision:3})).run();
+    await db.prepare('INSERT OR IGNORE INTO activity_monitor_daily(date,data) VALUES(?,?)').bind(date,JSON.stringify({rows,scoreComparable:data.available.wars&&data.available.raids&&data.available.games,rulesRevision:rulesDoc?.revision||0,valueRevision:valueDoc?.revision||0,modelRevision:4})).run();
     // Retain the existing one-year archive; the longest comparison needs 360 days.
     await db.prepare("DELETE FROM activity_monitor_daily WHERE date<date(?,'-365 days')").bind(date).run();
 }
@@ -81,7 +82,7 @@ export async function handleActivityMonitor(req,env,user){
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.score') END) AS score,
                 AVG(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN json_extract(r.value,'$.coverage') END) AS coverage,
                 COUNT(CASE WHEN json_type(r.value,'$.score') IN ('integer','real') AND json_extract(r.value,'$.score') BETWEEN 0 AND 100 THEN 1 END) AS rated,
-                COUNT(r.value) AS total, json_extract(d.data,'$.valueRevision') AS revision, COALESCE(json_extract(d.data,'$.modelRevision'),1) AS modelRevision
+                COUNT(r.value) AS total, CASE WHEN json_extract(d.data,'$.modelRevision')>=4 THEN json_extract(d.data,'$.valueRevision')||'.'||json_extract(d.data,'$.rulesRevision') ELSE json_extract(d.data,'$.valueRevision') END AS revision, COALESCE(json_extract(d.data,'$.modelRevision'),1) AS modelRevision
                 FROM activity_monitor_daily d JOIN json_each(d.data,'$.rows') r
                 WHERE d.date>=date('now','-359 days') AND json_extract(d.data,'$.scoreComparable')=1 GROUP BY d.date ORDER BY d.date`).all()
         ]);

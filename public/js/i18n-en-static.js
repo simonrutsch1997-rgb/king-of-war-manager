@@ -1,5 +1,18 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Über CWL-Grenze ausschließen": "Exclude above CWL limit",
+    "Bonusregeln gelten lokal für diese Saison. Entschuldigte Angriffe bleiben in der Statistik, zählen aber nicht zum Bonusausschluss. Die Vergabe erfolgt im Spiel.": "Bonus rules apply locally for this season. Excused misses remain in the statistics but do not disqualify a player. Bonuses are awarded in game.",
+    "Toleranz ausgeschöpft": "At the allowed limit",
+    "Raid · aktive Mitglieder": "Raid \u00b7 participating members",
+    "Neuer Vorfall nach Verwarnung": "New incident after warning",
+    "Der Rahmen zeigt den Regelstatus. Die Empfehlung berücksichtigt auch Verwarnungen und Abwesenheiten. Mehrfachnennungen sind möglich.": "The border indicates rule status. Recommendations also consider warnings and absences. A player may appear in several categories.",
+    "Noch nicht relevant": "Not applicable yet",
+    "Mindestens eine Regel verletzt": "At least one confirmed breach",
+    "Rot bedeutet mindestens einen bestätigten Verstoß. Gelb bedeutet, dass die erlaubten Nichtangriffe ausgeschöpft sind. Ohne passendes Event bleibt die Regel neutral.": "Red means a confirmed breach. Yellow means the player has reached the allowed limit of misses. Rules without an eligible event remain neutral.",
+    "Zeitraum und aktive Ziele kommen aus den Clanregeln. Die Gewichte müssen zusammen 100 % ergeben. Bei 0 % entfällt das Kriterium.": "The period and active targets come from clan rules. Weights must total 100%. A weight of 0 excludes a criterion.",
+    "Nur bewertbare Kriterien teilen sich die 100 Punkte. Eine bestätigte Nichtteilnahme zählt mit 0. Die Abdeckung bezieht sich auf die ursprünglichen Gewichte.": "Only rated criteria share the 100 points. Confirmed non-participation scores zero. Coverage uses the original weights.",
+    "Eigene Kampfdaten ersetzen die Historie schrittweise. Eine Kriegspause setzt die Kampfstärke nicht auf null.": "Tracked combat data gradually replaces historical evidence. A break from wars does not reset combat strength to zero.",
+
     "Zielregelverstöße und fehlende Pflichtangriffe": "Target-rule violations and missed mandatory attacks",
     "Pflichtangriff verpasst": "Mandatory attack missed",
     "Kriegsregeln": "War rules",

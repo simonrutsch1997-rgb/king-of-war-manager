@@ -35,14 +35,16 @@ export async function collect(env, { warOnly = false, bootstrap = false } = {}) 
 export async function collectRaids(api,db,tag){
     const data=await api.get(`/clans/${tag}/capitalraidseasons?limit=2`);
     if(!Array.isArray(data?.items))throw new Error('Raid data unavailable');
-    let invalid=0;
+    let invalid=0,latestConfirmed=false;
     for(const raid of data.items){
         if(!['ongoing','ended'].includes(raid?.state)||!raid.startTime||!raid.endTime||!Number.isFinite(+parseCocDate(raid.startTime))||!Number.isFinite(+parseCocDate(raid.endTime))||+parseCocDate(raid.endTime)<=+parseCocDate(raid.startTime)||!confirmedRaidMembers(raid.members,raid.totalAttacks)){
             invalid++;continue;
         }
         await storeRaid(db,raid);
+        if(raid===data.items[0])latestConfirmed=true;
     }
-    if(invalid)throw new Error('Incomplete raid snapshot');
+    if(invalid&&!latestConfirmed)throw new Error('Incomplete raid snapshot');
+    if(invalid)return (data.items.length-invalid)+' weekends, older incomplete snapshots skipped';
     return `${data.items.length} weekends`;
 }
 

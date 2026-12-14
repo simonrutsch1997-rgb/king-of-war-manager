@@ -1,5 +1,6 @@
+import {scoreSettings} from './member-value-settings.js';
 /** Shared assessment for management surfaces and the daily archive.
- * Recommendations are advisory; neither notes nor inactivity change the rules or score. */
+ * Recommendations are advisory; approved absences exempt obligations, warnings do not rewrite performance. */
 import {recruitmentAssessments} from './recruitment-assessment.js';
 import {activityRows} from './activity-model.js';
 import {activityAssessment} from './member-activity.js';
@@ -21,9 +22,10 @@ export function recommendation(row, history=[], now=Date.now(), notesKnown=true)
     return managementDecision(row,now,notesKnown).recommendation;
 }
 export function assessmentRows(data,rules,{settings,profiles={},evidence,donations,monitor,recruitmentReference,rulesRevision=null}={},now=Date.now()){
-    const wars=[...new Map([...(data.foreignWars||[]),...(data.activityWars||data.wars||[])].filter(w=>w.id).map(w=>[w.id,w])).values()];
-    const history=forecastAttackHistory(wars,new Date(now).toISOString(),{archiveWars:data.available?.archiveWars===false?[]:data.archiveWars||[],matchupProfiles:data.matchupProfiles});
-    const context=settings?valueContext(data,settings,now,history):null;
+    data={...data,scoreSettings:settings?scoreSettings(settings,rules):null,absences:monitor?.notes??data.absences??[],graceDays:rules.graceDays};
+    const wars=data.available?.wars===false?[]:[...new Map([...(data.foreignWars||[]),...(data.activityWars||data.wars||[])].filter(w=>w.id).map(w=>[w.id,w])).values()];
+    const history=forecastAttackHistory(wars,new Date(now).toISOString(),{warPlans:data.warPlans,absences:data.absences,archiveWars:data.available?.archiveWars===false?[]:data.archiveWars||[],matchupProfiles:data.matchupProfiles});
+    const context=settings?valueContext(data,data.scoreSettings,now,history):null;
     const roster=new Map(data.members.map(m=>[m.tag,m]));
     const recruitment=recruitmentAssessments(data,recruitmentReference,now,history);
     const date=new Date(now).toISOString().slice(0,10);
@@ -37,8 +39,8 @@ export function assessmentRows(data,rules,{settings,profiles={},evidence,donatio
         const newcomer=isNewMember(data.history?.joinedAt?.[r.tag],now);
         const recruitReject=policy.enabled&&newcomer&&(offense!==null&&offense<policy.offenseMin||defense.status==='severe');
         const rush={enabled:policy.enabled,offense,actual,defense,recruitReject};
-        const row={...r,rush,recruitment:recruitment.get(r.tag)||null,...donationMetrics(donations,r,addDays(date,-rules.periodDays)),inactivity:a.activity,managementCoverage:a.covered===true&&Object.values(data.available||{}).every(v=>v!==false),days:a.daysWithoutEvidence,lastEvidence:a.lastEvidence,
-            value:context?memberValue(roster.get(r.tag),profiles[r.tag],context):null,
+        const row={...r,rush,recruitment:recruitment.get(r.tag)||null,...donationMetrics(donations,r,addDays(date,-rules.periodDays)),inactivity:a.activity,managementCoverage:a.covered===true&&data.available?.clan!==false&&data.available?.history!==false,days:a.daysWithoutEvidence,lastEvidence:a.lastEvidence,
+            value:context?memberValue(roster.get(r.tag),profiles[r.tag],context,r.scoreBasis):null,
             notes:monitor?.notes?.filter(n=>n.tag===r.tag)||[]};
         const observation=managementObservation(row,now,rulesRevision);
         return {...row,observation,...managementDecision(row,now,!!monitor,observation)};

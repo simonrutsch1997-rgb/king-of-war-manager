@@ -424,6 +424,10 @@ async function checkKpis(){
         for(const el of document.querySelectorAll('main :is(.kpi.member-status-button,.member-kpi-card,.assessment-player,.dashboard-action-row,.dashboard-recent-results .overview-result,.dashboard-detail-matchup,.dashboard-departed-player,.activity-status-cell,.dashboard-status-tile,.matrix-cell)')){
           if(!el.getClientRects().length)continue;
           const s=getComputedStyle(el),colors=[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],widths=[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth];
+          if(el.matches('.war-personal-surface [data-personal-matchup].dashboard-detail-matchup')){
+            if(widths.some(w=>w!=='0px')||s.backgroundColor==='rgba(0, 0, 0, 0)'||s.boxShadow!=='none')failures.push({type:'nested personal matchup',widths,background:s.backgroundColor});
+            continue;
+          }
           if(el.closest('[data-war-planner-player]')&&el.matches('.dashboard-detail-matchup')){if(widths.join(',')!=='1px,0px,0px,0px'||s.backgroundColor!=='rgba(0, 0, 0, 0)')failures.push({type:'nested attack frame',widths,background:s.backgroundColor});continue;}
           if(new Set(colors).size!==1||new Set(widths).size!==1||widths[0]!=='1px'||s.boxShadow.includes('inset'))failures.push({type:'partial-frame',className:el.className,colors,widths,shadow:s.boxShadow});
         }

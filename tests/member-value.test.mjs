@@ -58,14 +58,14 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     assert.equal(blendMetric(own,hist,5).value,.8);
 });
 
- test('missing observations expire at the raid and general grace boundaries',()=>{
+ test('age alone never creates a confirmed zero',()=>{
     const f={...fixture,archiveWars:[],raids:[],games:{seasons:[]}};
     const metric=(days,key)=>memberValue(members[0],null,valueContext({...f,history:{...f.history,joinedAt:{'#A':{date:iso(days)}}}},defaultValueSettings(),now)).details.find(d=>d.key===key).metric;
     assert.equal(metric(13,'raids'),null);
     assert.equal(metric(14,'raids'),null);
     assert.equal(metric(29,'games'),null);
     assert.equal(metric(30,'games'),null);
-    assert.equal(metric(30,'combat').value,0);
+    assert.equal(metric(30,'combat').source,'model');
 });
 
  test('destruction and defensive development influence combat without changing the common target pool',()=>{
@@ -76,12 +76,14 @@ test('new member not penalized for prior clan activities, rank uses the same TH 
     assert.ok(score({...f,villageScores:{'#A':{th:17,defense:100}}}).value>score(f).value);
     assert.equal(score(f).estimated,true);
 });
- test('21 days without a lineup in a confirmed war zeroes all three war criteria',()=>{
+ test('21 days without a lineup only affects measurable participation',()=>{
     const side={tag:own,attacks:0,stars:0,members:[{tag:'#B',townhallLevel:14}]};
     const enemy={tag:'#X',attacks:0,stars:0,members:[{tag:'#X1',townhallLevel:14}]};
     const f={...fixture,archiveWars:[],wars:[{id:'war',state:'warEnded',kind:'regular',teamSize:1,startTime:coc(3),endTime:coc(2),clan:side,opponent:enemy}]};
     const score=days=>memberValue(members[0],null,valueContext({...f,history:{...f.history,joinedAt:{'#A':{date:iso(days)}}}},defaultValueSettings(),now));
-    for(const key of ['combat','reliability','participation'])assert.equal(score(21).details.find(d=>d.key===key).metric.value,0);
+    assert.equal(score(21).details[2].metric.value,0);
+    assert.equal(score(21).details[1].metric,null);
+    assert.ok(score(21).details[0].metric.value>0);
     assert.notEqual(score(20).details[0].metric.reason,'war-inactivity');
 });
 
@@ -98,11 +100,11 @@ test('incomplete archive cannot establish attack reliability',()=>{
  assert.equal(score.details.find(d=>d.key==='reliability').metric,null);
 });
 
-test('two confirmed missed weekends force zero, missing roster and ongoing event do not',()=>{
+test('missed weekends add five opportunities each, missing roster and ongoing event do not',()=>{
  const make=(d,rosterTags=['#A','#B'])=>({state:'ended',startTime:coc(d+3),endTime:coc(d),rosterTags,totalAttacks:0,members:[]});
  const metric=raids=>memberValue(members[0],null,valueContext({...fixture,raids},defaultValueSettings(),now)).details.find(d=>d.key==='raids').metric;
  const prior={...fixture.raids[0],startTime:coc(22),endTime:coc(19)};
- assert.equal(metric([prior,make(10),make(3)]).reason,'raid-inactivity');
+ assert.equal(metric([prior,make(10),make(3)]).value,6/16);
  assert.ok(metric([prior,make(10),make(3,null)]).value>0);
  assert.ok(metric([prior,make(10),{...make(3),state:'ongoing'}]).value>0);
  assert.equal(metric([make(3,null)]),null);

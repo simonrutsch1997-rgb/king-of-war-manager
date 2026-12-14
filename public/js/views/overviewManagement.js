@@ -76,7 +76,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         const cgNote=cgState==='loading'?tr('Loading…'):cgState==='error'?tr('Data unavailable'):cg?.known?tr('{0}/{1} members verified · latest CG',cg.known,cg.total):tr('No verified CG roster');
         el('ovActivity').innerHTML=status+`<h3 class="dashboard-subheading">${uiText("Eventteilnahme")}</h3><div class="activity-participation-grid">
             ${tile(uiText("CWL-Angriffe"),pct(rates.cwl.rate),tr('{0} recorded wars · 30 days',rates.cwl.count),'#/cwl/scorecard',rates.cwl.rate)}
-            ${tile(uiText("Überfälle"),pct(raidRate),raidNote,weekend?.live?'#/raids':'#/raids/history',raidRate)}
+            ${tile(uiText("Raid · aktive Mitglieder"),pct(raidRate),raidNote,weekend?.live?'#/raids':'#/raids/history',raidRate)}
             ${tile(uiText("Clanspiele"),pct(cg?.rate),cgNote,'#/games',cg?.rate)}
         </div><p class="note">${tr('Missing records are excluded, not counted as zero.')}</p>`;
     }
@@ -101,7 +101,7 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
             return `<button type="button" class="btn dashboard-ack-button dashboard-decision-button is-accept" aria-label="${uiText("Zur Kenntnis nehmen")}" title="${uiText("Zur Kenntnis nehmen")}" data-notification-key="${key}" ${disabled}>✓</button>`;
         };
         const managementTypes=['recruitKick','kickReview','warn','watch'];
-        const reasons={newIncident:uiText("Neue Auffälligkeit"),twoWarnings:uiText("Zwei aktive Verwarnungen"),recruitment:uiText("Aufnahmekriterien nicht erfüllt"),recruitRush:uiText("Rush-Risiko"),defense:uiText("Defensivrisiko"),inactivity:uiText("Inaktivität"),'rule:games':uiText("Clanspiele"),'rule:raids':uiText("Überfallteilnahme"),'rule:raidAttacks':uiText("Raid-Angriffsquote"),'rule:cw':uiText("Kriegsteilnahme"),'rule:missed':uiText("CW-Nichtangriffe / Plan"),'rule:missedCwl':'CWL-Nichtangriff','rule:stars':uiText("Ø Sterne"),'rule:donations':uiText("Spendenverhältnis")};
+        const reasons={limitReached:uiText("Toleranz ausgeschöpft"),newIncident:uiText("Neue Auffälligkeit"),twoWarnings:uiText("Zwei aktive Verwarnungen"),recruitment:uiText("Aufnahmekriterien nicht erfüllt"),recruitRush:uiText("Rush-Risiko"),defense:uiText("Defensivrisiko"),inactivity:uiText("Inaktivität"),'rule:games':uiText("Clanspiele"),'rule:raids':uiText("Überfallteilnahme"),'rule:raidAttacks':uiText("Raid-Angriffsquote"),'rule:cw':uiText("Kriegsteilnahme"),'rule:missed':uiText("CW-Nichtangriffe / Plan"),'rule:missedCwl':'CWL-Nichtangriff','rule:stars':uiText("Ø Sterne"),'rule:donations':uiText("Spendenverhältnis")};
         const titles={cwPlan:()=> uiText("CW · Angriffsplan fehlt"),war:a=>tr('{0} open {1} attacks',a.count,a.kind==='cwl'?'CWL':'CW'),raid:a=>tr('{0} members with open raid attacks',a.count),games:a=>tr('{0} members without recorded Clan Games progress',a.count),new:a=>(uiText("Neues Mitglied ·")+" ")+a.names[0]};
         const iconsByType={cwPlan:'bell',recruitKick:'bell',kickReview:'bell',warn:'activity',watch:'activity',war:'wars',raid:'raids',games:'activity',new:'members'};
         const alertHtml=a=>{
@@ -148,14 +148,14 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
         const hasData=rows.some(r=>r.cw!=null||r.cwl!=null||r.raid!=null);
         const wrap=el('ovTrend');if(!wrap)return;
         if(!wrap.querySelector('canvas')){
-            wrap.innerHTML=`<div class="chart-box overview-trend-chart"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${tr('Raid participation')}</span><span><i style="background:var(--series-3)"></i>${tr('CWL attack usage')}</span></div><p class="note" id="ovTrendNote"></p>`;
+            wrap.innerHTML=`<div class="chart-box overview-trend-chart"><canvas aria-label="${tr('Weekly attack and raid participation')}"></canvas></div><div class="legend"><span><i style="background:var(--series-1)"></i>${tr('CW attack usage')}</span><span><i style="background:var(--series-2)"></i>${uiText("Raid · aktive Mitglieder")}</span><span><i style="background:var(--series-3)"></i>${tr('CWL attack usage')}</span></div><p class="note" id="ovTrendNote"></p>`;
         }
         const canvas=wrap.querySelector('canvas');
         if(hasData){
             const cfg=lineConfig(rows.map(r=>fmtDay(r.date)),rows.map(r=>r.cw==null?null:r.cw*100),{label:tr('CW attack usage'),yMin:0,yMax:100,yFormat:v=>v+'%'});
             const first=cfg.data.datasets[0];first.fill=false;first.spanGaps=false;
             const color=cssVar('--series-2');
-            cfg.data.datasets.push({...first,label:tr('Raid participation'),data:rows.map(r=>r.raid==null?null:r.raid*100),borderColor:color,backgroundColor:color+'22',pointBackgroundColor:color});
+            cfg.data.datasets.push({...first,label:uiText("Raid · aktive Mitglieder"),data:rows.map(r=>r.raid==null?null:r.raid*100),borderColor:color,backgroundColor:color+'22',pointBackgroundColor:color});
             const cwlColor=cssVar('--series-3');
             cfg.data.datasets.push({...first,label:tr('CWL attack usage'),data:rows.map(r=>r.cwl==null?null:r.cwl*100),borderColor:cwlColor,backgroundColor:cwlColor+'22',pointBackgroundColor:cwlColor});
             cfg.options.plugins.tooltip.callbacks.label=ctx=>{const r=rows[ctx.dataIndex],key=['cw','raid','cwl'][ctx.datasetIndex];return ctx.dataset.label+': '+pct(r[key])+' · '+tr(key==='raid'?'{0} recorded weekends':'{0} recorded wars',r[key+'Count']);};
@@ -181,13 +181,13 @@ export function mountOverviewManagement(root,history,{historyRoot=null,feedRoot=
     readManagementAssessment().then(result=>{
         if(!alive)return;
         monitorHistory=result.monitor?.history||[];scoreHistory=result.monitor?.scoreHistory||[];scoreHistoryState=result.monitor?'ready':'error';
-        ruleSettings=result.doc?.settings?.rules;activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
+        ruleSettings=result.doc?.settings;activity=result.rows;rulesState='ready';inactivityState=result.evidence?'ready':'error';
         const known=activity.map(r=>r.value).filter(v=>v?.score!=null);
         if(known.length){value={score:known.reduce((s,v)=>s+v.score,0)/known.length,coverage:known.reduce((s,v)=>s+v.coverage,0)/known.length,count:known.length};
-            if(result.valueDoc&&store.clan.snapshotDate&&!['wars','raids','games'].some(k=>store.dataAvailability[k]===false))liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision,modelRevision:3,live:true};
+            if(result.valueDoc&&!result.errors.length&&store.clan.snapshotDate&&!['wars','raids','games'].some(k=>store.dataAvailability[k]===false))liveScore={date:store.clan.snapshotDate,score:value.score,coverage:value.coverage,rated:value.count,total:roster.length,revision:result.valueDoc.revision+"."+result.doc.revision,modelRevision:4,live:true};
         }
         valueState=result.valueDoc?'ready':'error';
-    }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';scoreHistoryState='error';}).finally(()=>{if(alive){drawActivity();drawActions();drawComparison();const prior=liveScore&&scoreHistory.filter(r=>r.revision===liveScore.revision&&Number.isFinite(r.score)&&time(r.date)<=time(liveScore.date)-30*86400000).sort((a,b)=>time(b.date)-time(a.date))[0];onScore(value,valueState,prior?{delta:liveScore.score-prior.score,date:prior.date}:null);}});
+    }).catch(()=>{rulesState='error';inactivityState='error';valueState='error';scoreHistoryState='error';}).finally(()=>{if(alive){drawActivity();drawActions();drawComparison();const prior=liveScore&&scoreHistory.filter(r=>r.revision===liveScore.revision&&r.modelRevision===liveScore.modelRevision&&Number.isFinite(r.score)&&time(r.date)<=time(liveScore.date)-30*86400000).sort((a,b)=>time(b.date)-time(a.date))[0];onScore(value,valueState,prior?{delta:liveScore.score-prior.score,date:prior.date}:null);}});
     fetchRaidParticipation().then(rows=>{raidRows=rows;raidState='ready';}).catch(()=>{raidState='error';}).finally(()=>{if(alive){drawActivity();drawTrend();drawComparison();}});
     fetchOverviewEvidence().then(data=>{evidence=data;evidenceState='ready';}).catch(()=>{evidenceState='error';}).finally(()=>{if(alive){drawFeed();drawComparison();}});
     // The CG endpoint already supplies the captured historical roster.
