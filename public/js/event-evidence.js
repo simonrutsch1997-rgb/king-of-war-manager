@@ -68,6 +68,16 @@ export function liveRaidMetrics(raid,roster){
 }
 
 // A zero for a completed event requires a recorded eligible roster.
+// Sum opportunities, never average weekend percentages.
+export function raidUsage(rows){
+    let used=0,available=0;
+    for(const row of rows){
+        if(!count(row?.used)||!count(row.available)||!row.available||row.used>row.available)continue;
+        used+=row.used;
+        available+=row.available;
+    }
+    return {used,available,percent:available?100*used/available:null};
+}
 export function historicalRaidEvidence(raid,tag){
     if(raid.state!=='ended'||!Array.isArray(raid.rosterTags)||!raid.rosterTags.includes(tag))return null;
     const rows=confirmedRaidMembers(raid.members,raid.totalAttacks);

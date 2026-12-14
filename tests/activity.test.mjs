@@ -26,7 +26,7 @@ function fixture() {
     }));
     wars.push({kind:'cwl',state:'warEnded',startTime:at(5),endTime:at(4),attacksPerMember:1,clan:{members:[{tag:'A',attacks:[{stars:3}]}]}});
     wars.push({kind:'regular',state:'inWar',startTime:at(0.1),endTime:at(-1),clan:{members:[{tag:'B'}]}});
-    const raids=[22,15,8,1].map(d=>({state:'ended',rosterTags:['A','B','C','D'],startTime:at(d+3),endTime:at(d),totalAttacks:6,members:[{tag:'A',attacks:6}]}));
+    const raids=[22,15,8,1].map(d=>({state:'ended',rosterTags:['A','B','C','D'],startTime:at(d+3),endTime:at(d),totalAttacks:6,members:[{tag:'A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}));
     const games = {seasons:[{start:at(14),end:at(8),players:[
         {tag:'A',value:14000,startValue:10000,startAt:at(15),valueAt:at(7)},
         {tag:'B',value:10000,startValue:10000,startAt:at(15),valueAt:at(7)},
@@ -45,7 +45,7 @@ test('tracking aggregates completed events; rules distinguish confirmed breaches
     assert.equal(rows.A.avgStars,23/9);
     assert.equal(rows.A.currentPoints,4000);
     assert.equal(rows.A.lifetimePoints,14000);
-    assert.equal(rows.A.raided,4);
+    assert.equal(rows.A.raidCount,4);
     assert.equal(rows.B.currentPoints,0);
     assert.equal(rows.B.missed,8);
     assert.equal(rows.B.status,'violation');
@@ -132,7 +132,7 @@ test('new members after grace can breach raid participation even when stars and 
     const data=fixture(), settings=defaultRules();
     data.history.joinedAt.C={date:date(10),beforeTracking:false};
     data.wars=[];
-    data.raids=[{state:'ended',rosterTags:['A','B','C','D'],startTime:at(2.5),endTime:at(0.5),totalAttacks:6,members:[{tag:'A',attacks:6}]}];
+    data.raids=[{state:'ended',rosterTags:['A','B','C','D'],startTime:at(2.5),endTime:at(0.5),totalAttacks:6,members:[{tag:'A',attacks:6,attackLimit:5,bonusAttackLimit:1}]}];
     settings.rules.raids={enabled:true,value:100};
     settings.rules.cw.enabled=true;
     settings.rules.stars.enabled=true;
@@ -397,7 +397,7 @@ test('each of the eight rules independently passes at its threshold, fails beyon
  f.wars[4].clan.members.push({tag:'B'});
  for(const [rule,tag,pass,fail] of [
     ['games','A',4000,4001],['raids','B',0,1],
-    ['raidAttacks','A',95,100],['cw','D',0,1],
+    ['raids','A',95,100],['cw','D',0,1],
     ['missed','A',1,0],['missedCwl','B',1,0],
     ['stars','A',2.4,2.6],['donations','A',50,51]
  ]){
@@ -458,4 +458,54 @@ test('live full clear removes only optional second tasks and preserves physical 
  const binding={slots:{A:[{}, {target:'B'}]},rules:{secondAttack:'assigned'},updatedAt:'2026-12-01T09:00:00Z'};
  assert.equal(cwOpenAttackCount(w,m,binding,1),1);
  assert.equal(cwMissedAttackDecision({...w,state:'warEnded'},m,{...binding,updatedAt:'2026-12-01T11:00:00Z'},2),'unclear');
+});
+
+test('Raid participation counts attacks once across confirmed weekends, including partial use and waivers',()=>{
+ const data=fixture(),settings=defaultRules();
+ settings.rules.raids={enabled:true,value:80};
+ settings.rules.raidAttacks={enabled:true,value:100};
+ assert.equal(validateRules(settings).rules.raidAttacks,undefined);
+ const row=()=>byTag(activityRows(data,settings,NOW)).A;
+ const [old,missing,first,last]=data.raids;
+ old.totalAttacks=9;
+ missing.rosterTags=null;
+ last.totalAttacks=last.members[0].attacks=4;
+ first.totalAttacks=first.members[0].attacks=5;
+ first.members[0].bonusAttackLimit=0;
+ assert.equal(row().raidRate,900/11);
+ assert.equal(row().assessments.length,1);
+ assert.equal(row().assessments[0].status,'pass');
+ assert.equal(row().ruleEvents.filter(e=>e.rule==='raids').length,0);
+ first.members[0].bonusAttackLimit=1;
+ assert.equal(row().raidRate,75);
+ assert.equal(row().failures,1);
+ assert.equal(row().managementEvents.length,1);
+ data.ruleOverrides=[{tag:'A',rule:'raids',event_key:'raid:'+last.startTime,action:'waive'}];
+ assert.equal(row().raidRate,75);
+ assert.equal(row().assessments[0].value,500/6);
+ assert.equal(row().managementEvents.length,0);
+ assert.equal(row().ruleEvents.find(e=>e.rule==='raids').waived,true);
+ data.ruleOverrides[0].action='restore';
+ assert.equal(row().failures,1);
+ last.members[0].bonusAttackLimit=0;
+ first.members[0].bonusAttackLimit=0;
+ first.totalAttacks=first.members[0].attacks=4;
+ assert.equal(row().assessments[0].status,'pass');
+ assert.equal(row().raidRate,80);
+});
+
+test('Raid rule with 43 current players, 142 attacks, one grace exemption and two incomplete weekends',()=>{
+ const data=fixture(),settings=defaultRules();
+ settings.periodDays=60;settings.graceDays=5;settings.rules.raids.enabled=true;
+ data.members=Array.from({length:43},(_,i)=>({tag:'P'+i}));
+ const rosterTags=data.members.map(m=>m.tag);
+ data.history.joinedAt=Object.fromEntries(rosterTags.map((tag,i)=>[tag,{date:date(i?6:5),beforeTracking:i!==0}]));
+ const members=rosterTags.slice(0,25).map((tag,i)=>({tag,attacks:i<21?6:i<23?5:i===23?2:4,attackLimit:5,bonusAttackLimit:i===21||i===22?0:1}));
+ data.raids=[...data.raids.slice(0,2).map(r=>({...r,rosterTags:null,members:null})),{state:'ended',startTime:at(3.2),endTime:at(.2),rosterTags,members,totalAttacks:142}];
+ const rows=activityRows(data,settings,NOW);
+ assert.deepEqual(['pass','fail','unknown'].map(s=>rows.filter(r=>r.assessments[0].status===s).length),[22,20,1]);
+ assert.equal(rows[24].raidRate,400/6);
+ assert.equal(rows[25].raidAvailable,5);
+ assert.equal(rows[25].raidRate,0);
+ assert.equal(rows.flatMap(r=>r.managementEvents).length,20);
 });

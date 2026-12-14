@@ -52,3 +52,23 @@ test('shared player violation editor renders scoped actions and preserves waived
  const html=ruleViolationEditorHtml({tag:'#P0Y',ruleEvents:[{rule:'missed',event_key:'war:<test>',label:'<Rival>',waived:false},{rule:'missed',event_key:'war:old',label:'Old',waived:true}]},settings);
  assert.match(html,/data-rule-tag="#P0Y"/);assert.match(html,/data-rule-event="war:&lt;test&gt;"/);assert.match(html,/data-waived="true"/);assert.doesNotMatch(html,/<Rival>/);
 });
+
+test('partial raid usage appears once in the profile and can be waived without rewriting usage',async()=>{
+ const {ruleViolationEditorHtml}=await import('../public/js/views/managementDetails.js');
+ const rules=defaultRules(),tag='#A',now=Date.parse('2026-12-14T12:00Z');
+ rules.rules.raids.enabled=true;
+ rules.rules.games.enabled=true;
+ const raid={state:'ended',startTime:'20261211T070000.000Z',endTime:'20261214T070000.000Z',rosterTags:[tag],members:[{tag,attacks:4,attackLimit:5,bonusAttackLimit:1}],totalAttacks:4};
+ const data={members:[{tag}],memberDates:['2026-12-14'],raids:[raid],history:{trackingSince:'2026-12-08',joinedAt:{[tag]:{date:'2026-12-08',beforeTracking:true}}}};
+ const [row]=activityRows(data,rules,now);
+ assert.equal(row.status,'review');
+ assert.match(ruleDetailsHtml(row,rules),/66[.,]7% · 4\/6/);
+ const html=ruleViolationEditorHtml(row,rules);
+ assert.equal(html.match(/data-rule="raids"/g)?.length,1);
+ assert.match(html,/2026-12-11 · 4\/6/);
+ data.ruleOverrides=[{tag,rule:'raids',event_key:'raid:'+raid.startTime,action:'waive'}];
+ const [after]=activityRows(data,rules,now);
+ assert.equal(after.failures,0);
+ assert.equal(after.raidRate,row.raidRate);
+ assert.match(ruleViolationEditorHtml(after,rules),/data-waived="true"/);
+});

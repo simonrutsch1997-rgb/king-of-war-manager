@@ -19,7 +19,13 @@ const decode=x=>x instanceof api.RawJson?JSON.parse(x.text):x;
 const response=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 async function ruleOverrides(db){
  const {results}=await db.prepare('SELECT * FROM rule_violation_overrides ORDER BY id').all();
- return [...new Map(results.map(r=>[JSON.stringify([r.tag,r.rule,r.event_key]),r])).values()];
+ // Preserve the most recent decision across both historical rule keys.
+ const latest=new Map();
+ for(const entry of results){
+    const row=entry.rule==='raidAttacks'?{...entry,rule:'raids'}:entry;
+    latest.set(JSON.stringify([row.tag,row.rule,row.event_key]),row);
+ }
+ return [...latest.values()];
 }
 export async function saveMonitorSnapshot(env,now=Date.now()){
     const db=env.DB, date=new Date(now).toISOString().slice(0,10);
@@ -85,9 +91,9 @@ export async function handleActivityMonitor(req,env,user){
     checkCsrf(req);
     const b=await readJson(req);
     if(b.action==='waive-violation'||b.action==='restore-violation'){
-        const tag=normalizeTag(b.tag),rule=b.rule,key=b.event_key,reason=typeof b.reason==='string'?b.reason.trim():'';
-        if(!tag||tag!==b.tag||!['missed','missedCwl','games','raids','raidAttacks','cw','stars','donations'].includes(rule)||typeof key!=='string'||key.length>500||!key.startsWith(rule==='games'?'games:':['raids','raidAttacks'].includes(rule)?'raid:':['cw','stars','donations'].includes(rule)?'assessment:'+rule+':':'war:')||reason.length>1000)return response({error:'Invalid violation'},400);
-        const previous=await db.prepare('SELECT action FROM rule_violation_overrides WHERE tag=? AND rule=? AND event_key=? ORDER BY id DESC LIMIT 1').bind(tag,rule,key).first();
+        const tag=normalizeTag(b.tag),rule=b.rule==='raidAttacks'?'raids':b.rule,key=b.event_key,reason=typeof b.reason==='string'?b.reason.trim():'';
+        if(!tag||tag!==b.tag||!['missed','missedCwl','games','raids','cw','stars','donations'].includes(rule)||typeof key!=='string'||key.length>500||!key.startsWith(rule==='games'?'games:':rule==='raids'?'raid:':['cw','stars','donations'].includes(rule)?'assessment:'+rule+':':'war:')||reason.length>1000)return response({error:'Invalid violation'},400);
+        const previous=await db.prepare('SELECT action FROM rule_violation_overrides WHERE tag=? AND rule IN (?,?) AND event_key=? ORDER BY id DESC LIMIT 1').bind(tag,rule,rule==='raids'?'raidAttacks':rule,key).first();
         const action=b.action==='waive-violation'?'waive':'restore';
         if(previous?.action===action||action==='restore'&&previous?.action!=='waive')return response({ok:true});
         await db.prepare('INSERT INTO rule_violation_overrides(tag,rule,event_key,action,reason,actor,created_at) VALUES(?,?,?,?,?,?,?)').bind(tag,rule,key,action,reason,user.name||user.tag||'Admin',new Date().toISOString()).run();

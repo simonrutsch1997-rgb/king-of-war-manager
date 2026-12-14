@@ -1400,6 +1400,36 @@ async function checkSectionHeaders(){
  assert.deepEqual(sizeDifferences,[],'stable header geometry');
  assert.deepEqual(errors,[]);
 }
+async function checkCwlOffense(){
+ env.PREVIEW_SCENARIO='cwl';
+ const context=await browser.newContext({ignoreHTTPSErrors:true});
+ await context.addInitScript(lang=>localStorage.setItem('cocstats:language',lang),uiLanguage);
+ const headers={Origin:base,'X-Requested-With':'fetch'};
+ await context.request.post(base+'/api/auth/login',{headers,data:{password:'admin'}});
+ const wars=await (await context.request.get(base+'/api/wars')).json();
+ const war=wars.find(w=>w.kind==='cwl'&&w.state==='warEnded'&&w.round);
+ assert.ok(war);
+ const page=await context.newPage();
+ page.setDefaultTimeout(7500);
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/matchup-profiles',route=>route.fulfill({json:[]}));
+ await page.goto(base+'/#/cwl/'+war.season);
+ await page.locator('[data-overview-round="'+war.round+'"]').click();
+ const hero=page.locator('#cwlSelectedRound [data-war-hero-id="'+war.id+'"]');
+ const row=hero.locator('.war-compare-metric:has(.cwl-offense-now)');
+ await row.waitFor();
+ for(const width of widths){
+  await page.setViewportSize({width,height:900});
+  if(width===320)await row.screenshot({path:"ui-artifacts/cwl-offense-"+uiLanguage+".png"});
+  assert.ok(await row.evaluate(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1),'overflow '+width);
+ }
+ await row.locator('button').click();
+ await row.locator('.enemy i').waitFor();
+ assert.ok((await row.innerText()).includes('('+war.teamSize+'/'+war.teamSize+')'));
+ assert.deepEqual(errors,[]);
+ await context.close();
+ console.log('CWL offense OK',uiLanguage);
+}
 async function checkOpponentProfiles(){
  env.PREVIEW_SCENARIO="regular";
  for(const role of ['admin','member','member-admin','guest']){
@@ -1491,7 +1521,8 @@ async function inspectOpponent(page,attr,role,route){
  await page.setViewportSize({width:1440,height:900});
 }
 try{
- if(process.env.UI_SCOPE==="opponents")await checkOpponentProfiles();
+ if(process.env.UI_SCOPE==="cwl-offense")await checkCwlOffense();
+ else if(process.env.UI_SCOPE==="opponents")await checkOpponentProfiles();
  else if(process.env.UI_SCOPE==='cwl-detail-links'){
   await checkCwlDetailLinks();
  }else if(process.env.UI_SCOPE==='clan-cards'){

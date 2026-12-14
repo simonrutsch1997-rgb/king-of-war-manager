@@ -12,8 +12,7 @@ import {recruitmentDashboardHtml} from './recruitmentPolicy.js';
 
 const labels = {
     games: () => tr("Clan Games points per event"),
-    raidAttacks: () => uiText("Raid-Angriffsquote (%)"),
-    raids: () => tr("Raid weekend participation (%)"),
+    raids: () => uiText("Raid-Teilnahme")+" (%)",
     cw: () => tr("CW + CWL appearances per 30 days"),
     missed: () => tr("Maximum wars with missed attacks in period"),
     missedCwl: () => uiText("Maximal verpasste CWL-Angriffe im Zeitraum (auch in der Schonfrist)"),
@@ -22,7 +21,7 @@ const labels = {
 };
 const rank = { violation:5, review:4, unknown:3, grace:2, active:1, unrated:0 };
 const reason = ({rule,status,value,limit}) => status === 'fail'
-    ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : ['raids','raidAttacks','donations'].includes(rule) ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
+    ? tr("{0}: {1} (limit {2})",labels[rule](),num(value, rule === 'stars' ? 2 : ['raids','donations'].includes(rule) ? 1 : 0),num(limit,rule === 'stars' ? 1 : 0))
     : status === 'unknown' ? tr("{0}: insufficient data",labels[rule]()) : '';
 const statusText = r => tr(statuses[r.status][1]);
 const statusCell = r => {
@@ -41,8 +40,7 @@ const assessedCell = (r, rule, value, digits=0) => {
         : tr("Value used for rule evaluation: {0}",num(assessment.value,digits));
     return `<span title="${esc(hint)}">${displayed}</span>`;
 };
-const raidCell = r => r.raidCount == null ? '—' : r.raidEligible > 0
-    ? `${r.raided}/${r.raidEligible}` : r.raidCount ? `${r.raidCount}/—` : '—';
+const raidCell = r => r.raidAvailable ? `${num(r.raidRate,1)} % · ${r.raidUsed}/${r.raidAvailable}` : '—';
 
 
 
@@ -125,7 +123,7 @@ export function render(root, { tab = 'activity', status } = {}) {
             {key:'joined',label:tr("Member since"),value:r=>r.joined,render:r=>r.joined ? esc(r.beforeTracking?tr("Before {0}",fmtDate(r.joined)):fmtDate(r.joined)):'—',exportValue:r=>r.joined?(r.beforeTracking?tr("Before {0}",r.joined):r.joined):''},
             {key:'games',label:tr("Clan Games"),num:true,value:r=>r.currentPoints,render:pointsCell},
             {key:'lifetime',label:tr("Lifetime Clan Games points"),num:true,value:r=>r.lifetimePoints,render:r=>numberCell(r.lifetimePoints)},
-            {key:'raids',label:tr("Raid weekends"),num:true,value:r=>r.raidRate,render:raidCell,exportValue:raidCell},
+            {key:'raids',label:uiText("Raid-Teilnahme"),num:true,value:r=>r.raidRate,render:raidCell,exportValue:raidCell},
             {key:'cw',label:'CW',num:true,value:r=>r.cw,render:r=>numberCell(r.cw)},
             {key:'cwl',label:'CWL',num:true,value:r=>r.cwl,render:r=>numberCell(r.cwl)},
             {key:'missed',label:tr("Wars with missed attacks"),num:true,value:r=>r.missedEvents,render:r=>assessedCell(r,'missed',r.missedEvents)},
@@ -149,10 +147,10 @@ export function render(root, { tab = 'activity', status } = {}) {
                     <label class="field"><span>${tr("Evaluation period")}</span><select class="select" name="period">${PERIODS.map(p=>`<option value="${p}" ${p===settings.periodDays?'selected':''}>${tr("{0} days",p)}</option>`).join('')}</select></label>
                     <label class="field"><span>${tr("Grace period for new members (days)")}</span><input class="input input-num" type="number" min="0" max="90" step="1" name="grace" required value="${settings.graceDays}"></label>
                 </div>
-                <div class="rule-settings-grid">${[[uiText("Krieg & Kampf"),['cw','missed','missedCwl','stars']],[uiText("Clanaktivität"),['games','raids','raidAttacks','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
+                <div class="rule-settings-grid">${[[uiText("Krieg & Kampf"),['cw','missed','missedCwl','stars']],[uiText("Clanaktivität"),['games','raids','donations']]].map(([title,keys])=>`<section class="rule-settings-group"><h3 class="card-title">${title}</h3>${keys.map(key=>{
                     const spec=RULE_SPECS[key],rule=settings.rules[key];
-                    const short={cw:uiText("Kriegsteilnahme"),missed:uiText("CW-Nichtangriffe / Plan"),missedCwl:'CWL-Nichtangriffe',stars:uiText("Ø Sterne"),games:uiText("Clanspiele"),raids:uiText("Raid-Teilnahme"),raidAttacks:uiText("Raid-Angriffsquote"),donations:uiText("Spendenverhältnis")}[key];
-                    return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='donations'?uiText("Gespendet / erhalten · 100 % = 1:1. Mindestens 7 vollständig gemessene Tage nach Schonfrist; erkannte Saisonreset-Tage entfallen, andere Lücken verhindern die Bewertung. Keine erhaltenen Truppen = erfüllt."):esc(labels[key]())}</p></div>`;
+                    const short={cw:uiText("Kriegsteilnahme"),missed:uiText("CW-Nichtangriffe / Plan"),missedCwl:'CWL-Nichtangriffe',stars:uiText("Ø Sterne"),games:uiText("Clanspiele"),raids:uiText("Raid-Teilnahme"),donations:uiText("Spendenverhältnis")}[key];
+                    return `<div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" class="check-input" data-enabled="${key}" ${rule.enabled?'checked':''}><strong>${short}</strong></label><div class="rule-setting-value"><small class="note">${['missed','missedCwl'].includes(key)?'Max.':'Min.'}</small><input type="number" class="input input-num" data-limit="${key}" aria-label="${esc(labels[key]())}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${rule.value}" ${rule.enabled?'required':'disabled'}>${['raids','donations'].includes(key)?'%':''}</div><p class="note">${key==='raids'?uiText("Genutzte Angriffe geteilt durch verfügbare Angriffe im Zeitraum. Fünf pro Wochenende plus freigeschaltete Bonusangriffe. Nur bestätigte Wochenenden nach der Schonfrist zählen."):key==='donations'?uiText("Gespendet / erhalten · 100 % = 1:1. Mindestens 7 vollständig gemessene Tage nach Schonfrist; erkannte Saisonreset-Tage entfallen, andere Lücken verhindern die Bewertung. Keine erhaltenen Truppen = erfüllt."):esc(labels[key]())}</p></div>`;
                 }).join('')}</section>`).join('')}</div>
             <section class="rule-settings-group"><h3 class="card-title">${uiText("Rush-Prüfung · Empfehlungen")}</h3><div class="rule-setting"><label class="activity-rule-toggle"><input type="checkbox" name="rushEnabled" ${settings.rushReview.enabled?'checked':''}><strong>${uiText("Rush-Risiko prüfen")}</strong></label><div class="rule-setting-value"><small>${uiText("Offensive · Min.")}</small><input type="number" class="input input-num" name="rushMin" min="0" max="100" step="1" value="${settings.rushReview.offenseMin}" required>%</div><p class="note">${uiText("Neue Mitglieder unter der Grenze oder mit mehrfach extrem auffälliger Verteidigung werden zur Kick-Prüfung markiert. Kein Regelverstoß, kein automatischer Kick.")}</p></div></section>
             </fieldset>

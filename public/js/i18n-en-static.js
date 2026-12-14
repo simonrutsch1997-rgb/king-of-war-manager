@@ -1133,6 +1133,7 @@ export default {
     "Qualitätsentwicklung": "Roster quality trend",
     "R1–R7: Häkchen = verfügbar; ausgegraute Runden sind bereits bestätigt.": "R1–R7: tick = available; grey rounds are already confirmed.",
     "Raid-Angriffsquote": "Raid attack rate",
+    "Genutzte Angriffe geteilt durch verfügbare Angriffe im Zeitraum. Fünf pro Wochenende plus freigeschaltete Bonusangriffe. Nur bestätigte Wochenenden nach der Schonfrist zählen.": "Attacks used divided by available attacks over the period. Five per weekend plus unlocked bonus attacks. Only confirmed weekends after the grace period count.",
     "Raid-Angriffsquote (%)": "Raid attack rate (%)",
     "Raid-Daten konnten nicht aktualisiert werden.": "Raid data could not be updated.",
     "Raid-Quote": "Raid rate",

@@ -108,7 +108,7 @@ export function mountPlayerDashboard(root,data){
         el('pd-combat-kpis').innerHTML=kpi(tr('Three-star rate'),share(d.stars[3],d.attacks.length))+kpi(tr('Avg destruction'),metric(d.avgDestruction,'%',1))+kpi(tr('Avg stars'),metric(d.avgStars,' ★',2),delta(d.avgStars,previous?.avgStars,' ★'));
         const usage=kind=>{const rows=d.known.filter(r=>r.kind===kind);return [rows.reduce((n,r)=>n+r.used,0),rows.reduce((n,r)=>n+(r.usageAvailable??r.available),0)];};
         const cg=d.cg.filter(r=>r.points!=null);
-        const participation=[['CW',...usage('CW')],['CWL',...usage('CWL')],['Raids',d.raided,d.raidEligible],[uiText("Clanspiele"),cg.filter(r=>r.points>0).length,cg.length]];
+        const participation=[['CW',...usage('CW')],['CWL',...usage('CWL')],['Raids',d.raidUsage.used,d.raidUsage.available],[uiText("Clanspiele"),cg.filter(r=>r.points>0).length,cg.length]];
         const rows=participation.map(([label,n,total])=>`<div class="profile-summary-metric"><div><b>${label}</b><span>${total?share(n,total)+' · '+n+'/'+total:'—'}</span></div><div class="ps-bar" role="img" aria-label="${total?share(n,total):uiText("Keine Daten")}"><i style="width:${total?100*n/total:0}%;background:var(--good)"></i></div></div>`).join('');
         el('pd-activity-kpis').innerHTML=("<h2 class=\"card-title\">"+uiText("Teilnahme")+"</h2>")+rows;
         if(el('pd-overview-activity'))el('pd-overview-activity').innerHTML=("<div class=\"card-head\"><h2 class=\"card-title\">"+uiText("Aktivität")+"</h2><button class=\"btn\" type=\"button\" data-overview-tab=\"activity\">Details</button></div><p class=\"note\">"+uiText("Raids &amp; Clanspiele: eigener Clan")+"</p>")+rows;
@@ -135,7 +135,7 @@ export function mountPlayerDashboard(root,data){
         const raidLabels=d.raidRows.map(r=>labelDate(r.date));
         const raidConf=bar(raidLabels,[series(tr('Attacks used'),p.good,d.raidRows.map(r=>r.used)),series(tr('Unused attacks'),p.warn,d.raidRows.map(r=>r.available==null?null:Math.max(0,r.available-r.used)))],{max:6,stacked:true,tooltipTitle:title(d.raidRows)});
         set('pd-raid',raidConf,d.raidRows.some(r=>r.used!=null),
-            text(tr('Member participation')+': '+share(d.raided,d.raidEligible)+(d.raidEligible?' ('+d.raided+'/'+d.raidEligible+')':'')+' · '+tr('Capital gold')+': '+num(d.raidRows.some(r=>r.gold!=null)?d.raidRows.reduce((n,r)=>n+(r.gold||0),0):null)));
+            text(tr('Member participation')+': '+share(d.raidUsage.used,d.raidUsage.available)+(d.raidUsage.available?' ('+d.raidUsage.used+'/'+d.raidUsage.available+')':'')+' · '+tr('Capital gold')+': '+num(d.raidRows.some(r=>r.gold!=null)?d.raidRows.reduce((n,r)=>n+(r.gold||0),0):null)));
         const cgKnown=d.cg.filter(r=>r.points!=null);
         const cgConfig=bar(d.cg.map(r=>fmtMonth(new Date(dateMs(r.date)).toISOString())),[series(tr('Points'),p.a,d.cg.map(r=>r.points))]);
         if(Number.isFinite(d.cgTarget)&&d.cgTarget>0){

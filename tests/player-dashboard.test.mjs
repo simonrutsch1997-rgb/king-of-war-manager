@@ -27,7 +27,7 @@ test('raid absences require the start day roster; incomplete raids and ongoing w
     const raids=[raid('20261204T070000.000Z','20261207T070000.000Z',[m]),raid('20261127T070000.000Z','20261130T070000.000Z',[]),
         raid('20261120T070000.000Z','20261123T070000.000Z',[]),raid('20261113T070000.000Z','20261116T070000.000Z',[m],'ongoing')];
     const r=profileDashboard({...base,raids,daily:[{date:'2026-12-04'},{date:'2026-11-27'}],memberDates:['2026-12-04','2026-11-27','2026-11-20']},{now});
-    assert.equal(r.raidRows.length,2);assert.equal(r.raidEligible,2);assert.equal(r.raided,1);assert.equal(r.raidRows[0].used,0);assert.equal(r.raidRows[0].available,null);
+    assert.equal(r.raidRows.length,2);assert.equal(r.raidEligible,2);assert.equal(r.raided,1);assert.equal(r.raidRows[0].used,0);assert.equal(r.raidRows[0].available,5);assert.equal(r.raidUsage.percent,600/11);
 });
 test('CG baseline and post-event readings required; only comparable Rush reference records shown',()=>{
     const s={start:'2026-11-22T00:00:00Z',end:'2026-11-28T00:00:00Z',players:[{tag,value:7000,startValue:3000,startAt:'2026-11-21T00:00:00Z',valueAt:'2026-11-28T01:00:00Z'}]};
