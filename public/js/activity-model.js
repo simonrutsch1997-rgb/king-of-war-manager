@@ -8,7 +8,7 @@ import {mergeAppearances, warKey, normalizedDate} from './combat-evidence.js';
 import {validCombatAttack, knownParticipation, attackStatistics, confirmedWarSide} from './combat-statistics.js';
 import { parseCoc } from './util.js';
 import {lossPlanPenalties,auditWarPlan,planApplies,cwMissedAttackDecision} from './warPlan.js';
-import {confirmedRaidMembers, historicalRaidEvidence, raidPlayerEvidence, completedGameObservation, gameObservation, gameBaselineKnown, gameRuleTarget} from './event-evidence.js';
+import {historicalRaidEvidence, raidUsage, completedGameObservation, gameObservation, gameBaselineKnown, gameRuleTarget} from './event-evidence.js';
 
 import { validateRules, defaultRules } from './activity-rules.js';
 
@@ -67,7 +67,6 @@ export function activityRows(data, settings, now = Date.now()) {
     }
     const raidCandidates = has('raids') ? (data.raids ?? []).filter(r => r.state === 'ended' &&
         between(eventTime(r.endTime), from, now)) : [];
-    const raids = raidCandidates.filter(r=>confirmedRaidMembers(r.members,r.totalAttacks)!==null);
     const seasons = has('games') ? (data.games?.seasons ?? []) : [];
     const latestSeason = seasons[0] ?? null;
     const lifetime = has('games') ? data.games?.lifetime ?? {} : {};
@@ -147,19 +146,19 @@ export function activityRows(data, settings, now = Date.now()) {
                 !wars.some(w => Math.abs(eventTime(w.endTime) - end) < 3600000 &&
                     (!log.opponent?.tag || w.opponent?.tag === log.opponent.tag));
         });
-        const relevantRaids=raidCandidates.filter(r=>finite(eligibleFrom)&&eventTime(r.startTime)>=eligibleFrom);
-        const eligibleRaids=raids.filter(r=>relevantRaids.includes(r)&&Array.isArray(r.rosterTags)&&r.rosterTags.includes(tag));
-        const tookPart = r => raidPlayerEvidence(r,tag,true)?.participated === true;
-        const raidCount = raids.filter(tookPart).length;
-        const raidParticipated = eligibleRaids.filter(tookPart).length;
-        const raidCoverageComplete = !relevantRaids.some(r=>!Array.isArray(r.rosterTags)||(r.rosterTags.includes(tag)&&!raids.includes(r)));
-        const raidRate = eligibleRaids.length && raidCoverageComplete ? raidParticipated / eligibleRaids.length * 100 : null;
-        const raidEvidence=eligibleRaids.map(r=>historicalRaidEvidence(r,tag));
-        const assessedRaids=eligibleRaids.filter(r=>tookPart(r)||!historicalRaidEvidence(r,tag)||activeEvent('raids','raid:'+r.startTime,r.startTime));
-        const assessedRaidEvidence=eligibleRaids.map(r=>({r,e:historicalRaidEvidence(r,tag)})).filter(({r,e})=>!e||e.rate==null||e.rate===1||activeEvent('raidAttacks','raid:'+r.startTime,r.startTime)).map(({e})=>e);
-        const assessedRaidRate=raidCoverageComplete&&assessedRaids.length?assessedRaids.filter(tookPart).length/assessedRaids.length*100:raidCoverageComplete&&eligibleRaids.length?100:null;
-        const assessedRaidAttackRate=raidCoverageComplete&&assessedRaidEvidence.every(e=>e?.rate!=null)&&eligibleRaids.length?(assessedRaidEvidence.length?100*assessedRaidEvidence.reduce((n,e)=>n+e.used,0)/assessedRaidEvidence.reduce((n,e)=>n+e.available,0):100):null;
-        const raidAttackRate=raidCoverageComplete&&raidEvidence.length&&raidEvidence.every(e=>e?.rate!=null)?100*raidEvidence.reduce((n,e)=>n+e.used,0)/raidEvidence.reduce((n,e)=>n+e.available,0):null;
+        // An unknown roster, incomplete attack log or missing allowance only affects that weekend.
+        const raidEvidence=[];
+        for(const r of raidCandidates){
+            if(!finite(eligibleFrom)||!(eventTime(r.startTime)>=eligibleFrom))continue;
+            const e=historicalRaidEvidence(r,tag);
+            if(e?.rate==null)continue;
+            const event_key='raid:'+r.startTime;
+            const override=overrides.get('raids|'+event_key);
+            raidEvidence.push({...e,r,event_key,override,waived:override?.action==='waive'});
+        }
+        const rawUsage=raidUsage(raidEvidence);
+        const assessedUsage=raidUsage(raidEvidence.filter(e=>!e.waived));
+        const assessedRaidRate=assessedUsage.percent;
         const latestPlayer = latestSeason?.players?.find(p => p.tag === tag);
         const game = gameObservation(latestPlayer,latestSeason);
         const currentPoints = game.points;
@@ -185,8 +184,6 @@ export function activityRows(data, settings, now = Date.now()) {
             // Completed weekends after known membership/grace are direct
             // opportunities. They don't require seven days of roster history
             // or any war data; evaluate the recorded eligible weekends.
-            else if(key==='raidAttacks'&&has('raids')&&assessedRaidAttackRate!==null)
-                assessment=result(key,assessedRaidAttackRate>=target?'pass':'fail',assessedRaidAttackRate,target);
             else if (key === 'raids' && has('raids') && assessedRaidRate!==null)
                 assessment = result(key,assessedRaidRate >= target ? 'pass' : 'fail',assessedRaidRate,target);
             else if (key === 'cw' && has('wars')) {
@@ -215,10 +212,11 @@ export function activityRows(data, settings, now = Date.now()) {
         }
         const failedRules=new Set(assessments.filter(a=>a.status==='fail').map(a=>a.rule));
         const managementEvents=[];
-        for(const r of eligibleRaids){
-            const ev=historicalRaidEvidence(r,tag);
-            if(ev&&(failedRules.has('raids')&&!ev.participated&&assessedRaids.includes(r)||failedRules.has('raidAttacks')&&ev.rate!==null&&ev.rate*100<rules.rules.raidAttacks.value&&overrides.get('raidAttacks|raid:'+r.startTime)?.action!=='waive'))
-                managementEvents.push({key:'raid:'+r.startTime,at:r.endTime});
+        for(const {r,used,available,event_key,override,waived} of raidEvidence){
+            if(!waived&&(!failedRules.has('raids')||100*used>=rules.rules.raids.value*available))continue;
+            const label=new Date(eventTime(r.startTime)).toISOString().slice(0,10)+' · '+used+'/'+available;
+            ruleEvents.push({rule:'raids',event_key,label,waived,override});
+            if(!waived)managementEvents.push({key:event_key,at:r.endTime});
         }
         if(failedRules.has('games'))for(const g of failedGames)managementEvents.push({key:'games:'+g.season.start,at:g.season.end});
         const failures = assessments.filter(a => a.status === 'fail').length;
@@ -239,10 +237,9 @@ export function activityRows(data, settings, now = Date.now()) {
             joined: joined?.date ?? null, beforeTracking: joined?.beforeTracking ?? false,
             currentPoints, gamesPartial, lifetimePoints: finite(gamesTotal) ? gamesTotal : null,
             lifetimeAt: lifetime[tag]?.valueAt ?? null,
-            raidCount: has('raids') && raids.length && raids.length===raidCandidates.length ? raidCount : null,
-            raided: has('raids') && finite(eligibleFrom) && raidCoverageComplete ? raidParticipated : null,
-            raidEligible: has('raids') && finite(eligibleFrom) && raidCoverageComplete ? eligibleRaids.length : null,
-            raidRate, raidAttackRate, cw: has('wars') && (cwCount || sufficient) ? cwCount : null, cwl: has('wars') && (cwlCount || sufficient) ? cwlCount : null,
+            raidCount: raidEvidence.length||null,
+            raidUsed: rawUsage.available?rawUsage.used:null, raidAvailable: rawUsage.available||null,
+            raidRate:rawUsage.percent, assessedRaidUsage:assessedUsage, cw: has('wars') && (cwCount || sufficient) ? cwCount : null, cwl: has('wars') && (cwlCount || sufficient) ? cwlCount : null,
             attackCount: has('wars') && (merged.length || sufficient) ? validAttacks.length : null,
             missed: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? allMissed : null,
             missedCw: has('wars')&&merged.some(a=>a.kind==='CW'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CW').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,

@@ -1,5 +1,5 @@
 import {combineCombatEvidence} from './combat-evidence.js';
-import {raidPlayerEvidence,gameObservation,gameRuleTarget} from './event-evidence.js';
+import {raidUsage,raidPlayerEvidence,gameObservation,gameRuleTarget} from './event-evidence.js';
 import {attackStatistics,combatStatistics,knownParticipation,validCombatAttack,confirmedWarSide,nominalCombatEvidence} from './combat-statistics.js';
 /** Pure profile aggregates. Observations, not projected skill or inferred absences. */
 import {parseCoc} from './util.js';
@@ -52,7 +52,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const raidRows=raids.filter(r=>r.state==='ended'&&inRange(r.endTime)).flatMap(r=>{
         const d=day(r.startTime), eligible=Object.hasOwn(r,'rosterTags')?Array.isArray(r.rosterTags)&&r.rosterTags.includes(tag):rosterDays.has(d)&&snapshotDays.has(d);
         const evidence=raidPlayerEvidence(r,tag,eligible);
-        return evidence?[{date:r.startTime,...evidence}]:[];
+        return evidence?[{date:r.startTime,...evidence,available:evidence.available??(eligible&&evidence.used===0?5:null)}]:[];
     }).filter(r=>r.eligible||r.participated).sort((a,b)=>dateMs(a.date)-dateMs(b.date));
     const eligible=raidRows.filter(r=>r.eligible), raided=eligible.filter(r=>r.participated).length;
     const cg=(games?.seasons||[]).filter(s=>inRange(s.end)).map(s=>{
@@ -81,7 +81,7 @@ export function profileDashboard(data,{days=90,kind='all',scope='own',now=Date.n
     const season=cwl.at(-1)?.season;
     const cwlRounds=cwl.filter(w=>w.season===season).sort((a,b)=>a.round-b.round);
     return {attacks,appearances,known,used,available,stars,avgStars:metrics.avgStars,avgDestruction:metrics.avgDestruction,defenses,
-        peerByWar,matchups,raidRows,raidEligible:eligible.length,raided,cg,cgTarget,cgLifetime:games?.lifetime?.[tag]?.value??null,
+        peerByWar,matchups,raidRows,raidUsage:raidUsage(eligible),raidEligible:eligible.length,raided,cg,cgTarget,cgLifetime:games?.lifetime?.[tag]?.value??null,
         donations:Array.isArray(data.donation)?data.donation.filter(d=>inRange(d[0])):[],snapshots:comparable,cwlRounds,season,
         cwlSeasons:(kind==='CW'?[]:archive?.cwl?.items||[]).filter(s=>inRange(s.date)&&(scope==='all'||s.clan===clan)).sort((a,b)=>dateMs(a.date)-dateMs(b.date)),
         peerAvg:peers.length?peers.reduce((a,b)=>a+b,0)/peers.length:null,sameThAvg:sameTh.length?sameTh.reduce((a,b)=>a+b,0)/sameTh.length:null,benchmarkCount:benchmark.length};
