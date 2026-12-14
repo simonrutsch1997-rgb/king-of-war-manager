@@ -96,8 +96,8 @@ test('admins can edit rules and regular members cannot read them', async () => {
     assert.doesNotMatch(html,/<fieldset disabled/);
     assert.match(html,/<button type="submit" class="btn btn-primary" >/);
     assert.equal(typeof getNode('#activityRuleForm').submit,'function');
-    assert.equal(calls.length,3);
-    assert.equal(calls[1].path,'api/activity-monitor');
+    assert.equal(calls.filter(c=>c.path==='api/clan-rules').length,2);
+    assert.equal(calls.filter(c=>c.path==='api/activity-monitor').length,1);
     getNode('[name="period"]').value = '60';
     getNode('[name="grace"]').value = '7';
     getNode('#activityRuleForm').elements={rushEnabled:{checked:true},rushMin:{value:'55'}};
@@ -106,10 +106,12 @@ test('admins can edit rules and regular members cannot read them', async () => {
         getNode(`[data-limit="${k}"]`).value = String(v.value);
     }
     await getNode('#activityRuleForm').submit({preventDefault(){}});
-    assert.equal(calls[3].options.method,'PUT');
-    assert.equal(JSON.parse(calls[3].options.body).settings.periodDays,60);
-    assert.deepEqual(JSON.parse(calls[3].options.body).settings.rushReview,{enabled:true,offenseMin:55});
-    assert.equal(JSON.parse(calls[3].options.body).expectedRevision,1);
+    const writes=calls.filter(c=>c.options?.method==='PUT');
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].path,'api/clan-rules');
+    assert.equal(JSON.parse(writes[0].options.body).settings.periodDays,60);
+    assert.deepEqual(JSON.parse(writes[0].options.body).settings.rushReview,{enabled:true,offenseMin:55});
+    assert.equal(JSON.parse(writes[0].options.body).expectedRevision,1);
     cleanupRules();
     store.session={tag:'#A',role:'member',shared:false};
     globalThis.fetch=async()=>Response.json({settings,revision:1,canEdit:false});

@@ -1,3 +1,4 @@
+import {ruleTier} from './assessment-status.js';
 import {eventWindow,absenceAt,refreshFailed} from './assessment-window.js';
 import {donationRange,donationAssessable} from './donations.js';
 import {confirmedCwlAttendance} from './cwl-planner.js';
@@ -221,9 +222,7 @@ export function activityRows(data, settings, now = Date.now()) {
         if(failedRules.has('games'))for(const g of failedGames)managementEvents.push({key:'games:'+g.season.start,at:g.season.end});
         const failures = assessments.filter(a => a.status === 'fail').length;
         const unknown = assessments.filter(a => a.status === 'unknown').length;
-        const nearLimit=assessments.some(a=>a.status==='pass'&&['missed','missedCwl'].includes(a.rule)&&a.value>0&&a.value===a.limit);
-        const status=!assessments.length?'unrated':failures?'violation':inGrace?'grace':nearLimit?'review':
-            unknown?'unknown':assessments.every(a=>a.status==='na')?'unrated':'active';
+        const tier=ruleTier(assessments,ruleEvents,inGrace);
         return {
             tag, name: member.name, role: member.role, th: member.townHallLevel,
             planFidelity:fidelity.get(tag)||null,
@@ -243,7 +242,7 @@ export function activityRows(data, settings, now = Date.now()) {
             missedCwl: has('wars')&&merged.some(a=>a.kind==='CWL'&&physicalMisses(a)!==null)?merged.filter(a=>a.kind==='CWL').reduce((n,a)=>n+(physicalMisses(a)??0),0):null,
             missedEvents: has('wars') && (merged.some(a=>archiveMisses(a)!==null)) ? missedEvents : null,
             scoreBasis:{from:eligibleFrom,enteredWars,cwComplete,eligibleWarCount,eligibleDays,missingWarDetails,need:needFor(data.scoreSettings?.cwTarget??rules.rules.cw.value),window},
-            avgStars, assessments, failures, unknown, status, managementEvents, donationWindow,
+            avgStars, assessments, failures, unknown, ...tier, managementEvents, donationWindow,
             ruleEvents:ruleEvents.filter(e=>e.waived||failedRules.has(e.rule))
         };
     });

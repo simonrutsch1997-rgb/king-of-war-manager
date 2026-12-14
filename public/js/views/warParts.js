@@ -1,9 +1,10 @@
+import {comparisonOffense,liveOffense} from '../war-offense.js';
 import {warComparisonMetricHtml} from './warMatchupRow.js';
 import {clanBadgeHtml,clanIdentityHtml} from './clanCard.js';
 import {preBattlePlan} from '../warPlan.js';
 import {warPhaseStatusBadge} from './warStatus.js';
 import {playerCardHtml} from './playerCard.js';
-import {uiText,locale,language} from '../i18n.js';
+import {uiText,locale} from '../i18n.js';
 import {cwMatchupListHtml} from './cwMatchupList.js';
 import {cwlMatchupListHtml,cwlRoundOdds} from './cwlMatchupList.js';
 import { t as tr } from "../i18n.js";
@@ -169,7 +170,7 @@ function mountOverviewWarAnalysis(root){
     }
 }
 export function fillPredictions(root, { detailed = false } = {}) {
-    bindCwlOffense(root);
+    refreshWarOffense(root);
     mountOverviewWarAnalysis(root);
     const slots = root.querySelectorAll('[data-prediction]');
     if (!slots.length) return;
@@ -188,7 +189,7 @@ export function fillPredictions(root, { detailed = false } = {}) {
                 }else if(live||pre){
                     slot.innerHTML=live?predictionHtml(live,war,detailed,pre,{bar:slot.hasAttribute('data-round-forecast-bar')}):reviewHtml(pre,war,detailed);
                 }else{slot.innerHTML='';continue;}
-                if(live&&phase==='preparation'){const hero=slot.closest('.war-hero');if(hero?.classList.contains('dashboard-unified-war')){const score=hero.querySelector('.score-num');if(score)score.textContent=num(live.us.mean,1)+' – '+num(live.them.mean,1);const dest=hero.querySelector('[data-prep-dest]');if(dest)dest.textContent=num(live.us.dest,1)+'% · '+num(live.them.dest,1)+'%';}const comparison=slot.closest('.war-hero')?.querySelector('.dashboard-war-comparison');if(comparison){const holder=document.createElement('div');holder.innerHTML=overviewWarComparison(war,phase,{...live,available:true},comparison.classList.contains('dashboard-round-comparison-slot'));comparison.replaceWith(holder.firstElementChild);}}
+                if(live&&phase==='preparation'){const hero=slot.closest('.war-hero');if(hero?.classList.contains('dashboard-unified-war')){const score=hero.querySelector('.score-num');if(score)score.textContent=num(live.us.mean,1)+' – '+num(live.them.mean,1);const dest=hero.querySelector('[data-prep-dest]');if(dest)dest.textContent=num(live.us.dest,1)+'% · '+num(live.them.dest,1)+'%';}const comparison=slot.closest('.war-hero')?.querySelector('.dashboard-war-comparison');if(comparison){const holder=document.createElement('div');holder.innerHTML=overviewWarComparison(war,phase,{...live,available:true},comparison.classList.contains('dashboard-round-comparison-slot'));comparison.replaceWith(holder.firstElementChild);refreshWarOffense(hero);}}
                 const saved=store.warPlans?.plans?.[war.id];
                 if(live&&detailed&&war.kind==='regular'&&saved&&!saved.frozen&&store.session?.shared===true){
                     const planned=predictWar(war,store.wars,{sims:war.teamSize>30?1200:2000,cwPlan:saved});
@@ -438,90 +439,43 @@ export function warRow(e,{visual=false}={}) {
     return `<div class="war-row${visual?' cw-history-card':''}">${inner}</div>`;
 }
 
-// Keep on-demand measurements separate from historical prediction inputs.
-const recentCwlProfiles=new Map();
-const profileAge=6*86400000;
-function scoresAt(profiles,cutoff){
-    const latest=new Map();
-    for(const p of profiles){
-        const at=Date.parse(p.at),key=p.tag+'|'+p.th;
-        if(Number.isFinite(p.score)&&p.score>=0&&p.score<=100&&at<=cutoff&&cutoff-at<=profileAge&&at>(latest.get(key)?.at??-Infinity)){
-            latest.set(key,{at,score:p.score});
-        }
-    }
-    return latest;
+function offenseData(input){
+    return comparisonOffense(input,store.matchupProfiles||[],liveOffense.values());
 }
 
-function comparisonScores({rosters,phase,start,kind}){
-    const now=Date.now(),profiles=store.matchupProfiles||[];
-    const latest=scoresAt(profiles,phase==='ended'?+parseCoc(start):now);
-    // Compare both sides at the same point in time. Keep even partial historical evidence.
-    if(kind!=='cwl'||phase!=='ended'||rosters.some(side=>side.some(([tag,th])=>latest.has(tag+'|'+th)))){
-        return {latest,current:false};
-    }
-    return {latest:scoresAt([...profiles,...recentCwlProfiles.values()],now),current:true};
-}
-
-export function offenseComparisonHtml(input){
-    const {rosters,size,phase,start}=input;
-    const pending=phase==='preparation'&&+parseCoc(start)>Date.now();
-    const {latest,current}=comparisonScores(input);
-    const de=language==='de';
-    const sides=rosters.map((members,i)=>{
-        const values=members.map(([tag,th])=>latest.get(tag+'|'+th)?.score).filter(Number.isFinite);
-        const count=values.length;
-        const mean=count?values.reduce((sum,n)=>sum+n,0)/count:null;
-        const coverage='<small class="note">('+count+'/'+size+')</small>';
-        const waiting=i===1&&pending&&members.length>0&&count<members.length;
-        const text=count?num(mean,1)+' % '+coverage:current&&members.length?'— '+coverage:waiting?'<small>'+uiText("Erfassung läuft")+' '+coverage+'</small>':'—';
-        return {text,ratio:mean===null?null:mean/100,waiting};
-    });
+export function offenseComparisonHtml(input,settled=false){
+    const {sides,current,missing}=offenseData(input);
+    const loading=missing.length&&!settled;
     const label=uiText("Offensivausbau");
-    const html=warComparisonMetricHtml(label,sides[0].text,sides[1].text,sides[0].ratio,sides[1].ratio,'dashboard-war-metric');
+    const text=({mean,count},i)=>{
+        if(!input.rosters[i].length)return '—';
+        const partial=count<input.size;
+        const coverage=partial?' <small class="note">('+count+'/'+input.size+')</small>':'';
+        return (count?num(mean,1)+' %':loading?'<small>'+uiText("Erfassung läuft")+'</small>':'—')+coverage;
+    };
+    const ratio=side=>side.mean===null?null:side.mean/100;
+    let html=warComparisonMetricHtml(label,text(sides[0],0),text(sides[1],1),ratio(sides[0]),ratio(sides[1]),'dashboard-war-metric');
     if(current){
-        const caption='<span>'+label+'</span><small>'+(de?'Aktueller Stand':'Current data')+'</small>';
-        const hint=de?'Keine Messung vor Kampfbeginn. Aktuelle Profile der damaligen Aufstellung, höchstens sechs Tage alt und mit gleicher TH-Stufe.':'No pre-war measurements. Current profiles of the original lineup, up to six days old at the same TH.';
-        const action=input.id&&store.session&&store.session.role!=='guest'&&rosters[1].some(([tag,th])=>tag&&th&&!latest.has(tag+'|'+th));
-        const control=action?`<button type="button" class="cwl-offense-load" data-cwl-offense="${esc(JSON.stringify(input))}" aria-label="${de?'Aktuelle Gegnerprofile nachladen':'Load current opponent profiles'}">${caption.replace("</small>"," ↻</small>")}</button>`:caption;
-        return html.replace('<span class="note">'+esc(label)+'</span>',()=>`<span class="note cwl-offense-now" title="${esc(hint)}">${control}</span>`);
+        const hint=uiText("Aktuelle Profile der damaligen Aufstellung. Historische Messwerte sind unvollständig.");
+        html=html.replace('<span class="note">'+esc(label)+'</span>',()=>'<span class="note war-offense-now" title="'+esc(hint)+'">'+label+'<small>'+uiText("Aktuelle Profile")+'</small></span>');
     }
-    // Preserve the exact comparison roster when refreshing an open plan in place.
-    return sides[1].waiting?html.replace('<div ', '<div data-pending-offense="'+esc(JSON.stringify(input))+'" '):html;
+    if(!missing.length)return html;
+    return html.replace('<div ',()=>'<div data-pending-offense="'+esc(JSON.stringify(input))+'" '+(settled?'data-retry-at="'+(Date.now()+60000)+'" ':'aria-busy="true" '));
 }
 
-function bindCwlOffense(root){
-    for(const button of root.querySelectorAll('[data-cwl-offense]')){
-        if(button.onclick)continue;
-        button.onclick=async()=>{
-            if(button.disabled||store.session?.role==='guest')return;
-            const input=JSON.parse(button.dataset.cwlOffense);
-            const {latest,current}=comparisonScores(input);
-            if(!current)return;
-            const missing=input.rosters[1].filter(([tag,th])=>tag&&th&&!latest.has(tag+'|'+th));
-            button.disabled=true;
-            button.textContent=language==='de'?'Lädt …':'Loading …';
-            let loaded=0;
-            // Use the existing read-only, war-scoped endpoint. Never write a historical score.
-            for(let i=0;i<missing.length&&button.isConnected;i+=3){
-                await Promise.allSettled(missing.slice(i,i+3).map(async ([tag,th])=>{
-                    const res=await fetch('api/scouting/live-opponent/'+encodeURIComponent(tag)+'?'+new URLSearchParams({war:input.id}),{cache:'no-store'});
-                    if(!res.ok)return;
-                    const p=await res.json();
-                    if(p.tag!==tag||p.offense?.th!==th||!Number.isFinite(p.offense.score))return;
-                    recentCwlProfiles.set(tag,{tag,th,score:p.offense.score,at:p.fetchedAt});
-                    loaded++;
-                }));
-            }
-            if(!button.isConnected)return;
-            const row=button.closest('.war-compare-metric');
-            const parent=row.parentElement;
-            row.outerHTML=offenseComparisonHtml(input);
-            bindCwlOffense(parent);
-            const retry=parent.querySelector('[data-cwl-offense]');
-            if(retry&&loaded<missing.length){
-                retry.querySelector('small').textContent=language==='de'?'Aktuell · Lücken':'Current · Gaps';
-            }
-        };
+const activeComparisons=new WeakSet();
+export function refreshWarOffense(root,force=false){
+    for(const row of root.querySelectorAll('[data-pending-offense]')){
+        if(activeComparisons.has(row)||!store.session||(!force&&Number(row.dataset.retryAt)>Date.now()))continue;
+        const input=JSON.parse(row.dataset.pendingOffense);
+        const session=store.session;
+        const active=()=>row.isConnected&&!row.closest('.dashboard-round-panel:not(.is-active)')&&store.session===session;
+        if(!active())continue;
+        activeComparisons.add(row);
+        liveOffense.ensure(offenseData(input).missing,active).finally(()=>{
+            activeComparisons.delete(row);
+            if(active())row.outerHTML=offenseComparisonHtml(input,true);
+        });
     }
 }
 

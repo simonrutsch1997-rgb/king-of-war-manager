@@ -1,5 +1,12 @@
 // English equivalents for explicitly marked static German UI text.
 export default {
+    "Aktuelle Profile": "Current profiles",
+    "Aktuelle Profile der damaligen Aufstellung. Historische Messwerte sind unvollständig.": "Current profiles of the original lineup. Historical measurements are incomplete.",
+    "Gelb steht für einen einzelnen Verstoß, ausgeschöpfte Toleranz oder eine aktive Verwarnung. Rot steht für mehrere oder wiederholte Verstöße, überschrittene CWL-Toleranz, zwei aktive Verwarnungen oder einen neuen Vorfall nach Verwarnung.": "Yellow means a single breach, a reached limit or an active warning. Red means multiple or repeated breaches, exceeding the CWL limit, two active warnings or a new incident after a warning.",
+    "Einzelfall oder Beobachtungsbedarf": "Single incident or monitoring needed",
+    "Erhöhter Handlungsbedarf": "Priority review",
+    "Wiederholter Verstoß": "Repeated breach",
+    "Gezählt werden alle verletzten Regeln, auch bei gelbem Rahmen. Mehrfachnennungen sind möglich.": "All failed rules count, including those marked yellow. Players may appear in multiple categories.",
     "Über CWL-Grenze ausschließen": "Exclude above CWL limit",
     "Bonusregeln gelten lokal für diese Saison. Entschuldigte Angriffe bleiben in der Statistik, zählen aber nicht zum Bonusausschluss. Die Vergabe erfolgt im Spiel.": "Bonus rules apply locally for this season. Excused misses remain in the statistics but do not disqualify a player. Bonuses are awarded in game.",
     "Toleranz ausgeschöpft": "At the allowed limit",

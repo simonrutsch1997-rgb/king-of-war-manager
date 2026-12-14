@@ -11,7 +11,7 @@ import {absentCwlPlayers} from '../war-availability.js';
 import {store} from '../store.js';
 import {esc,warPhase,warResult,num,fmtSeason} from '../util.js';
 import {forecastOpponent,memberTh,seasonRoster} from '../cwl-planner.js';
-import {dashboardDepartedPlayersHtml,dashboardWarDetailsHtml,dashboardOpponentRosterHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,fillPredictions} from './warParts.js';
+import {dashboardDepartedPlayersHtml,dashboardWarDetailsHtml,dashboardOpponentRosterHtml,warHero,futureCwlHero,futureCwlProbabilityHtml,fillPredictions,refreshWarOffense} from './warParts.js';
 import {clanHref} from '../scouting.js';
 import {mountTownHallSummary} from './townHallSummary.js';
 
@@ -53,6 +53,7 @@ export function mountDashboardCwlRounds(root,season,clan,personal,now=Date.now()
             const active=Number(panel.dataset.roundPanel)===selected;
             panel.classList.toggle('is-active',active);
             panel.inert=!active;
+            if(active)refreshWarOffense(panel);
             if(!active)panel.querySelectorAll('details[open]').forEach(d=>d.open=false);
             panel.setAttribute('aria-hidden',String(!active));
         }

@@ -1,3 +1,4 @@
+import {statusGroup} from '../assessment-status.js';
 import {analysisMetrics} from './analysisDetails.js';
 import {playerIdentityHtml,playerStatCardHtml,playerProfileHref} from './playerCard.js';
 import {uiText} from '../i18n.js';
@@ -54,7 +55,7 @@ export function card(m, status, profile, showOffense, value, joined, now=Date.no
     const kick=showValue&&['recruitKick','kickReview'].includes(assessment?.recommendation);
     const inactive=showValue&&activity?.state==='flagged';
     const prominent=showValue&&(assessment?['recruitKick','kickReview','warn','watch'].includes(assessment.recommendation):inactive||status==='violation');
-    const statusShort={active:uiText("Aktiv"),review:uiText("Auffällig"),violation:uiText("Regelverstoß"),unknown:uiText("Unklar"),grace:uiText("Schonfrist"),unrated:uiText("Unbewertet")};
+    const statusShort={active:uiText("Regelkonform"),review:uiText("Auffällig"),violation:uiText("Kritisch"),unknown:uiText("Unklar"),grace:uiText("Schonfrist"),unrated:uiText("Unbewertet")};
     const alert=assessment&&showValue?tr(recommendationLabels[assessment.recommendation]):statusShort[status];
     const alertDetail=[statusLabel,showValue&&assessment?.recommendation?tr(recommendationLabels[assessment.recommendation]):null,inactive?(uiText("Keine beobachtete Aktivität seit")+" ")+activity.days+(" "+uiText("Tagen (kein Login-Zeitpunkt)")):null].filter(Boolean).join(' · ');
     const modern=!!mode&&showValue;
@@ -175,10 +176,9 @@ function bindMatrix(grid,roster,profiles){
     }));
     buttons.find(b=>b.dataset.matrixZone===selected.zone)?.click();
 }
-const unassessedStatuses=new Set(['unknown','grace','unrated']);
-export function rosterStatusGroup(status){return unassessedStatuses.has(status)?'unratedGroup':status;}
+export const rosterStatusGroup=statusGroup;
 export function rosterStatusTiles(people,assessments){
-    const items=[['all','',uiText('Mitglieder')],['active','win',uiText('Regelkonform')],['review','warn',uiText('Auffällig')],['violation','loss',uiText('Verstöße')],['unratedGroup','draw',uiText('Keine Bewertung')]];
+    const items=[['all','',uiText('Mitglieder')],['active','win',uiText('Regelkonform')],['review','warn',uiText('Auffällig')],['violation','loss',uiText('Kritisch')],['grace','prep',uiText('Schonfrist')],['unratedGroup','draw',uiText('Keine Bewertung')]];
     return items.map(([key,tone,label])=>({key,tone,label,count:key==='all'?people.length:assessments.size?people.filter(m=>rosterStatusGroup(assessments.get(m.tag)?.status)===key).length:'—'}));
 }
 export function render(root,params={}) {

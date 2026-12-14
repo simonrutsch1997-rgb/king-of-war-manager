@@ -3501,7 +3501,7 @@ select.select[aria-expanded="true"]{border-color:var(--accent-solid)}
 }
 .kpis.five:has(>.kpi),.kpis.five-md:has(>.kpi){--kpi-columns:5}
 .kpis.dashboard-kpis-three:has(>.kpi),.dashboard-season .kpis:has(>.kpi),#playerQuickAssessment .kpis:has(>.kpi){--kpi-columns:3}
-.kpis.member-status-summary:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden]))){--kpi-columns:5;--kpi-layout-gap:8px}
+.kpis.member-status-summary:not([hidden]):has(>.kpi):not(:has(>:not(.kpi,[hidden]))){--kpi-columns:6;--kpi-layout-gap:8px}
 .kpis:has(>.kpi:nth-child(5):last-child):not(.five,.five-md,.member-status-summary){--kpi-columns:3}
 .kpis:has(>.kpi:nth-child(6):last-child):not(.member-status-summary){--kpi-columns:3}
 @media(max-width:759px){
@@ -4019,16 +4019,12 @@ main .cwl-shared-comparison>.seg.submenu{margin-inline:0}
   .opp-overview:has(>.opp-comparison:first-child) .opp-comparison>.cw-profile-grid{align-self:stretch}
  }
 }
-.cwl-offense-now,.cwl-offense-load{line-height:1.15;overflow-wrap:anywhere}
-.cwl-offense-now small{display:block;font-size:11px}
-.cwl-offense-load{color:inherit;background:none;border:0;padding:0;width:100%;font:inherit;cursor:pointer}
-.cwl-offense-load small{color:var(--accent)}
-.cwl-offense-load:disabled{cursor:progress}
+.war-offense-now{line-height:1.15;overflow-wrap:anywhere}
+.war-offense-now small{display:block;font-size:11px}
 @media(max-width:500px){
- .dashboard-war-metric:has(.cwl-offense-now){grid-template-columns:1fr 1.65fr 1fr}
- .cwl-offense-now,.cwl-offense-load{font-size:11px;line-height:1.15}
- .cwl-offense-now small{font-size:10px}
- .cwl-offense-now button{min-height:32px}
+ .dashboard-war-metric:has(.war-offense-now){grid-template-columns:1fr 1.65fr 1fr}
+ .war-offense-now{font-size:11px;line-height:1.15}
+ .war-offense-now small{font-size:10px}
 }
 
 /* The frame always communicates rule status. Actions have their own badge. */

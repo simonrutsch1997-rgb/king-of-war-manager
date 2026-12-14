@@ -78,10 +78,11 @@ test('offense coverage shows a pending measurement, then real partial and comple
   store.matchupProfiles.push({tag:'#X',th:16,score:85,at},{tag:'#Y',th:16,score:65,at});
   assert.match(html(),/85,0 %.*1\/2.*width:85%/);
   store.matchupProfiles.push({tag:'#Y',th:17,score:95,at});
-  assert.match(html(),/90,0 %.*2\/2.*width:90%/);
+  assert.match(html(),/90,0 %.*width:90%/);
+  assert.doesNotMatch(html(),/2\/2/);
   assert.doesNotMatch(html(),/data-pending-offense/);
   store.matchupProfiles=[];
-  for(const phase of ['future','inWar','ended'])assert.doesNotMatch(offenseComparisonHtml({...input,phase}),/Erfassung läuft/);
+  for(const phase of ['future','inWar','ended'])assert.match(offenseComparisonHtml({...input,phase}),/data-pending-offense/);
  }finally{store.matchupProfiles=prior;}
 });
 
@@ -94,16 +95,19 @@ test('CWL uses one date basis per comparison and keeps newer scores out of histo
  try{
   store.session={role:'leader'};
   store.matchupProfiles=[{tag:'#A',th:16,score:90,at:new Date(now).toISOString()},{tag:'#B',th:18,score:99,at:new Date(now).toISOString()}];
-  assert.match(html(),/Aktueller Stand/);
-  assert.match(html(),/data-cwl-offense/);
+  assert.match(html(),/Aktuelle Profile/);
+  assert.doesNotMatch(html(),/data-cwl-offense|<button/);
   assert.doesNotMatch(html(),/99,0 %/);
   store.session={role:'guest'};
   assert.doesNotMatch(html(),/data-cwl-offense/);
   store.matchupProfiles.push({tag:'#B',th:17,score:80,at:new Date(now).toISOString()});
-  assert.match(html(),/90,0 %.*Aktueller Stand.*80,0 %/);
-  assert.doesNotMatch(offenseComparisonHtml({...input,kind:'regular'}),/90,0 %|80,0 %/);
+  assert.match(html(),/90,0 %.*Aktuelle Profile.*80,0 %/);
+  assert.match(offenseComparisonHtml({...input,kind:'regular'}),/90,0 %.*Aktuelle Profile.*80,0 %/);
   store.matchupProfiles.push({tag:'#A',th:16,score:75,at:new Date(now-2*86400000).toISOString()});
-  assert.match(html(),/75,0 %/);
-  assert.doesNotMatch(html(),/Aktueller Stand|80,0 %|90,0 %/);
+  assert.match(html(),/90,0 %.*Aktuelle Profile.*80,0 %/);
+  assert.doesNotMatch(html(),/75,0 %/);
+  store.matchupProfiles.push({tag:'#B',th:17,score:65,at:new Date(now-2*86400000).toISOString()});
+  assert.match(html(),/75,0 %.*65,0 %/);
+  assert.doesNotMatch(html(),/Aktuelle Profile|80,0 %|90,0 %|data-pending-offense/);
  }finally{store.matchupProfiles=prior;store.session=session;}
 });

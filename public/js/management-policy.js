@@ -1,3 +1,4 @@
+import {severeFailures} from './assessment-status.js';
 // One administrative verdict, independent of factual rule/score metrics.
 // Warnings are explicit admin decisions; observations never create a warning.
 import {parseCoc} from './util.js';
@@ -79,11 +80,10 @@ export function managementDecision(row,now=Date.now(),notesKnown=true,observatio
     const newIncident=!!latest&&stamp(latest.state.lastIncidentAt)>stamp(latest.created_at);
     const absence=(row.notes||[]).some(n=>n.kind==='absence'&&n.start_date<=day(now)&&n.end_date>=day(now));
     const failed=(row.assessments||[]).filter(a=>a.status==='fail');
-    const families=new Set(failed.map((a,i)=>a.rule?groupFor(a.rule):'rule:'+i));
     const direct=row.recruitment?.status==='reject'||row.rush?.recruitReject;
     const severe=row.rush?.enabled&&row.rush.defense?.status==='severe';
     const inactive=row.inactivity?.state==='flagged';
-    const reasons=[...(row.status==='review'?['limitReached']:[]),...(newIncident?['newIncident']:[]),...(active.length>=2?['twoWarnings']:[]),...(row.recruitment?.status==='reject'?['recruitment']:[]),...(row.rush?.recruitReject?['recruitRush']:[]),...(severe?['defense']:[]),...(inactive?['inactivity']:[]),...failed.map(a=>'rule:'+a.rule)];
+    const reasons=[...(row.limitReached?['limitReached']:[]),...(row.repeated?['repeated']:[]),...(newIncident?['newIncident']:[]),...(active.length>=2?['twoWarnings']:[]),...(row.recruitment?.status==='reject'?['recruitment']:[]),...(row.rush?.recruitReject?['recruitRush']:[]),...(severe?['defense']:[]),...(inactive?['inactivity']:[]),...failed.map(a=>'rule:'+a.rule)];
     let recommendation='none';
     if(!notesKnown)recommendation='unknown';
     else if(active.length>=2)recommendation='recruitKick';
@@ -93,7 +93,7 @@ export function managementDecision(row,now=Date.now(),notesKnown=true,observatio
     else if(severe)recommendation='kickReview';
     else if(row.status==='grace')recommendation='none';
     else if(inactive)recommendation='kickReview';
-    else if(failed.some(a=>a.rule==='missedCwl')||families.size>1)recommendation='warn';
+    else if(severeFailures(failed,row.repeated))recommendation='warn';
     else if(failed.length||row.status==='review'||row.recruitment?.status==='review'||row.rush?.enabled&&['high','watch'].includes(row.rush.defense?.status))recommendation='watch';
     else if(['unknown','unrated'].includes(row.status)||row.inactivity?.state==='unknown')recommendation='unknown';
     return {recommendation,reasons,warningDetails:warnings,activeWarningCount:active.length,requiresAction:['recruitKick','kickReview','warn','watch'].includes(recommendation)&&!(recommendation==='watch'&&active.length>0),newIncident};

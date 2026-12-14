@@ -38,7 +38,7 @@ test('Confirmed absence from a raid is zero. A source outage is unknown. A waive
     const {row,rules,monitor,raid,data}=fixture();
     rules.rules.raids.enabled=rules.rules.games.enabled=true;
     const r=row();
-    assert.equal(r.status,'violation');
+    assert.equal(r.status,'review');
     assert.equal(rule(r,'games').status,'na');
     assert.equal(metric(r,'games').notApplicable,true);
     assert.deepEqual([r.raidUsed,r.raidAvailable,metric(r,'raids').metric.value],[0,5,0]);
@@ -100,4 +100,43 @@ test('A CWL tolerance is shared by the badge, violation editor and rotation. Wai
     assert.equal(row().status,'review');
     assert.equal(row().missedCwl,2);
     assert.equal(metric(row(),'reliability').metric.value,0);
+});
+
+test('One raid failure is yellow and a second weekend is red. Waiving one restores yellow without erasing any raw usage',()=>{
+    const {row,rules,data,monitor,raid}=fixture();
+    rules.rules.raids.enabled=true;
+    const single=row();
+    assert.equal(single.status,'review');
+    assert.equal(single.recommendation,'watch');
+    assert.equal(single.reasons.includes('limitReached'),false);
+    assert.equal(single.ruleEvents.length,1);
+    data.raids.push({...raid,startTime:'20261204T070000.000Z',endTime:'20261207T070000.000Z'});
+    const repeat=row();
+    assert.equal(repeat.status,'violation');
+    assert.equal(repeat.recommendation,'warn');
+    assert.equal(repeat.failures,1);
+    assert.equal(repeat.ruleEvents.length,2);
+    monitor.ruleOverrides=[{tag:'A',rule:'raids',event_key:repeat.ruleEvents[0].event_key,action:'waive'}];
+    const after=row();
+    assert.equal(after.status,'review');
+    assert.equal(after.raidAvailable,10);
+    assert.equal(after.assessedRaidUsage.available,5);
+    assert.equal(after.value.score,repeat.value.score);
+    assert.equal(after.ruleEvents.filter(e=>!e.waived).length,1);
+});
+test('Warnings escalate only new evidence and leave score and obligations unchanged',()=>{
+    const {row,rules,monitor}=fixture();
+    rules.rules.raids.enabled=true;
+    const first=row();
+    monitor.notes=[{tag:'A',kind:'warning',id:1,created_at:'2026-12-14T08:00:00Z'}];
+    assert.equal(row().status,'review');
+    monitor.notes[0].created_at='2026-12-10T08:00:00Z';
+    const escalated=row();
+    assert.equal(escalated.status,'violation');
+    assert.equal(escalated.newIncident,true);
+    assert.equal(escalated.recommendation,'warn');
+    assert.equal(escalated.value.score,first.value.score);
+    assert.deepEqual(escalated.assessments,first.assessments);
+    monitor.notes[0].revoked_at='2026-12-14T10:00:00Z';
+    assert.equal(row().status,'review');
 });
